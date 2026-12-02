@@ -37,6 +37,7 @@ public static class DependencyInjection
         services.AddScoped<IVenueRepository, VenueRepository>();
         services.AddScoped<IVenueQueries, VenueQueries>();
         services.AddScoped<IMatchQueries, MatchQueries>();
+        services.AddScoped<IMatchRequestQueries, MatchRequestQueries>();
         services.AddScoped<IMatchRepository, MatchRepository>();
         services.AddScoped<IMatchRequestRepository, MatchRequestRepository>();
 

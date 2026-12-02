@@ -3,9 +3,11 @@ using Halisaha.Application.Commands.CreateAdmin;
 using Halisaha.Application.Commands.Login;
 using Halisaha.Application.Commands.Matches;
 using Halisaha.Application.Commands.Register;
+using Halisaha.Application.Commands.Requests;
 using Halisaha.Application.Commands.Venues;
 using Halisaha.Application.Queries.GetMe;
 using Halisaha.Application.Queries.Matches;
+using Halisaha.Application.Queries.Requests;
 using Halisaha.Application.Queries.Venues;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -43,6 +45,9 @@ public static class DependencyInjection
         services.AddScoped<GetVenueHandler>();
         services.AddScoped<GetMatchHandler>();
         services.AddScoped<SearchMatchesHandler>();
+        services.AddScoped<ApplyToMatchHandler>();
+        services.AddScoped<WithdrawRequestHandler>();
+        services.AddScoped<ListPendingApplicationsHandler>();
 
         // Maçlar (Dilim 7).
         services.AddScoped<IValidator<CreateMatchCommand>, CreateMatchCommandValidator>();

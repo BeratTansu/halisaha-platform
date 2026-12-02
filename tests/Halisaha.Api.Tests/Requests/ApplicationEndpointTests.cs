@@ -1,0 +1,214 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Halisaha.Api.Tests.Fixtures;
+using Halisaha.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Halisaha.Api.Tests.Requests;
+
+/// <summary>
+/// Başvuru, geri çekme ve organizatörün listesi uçtan uca: erişim politikası (Güvenlik dokümanı, endpoint tablosu),
+/// hata kodları, dolu maça başvuru (Dilim 8 kararı A) ve "Ad S." görünürlüğü.
+/// </summary>
+[Collection(ApiCollection.Name)]
+public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetime
+{
+    private readonly HttpClient _client = fixture.Factory.CreateClient();
+    private string _ahmet = null!;
+    private Guid _matchId;
+
+    public async Task InitializeAsync()
+    {
+        (_, _ahmet) = await RegisterAsync("Ahmet", "Yılmaz");
+        _matchId = await CreateMatchAsync(_ahmet, capacity: 14, external: 2);
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    [Fact]
+    public async Task Anonymous_Is401_OnEveryEndpoint()
+    {
+        foreach (var (method, url) in new[]
+                 {
+                     ("POST", $"/api/matches/{_matchId}/applications"),
+                     ("GET", $"/api/matches/{_matchId}/requests"),
+                     ("POST", $"/api/matches/{_matchId}/requests/{Guid.NewGuid()}/withdraw"),
+                 })
+        {
+            await AssertProblemAsync(await SendAsync(method, url, token: null), HttpStatusCode.Unauthorized, "auth.unauthenticated");
+        }
+    }
+
+    [Fact]
+    public async Task Apply_Is201_AndTheOrganizerSeesMertK_ButMertCannotSeeTheList()
+    {
+        var (_, mert) = await RegisterAsync("Mert", "Kaya");
+
+        var response = await ApplyAsync(mert, _matchId);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var created = await ReadJsonAsync(response);
+        Assert.Equal(["id"], Names(created.RootElement));
+        var requestId = created.RootElement.GetProperty("id").GetGuid();
+
+        var list = await SendAsync("GET", $"/api/matches/{_matchId}/requests", _ahmet);
+        Assert.Equal(HttpStatusCode.OK, list.StatusCode);
+        var raw = await list.Content.ReadAsStringAsync();
+        using var json = JsonDocument.Parse(raw);
+        var item = Assert.Single(json.RootElement.EnumerateArray());
+        Assert.Equal(["appliedAt", "id", "player"], Names(item));
+        Assert.Equal(requestId, item.GetProperty("id").GetGuid());
+        Assert.Equal(["displayName", "position", "skillLevel"], Names(item.GetProperty("player")));
+        Assert.Equal("Mert K.", item.GetProperty("player").GetProperty("displayName").GetString());
+        Assert.Equal("Forward", item.GetProperty("player").GetProperty("position").GetString());
+        Assert.DoesNotContain("Kaya", raw);
+
+        await AssertProblemAsync(await SendAsync("GET", $"/api/matches/{_matchId}/requests", mert), HttpStatusCode.Forbidden, "match.not_organizer");
+    }
+
+    [Fact]
+    public async Task Apply_Twice_Is409_AndTheOrganizerCannotApplyToHisOwnMatch()
+    {
+        var (_, mert) = await RegisterAsync("Mert", "Kaya");
+        await ApplyAsync(mert, _matchId);
+
+        await AssertProblemAsync(await ApplyAsync(mert, _matchId), HttpStatusCode.Conflict, "request.pending_exists");
+        await AssertProblemAsync(await ApplyAsync(_ahmet, _matchId), HttpStatusCode.Conflict, "match.already_participant");
+    }
+
+    [Fact]
+    public async Task Apply_ToAFullMatch_Is201()
+    {
+        var full = await CreateMatchAsync(_ahmet, capacity: 2, external: 1); // organizatör + 1 dışarıdan = dolu
+        var (_, mert) = await RegisterAsync("Mert", "Kaya");
+
+        Assert.Equal(HttpStatusCode.Created, (await ApplyAsync(mert, full)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Apply_WithoutAProfile_Is403()
+    {
+        var (userId, token) = await RegisterAsync("Platform", "Admin");
+        await fixture.QueryAsync(context => context.PlayerProfiles.Where(p => p.UserId == userId).ExecuteDeleteAsync());
+
+        await AssertProblemAsync(await ApplyAsync(token, _matchId), HttpStatusCode.Forbidden, "match.player_profile_required");
+    }
+
+    [Fact]
+    public async Task UnknownMatch_Is404_OnEveryEndpoint()
+    {
+        var (_, mert) = await RegisterAsync("Mert", "Kaya");
+        var unknown = Guid.NewGuid();
+
+        await AssertProblemAsync(await ApplyAsync(mert, unknown), HttpStatusCode.NotFound, "match.not_found");
+        await AssertProblemAsync(await SendAsync("GET", $"/api/matches/{unknown}/requests", mert), HttpStatusCode.NotFound, "match.not_found");
+        await AssertProblemAsync(await WithdrawAsync(mert, unknown, Guid.NewGuid()), HttpStatusCode.NotFound, "match.not_found");
+    }
+
+    [Fact]
+    public async Task Withdraw_OnlyByTheApplicant_ThenTheListIsEmpty_AndASecondTryIs409()
+    {
+        var (_, mert) = await RegisterAsync("Mert", "Kaya");
+        var requestId = await ApplyAndReadIdAsync(mert, _matchId);
+
+        await AssertProblemAsync(await WithdrawAsync(_ahmet, _matchId, requestId), HttpStatusCode.Forbidden, "request.not_creator");
+        Assert.Equal(HttpStatusCode.NoContent, (await WithdrawAsync(mert, _matchId, requestId)).StatusCode);
+        await AssertProblemAsync(await WithdrawAsync(mert, _matchId, requestId), HttpStatusCode.Conflict, "request.not_pending");
+
+        using var list = await ReadJsonAsync(await SendAsync("GET", $"/api/matches/{_matchId}/requests", _ahmet));
+        Assert.Empty(list.RootElement.EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Withdraw_UnderAnotherMatchesUrl_Is404()
+    {
+        var other = await CreateMatchAsync(_ahmet, capacity: 14, external: 2);
+        var (_, mert) = await RegisterAsync("Mert", "Kaya");
+        var requestId = await ApplyAndReadIdAsync(mert, _matchId);
+
+        await AssertProblemAsync(await WithdrawAsync(mert, other, requestId), HttpStatusCode.NotFound, "request.not_found");
+    }
+
+    // ---- yardımcılar ----
+
+    private Task<HttpResponseMessage> ApplyAsync(string token, Guid matchId) =>
+        SendAsync("POST", $"/api/matches/{matchId}/applications", token);
+
+    private async Task<Guid> ApplyAndReadIdAsync(string token, Guid matchId)
+    {
+        var response = await ApplyAsync(token, matchId);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var json = await ReadJsonAsync(response);
+        return json.RootElement.GetProperty("id").GetGuid();
+    }
+
+    private Task<HttpResponseMessage> WithdrawAsync(string token, Guid matchId, Guid requestId) =>
+        SendAsync("POST", $"/api/matches/{matchId}/requests/{requestId}/withdraw", token);
+
+    private async Task<Guid> CreateMatchAsync(string token, int capacity, int external)
+    {
+        var venueId = await fixture.QueryAsync(async context =>
+        {
+            var venue = new Venue($"Saha {Guid.NewGuid():N}", "Moda Cd. 1", 40.98, 29.03, fixture.SeededDistrictId);
+            context.Venues.Add(venue);
+            await context.SaveChangesAsync();
+            return venue.Id;
+        });
+        var response = await SendAsync("POST", "/api/matches", token, new
+        {
+            venueId, type = "Mixed", startsAt = DateTimeOffset.UtcNow.AddDays(2), capacity, externalPlayerCount = external,
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var json = await ReadJsonAsync(response);
+        return json.RootElement.GetProperty("id").GetGuid();
+    }
+
+    private async Task<(Guid UserId, string Token)> RegisterAsync(string firstName, string lastName)
+    {
+        var response = await _client.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = $"{Guid.NewGuid():N}@test.local",
+            password = "halisaha1",
+            firstName,
+            lastName,
+            preferredPosition = "Forward",
+            skillLevel = 3,
+            preferredDistrictId = fixture.SeededDistrictId,
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var json = await ReadJsonAsync(response);
+        return (json.RootElement.GetProperty("userId").GetGuid(), json.RootElement.GetProperty("accessToken").GetString()!);
+    }
+
+    private Task<HttpResponseMessage> SendAsync(string method, string url, string? token, object? body = null)
+    {
+        var request = new HttpRequestMessage(new HttpMethod(method), url);
+        if (token is not null)
+        {
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body);
+        }
+
+        return _client.SendAsync(request);
+    }
+
+    private static async Task<JsonDocument> ReadJsonAsync(HttpResponseMessage response) =>
+        JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+    private static async Task<JsonDocument> AssertProblemAsync(HttpResponseMessage response, HttpStatusCode status, string code)
+    {
+        Assert.Equal(status, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var json = await ReadJsonAsync(response);
+        Assert.Equal(code, json.RootElement.GetProperty("code").GetString());
+        return json;
+    }
+
+    private static string[] Names(JsonElement element) => [.. element.EnumerateObject().Select(p => p.Name).Order()];
+}
