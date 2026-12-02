@@ -36,7 +36,8 @@ public sealed class MeEndpointTests(ApiFixture fixture)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = json.RootElement;
-        Assert.Equal(["email", "firstName", "lastName", "phoneNumber", "profile", "userId"], Names(root));
+        Assert.Equal(["email", "firstName", "isAdmin", "lastName", "phoneNumber", "profile", "userId"], Names(root));
+        Assert.False(root.GetProperty("isAdmin").GetBoolean());
         Assert.Equal(userId, root.GetProperty("userId").GetGuid());
         Assert.Equal(email, root.GetProperty("email").GetString());
         Assert.Equal("Ahmet", root.GetProperty("firstName").GetString());
@@ -86,7 +87,7 @@ public sealed class MeEndpointTests(ApiFixture fixture)
                 Assert.Equal(IdentityCreationStatus.Succeeded, result.Status);
             }, CancellationToken.None);
         }
-        var token = fixture.Factory.Services.GetRequiredService<ITokenService>().CreateAccessToken(userId).Value;
+        var token = fixture.Factory.Services.GetRequiredService<ITokenService>().CreateAccessToken(userId, roles: []).Value;
 
         var response = await GetMeAsync(_client, token);
 
@@ -101,7 +102,7 @@ public sealed class MeEndpointTests(ApiFixture fixture)
     {
         // Auth sözleşmesi (Karar 11): imza ve süre geçerli, ama sahibi sistemde yok. 404 değil (adres var, eksik
         // olan kimlik), 403 değil (istemci oturumu kapatmalı). Başlık: token gönderildi ve reddedildi.
-        var token = fixture.Factory.Services.GetRequiredService<ITokenService>().CreateAccessToken(Guid.NewGuid()).Value;
+        var token = fixture.Factory.Services.GetRequiredService<ITokenService>().CreateAccessToken(Guid.NewGuid(), roles: []).Value;
 
         var response = await GetMeAsync(_client, token);
 
@@ -145,9 +146,23 @@ public sealed class MeEndpointTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task Admin_GetsIsAdminTrue_FromTheDatabase()
+    {
+        var (_, userId, token) = await RegisterAndLoginAsync(_client, phoneNumber: null);
+        await fixture.MakeAdminAsync(userId);
+
+        // Token rolden önce alındı (rol claim'i yok); isAdmin yine true: değer token'dan değil veritabanından gelir.
+        var response = await GetMeAsync(_client, token);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.True(json.RootElement.GetProperty("isAdmin").GetBoolean());
+    }
+
+    [Fact]
     public void Response_ToString_DoesNotRevealPersonalData()
     {
-        var response = new MeResponse(Guid.NewGuid(), "ahmet@example.com", "Ahmet", "Yılmaz", "+90 555 123 45 67", null);
+        var response = new MeResponse(Guid.NewGuid(), "ahmet@example.com", "Ahmet", "Yılmaz", "+90 555 123 45 67", IsAdmin: false, null);
 
         Assert.DoesNotContain("ahmet@example.com", response.ToString());
         Assert.DoesNotContain("Yılmaz", response.ToString());

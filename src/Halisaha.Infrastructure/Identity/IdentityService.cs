@@ -76,7 +76,10 @@ internal sealed class IdentityService(
 
         if (result.Succeeded)
         {
-            return CredentialVerificationResult.Succeeded(user.Id);
+            // Roller parola doğrulandıktan SONRA okunur (ek bir sorgu, yalnızca başarılı girişte). Önce okunsaydı
+            // yanlış parolalı isteğe de DB işi yaptırırdı; sonuca yine girmezdi ama gereksizdi.
+            var roles = await userManager.GetRolesAsync(user);
+            return CredentialVerificationResult.Succeeded(user.Id, [.. roles]);
         }
 
         if (result.IsLockedOut)

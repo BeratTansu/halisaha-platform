@@ -1,4 +1,5 @@
 using Halisaha.Api.Authentication;
+using Halisaha.Application.Authorization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
@@ -25,7 +26,7 @@ public sealed class AuthTestController : ControllerBase
     public IActionResult Default() => Ok(new { actorId = User.GetActorId() });
 
     [HttpGet("admin")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = Roles.Admin)]
     public IActionResult Admin() => Ok();
 
     /// <summary>GetActorId'nin anonim bir endpoint'te yanlış kullanımı: 500 olarak görünür kalmalı.</summary>

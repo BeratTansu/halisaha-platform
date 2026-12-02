@@ -77,7 +77,8 @@ public sealed class RegisterHandler(
 
         // 7. Token commit'ten SONRA ve transaction dışında üretilir: önce kayıt kalıcı olur, sonra dışarı token verilir.
         //    Commit başarısız olursa buraya hiç gelinmez, var olmayan bir kullanıcıya token üretilmez.
-        return new AuthResult(userId, tokenService.CreateAccessToken(userId));
+        //    Yeni kullanıcının rolü yoktur (Register rol atamaz, Karar 2): token'a rol yazılmaz.
+        return new AuthResult(userId, tokenService.CreateAccessToken(userId, roles: []));
     }
 
     // Identity'nin reddi, validator'ın hatalarıyla aynı biçimde (ValidationException, command'ın alan adları)

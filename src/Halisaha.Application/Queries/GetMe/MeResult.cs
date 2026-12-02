@@ -6,6 +6,8 @@ namespace Halisaha.Application.Queries.GetMe;
 /// <summary>
 /// <c>GET /api/me</c>'nin verisi (L7). Bir okuma modeli: domain entity'si değil, sorgunun doğrudan ürettiği DTO
 /// (Karar 6). <see cref="Profile"/> null ise kullanıcının oyuncu profili yoktur (ör. Admin, Karar 2 bileşimi).
+/// <see cref="IsAdmin"/> veritabanındaki güncel rolden gelir, token'dan değil: istemci (Blazor) admin menüsünü
+/// göstermek için JWT'yi çözmez (Dilim 6).
 /// </summary>
 public sealed record MeResult(
     Guid UserId,
@@ -13,12 +15,13 @@ public sealed record MeResult(
     string FirstName,
     string LastName,
     string? PhoneNumber,
+    bool IsAdmin,
     PlayerProfileSummary? Profile)
 {
     // Kişisel veri ToString'de görünmez (log'a kişisel veri yazılmaz).
     private bool PrintMembers(StringBuilder builder)
     {
-        builder.Append($"UserId = {UserId}, HasProfile = {Profile is not null}");
+        builder.Append($"UserId = {UserId}, IsAdmin = {IsAdmin}, HasProfile = {Profile is not null}");
         return true;
     }
 }

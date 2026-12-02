@@ -43,6 +43,7 @@ public sealed class UserQueriesTests(PostgresFixture fixture) : IAsyncLifetime
         Assert.Equal(user.FirstName, me.FirstName);
         Assert.Equal(user.LastName, me.LastName);
         Assert.Equal(user.PhoneNumber, me.PhoneNumber);
+        Assert.False(me.IsAdmin);
         Assert.NotNull(me.Profile);
         Assert.Equal(Position.Midfielder, me.Profile.PreferredPosition);
         Assert.Equal(4, me.Profile.SkillLevel);
@@ -64,6 +65,19 @@ public sealed class UserQueriesTests(PostgresFixture fixture) : IAsyncLifetime
 
         Assert.NotNull(me);
         Assert.Equal(user.UserId, me.UserId);
+        Assert.Null(me.Profile);
+    }
+
+    [Fact]
+    public async Task Admin_IsAdmin_AndHasNoProfile()
+    {
+        var user = await CreateUserAsync(withProfileIn: null);
+        await _services.MakeAdminAsync(user.UserId);
+
+        var me = await GetMeAsync(user.UserId);
+
+        Assert.NotNull(me);
+        Assert.True(me.IsAdmin);
         Assert.Null(me.Profile);
     }
 

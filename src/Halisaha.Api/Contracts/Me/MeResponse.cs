@@ -5,8 +5,9 @@ namespace Halisaha.Api.Contracts.Me;
 
 /// <summary>
 /// <c>GET /api/me</c> cevabı (L7):
-/// <c>{ userId, email, firstName, lastName, phoneNumber, profile: { preferredPosition, skillLevel, district: { id, name },
-/// province: { id, name } } | null }</c>. <c>profile</c> her zaman yazılır; oyuncu profili yoksa <c>null</c>.
+/// <c>{ userId, email, firstName, lastName, phoneNumber, isAdmin, profile: { preferredPosition, skillLevel,
+/// district: { id, name }, province: { id, name } } | null }</c>. <c>profile</c> her zaman yazılır; oyuncu profili
+/// yoksa <c>null</c>. <c>isAdmin</c> (Dilim 6): istemci admin menüsünü buna göre gösterir, token'ı çözmez.
 /// </summary>
 public sealed record MeResponse(
     Guid UserId,
@@ -14,6 +15,7 @@ public sealed record MeResponse(
     string FirstName,
     string LastName,
     string? PhoneNumber,
+    bool IsAdmin,
     MeProfileResponse? Profile)
 {
     public static MeResponse From(MeResult result) => new(
@@ -22,6 +24,7 @@ public sealed record MeResponse(
         result.FirstName,
         result.LastName,
         result.PhoneNumber,
+        result.IsAdmin,
         result.Profile is { } profile
             ? new MeProfileResponse(
                 profile.PreferredPosition,
@@ -33,7 +36,7 @@ public sealed record MeResponse(
     // Kişisel veri ToString'de görünmez (LoginRequest ile aynı kalıp).
     private bool PrintMembers(System.Text.StringBuilder builder)
     {
-        builder.Append($"UserId = {UserId}, HasProfile = {Profile is not null}");
+        builder.Append($"UserId = {UserId}, IsAdmin = {IsAdmin}, HasProfile = {Profile is not null}");
         return true;
     }
 }

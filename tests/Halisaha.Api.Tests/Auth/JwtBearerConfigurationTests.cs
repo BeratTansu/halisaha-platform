@@ -25,7 +25,7 @@ public sealed class JwtBearerConfigurationTests : IDisposable
     [Fact]
     public async Task TokenFromTheApp_IsAuthenticated_WithClaimsUnderTheirTokenNames()
     {
-        var token = _factory.Services.GetRequiredService<ITokenService>().CreateAccessToken(UserId);
+        var token = _factory.Services.GetRequiredService<ITokenService>().CreateAccessToken(UserId, roles: []);
 
         var probe = await AuthenticateAsync(token.Value);
 
@@ -41,7 +41,7 @@ public sealed class JwtBearerConfigurationTests : IDisposable
     {
         // Başka bir host kendi rastgele anahtarıyla üretti: doğru biçim, yanlış imza.
         using var otherApp = TestApp.Create(TestApp.UnusedConnectionString);
-        var foreignToken = otherApp.Services.GetRequiredService<ITokenService>().CreateAccessToken(UserId);
+        var foreignToken = otherApp.Services.GetRequiredService<ITokenService>().CreateAccessToken(UserId, roles: []);
 
         var probe = await AuthenticateAsync(foreignToken.Value);
 

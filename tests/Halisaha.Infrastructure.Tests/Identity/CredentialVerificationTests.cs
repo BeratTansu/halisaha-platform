@@ -1,5 +1,6 @@
 using Halisaha.Application.Abstractions.Identity;
 using Halisaha.Application.Abstractions.Persistence;
+using Halisaha.Application.Authorization;
 using Halisaha.Infrastructure.Identity;
 using Halisaha.Infrastructure.Tests.Fixtures;
 using Halisaha.Infrastructure.Tests.TestData;
@@ -42,6 +43,31 @@ public sealed class CredentialVerificationTests(PostgresFixture fixture, ITestOu
 
         Assert.Equal(CredentialVerificationStatus.Succeeded, result.Status);
         Assert.Equal(user.UserId, result.UserId);
+        Assert.Empty(result.Roles); // oyuncu: rol yok (Player rolü yok, Karar 2)
+    }
+
+    [Fact]
+    public async Task Admin_SucceedsWithTheAdminRole()
+    {
+        var user = await RegisterAsync();
+        await _services.MakeAdminAsync(user.UserId);
+
+        var result = await VerifyAsync(user.Email, TestUsers.ValidPassword);
+
+        Assert.Equal(CredentialVerificationStatus.Succeeded, result.Status);
+        Assert.Equal([Roles.Admin], result.Roles);
+    }
+
+    [Fact]
+    public async Task Admin_WithWrongPassword_RevealsNoRole()
+    {
+        var user = await RegisterAsync();
+        await _services.MakeAdminAsync(user.UserId);
+
+        var result = await VerifyAsync(user.Email, WrongPassword);
+
+        Assert.Equal(CredentialVerificationStatus.InvalidCredentials, result.Status);
+        Assert.Empty(result.Roles);
     }
 
     [Fact]

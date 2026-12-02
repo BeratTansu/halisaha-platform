@@ -11,7 +11,7 @@ public sealed class FakeIdentityService(CallLog log, FakeUnitOfWork unitOfWork) 
     public string? ReceivedPassword { get; private set; }
 
     public CredentialVerificationResult VerificationResult { get; set; } =
-        CredentialVerificationResult.Succeeded(Guid.Parse("8d2f4a6c-1e3b-4c5d-9a7f-0b2c4d6e8f10"));
+        CredentialVerificationResult.Succeeded(Guid.Parse("8d2f4a6c-1e3b-4c5d-9a7f-0b2c4d6e8f10"), roles: []);
 
     public string? ReceivedEmail { get; private set; }
 
