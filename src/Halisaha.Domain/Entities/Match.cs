@@ -27,10 +27,15 @@ public class Match
 
     private Match() { } // EF Core
 
-    public int MissingPlayers => Capacity - (ExternalPlayerCount + _participations.Count);
+    public int MissingPlayers => CountMissing(Capacity, ExternalPlayerCount, _participations.Count);
+
+    /// <summary>The free-spot formula in one place: the entity and read queries (which don't load the roster) share it.</summary>
+    public static int CountMissing(int capacity, int externalPlayerCount, int rosterCount) =>
+        capacity - (externalPlayerCount + rosterCount);
     public bool IsFull => MissingPlayers <= 0;
     public bool HasStarted(DateTimeOffset now) => now >= StartsAt;
     public bool IsOrganizer(Guid userId) => OrganizerUserId == userId;
+    public MatchState StateAt(DateTimeOffset now) => MatchStates.Of(Status, StartsAt, MissingPlayers, now);
     public bool IsParticipant(Guid playerId) => _participations.Any(p => p.PlayerId == playerId);
     public MatchParticipation? ParticipationOf(Guid playerId) => _participations.FirstOrDefault(p => p.PlayerId == playerId);
 

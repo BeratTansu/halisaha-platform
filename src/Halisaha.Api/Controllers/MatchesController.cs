@@ -1,6 +1,7 @@
 using Halisaha.Api.Authentication;
 using Halisaha.Api.Contracts.Matches;
 using Halisaha.Application.Commands.Matches;
+using Halisaha.Application.Queries.Matches;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Halisaha.Api.Controllers;
@@ -29,7 +30,22 @@ public sealed class MatchesController : ControllerBase
     {
         var matchId = await handler.HandleAsync(request.ToCommand(User.GetActorId()), cancellationToken);
 
-        // Detay endpoint'i bir sonraki commit'te geliyor; adres sözleşmesi şimdiden sabit.
-        return Created($"/api/matches/{matchId}", new MatchCreatedResponse(matchId));
+        // Adres elle yazılmıyor, GetById'nin route'undan üretiliyor: route değişirse Location da onunla değişir.
+        return CreatedAtAction(nameof(GetById), new { matchId }, new MatchCreatedResponse(matchId));
+    }
+
+    /// <summary>
+    /// Tek maç; giriş yapmış herkes görür (maç ilanı herkese açık). İptal edilmiş ya da bitmiş maç da döner. 404 maç
+    /// yok; Id Guid değilse route eşleşmez, yine 404.
+    /// </summary>
+    [HttpGet("{matchId:guid}")]
+    [ProducesResponseType<MatchResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<MatchResponse>> GetById(
+        Guid matchId, [FromServices] GetMatchHandler handler, CancellationToken cancellationToken)
+    {
+        var match = await handler.HandleAsync(new GetMatchQuery(matchId), cancellationToken);
+        return MatchResponse.From(match);
     }
 }

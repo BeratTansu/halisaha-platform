@@ -72,6 +72,7 @@ public class DependencyInjectionTests
         using var scope = provider.CreateScope();
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<CreateMatchHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Matches.GetMatchHandler>());
     }
 
     private static ServiceProvider BuildProvider()
@@ -91,6 +92,7 @@ public class DependencyInjectionTests
         services.AddScoped<IVenueRepository, FakeVenueRepository>();
         services.AddScoped<IVenueQueries, FakeVenueQueries>();
         services.AddScoped<IMatchRepository, FakeMatchRepository>();
+        services.AddScoped<IMatchQueries, FakeMatchQueries>();
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>)); // host'un verdiği loglama
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });

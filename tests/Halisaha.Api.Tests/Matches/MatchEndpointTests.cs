@@ -61,7 +61,7 @@ public sealed class MatchEndpointTests(ApiFixture fixture) : IAsyncLifetime
         using var json = await ReadJsonAsync(response);
         Assert.Equal(["id"], Names(json.RootElement));
         var id = json.RootElement.GetProperty("id").GetGuid();
-        Assert.Equal($"/api/matches/{id}", response.Headers.Location?.OriginalString);
+        Assert.Equal($"/api/matches/{id}", response.Headers.Location?.AbsolutePath);
 
         var match = await LoadAsync(id);
         Assert.Equal(_playerId, match.OrganizerUserId);
@@ -133,6 +133,65 @@ public sealed class MatchEndpointTests(ApiFixture fixture) : IAsyncLifetime
         var response = await PostAsync(_playerToken, ValidBody(startsAt: DateTimeOffset.UtcNow.AddHours(-1)));
 
         await AssertProblemAsync(response, HttpStatusCode.BadRequest, "match.start_in_past");
+    }
+
+    // ---- detay ----
+
+    [Fact]
+    public async Task Detail_Anonymous401()
+    {
+        var response = await _client.GetAsync($"{Url}/{Guid.NewGuid()}");
+
+        await AssertProblemAsync(response, HttpStatusCode.Unauthorized, "auth.unauthenticated");
+    }
+
+    [Fact]
+    public async Task Detail_UnknownMatch404()
+    {
+        await AssertProblemAsync(await GetAsync($"{Url}/{Guid.NewGuid()}", _playerToken), HttpStatusCode.NotFound, "match.not_found");
+    }
+
+    [Fact]
+    public async Task Detail_IdThatIsNotAGuid_DoesNotMatchTheRoute_404()
+    {
+        Assert.Equal(HttpStatusCode.NotFound, (await GetAsync($"{Url}/abc", _playerToken)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Detail_FollowsTheCreatedLocation_AndAnotherPlayerSeesTheComputedFields()
+    {
+        var istanbul = new DateTimeOffset(DateTime.SpecifyKind(DateTime.UtcNow.Date.AddDays(3).AddHours(20), DateTimeKind.Unspecified), TimeSpan.FromHours(3));
+        var created = await PostAsync(_playerToken, ValidBody(startsAt: istanbul));
+        var (_, otherToken) = await RegisterAsync();
+
+        var response = await GetAsync(created.Headers.Location!.AbsolutePath, otherToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var raw = await response.Content.ReadAsStringAsync();
+        using var json = JsonDocument.Parse(raw);
+        var root = json.RootElement;
+        Assert.Equal(["capacity", "description", "id", "missingPlayers", "organizer", "startsAt", "state", "type", "venue"], Names(root));
+        Assert.Equal("Mixed", root.GetProperty("type").GetString());
+        Assert.Equal("Open", root.GetProperty("state").GetString());
+        Assert.Equal(11, root.GetProperty("missingPlayers").GetInt32()); // 14 - (2 dışarıdan + organizatör)
+        Assert.Equal("Mert K.", root.GetProperty("organizer").GetProperty("displayName").GetString());
+        Assert.Equal(["displayName"], Names(root.GetProperty("organizer")));
+        Assert.Equal(_venueId, root.GetProperty("venue").GetProperty("id").GetInt32());
+        Assert.Equal("Kramponsuz gelmeyin.", root.GetProperty("description").GetString());
+
+        // 20:00 İstanbul → cevapta aynı an, UTC: "…T17:00:00+00:00".
+        var startsAt = root.GetProperty("startsAt").GetDateTimeOffset();
+        Assert.Equal((istanbul, TimeSpan.Zero), (startsAt, startsAt.Offset));
+
+        Assert.DoesNotContain("Kaya", raw); // tam soyadı yok
+        Assert.DoesNotContain("@test.local", raw); // e-posta yok
+    }
+
+    private Task<HttpResponseMessage> GetAsync(string url, string token)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return _client.SendAsync(request);
     }
 
     private object ValidBody(int? venueId = null, DateTimeOffset? startsAt = null) => new
