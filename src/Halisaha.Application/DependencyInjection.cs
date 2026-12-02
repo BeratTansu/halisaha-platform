@@ -47,6 +47,8 @@ public static class DependencyInjection
         services.AddScoped<SearchMatchesHandler>();
         services.AddScoped<ApplyToMatchHandler>();
         services.AddScoped<WithdrawRequestHandler>();
+        services.AddScoped<AcceptRequestHandler>();
+        services.AddScoped<RejectRequestHandler>();
         services.AddScoped<ListPendingApplicationsHandler>();
 
         // Maçlar (Dilim 7).

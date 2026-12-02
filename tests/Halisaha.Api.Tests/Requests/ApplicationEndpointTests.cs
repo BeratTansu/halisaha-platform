@@ -35,6 +35,8 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
                      ("POST", $"/api/matches/{_matchId}/applications"),
                      ("GET", $"/api/matches/{_matchId}/requests"),
                      ("POST", $"/api/matches/{_matchId}/requests/{Guid.NewGuid()}/withdraw"),
+                     ("POST", $"/api/matches/{_matchId}/requests/{Guid.NewGuid()}/accept"),
+                     ("POST", $"/api/matches/{_matchId}/requests/{Guid.NewGuid()}/reject"),
                  })
         {
             await AssertProblemAsync(await SendAsync(method, url, token: null), HttpStatusCode.Unauthorized, "auth.unauthenticated");
@@ -131,7 +133,61 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
         await AssertProblemAsync(await WithdrawAsync(mert, other, requestId), HttpStatusCode.NotFound, "request.not_found");
     }
 
+    // ---- kabul ve ret ----
+
+    [Fact]
+    public async Task Accept_ByTheOrganizer_Is204_AndMertIsInTheRoster_ButMertCannotAcceptHimself()
+    {
+        var (mertId, mert) = await RegisterAsync("Mert", "Kaya");
+        var requestId = await ApplyAndReadIdAsync(mert, _matchId);
+
+        await AssertProblemAsync(await RespondAsync(mert, _matchId, requestId, "accept"), HttpStatusCode.Forbidden, "request.not_responder");
+        Assert.Equal(HttpStatusCode.NoContent, (await RespondAsync(_ahmet, _matchId, requestId, "accept")).StatusCode);
+
+        Assert.Contains(mertId, await RosterAsync(_matchId));
+        using var list = await ReadJsonAsync(await SendAsync("GET", $"/api/matches/{_matchId}/requests", _ahmet));
+        Assert.Empty(list.RootElement.EnumerateArray());
+    }
+
+    [Fact]
+    public async Task Reject_Is204_ThenMertCannotApplyAgain_AndASecondAnswerIs409()
+    {
+        var (_, mert) = await RegisterAsync("Mert", "Kaya");
+        var requestId = await ApplyAndReadIdAsync(mert, _matchId);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await RespondAsync(_ahmet, _matchId, requestId, "reject")).StatusCode);
+
+        await AssertProblemAsync(await ApplyAsync(mert, _matchId), HttpStatusCode.Conflict, "request.rejected_before");
+        await AssertProblemAsync(await RespondAsync(_ahmet, _matchId, requestId, "accept"), HttpStatusCode.Conflict, "request.not_pending");
+    }
+
+    [Fact]
+    public async Task TwoAcceptsSentTogetherForTheLastSpot_OneIs204_TheOtherIs409Full_AndTheRosterHoldsTwo()
+    {
+        var lastSpot = await CreateMatchAsync(_ahmet, capacity: 2, external: 0); // Ahmet + 1 boş yer
+        var (mertId, mert) = await RegisterAsync("Mert", "Kaya");
+        var (emreId, emre) = await RegisterAsync("Emre", "Demir");
+        var mertsRequest = await ApplyAndReadIdAsync(mert, lastSpot);
+        var emresRequest = await ApplyAndReadIdAsync(emre, lastSpot);
+
+        var responses = await Task.WhenAll(
+            RespondAsync(_ahmet, lastSpot, mertsRequest, "accept"),
+            RespondAsync(_ahmet, lastSpot, emresRequest, "accept"));
+
+        Assert.Equal([HttpStatusCode.NoContent, HttpStatusCode.Conflict], responses.Select(r => r.StatusCode).Order());
+        await AssertProblemAsync(responses.Single(r => r.StatusCode == HttpStatusCode.Conflict), HttpStatusCode.Conflict, "match.full");
+        var roster = await RosterAsync(lastSpot);
+        Assert.Equal(2, roster.Count);
+        Assert.Single(roster.Intersect([mertId, emreId]));
+    }
+
     // ---- yardımcılar ----
+
+    private Task<HttpResponseMessage> RespondAsync(string token, Guid matchId, Guid requestId, string answer) =>
+        SendAsync("POST", $"/api/matches/{matchId}/requests/{requestId}/{answer}", token);
+
+    private Task<List<Guid>> RosterAsync(Guid matchId) => fixture.QueryAsync(context =>
+        context.Set<MatchParticipation>().Where(p => p.MatchId == matchId).Select(p => p.PlayerId).ToListAsync());
 
     private Task<HttpResponseMessage> ApplyAsync(string token, Guid matchId) =>
         SendAsync("POST", $"/api/matches/{matchId}/applications", token);

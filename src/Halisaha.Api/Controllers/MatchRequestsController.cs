@@ -47,6 +47,38 @@ public sealed class MatchRequestsController : ControllerBase
     }
 
     /// <summary>
+    /// Alan taraf (organizatör) kabul eder: oyuncu kadroya girer. 204. 403 <c>request.not_responder</c>; 404 maç ya da bu
+    /// maçta böyle bir istek yok; 409 maç dolu (istek bekler, yer açılınca tekrar denenebilir), istek kapanmış, maç açık
+    /// değil ya da başlamış. Aynı anda iki kabul son yer için yarışırsa biri geçer, diğeri 409 <c>match.full</c> alır.
+    /// </summary>
+    [HttpPost("requests/{requestId:guid}/accept")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Accept(
+        Guid matchId, Guid requestId, [FromServices] AcceptRequestHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new RespondToRequestCommand(User.GetActorId(), matchId, requestId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Alan taraf (organizatör) reddeder. 204. Hatalar kabul ile aynı; dolu maç reddi engellemez.</summary>
+    [HttpPost("requests/{requestId:guid}/reject")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Reject(
+        Guid matchId, Guid requestId, [FromServices] RejectRequestHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new RespondToRequestCommand(User.GetActorId(), matchId, requestId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
     /// Gönderen isteğini geri çeker. 204. 403 <c>request.not_creator</c> gönderen değil; 404 maç ya da bu maçta böyle
     /// bir istek yok; 409 istek kapanmış, maç açık değil ya da başlamış.
     /// </summary>

@@ -147,6 +147,76 @@ public class RequestHandlerTests
         Assert.Equal("request.not_pending", exception.Code);
     }
 
+    // ---- kabul ve ret ----
+
+    [Fact]
+    public async Task Accept_ByTheOrganizer_PutsThePlayerInTheRoster_AndClosesTheRequest()
+    {
+        var request = StorePendingApplication(Mert);
+
+        await Accept().HandleAsync(new RespondToRequestCommand(Ahmet, _match.Id, request.Id), CancellationToken.None);
+
+        Assert.True(_match.IsParticipant(Mert));
+        Assert.Equal(RequestStatus.Accepted, request.Status);
+        Assert.Equal(["uow.begin", "matches.lock (in transaction)", "requests.get (in transaction)", "uow.commit"], _log.Calls);
+    }
+
+    [Fact]
+    public async Task Accept_BySomeoneElse_Is403_AndNothingChanges()
+    {
+        var request = StorePendingApplication(Mert);
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() =>
+            Accept().HandleAsync(new RespondToRequestCommand(Mert, _match.Id, request.Id), CancellationToken.None));
+
+        Assert.Equal("request.not_responder", exception.Code);
+        Assert.False(_match.IsParticipant(Mert));
+        Assert.Equal(RequestStatus.Pending, request.Status);
+    }
+
+    [Fact]
+    public async Task Accept_OnAFullMatch_Is409_AndTheApplicationKeepsWaiting()
+    {
+        var full = Match.Create(Ahmet, 7, MatchType.Mixed, Now.AddDays(2), 2, 1, null, Now.AddDays(-1));
+        _matches.Stored = full;
+        var request = RequestPolicy.Apply(full, Mert, [], Now);
+        _requests.Stored.Add(request);
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() =>
+            Accept().HandleAsync(new RespondToRequestCommand(Ahmet, full.Id, request.Id), CancellationToken.None));
+
+        Assert.Equal("match.full", exception.Code);
+        Assert.Equal(RequestStatus.Pending, request.Status); // yer açılınca tekrar kabul edilebilir
+        Assert.Equal("uow.rollback", _log.Calls[^1]);
+    }
+
+    [Fact]
+    public async Task Reject_ClosesTheRequest_AndTheSameDirectionCannotBeSentAgain()
+    {
+        var request = StorePendingApplication(Mert);
+
+        await Reject().HandleAsync(new RespondToRequestCommand(Ahmet, _match.Id, request.Id), CancellationToken.None);
+        var again = await Assert.ThrowsAsync<DomainException>(() =>
+            Apply().HandleAsync(new ApplyToMatchCommand(Mert, _match.Id), CancellationToken.None));
+
+        Assert.Equal(RequestStatus.Rejected, request.Status);
+        Assert.False(_match.IsParticipant(Mert));
+        Assert.Equal("request.rejected_before", again.Code);
+    }
+
+    [Fact]
+    public async Task Reject_UnknownRequest_Is404_AndByThePlayer_Is403()
+    {
+        var request = StorePendingApplication(Mert);
+
+        var unknown = await Assert.ThrowsAsync<DomainException>(() =>
+            Reject().HandleAsync(new RespondToRequestCommand(Ahmet, _match.Id, Guid.NewGuid()), CancellationToken.None));
+        var byMert = await Assert.ThrowsAsync<DomainException>(() =>
+            Reject().HandleAsync(new RespondToRequestCommand(Mert, _match.Id, request.Id), CancellationToken.None));
+
+        Assert.Equal(("request.not_found", "request.not_responder"), (unknown.Code, byMert.Code));
+    }
+
     // ---- organizatörün listesi ----
 
     [Fact]
@@ -190,6 +260,10 @@ public class RequestHandlerTests
     }
 
     private ApplyToMatchHandler Apply() => new(_users, _matches, _requests, _unitOfWork, new FixedTimeProvider(Now));
+
+    private AcceptRequestHandler Accept() => new(_matches, _requests, _unitOfWork, new FixedTimeProvider(Now));
+
+    private RejectRequestHandler Reject() => new(_matches, _requests, _unitOfWork, new FixedTimeProvider(Now));
 
     private WithdrawRequestHandler Withdraw() => new(_matches, _requests, _unitOfWork, new FixedTimeProvider(Now));
 }
