@@ -2,6 +2,8 @@ using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Queries.GetMe;
 using Halisaha.Application.Queries.Matches;
 using Halisaha.Application.Queries.Venues;
+using Halisaha.Domain.Entities;
+using Halisaha.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Halisaha.Infrastructure.Persistence.Queries;
@@ -37,4 +39,73 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                  new LocationSummary(match.Venue.District!.Id, match.Venue.District.Name),
                  new LocationSummary(match.Venue.District.Province!.Id, match.Venue.District.Province.Name))))
         .SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>Haversine'in kullandığı ortalama Dünya yarıçapı (km).</summary>
+    internal const double EarthRadiusKm = 6371.0;
+
+    private const double DegreesToRadians = Math.PI / 180;
+
+    public async Task<IReadOnlyList<MatchSearchRow>> SearchAsync(MatchSearchCriteria criteria, CancellationToken cancellationToken)
+    {
+        var now = criteria.Now;
+
+        // Katılınabilir maç = MatchStates.Of'un "Open" dediği maç: statü açık, başlamamış (now < StartsAt), boş yer var.
+        // C# fonksiyonu SQL'e çevrilemez; boş yer formülü (Match.CountMissing > 0) burada SQL olarak tekrar yazılıyor.
+        // İkisinin aynı kalması sınır testleriyle bağlı (MatchSearchTests: tam dolu gelmez, 1 boş yer gelir).
+        // Sahası pasif maç da gelmez: kapanmış sahadaki maça kimseyi yönlendirmeyiz.
+        var joinable = context.Matches.Where(m =>
+            m.Status == MatchStatus.Open
+            && m.StartsAt > now
+            && m.Capacity > m.ExternalPlayerCount + m.Participations.Count()
+            && m.Venue!.IsActive);
+
+        var rows = criteria.Area switch
+        {
+            InDistrict district => joinable
+                .Where(m => m.Venue!.DistrictId == district.DistrictId)
+                .OrderBy(m => m.StartsAt).ThenBy(m => m.Id)
+                .Select(m => new MatchSearchRow(
+                    m.Id, m.Type, m.StartsAt, m.Capacity, m.ExternalPlayerCount, m.Participations.Count(),
+                    m.Venue!.Id, m.Venue.Name, m.Venue.District!.Name, null)),
+            NearPoint near => Nearby(joinable, near),
+            _ => throw new ArgumentOutOfRangeException(nameof(criteria), criteria.Area, "Unknown search area."),
+        };
+
+        // Sayfalama da SQL'de (OFFSET/LIMIT): yalnızca bu sayfanın satırları belleğe gelir.
+        return await rows.Skip(criteria.Skip).Take(criteria.Take).ToListAsync(cancellationToken);
+    }
+
+    private static IQueryable<MatchSearchRow> Nearby(IQueryable<Match> matches, NearPoint near)
+    {
+        // 1) Kutu: enlem/boylam aralığı. Ucuz bir ön eleme; Haversine yalnızca kutunun içindeki sahalar için çalışır.
+        //    Kutu çemberi tam içine alır (boylam payı asin ile; r/(R·cos φ) yaklaşımı çemberin kenarını kaçırabilirdi).
+        var angularRadius = near.RadiusKm / EarthRadiusKm;
+        var latitudeDelta = angularRadius / DegreesToRadians;
+        var sinRatio = Math.Sin(angularRadius) / Math.Cos(near.Latitude * DegreesToRadians);
+        var longitudeDelta = sinRatio >= 1 ? 180 : Math.Asin(sinRatio) / DegreesToRadians;
+        var (minLatitude, maxLatitude) = (near.Latitude - latitudeDelta, near.Latitude + latitudeDelta);
+        var (minLongitude, maxLongitude) = (near.Longitude - longitudeDelta, near.Longitude + longitudeDelta);
+
+        var latitudeRadians = near.Latitude * DegreesToRadians;
+        var longitudeRadians = near.Longitude * DegreesToRadians;
+        var cosLatitude = Math.Cos(latitudeRadians);
+
+        // 2) Haversine: iki nokta arasındaki büyük çember mesafesi. Npgsql Math.Sin/Cos/Asin/Sqrt/Pow'u SQL'e çevirir;
+        //    mesafe veritabanında hesaplanır, WHERE ve ORDER BY de orada çalışır.
+        return
+            from m in matches
+            where m.Venue!.Latitude >= minLatitude && m.Venue.Latitude <= maxLatitude
+               && m.Venue.Longitude >= minLongitude && m.Venue.Longitude <= maxLongitude
+            let distanceKm = 2 * EarthRadiusKm * Math.Asin(Math.Sqrt(
+                Math.Pow(Math.Sin((m.Venue!.Latitude * DegreesToRadians - latitudeRadians) / 2), 2)
+                + cosLatitude * Math.Cos(m.Venue.Latitude * DegreesToRadians)
+                  * Math.Pow(Math.Sin((m.Venue.Longitude * DegreesToRadians - longitudeRadians) / 2), 2)))
+            where distanceKm <= near.RadiusKm
+            orderby distanceKm, m.StartsAt, m.Id
+            // Projeksiyon satır içinde yazılır: bir yardımcı metoda (Row(m)) verilseydi EF onu SQL'e çeviremez, maçı
+            // belleğe çekip metodu C#'ta çalıştırırdı; yüklenmemiş kadronun Count()'u sessizce 0 olurdu.
+            select new MatchSearchRow(
+                m.Id, m.Type, m.StartsAt, m.Capacity, m.ExternalPlayerCount, m.Participations.Count(),
+                m.Venue!.Id, m.Venue.Name, m.Venue.District!.Name, distanceKm);
+    }
 }

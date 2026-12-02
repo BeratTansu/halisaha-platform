@@ -73,6 +73,7 @@ public class DependencyInjectionTests
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<CreateMatchHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Matches.GetMatchHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Matches.SearchMatchesHandler>());
     }
 
     private static ServiceProvider BuildProvider()

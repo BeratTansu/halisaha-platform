@@ -42,9 +42,11 @@ public static class DependencyInjection
         services.AddScoped<ListVenuesHandler>();
         services.AddScoped<GetVenueHandler>();
         services.AddScoped<GetMatchHandler>();
+        services.AddScoped<SearchMatchesHandler>();
 
         // Maçlar (Dilim 7).
         services.AddScoped<IValidator<CreateMatchCommand>, CreateMatchCommandValidator>();
+        services.AddScoped<IValidator<SearchMatchesQuery>, SearchMatchesQueryValidator>();
         services.AddScoped<CreateMatchHandler>();
 
         return services;

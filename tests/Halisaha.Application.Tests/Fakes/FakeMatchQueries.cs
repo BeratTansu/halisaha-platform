@@ -13,4 +13,13 @@ public sealed class FakeMatchQueries : IMatchQueries
         ReceivedMatchId = matchId;
         return Task.FromResult(Single);
     }
+
+    public List<MatchSearchRow> SearchRows { get; } = [];
+    public MatchSearchCriteria? ReceivedCriteria { get; private set; }
+
+    public Task<IReadOnlyList<MatchSearchRow>> SearchAsync(MatchSearchCriteria criteria, CancellationToken cancellationToken)
+    {
+        ReceivedCriteria = criteria;
+        return Task.FromResult<IReadOnlyList<MatchSearchRow>>(SearchRows.Take(criteria.Take).ToList());
+    }
 }

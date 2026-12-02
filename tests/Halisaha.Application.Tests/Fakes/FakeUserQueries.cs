@@ -23,4 +23,13 @@ public sealed class FakeUserQueries : IUserQueries
         ReceivedUserId = userId;
         return Task.FromResult(HasPlayerProfile);
     }
+
+    /// <summary>Maç aramasının varsayılan bölgesi; <c>null</c> = profil yok.</summary>
+    public int? PreferredDistrictId { get; set; }
+
+    public Task<int?> GetPreferredDistrictIdAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        ReceivedUserId = userId;
+        return Task.FromResult(PreferredDistrictId);
+    }
 }

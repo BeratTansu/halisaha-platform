@@ -35,6 +35,22 @@ public sealed class MatchesController : ControllerBase
     }
 
     /// <summary>
+    /// Katılınabilir maçları arar (açık, başlamamış, boş yeri var). POST, çünkü konum gövdede taşınır, URL'de değil.
+    /// Hiçbir şey yazmaz, aynı istek aynı anda aynı cevabı verir. 400 şekil (yarım konum, konum + ilçe birlikte,
+    /// sınır dışı yarıçap/sayfa) ya da bölge yok ve profil ilçesi de yok.
+    /// </summary>
+    [HttpPost("search")]
+    [ProducesResponseType<MatchSearchResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<MatchSearchResponse>> Search(
+        SearchMatchesRequest request, [FromServices] SearchMatchesHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(request.ToQuery(User.GetActorId()), cancellationToken);
+        return MatchSearchResponse.From(result);
+    }
+
+    /// <summary>
     /// Tek maç; giriş yapmış herkes görür (maç ilanı herkese açık). İptal edilmiş ya da bitmiş maç da döner. 404 maç
     /// yok; Id Guid değilse route eşleşmez, yine 404.
     /// </summary>

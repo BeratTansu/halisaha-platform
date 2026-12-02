@@ -10,4 +10,10 @@ public interface IMatchQueries
     /// kadro sayısı aynı sorguda gelir. Kadronun kendisi gelmez (Dilim 8).
     /// </summary>
     Task<MatchSnapshot?> GetAsync(Guid matchId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Katılınabilir maçlar: açık, başlamamış, boş yeri olan, sahası aktif. Filtre, sıralama ve sayfalama SQL'de;
+    /// tek SQL komutu. Konumla: yarıçap içindekiler, yakından uzağa. İlçeyle: o ilçenin sahalarındakiler, en erkenden.
+    /// </summary>
+    Task<IReadOnlyList<MatchSearchRow>> SearchAsync(MatchSearchCriteria criteria, CancellationToken cancellationToken);
 }

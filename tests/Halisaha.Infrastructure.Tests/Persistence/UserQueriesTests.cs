@@ -106,6 +106,19 @@ public sealed class UserQueriesTests(PostgresFixture fixture) : IAsyncLifetime
         Assert.DoesNotContain("SecurityStamp", command);
     }
 
+    [Fact]
+    public async Task PreferredDistrict_IsTheProfilesDistrict_OrNullWithoutAProfile()
+    {
+        var districtId = await _graph.CreateDistrictAsync();
+        var player = await CreateUserAsync(withProfileIn: districtId);
+        var admin = await CreateUserAsync(withProfileIn: null);
+
+        using var scope = _services.CreateScope();
+        var queries = scope.ServiceProvider.GetRequiredService<IUserQueries>();
+        Assert.Equal(districtId, await queries.GetPreferredDistrictIdAsync(player.UserId, CancellationToken.None));
+        Assert.Null(await queries.GetPreferredDistrictIdAsync(admin.UserId, CancellationToken.None)); // 0 değil null
+    }
+
     // ---- yardımcılar ----
 
     private async Task<NewIdentityUser> CreateUserAsync(int? withProfileIn)

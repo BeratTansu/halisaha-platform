@@ -40,4 +40,11 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
     // AnyAsync entity yüklemez (SELECT EXISTS).
     public Task<bool> HasPlayerProfileAsync(Guid userId, CancellationToken cancellationToken) =>
         context.PlayerProfiles.AnyAsync(p => p.UserId == userId, cancellationToken);
+
+    // Nullable'a projeksiyon: profil yoksa SingleOrDefault 0 değil null döner.
+    public Task<int?> GetPreferredDistrictIdAsync(Guid userId, CancellationToken cancellationToken) =>
+        context.PlayerProfiles
+            .Where(p => p.UserId == userId)
+            .Select(p => (int?)p.PreferredDistrictId)
+            .SingleOrDefaultAsync(cancellationToken);
 }
