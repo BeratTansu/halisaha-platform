@@ -3,12 +3,22 @@ using Halisaha.Domain.Entities;
 namespace Halisaha.Application.Abstractions.Persistence;
 
 /// <summary>
-/// Match aggregate'ini yazmak için (Karar 10). Bugün yalnızca <see cref="Add"/>: yeni maç kilit gerektirmez, çünkü
-/// henüz kimse onu göremez. Maçı değiştiren komutlar için <c>GetForUpdateAsync</c> (satır kilidi) Dilim 8'de, ilk
-/// kullanıcısıyla (iptal) birlikte gelir. Kaydetmez: SaveChanges ve commit <see cref="IUnitOfWork"/>'ün işidir.
+/// Match aggregate'ini yazmak için (Karar 10). Kaydetmez: SaveChanges ve commit <see cref="IUnitOfWork"/>'ün işidir.
 /// </summary>
 public interface IMatchRepository
 {
-    /// <summary>Maçı organizatörün katılım kaydıyla birlikte ekler (aggregate tek parça kaydedilir).</summary>
+    /// <summary>Maçı organizatörün katılım kaydıyla birlikte ekler. Yeni maç kilit gerektirmez: henüz kimse onu göremez.</summary>
     void Add(Match match);
+
+    /// <summary>
+    /// Maç satırını kilitler (<c>FOR NO KEY UPDATE</c>), sonra maçı kadrosuyla birlikte izlenen hâliyle yükler; yoksa
+    /// <c>null</c>. Aynı maçı değiştirmek isteyen ikinci komut, birincinin transaction'ı bitene kadar burada bekler ve
+    /// sonra kadroyu taze okur (Karar 10, kilit protokolü).
+    /// </summary>
+    /// <remarks>
+    /// <see cref="IUnitOfWork.ExecuteInTransactionAsync"/> içinde ve işin İLK okuması olarak çağrılır: transaction yoksa
+    /// kilit hemen bırakılırdı, change tracker doluysa kilitten önce bayat veri okunmuş demektir. İkisi de
+    /// <see cref="InvalidOperationException"/>.
+    /// </remarks>
+    Task<Match?> GetForUpdateAsync(Guid matchId, CancellationToken cancellationToken);
 }
