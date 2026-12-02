@@ -16,6 +16,9 @@ public enum DomainErrorKind
 
     /// <summary>The caller must wait before trying again, e.g. a locked account (429).</summary>
     TooManyRequests,
+
+    /// <summary>The resource named in the URL does not exist (404). A bad reference inside the body is Validation.</summary>
+    NotFound,
 }
 
 /// <summary>
@@ -38,4 +41,5 @@ public sealed class DomainException : Exception
     public static DomainException Forbidden(string code, string message) => new(DomainErrorKind.Forbidden, code, message);
     public static DomainException Unauthenticated(string code, string message) => new(DomainErrorKind.Unauthenticated, code, message);
     public static DomainException TooManyRequests(string code, string message) => new(DomainErrorKind.TooManyRequests, code, message);
+    public static DomainException NotFound(string code, string message) => new(DomainErrorKind.NotFound, code, message);
 }

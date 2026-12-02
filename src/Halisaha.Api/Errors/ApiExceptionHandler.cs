@@ -84,6 +84,8 @@ internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails,
         // L5: kilitli hesap. Retry-After yok (kilidin bitiş zamanını taşımak exception'a veri alanı gerektirirdi);
         // IP rate limit'in 429'u (system.rate_limited) buraya gelmez; Retry-After'ıyla AuthRateLimiting yazar.
         DomainErrorKind.TooManyRequests => StatusCodes.Status429TooManyRequests,
+        // Dilim 6: URL'deki kaynak yok ("400 isteğin bozuk, 404 istediğin şey yok"). Gövdedeki geçersiz referans 400.
+        DomainErrorKind.NotFound => StatusCodes.Status404NotFound,
         _ => null,
     };
 

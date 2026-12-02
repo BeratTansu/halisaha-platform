@@ -34,6 +34,8 @@ public static class DependencyInjection
         services.AddScoped<IPlayerProfileRepository, PlayerProfileRepository>();
         services.AddScoped<ILocationQueries, LocationQueries>();
         services.AddScoped<IUserQueries, UserQueries>();
+        services.AddScoped<IVenueRepository, VenueRepository>();
+        services.AddScoped<IVenueQueries, VenueQueries>();
 
         // AddIdentity değil AddIdentityCore: cookie kimlik doğrulaması eklemez (JWT kullanılır). AddEntityFrameworkStores
         // store'u scoped kaydeder ve DI'daki HalisahaDbContext'i verir: UserManager'ın yazmaları UnitOfWork'ün
