@@ -3,9 +3,13 @@ using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Commands.CreateAdmin;
 using Halisaha.Application.Commands.Login;
 using Halisaha.Application.Commands.Register;
+using Halisaha.Application.Commands.Venues;
 using Halisaha.Application.Queries.GetMe;
+using Halisaha.Application.Queries.Venues;
 using Halisaha.Application.Tests.Fakes;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Halisaha.Application.Tests;
 
@@ -47,6 +51,19 @@ public class DependencyInjectionTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<CreateAdminHandler>());
     }
 
+    [Fact]
+    public void AddApplication_RegistersTheVenueUseCases()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<CreateVenueHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<UpdateVenueHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<ChangeVenueStatusHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<ListVenuesHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<GetVenueHandler>());
+    }
+
     private static ServiceProvider BuildProvider()
     {
         // Port'lar Infrastructure'ın, TimeProvider composition root'un işi; burada sahteleriyle doldurulur.
@@ -61,6 +78,9 @@ public class DependencyInjectionTests
         services.AddScoped<IUserQueries, FakeUserQueries>();
         services.AddSingleton<ITokenService, FakeTokenService>();
         services.AddSingleton(TimeProvider.System);
+        services.AddScoped<IVenueRepository, FakeVenueRepository>();
+        services.AddScoped<IVenueQueries, FakeVenueQueries>();
+        services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>)); // host'un verdiği loglama
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
     }

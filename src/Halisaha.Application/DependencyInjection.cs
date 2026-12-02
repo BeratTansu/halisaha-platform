@@ -2,7 +2,9 @@
 using Halisaha.Application.Commands.CreateAdmin;
 using Halisaha.Application.Commands.Login;
 using Halisaha.Application.Commands.Register;
+using Halisaha.Application.Commands.Venues;
 using Halisaha.Application.Queries.GetMe;
+using Halisaha.Application.Queries.Venues;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Halisaha.Application;
@@ -28,6 +30,15 @@ public static class DependencyInjection
 
         services.AddScoped<IValidator<CreateAdminCommand>, CreateAdminCommandValidator>();
         services.AddScoped<CreateAdminHandler>();
+
+        // Sahalar (Dilim 6).
+        services.AddScoped<IValidator<CreateVenueCommand>, CreateVenueCommandValidator>();
+        services.AddScoped<CreateVenueHandler>();
+        services.AddScoped<IValidator<UpdateVenueCommand>, UpdateVenueCommandValidator>();
+        services.AddScoped<UpdateVenueHandler>();
+        services.AddScoped<ChangeVenueStatusHandler>();
+        services.AddScoped<ListVenuesHandler>();
+        services.AddScoped<GetVenueHandler>();
 
         return services;
     }
