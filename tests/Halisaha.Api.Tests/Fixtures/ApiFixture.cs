@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace Halisaha.Api.Tests.Fixtures;
@@ -38,6 +39,29 @@ public sealed class ApiFixture : IAsyncLifetime
     /// <summary>Uygulamanın bir parçasını değiştiren testler için (ör. 500 üretmek): aynı veritabanı, ayrı host.</summary>
     public WebApplicationFactory<Program> CreateFactory(Action<IWebHostBuilder>? configure = null) =>
         TestApp.Create(_container.GetConnectionString(), configure);
+
+    /// <summary>
+    /// Aynı PostgreSQL sunucusunda yeni, migrate edilmiş (il/ilçe seed'li) bir veritabanına bağlı host. "Hiç admin
+    /// yokken" gibi veritabanının bütününe dair durumlar paylaşılan veritabanında test edilemez: başka testler
+    /// orada admin oluşturuyor. Host'u çağıran dispose eder; veritabanı container'la birlikte silinir.
+    /// </summary>
+    public async Task<WebApplicationFactory<Program>> CreateFactoryWithEmptyDatabaseAsync(Action<IWebHostBuilder>? configure = null)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(_container.GetConnectionString());
+        var databaseName = $"isolated_{Guid.NewGuid():N}";
+        await using (var connection = new NpgsqlConnection(builder.ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand($"CREATE DATABASE \"{databaseName}\"", connection);
+            await command.ExecuteNonQueryAsync();
+        }
+
+        builder.Database = databaseName;
+        var factory = TestApp.Create(builder.ConnectionString, configure);
+        using var scope = factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<HalisahaDbContext>().Database.MigrateAsync();
+        return factory;
+    }
 
     public async Task<T> QueryAsync<T>(Func<HalisahaDbContext, Task<T>> query)
     {

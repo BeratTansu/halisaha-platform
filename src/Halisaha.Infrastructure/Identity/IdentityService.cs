@@ -11,7 +11,8 @@ namespace Halisaha.Infrastructure.Identity;
 /// </summary>
 internal sealed class IdentityService(
     UserManager<ApplicationUser> userManager,
-    SignInManager<ApplicationUser> signInManager) : IIdentityService
+    SignInManager<ApplicationUser> signInManager,
+    RoleManager<IdentityRole<Guid>> roleManager) : IIdentityService
 {
     // Kodlar IdentityErrorDescriber metotlarının adlarıdır; nameof derleme anında doğrular.
     private static readonly HashSet<string> PasswordErrorCodes =
@@ -96,6 +97,47 @@ internal sealed class IdentityService(
         }
 
         return CredentialVerificationResult.InvalidCredentials;
+    }
+
+    public async Task<bool> AnyUserInRoleAsync(string role)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(role);
+
+        // Rol yoksa store boş liste döner (exception değil). Admin sayısı birkaç kişi; listeyi yüklemek sorun değil.
+        return (await userManager.GetUsersInRoleAsync(role)).Count > 0;
+    }
+
+    public async Task EnsureRoleExistsAsync(string role)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(role);
+
+        if (await roleManager.RoleExistsAsync(role))
+        {
+            return;
+        }
+
+        // RoleManager aynı scoped HalisahaDbContext'i kullanır: ekleme UnitOfWork'ün transaction'ına katılır.
+        var result = await roleManager.CreateAsync(new IdentityRole<Guid>(role));
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(
+                $"Identity could not create role '{role}': {string.Join(", ", result.Errors.Select(e => e.Code))}.");
+        }
+    }
+
+    public async Task AddToRoleAsync(Guid userId, string role)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(role);
+
+        var user = await userManager.FindByIdAsync(userId.ToString())
+            ?? throw new InvalidOperationException($"User {userId} does not exist; it cannot be given role '{role}'.");
+
+        var result = await userManager.AddToRoleAsync(user, role);
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(
+                $"Identity could not give role '{role}' to user {userId}: {string.Join(", ", result.Errors.Select(e => e.Code))}.");
+        }
     }
 
     private static IdentityCreationResult Map(Guid userId, IEnumerable<IdentityError> identityErrors)

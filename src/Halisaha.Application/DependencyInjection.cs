@@ -1,4 +1,5 @@
 ﻿using FluentValidation;
+using Halisaha.Application.Commands.CreateAdmin;
 using Halisaha.Application.Commands.Login;
 using Halisaha.Application.Commands.Register;
 using Halisaha.Application.Queries.GetMe;
@@ -24,6 +25,9 @@ public static class DependencyInjection
         services.AddScoped<LoginHandler>();
 
         services.AddScoped<GetMeHandler>();
+
+        services.AddScoped<IValidator<CreateAdminCommand>, CreateAdminCommandValidator>();
+        services.AddScoped<CreateAdminHandler>();
 
         return services;
     }

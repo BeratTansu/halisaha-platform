@@ -1,5 +1,6 @@
 ﻿using Halisaha.Application.Abstractions.Identity;
 using Halisaha.Application.Abstractions.Persistence;
+using Halisaha.Application.Commands.CreateAdmin;
 using Halisaha.Application.Commands.Login;
 using Halisaha.Application.Commands.Register;
 using Halisaha.Application.Queries.GetMe;
@@ -35,6 +36,15 @@ public class DependencyInjectionTests
         using var scope = provider.CreateScope();
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<GetMeHandler>());
+    }
+
+    [Fact]
+    public void AddApplication_RegistersCreateAdminHandlerWithItsValidator()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<CreateAdminHandler>());
     }
 
     private static ServiceProvider BuildProvider()

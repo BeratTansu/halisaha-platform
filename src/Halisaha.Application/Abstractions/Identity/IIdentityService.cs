@@ -24,4 +24,22 @@ public interface IIdentityService
     /// CancellationToken almaz: SignInManager token kabul etmiyor.
     /// </summary>
     Task<CredentialVerificationResult> VerifyCredentialsAsync(string email, string password);
+
+    /// <summary>
+    /// Bu rolde en az bir kullanıcı var mı (Dilim 6, ilk admin komutu). Rol hiç oluşturulmamışsa <c>false</c>.
+    /// Yalnızca okur; transaction gerektirmez.
+    /// </summary>
+    Task<bool> AnyUserInRoleAsync(string role);
+
+    /// <summary>
+    /// Rol yoksa oluşturur, varsa hiçbir şey yapmaz. Bir <c>IUnitOfWork</c> transaction'ı içinde çağrılmalıdır:
+    /// sonraki adım başarısız olursa rol de geri alınır. Beklenmeyen her sonuç exception'dır.
+    /// </summary>
+    Task EnsureRoleExistsAsync(string role);
+
+    /// <summary>
+    /// Var olan kullanıcıya rol verir. Bir <c>IUnitOfWork</c> transaction'ı içinde çağrılmalıdır. Kullanıcı ya da rol
+    /// yoksa veya Identity reddederse exception: çağıran bu durumu kendisi hazırlamış olmalı (bizim hatamız, 500).
+    /// </summary>
+    Task AddToRoleAsync(Guid userId, string role);
 }
