@@ -78,7 +78,8 @@ public sealed class MatchConcurrencyTests(PostgresFixture fixture) : IAsyncLifet
         Assert.Equal("match.full", exception.Code);
         await using var check = fixture.CreateContext();
         var roster = await check.Set<MatchParticipation>().Where(p => p.MatchId == match.Id).Select(p => p.PlayerId).ToListAsync();
-        Assert.Equal([ahmet, mert], roster.Order());
+        // İki taraf da sıralanır: Guid'ler her çalıştırmada rastgele, elle yazılmış bir sıra yarı yarıya tutardı.
+        Assert.Equal(new[] { ahmet, mert }.Order(), roster.Order());
         Assert.Equal(RequestStatus.Accepted, (await check.MatchRequests.SingleAsync(r => r.Id == mertsRequest)).Status);
         Assert.Equal(RequestStatus.Pending, (await check.MatchRequests.SingleAsync(r => r.Id == emresRequest)).Status);
     }
