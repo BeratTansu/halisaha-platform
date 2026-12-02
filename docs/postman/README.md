@@ -1,6 +1,6 @@
 # Postman collection
 
-`halisaha.postman_collection.json` API'nin uçtan uca akışını ve auth sözleşmesinin hata durumlarını sırayla dener:
+`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama) ve hata durumlarını sırayla dener:
 
 | # | İstek | Beklenen |
 |---|---|---|
@@ -19,13 +19,24 @@
 | 13 | Saha pasife al (admin) | 204 |
 | 14 | Saha detayı (oyuncu) | 200, `isActive: false` (pasif saha detayda görünür, listede görünmez) |
 | 15 | Olmayan saha | 404 `venue.not_found` |
+| 16 | Maç için saha ekle (admin) | 201; Id `matchVenueId` değişkenine yazılır (13. istek ilk sahayı pasife aldı) |
+| 17 | Maç aç (oyuncu) | 201 `{ id }` + `Location`; başlangıç iki gün sonra 20:00 `+03:00`; Id `matchId` değişkenine yazılır |
+| 18 | Maç aç, pasif saha | 409 `match.venue_inactive` |
+| 19 | Maç aç (admin) | 403 `match.player_profile_required` (admin'in oyuncu profili yok) |
+| 20 | Maç aç, 31 gün sonra | 400 `match.start_too_far` |
+| 21 | Maç detayı (oyuncu) | 200, `state: Open`, `missingPlayers: 11`, organizatör "Ad S." biçiminde, `startsAt` `…T17:00:00+00:00` (UTC) |
+| 22 | Olmayan maç | 404 `match.not_found` |
+| 23 | Maç ara, konumla | 200, yeni maç `distanceKm` ile listede |
+| 24 | Maç ara, bölge vermeden | 200, profil ilçesinde arar; yeni maç listede, `distanceKm: null` |
+| 25 | Maç ara, yarım konum | 400 `validation.failed`, `errors.longitude` |
+| 26 | Maç ara (admin, bölge yok) | 400 `match.search_area_required` (geriye düşülecek profil ilçesi yok) |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
 ## Kullanım
 
 1. API'yi çalıştır: `dotnet run --project src/Halisaha.Api --launch-profile http` (adres `http://localhost:5243`).
-   Saha istekleri (8–15) için bir admin gerekir. Yoksa bir kez oluştur:
+   Saha ve maç istekleri (8–26) için bir admin gerekir. Yoksa bir kez oluştur:
    `dotnet user-secrets set "Admin:Email" "admin@halisaha.local" --project src/Halisaha.Api`,
    `dotnet user-secrets set "Admin:Password" "<parola>" --project src/Halisaha.Api`,
    `dotnet run --project src/Halisaha.Api -- create-admin`. Aynı e-posta ve parolayı environment'taki
@@ -55,5 +66,8 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - 4. istek her çalıştırmada yeni kullanıcı için tek bir yanlış deneme yapar; hesap kilidine (5 deneme) ulaşmaz.
 - Her çalıştırma "Newman Halısaha" adlı bir saha ekler ve pasife alır (saha silinmez, Karar 5). Development
   veritabanında birikir; listede görünmez çünkü pasif.
+- Her çalıştırma "Newman Maç Sahası" adlı aktif bir saha ve iki gün sonrası için bir maç açar. Maçlar silinmez;
+  başlangıç saati geçince aramadan kendiliğinden düşer (yalnızca başlamamış maçlar aranır).
+- Arama istekleri (23–26) `POST`: konum URL'de değil gövdede gider, sunucu ve proxy loglarına yazılmaz.
 - Register ve login IP başına dakikada 20 istekle sınırlı (ortak kota). Bir çalıştırma 5 istek harcar (admin login dahil):
   bir dakika içinde 4'ten fazla çalıştırırsan 429 `system.rate_limited` alırsın; `Retry-After` kadar bekle.
