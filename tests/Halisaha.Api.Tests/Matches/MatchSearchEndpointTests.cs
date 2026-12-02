@@ -1,0 +1,178 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Halisaha.Api.Tests.Fixtures;
+using Halisaha.Domain.Entities;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace Halisaha.Api.Tests.Matches;
+
+/// <summary>
+/// <c>POST /api/matches/search</c> uçtan uca: erişim, cevap sözleşmesi, profil ilçesine düşme, admin'in 400'ü ve
+/// "arama konumu loglanmaz" (Güvenlik ve KVKK dokümanı, veri envanteri).
+/// </summary>
+[Collection(ApiCollection.Name)]
+public sealed class MatchSearchEndpointTests(ApiFixture fixture) : IAsyncLifetime
+{
+    private const string Url = "/api/matches/search";
+
+    // Diğer testlerin sahalarından binlerce km uzak; bu noktanın çevresinde yalnızca bu dosyanın maçları var.
+    private const double Latitude = -33.861234;
+    private const double Longitude = 151.209876;
+
+    private readonly HttpClient _client = fixture.Factory.CreateClient();
+    private string _playerToken = null!;
+
+    public async Task InitializeAsync() => (_, _playerToken) = await RegisterAsync(_client);
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    [Fact]
+    public async Task Anonymous_Is401()
+    {
+        var response = await _client.PostAsJsonAsync(Url, new { districtId = fixture.SeededDistrictId });
+
+        await AssertProblemAsync(response, HttpStatusCode.Unauthorized, "auth.unauthenticated");
+    }
+
+    [Fact]
+    public async Task NearALocation_FindsTheMatch_InTheAgreedShape()
+    {
+        var venueId = await AddVenueAsync(Latitude + 0.01, Longitude); // ~1,1 km kuzey
+        var matchId = await CreateMatchAsync(_playerToken, venueId, DateTimeOffset.UtcNow.AddDays(2));
+        var (_, mertToken) = await RegisterAsync(_client);
+
+        var response = await PostAsync(_client, mertToken, new { latitude = Latitude, longitude = Longitude, radiusKm = 5 });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var root = json.RootElement;
+        Assert.Equal(["hasMore", "items", "page", "pageSize"], Names(root));
+        Assert.Equal((1, 20, false), (root.GetProperty("page").GetInt32(), root.GetProperty("pageSize").GetInt32(), root.GetProperty("hasMore").GetBoolean()));
+        var item = root.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == matchId);
+        Assert.Equal(["capacity", "distanceKm", "id", "missingPlayers", "startsAt", "type", "venue"], Names(item));
+        Assert.Equal(11, item.GetProperty("missingPlayers").GetInt32()); // 14 - (2 + organizatör)
+        Assert.Equal(1.1, item.GetProperty("distanceKm").GetDouble());
+        Assert.Equal(["district", "id", "name"], Names(item.GetProperty("venue")));
+        Assert.Equal(venueId, item.GetProperty("venue").GetProperty("id").GetInt32());
+    }
+
+    [Fact]
+    public async Task WithoutAnArea_SearchesTheProfileDistrict_WithoutDistance()
+    {
+        // Kayıt, profil ilçesini SeededDistrictId yapar. Bu maç 30 dk sonra: ilçedeki en erken maç, ilk sayfada.
+        var venueId = await AddVenueAsync(Latitude - 1, Longitude - 1);
+        var matchId = await CreateMatchAsync(_playerToken, venueId, DateTimeOffset.UtcNow.AddMinutes(30));
+
+        var response = await PostAsync(_client, _playerToken, new { pageSize = 50 });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var item = json.RootElement.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == matchId);
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("distanceKm").ValueKind);
+    }
+
+    [Fact]
+    public async Task UserWithoutProfile_AndNoArea_Is400()
+    {
+        // Admin gibi profilsiz kullanıcı: profil silinince geriye düşülecek ilçe kalmaz.
+        var (userId, token) = await RegisterAsync(_client);
+        await fixture.QueryAsync(context => context.PlayerProfiles.Where(p => p.UserId == userId).ExecuteDeleteAsync());
+
+        await AssertProblemAsync(await PostAsync(_client, token, new { }), HttpStatusCode.BadRequest, "match.search_area_required");
+    }
+
+    [Fact]
+    public async Task HalfALocation_Is400_OnTheMissingField()
+    {
+        using var json = await AssertProblemAsync(
+            await PostAsync(_client, _playerToken, new { latitude = Latitude }), HttpStatusCode.BadRequest, "validation.failed");
+
+        Assert.Equal(["longitude"], Names(json.RootElement.GetProperty("errors")));
+    }
+
+    [Fact]
+    public async Task TheSearchLocation_NeverReachesAnyLog_EvenAtTheMostDetailedLevel()
+    {
+        var logs = new ListLoggerProvider();
+        await using var factory = fixture.CreateFactory(builder => builder.ConfigureLogging(logging =>
+        {
+            logging.SetMinimumLevel(LogLevel.Trace);
+            logging.AddProvider(logs);
+        }));
+        using var client = factory.CreateClient();
+        var (_, token) = await RegisterAsync(client); // token bu factory'nin anahtarıyla
+
+        var ok = await PostAsync(client, token, new { latitude = Latitude, longitude = Longitude });
+        var rejected = await PostAsync(client, token, new { latitude = Latitude, longitude = Longitude, districtId = 1 });
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.BadRequest), (ok.StatusCode, rejected.StatusCode));
+        Assert.NotEmpty(logs.Entries); // log gerçekten toplandı (boş liste sahte bir geçiş olurdu)
+        foreach (var fragment in new[] { "33.861", "33,861", "151.209", "151,209" })
+        {
+            Assert.DoesNotContain(logs.Entries, e => e.Message.Contains(fragment) || e.State.Contains(fragment));
+        }
+
+        // SQL'e ham koordinat değil türetilmiş değerler gider (radyan, kutu sınırları); onlardan da konum geri
+        // hesaplanır. Bu yüzden EF komut loglarında hiçbir parametrenin değeri görünmemeli: hepsi '?'.
+        var commands = logs.Entries.Where(e => e.Category == "Microsoft.EntityFrameworkCore.Database.Command").ToList();
+        Assert.Contains(commands, e => e.Message.Contains("@latitudeRadians"));
+        Assert.All(commands, e => Assert.DoesNotMatch(@"@\w+='[^?]", e.Message));
+    }
+
+    // ---- yardımcılar ----
+
+    private Task<int> AddVenueAsync(double latitude, double longitude) => fixture.QueryAsync(async context =>
+    {
+        var venue = new Venue($"Arama {Guid.NewGuid():N}", "Adres", latitude, longitude, fixture.SeededDistrictId);
+        context.Venues.Add(venue);
+        await context.SaveChangesAsync();
+        return venue.Id;
+    });
+
+    private async Task<Guid> CreateMatchAsync(string token, int venueId, DateTimeOffset startsAt)
+    {
+        var response = await PostAsync(_client, token, new { venueId, type = "Mixed", startsAt, capacity = 14, externalPlayerCount = 2 }, "/api/matches");
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("id").GetGuid();
+    }
+
+    private async Task<(Guid UserId, string Token)> RegisterAsync(HttpClient client)
+    {
+        var response = await client.PostAsJsonAsync("/api/auth/register", new
+        {
+            email = $"{Guid.NewGuid():N}@test.local",
+            password = "halisaha1",
+            firstName = "Mert",
+            lastName = "Kaya",
+            preferredPosition = "Forward",
+            skillLevel = 3,
+            preferredDistrictId = fixture.SeededDistrictId,
+        });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return (json.RootElement.GetProperty("userId").GetGuid(), json.RootElement.GetProperty("accessToken").GetString()!);
+    }
+
+    private static Task<HttpResponseMessage> PostAsync(HttpClient client, string token, object body, string url = Url)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client.SendAsync(request);
+    }
+
+    private static async Task<JsonDocument> AssertProblemAsync(HttpResponseMessage response, HttpStatusCode status, string code)
+    {
+        Assert.Equal(status, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(code, json.RootElement.GetProperty("code").GetString());
+        return json;
+    }
+
+    private static string[] Names(JsonElement element) => [.. element.EnumerateObject().Select(p => p.Name).Order()];
+}

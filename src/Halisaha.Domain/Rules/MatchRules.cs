@@ -12,6 +12,15 @@ public static class MatchRules
     /// <summary>After completion, players can rate each other for this long.</summary>
     public static readonly TimeSpan RatingWindow = TimeSpan.FromDays(7);
 
+    /// <summary>
+    /// How far ahead a match can be scheduled. Pitch games are planned days or a few weeks ahead; without a limit a
+    /// match dated years ahead would sit in search results (Dilim 7).
+    /// </summary>
+    public static readonly TimeSpan MaxScheduleAhead = TimeSpan.FromDays(30);
+
+    /// <summary>The organizer's free text (Karar 10). The API validator uses the same constant for an early error.</summary>
+    public const int MaxDescriptionLength = 500;
+
     public const int MinCapacity = 2;
     public const int MaxCapacity = 30;
 

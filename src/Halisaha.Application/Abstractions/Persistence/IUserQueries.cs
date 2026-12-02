@@ -2,7 +2,7 @@ using Halisaha.Application.Queries.GetMe;
 
 namespace Halisaha.Application.Abstractions.Persistence;
 
-/// <summary>Kullanıcı okuma sorguları. Yalnızca bugünkü ihtiyaç: <c>GET /api/me</c>.</summary>
+/// <summary>Kullanıcı okuma sorguları: <c>GET /api/me</c>, oyuncu profili var mı ve profil ilçesi (Dilim 7).</summary>
 public interface IUserQueries
 {
     /// <summary>
@@ -10,4 +10,13 @@ public interface IUserQueries
     /// Kullanıcı yoksa <c>null</c>.
     /// </summary>
     Task<MeResult?> GetMeAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Kullanıcının oyuncu profili var mı. Karar 2: oyuncu olmanın göstergesi rol değil profildir; maç açmak gibi
+    /// profil gerektiren işlemler bunu sorar (admin'in profili yoktur).
+    /// </summary>
+    Task<bool> HasPlayerProfileAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Oyuncu profilindeki tercih edilen ilçe; profil yoksa <c>null</c>. Maç aramasının varsayılan bölgesi.</summary>
+    Task<int?> GetPreferredDistrictIdAsync(Guid userId, CancellationToken cancellationToken);
 }

@@ -1,0 +1,33 @@
+using Halisaha.Application.Commands.Matches;
+using MatchType = Halisaha.Domain.Enums.MatchType;
+
+namespace Halisaha.Api.Contracts.Matches;
+
+/// <summary>
+/// <c>POST /api/matches</c> gövdesi. Bilerek olmayanlar: organizatör (token'dan), Id, durum. Gelseler de bağlanacak
+/// yer yok (mass assignment; testli). <c>startsAt</c> saat farkıyla gelir (<c>2026-12-05T20:00:00+03:00</c>);
+/// domain UTC'ye çevirir, cevaplar UTC döner, yerel saate çevirmek istemcinin işi.
+/// <c>externalPlayerCount</c> isteğe bağlı: "senin dışında kaç kişi getiriyorsun", varsayılan 0.
+/// </summary>
+public sealed record CreateMatchRequest(
+    int VenueId,
+    MatchType? Type,
+    DateTimeOffset? StartsAt,
+    int? Capacity,
+    int ExternalPlayerCount = 0,
+    string? Description = null)
+{
+    public CreateMatchCommand ToCommand(Guid actorId) =>
+        new(actorId, VenueId, Type, StartsAt, Capacity, ExternalPlayerCount, Description);
+
+    // Açıklama serbest metin (kişisel veri içerebilir): MVC Trace log'unda görünmesin (LoginRequest kalıbı).
+    private bool PrintMembers(System.Text.StringBuilder builder)
+    {
+        builder.Append($"VenueId = {VenueId}, Type = {Type}, StartsAt = {StartsAt:O}, Capacity = {Capacity}, ");
+        builder.Append($"ExternalPlayerCount = {ExternalPlayerCount}, Description = ***");
+        return true;
+    }
+}
+
+/// <summary><c>POST /api/matches</c> cevabı: yalnızca yeni Id; maç <c>Location</c> adresinden okunur.</summary>
+public sealed record MatchCreatedResponse(Guid Id);

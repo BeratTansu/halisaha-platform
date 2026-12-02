@@ -27,10 +27,15 @@ public class Match
 
     private Match() { } // EF Core
 
-    public int MissingPlayers => Capacity - (ExternalPlayerCount + _participations.Count);
+    public int MissingPlayers => CountMissing(Capacity, ExternalPlayerCount, _participations.Count);
+
+    /// <summary>The free-spot formula in one place: the entity and read queries (which don't load the roster) share it.</summary>
+    public static int CountMissing(int capacity, int externalPlayerCount, int rosterCount) =>
+        capacity - (externalPlayerCount + rosterCount);
     public bool IsFull => MissingPlayers <= 0;
     public bool HasStarted(DateTimeOffset now) => now >= StartsAt;
     public bool IsOrganizer(Guid userId) => OrganizerUserId == userId;
+    public MatchState StateAt(DateTimeOffset now) => MatchStates.Of(Status, StartsAt, MissingPlayers, now);
     public bool IsParticipant(Guid playerId) => _participations.Any(p => p.PlayerId == playerId);
     public MatchParticipation? ParticipationOf(Guid playerId) => _participations.FirstOrDefault(p => p.PlayerId == playerId);
 
@@ -225,7 +230,21 @@ public class Match
             throw DomainException.Validation("match.start_in_past", "Match must start in the future.");
         }
 
+        if (startsAt > now + MatchRules.MaxScheduleAhead)
+        {
+            throw DomainException.Validation(
+                "match.start_too_far", $"Match must start within {MatchRules.MaxScheduleAhead.TotalDays} days.");
+        }
+
         ValidateCapacity(type, capacity, externalPlayerCount, rosterCount: 1);
+
+        // Blank text means "no description". The length rule lives only here (Karar 10); the database column is text.
+        description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        if (description?.Length > MatchRules.MaxDescriptionLength)
+        {
+            throw DomainException.Validation(
+                "match.description_too_long", $"Description cannot be longer than {MatchRules.MaxDescriptionLength} characters.");
+        }
 
         var match = new Match
         {
@@ -233,7 +252,9 @@ public class Match
             VenueId = venueId,
             OrganizerUserId = organizerUserId,
             Type = type,
-            StartsAt = startsAt,
+            // All times are stored in UTC (Karar 7). Normalizing here means a caller can never store an offset;
+            // Npgsql would also refuse to write a timestamptz with a non-zero offset.
+            StartsAt = startsAt.ToUniversalTime(),
             Capacity = capacity,
             ExternalPlayerCount = externalPlayerCount,
             Description = description,

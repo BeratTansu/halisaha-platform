@@ -1,0 +1,108 @@
+using System.Text;
+using FluentValidation;
+using Halisaha.Application.Abstractions.Persistence;
+using Halisaha.Application.Errors;
+using Halisaha.Domain.Entities;
+using Halisaha.Domain.Enums;
+using Halisaha.Domain.Rules;
+using MatchType = Halisaha.Domain.Enums.MatchType;
+
+namespace Halisaha.Application.Commands.Matches;
+
+/// <summary>
+/// Oyuncu yeni bir maç açar; organizatör <see cref="ActorId"/>'dir, token'dan gelir (L2b), gövdeden asla.
+/// Zorunlu değerler nullable: eksik alan varsayılan değere (0, ilk enum) dönmesin, doğrulama 400 versin.
+/// </summary>
+public sealed record CreateMatchCommand(
+    Guid ActorId,
+    int VenueId,
+    MatchType? Type,
+    DateTimeOffset? StartsAt,
+    int? Capacity,
+    int ExternalPlayerCount,
+    string? Description)
+{
+    // Açıklama serbest metin; kişisel veri içerebilir (envanter). ToString'de görünmez.
+    private bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append($"ActorId = {ActorId}, VenueId = {VenueId}, Type = {Type}, StartsAt = {StartsAt:O}, ");
+        builder.Append($"Capacity = {Capacity}, ExternalPlayerCount = {ExternalPlayerCount}, Description = ***");
+        return true;
+    }
+}
+
+/// <summary>
+/// Yalnızca isteğin şekli. Tarih penceresi, kapasite ve karma maçın çift sayısı domain'in kuralı (Match.Create);
+/// açıklama uzunluğu burada yalnızca erken hata için, asıl kapı domain (aynı sabit).
+/// </summary>
+public sealed class CreateMatchCommandValidator : AbstractValidator<CreateMatchCommand>
+{
+    public CreateMatchCommandValidator()
+    {
+        RuleLevelCascadeMode = CascadeMode.Stop;
+
+        RuleFor(c => c.Type).NotNull().IsInEnum();
+        RuleFor(c => c.StartsAt).NotNull();
+        RuleFor(c => c.Capacity).NotNull();
+        RuleFor(c => c.Description).MaximumLength(MatchRules.MaxDescriptionLength);
+    }
+}
+
+public sealed class CreateMatchHandler(
+    IValidator<CreateMatchCommand> validator,
+    IUserQueries users,
+    IVenueQueries venues,
+    IMatchRepository matches,
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider)
+{
+    /// <returns>Yeni maçın Id'si (domain üretir).</returns>
+    public async Task<Guid> HandleAsync(CreateMatchCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (command.ActorId == Guid.Empty)
+        {
+            throw new ArgumentException("ActorId is required.", nameof(command));
+        }
+
+        // Hata önceliği Karar 8'deki tek kural: Şekil (400) → Kim (403) → Ne (400/409).
+        // 1. Şekil.
+        await validator.ValidateAndThrowAsync(command, cancellationToken);
+
+        // 2. Kim: yalnızca oyuncu. Transaction dışında: yalnızca okur.
+        if (!await users.HasPlayerProfileAsync(command.ActorId, cancellationToken))
+        {
+            throw MatchCreationErrors.PlayerProfileRequired();
+        }
+
+        // 3. Saha var mı, aktif mi. Transaction dışında okunur: kontrol ile kayıt arasında admin sahayı pasife
+        //    alırsa maç yine açılır (kabul edilen risk: tek admin, nadir; eski maçlar da pasif sahada durabiliyor).
+        var venue = await venues.GetAsync(command.VenueId, cancellationToken) ?? throw MatchCreationErrors.VenueNotFound();
+        if (!venue.IsActive)
+        {
+            throw MatchCreationErrors.VenueInactive();
+        }
+
+        // 4. Domain kuralları (başlangıç ileride ve en fazla 30 gün, kapasite, karma maçta çift, açıklama) ve
+        //    organizatörün otomatik kadroya eklenmesi. "now" tek kaynaktan (Karar 7).
+        var match = Match.Create(
+            command.ActorId,
+            command.VenueId,
+            command.Type!.Value,
+            command.StartsAt!.Value,
+            command.Capacity!.Value,
+            command.ExternalPlayerCount,
+            command.Description,
+            timeProvider.GetUtcNow());
+
+        // 5. Kayıt. Yeni maçı henüz kimse göremediği için kilit gerekmez (Karar 10'daki kilit, var olan maçı
+        //    değiştiren komutlar için).
+        await unitOfWork.ExecuteInTransactionAsync(_ =>
+        {
+            matches.Add(match);
+            return Task.CompletedTask;
+        }, cancellationToken);
+
+        return match.Id;
+    }
+}
