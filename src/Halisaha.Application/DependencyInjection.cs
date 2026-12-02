@@ -49,11 +49,15 @@ public static class DependencyInjection
         services.AddScoped<WithdrawRequestHandler>();
         services.AddScoped<AcceptRequestHandler>();
         services.AddScoped<RejectRequestHandler>();
+        services.AddScoped<LeaveMatchHandler>();
+        services.AddScoped<CancelMatchHandler>();
+        services.AddScoped<UpdateMatchCapacityHandler>();
         services.AddScoped<ListPendingApplicationsHandler>();
 
         // Maçlar (Dilim 7).
         services.AddScoped<IValidator<CreateMatchCommand>, CreateMatchCommandValidator>();
         services.AddScoped<IValidator<SearchMatchesQuery>, SearchMatchesQueryValidator>();
+        services.AddScoped<IValidator<UpdateMatchCapacityCommand>, UpdateMatchCapacityCommandValidator>();
         services.AddScoped<CreateMatchHandler>();
 
         return services;

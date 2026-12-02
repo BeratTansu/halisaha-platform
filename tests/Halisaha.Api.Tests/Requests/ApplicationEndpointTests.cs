@@ -37,6 +37,9 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
                      ("POST", $"/api/matches/{_matchId}/requests/{Guid.NewGuid()}/withdraw"),
                      ("POST", $"/api/matches/{_matchId}/requests/{Guid.NewGuid()}/accept"),
                      ("POST", $"/api/matches/{_matchId}/requests/{Guid.NewGuid()}/reject"),
+                     ("POST", $"/api/matches/{_matchId}/leave"),
+                     ("POST", $"/api/matches/{_matchId}/cancel"),
+                     ("PUT", $"/api/matches/{_matchId}/capacity"),
                  })
         {
             await AssertProblemAsync(await SendAsync(method, url, token: null), HttpStatusCode.Unauthorized, "auth.unauthenticated");
@@ -107,6 +110,10 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
         await AssertProblemAsync(await ApplyAsync(mert, unknown), HttpStatusCode.NotFound, "match.not_found");
         await AssertProblemAsync(await SendAsync("GET", $"/api/matches/{unknown}/requests", mert), HttpStatusCode.NotFound, "match.not_found");
         await AssertProblemAsync(await WithdrawAsync(mert, unknown, Guid.NewGuid()), HttpStatusCode.NotFound, "match.not_found");
+        await AssertProblemAsync(await SendAsync("POST", $"/api/matches/{unknown}/leave", mert), HttpStatusCode.NotFound, "match.not_found");
+        await AssertProblemAsync(await SendAsync("POST", $"/api/matches/{unknown}/cancel", mert), HttpStatusCode.NotFound, "match.not_found");
+        await AssertProblemAsync(await SendAsync("PUT", $"/api/matches/{unknown}/capacity", mert, new { capacity = 10, externalPlayerCount = 0 }),
+            HttpStatusCode.NotFound, "match.not_found");
     }
 
     [Fact]
@@ -179,6 +186,55 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
         var roster = await RosterAsync(lastSpot);
         Assert.Equal(2, roster.Count);
         Assert.Single(roster.Intersect([mertId, emreId]));
+    }
+
+    // ---- organizatör işleri ve ayrılma ----
+
+    [Fact]
+    public async Task FullMatch_EmreWaits_MertLeaves_AhmetAcceptsEmre() // Dilim 8 kararı A, uçtan uca
+    {
+        var match = await CreateMatchAsync(_ahmet, capacity: 2, external: 0); // Ahmet + 1 yer
+        var (mertId, mert) = await RegisterAsync("Mert", "Kaya");
+        var (emreId, emre) = await RegisterAsync("Emre", "Demir");
+        Assert.Equal(HttpStatusCode.NoContent, (await RespondAsync(_ahmet, match, await ApplyAndReadIdAsync(mert, match), "accept")).StatusCode);
+        var emresRequest = await ApplyAndReadIdAsync(emre, match); // maç dolu, başvuru bekler
+
+        await AssertProblemAsync(await RespondAsync(_ahmet, match, emresRequest, "accept"), HttpStatusCode.Conflict, "match.full");
+        await AssertProblemAsync(await SendAsync("POST", $"/api/matches/{match}/leave", _ahmet), HttpStatusCode.Conflict, "match.organizer_cannot_withdraw");
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync("POST", $"/api/matches/{match}/leave", mert)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await RespondAsync(_ahmet, match, emresRequest, "accept")).StatusCode);
+
+        var roster = await RosterAsync(match);
+        Assert.Contains(emreId, roster);
+        Assert.DoesNotContain(mertId, roster);
+    }
+
+    [Fact]
+    public async Task Cancel_OnlyByTheOrganizer_Once_AndTheDetailSaysCancelled()
+    {
+        var (_, mert) = await RegisterAsync("Mert", "Kaya");
+
+        await AssertProblemAsync(await SendAsync("POST", $"/api/matches/{_matchId}/cancel", mert), HttpStatusCode.Forbidden, "match.not_organizer");
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync("POST", $"/api/matches/{_matchId}/cancel", _ahmet)).StatusCode);
+        await AssertProblemAsync(await SendAsync("POST", $"/api/matches/{_matchId}/cancel", _ahmet), HttpStatusCode.Conflict, "match.not_open");
+
+        using var detail = await ReadJsonAsync(await SendAsync("GET", $"/api/matches/{_matchId}", mert));
+        Assert.Equal("Cancelled", detail.RootElement.GetProperty("state").GetString());
+        await AssertProblemAsync(await ApplyAsync(mert, _matchId), HttpStatusCode.Conflict, "match.not_open");
+    }
+
+    [Fact]
+    public async Task Capacity_MissingField400_BelowRoster409_Valid204()
+    {
+        var url = $"/api/matches/{_matchId}/capacity";
+
+        using var missing = await AssertProblemAsync(await SendAsync("PUT", url, _ahmet, new { capacity = 10 }), HttpStatusCode.BadRequest, "validation.failed");
+        Assert.Equal(["externalPlayerCount"], Names(missing.RootElement.GetProperty("errors")));
+        await AssertProblemAsync(await SendAsync("PUT", url, _ahmet, new { capacity = 2, externalPlayerCount = 2 }), HttpStatusCode.Conflict, "match.capacity_exceeded");
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync("PUT", url, _ahmet, new { capacity = 10, externalPlayerCount = 3 })).StatusCode);
+
+        using var detail = await ReadJsonAsync(await SendAsync("GET", $"/api/matches/{_matchId}", _ahmet));
+        Assert.Equal((10, 6), (detail.RootElement.GetProperty("capacity").GetInt32(), detail.RootElement.GetProperty("missingPlayers").GetInt32()));
     }
 
     // ---- yardımcılar ----

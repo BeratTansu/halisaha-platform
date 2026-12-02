@@ -1,0 +1,73 @@
+using FluentValidation;
+using Halisaha.Application.Abstractions.Persistence;
+
+namespace Halisaha.Application.Commands.Matches;
+
+/// <summary>Kadrodaki oyuncu maçtan ayrılır (başlamadan önce). Organizatör ayrılamaz, iptal eder.</summary>
+public sealed record LeaveMatchCommand(Guid ActorId, Guid MatchId);
+
+/// <summary>
+/// 404 maç yok; 409 <c>match.organizer_cannot_withdraw</c>, <c>match.not_participant</c>, <c>match.not_open</c>,
+/// <c>match.started</c>. Ayrılınca yer açılır: bekleyen bir başvuru artık kabul edilebilir (Dilim 8 kararı A).
+/// </summary>
+public sealed class LeaveMatchHandler(IMatchRepository matches, IUnitOfWork unitOfWork, TimeProvider timeProvider)
+{
+    public Task HandleAsync(LeaveMatchCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
+            match => match.Withdraw(command.ActorId, timeProvider.GetUtcNow()));
+    }
+}
+
+/// <summary>Organizatör maçı iptal eder (başlamadan önce). Bekleyen başvurular Pending kalır; sebebi maçtan okunur (Karar 9).</summary>
+public sealed record CancelMatchCommand(Guid ActorId, Guid MatchId);
+
+/// <summary>
+/// 404 maç yok; 403 <c>match.not_organizer</c>; 409 <c>match.not_open</c> (zaten iptal ya da bitmiş: iptal bir olaydır,
+/// iki kez olmaz), <c>match.started</c>.
+/// </summary>
+public sealed class CancelMatchHandler(IMatchRepository matches, IUnitOfWork unitOfWork, TimeProvider timeProvider)
+{
+    public Task HandleAsync(CancelMatchCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
+            match => match.Cancel(command.ActorId, timeProvider.GetUtcNow()));
+    }
+}
+
+/// <summary>Organizatör kapasiteyi ve dışarıdan gelen sayısını değiştirir. Değerler nullable: eksik alan 0 olmasın, 400 olsun.</summary>
+public sealed record UpdateMatchCapacityCommand(Guid ActorId, Guid MatchId, int? Capacity, int? ExternalPlayerCount);
+
+public sealed class UpdateMatchCapacityCommandValidator : AbstractValidator<UpdateMatchCapacityCommand>
+{
+    public UpdateMatchCapacityCommandValidator()
+    {
+        RuleFor(c => c.Capacity).NotNull();
+        RuleFor(c => c.ExternalPlayerCount).NotNull();
+    }
+}
+
+/// <summary>
+/// 400 şekil ya da kapasite kuralı (aralık, karma maçta çift sayı, negatif dışarıdan); 403 organizatör değil; 404 maç
+/// yok; 409 maç açık değil, başlamış ya da yeni kapasite kadroya yetmiyor (<c>match.capacity_exceeded</c>). Kapasite
+/// kadro sayısına bakar: kilit, bu sırada biri kabul edilirse sayının taze okunmasını sağlar.
+/// </summary>
+public sealed class UpdateMatchCapacityHandler(
+    IValidator<UpdateMatchCapacityCommand> validator,
+    IMatchRepository matches,
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider)
+{
+    public async Task HandleAsync(UpdateMatchCapacityCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        // Şekil: veritabanına gitmeden.
+        await validator.ValidateAndThrowAsync(command, cancellationToken);
+
+        await LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
+            match => match.UpdateCapacity(command.ActorId, command.Capacity!.Value, command.ExternalPlayerCount!.Value, timeProvider.GetUtcNow()));
+    }
+}

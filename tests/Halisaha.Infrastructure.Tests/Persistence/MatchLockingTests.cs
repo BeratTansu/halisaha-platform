@@ -77,6 +77,24 @@ public sealed class MatchLockingTests(PostgresFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task APlayerLeavingTheRoster_DeletesTheirParticipationRow()
+    {
+        var scenario = await _graph.CreateOpenMatchWithOutsiderAsync();
+        var requestId = await SendAsync(scenario.MatchId, m => RequestPolicy.Apply(m, scenario.PlayerId, [], TestClock.Now));
+        await InTransactionAsync(async (matches, requests, ct) => RequestPolicy.Accept(
+            (await matches.GetForUpdateAsync(scenario.MatchId, ct))!, (await requests.GetAsync(requestId, scenario.MatchId, ct))!,
+            scenario.OrganizerId, TestClock.Now));
+
+        // Koleksiyondan çıkarılan katılım, zorunlu ilişki olduğu için EF'te silinir (orphan): ayrıca Remove çağrılmaz.
+        await InTransactionAsync(async (matches, _, ct) =>
+            (await matches.GetForUpdateAsync(scenario.MatchId, ct))!.Withdraw(scenario.PlayerId, TestClock.Now));
+
+        await using var context = fixture.CreateContext();
+        Assert.Equal([scenario.OrganizerId],
+            await context.Set<MatchParticipation>().Where(p => p.MatchId == scenario.MatchId).Select(p => p.PlayerId).ToListAsync());
+    }
+
+    [Fact]
     public async Task UnknownMatch_IsNull()
     {
         await InTransactionAsync(async (matches, _, ct) => Assert.Null(await matches.GetForUpdateAsync(Guid.NewGuid(), ct)));
