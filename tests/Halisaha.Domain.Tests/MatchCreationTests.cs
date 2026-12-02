@@ -48,6 +48,58 @@ public class MatchCreationTests
         Assert.Equal("match.start_in_past", ex.Code);
     }
 
+    // Dilim 7: a match can be scheduled at most 30 days ahead; exactly 30 days is still allowed.
+    [Fact]
+    public void Create_ExactlyAtTheScheduleLimit_Succeeds()
+    {
+        var match = Match.Create(TestData.Organizer, 1, MatchType.Mixed, TestData.Now + MatchRules.MaxScheduleAhead, 14, 0, null, TestData.Now);
+
+        Assert.Equal(TestData.Now + MatchRules.MaxScheduleAhead, match.StartsAt);
+    }
+
+    [Fact]
+    public void Create_BeyondTheScheduleLimit_Throws()
+    {
+        var startsAt = TestData.Now + MatchRules.MaxScheduleAhead + TestData.Tick;
+
+        var ex = Assert.Throws<DomainException>(() =>
+            Match.Create(TestData.Organizer, 1, MatchType.Mixed, startsAt, 14, 0, null, TestData.Now));
+        Assert.Equal("match.start_too_far", ex.Code);
+        Assert.Equal(DomainErrorKind.Validation, ex.Kind);
+    }
+
+    // Karar 7: times are stored in UTC. A local time (+03:00) keeps its instant but loses the offset.
+    [Fact]
+    public void Create_WithALocalOffset_StoresTheSameInstantInUtc()
+    {
+        var istanbul = new DateTimeOffset(2026, 11, 3, 20, 0, 0, TimeSpan.FromHours(3));
+
+        var match = Match.Create(TestData.Organizer, 1, MatchType.Mixed, istanbul, 14, 0, null, TestData.Now);
+
+        Assert.Equal(TimeSpan.Zero, match.StartsAt.Offset);
+        Assert.Equal(new DateTimeOffset(2026, 11, 3, 17, 0, 0, TimeSpan.Zero), match.StartsAt);
+    }
+
+    [Fact]
+    public void Create_TrimsTheDescription_AndBlankMeansNone()
+    {
+        Assert.Equal("Kramponsuz gelmeyin.", Create(description: "  Kramponsuz gelmeyin. ").Description);
+        Assert.Null(Create(description: "   ").Description);
+        Assert.Null(Create(description: null).Description);
+    }
+
+    [Fact]
+    public void Create_DescriptionAtTheLimit_Succeeds_OneMoreThrows()
+    {
+        Assert.Equal(MatchRules.MaxDescriptionLength, Create(description: new string('a', MatchRules.MaxDescriptionLength)).Description!.Length);
+
+        var ex = Assert.Throws<DomainException>(() => Create(description: new string('a', MatchRules.MaxDescriptionLength + 1)));
+        Assert.Equal("match.description_too_long", ex.Code);
+    }
+
+    private static Match Create(string? description) =>
+        Match.Create(TestData.Organizer, 1, MatchType.Mixed, TestData.StartsAt, 14, 0, description, TestData.Now);
+
     [Theory]
     [InlineData(MatchRules.MinCapacity - 1)]
     [InlineData(MatchRules.MaxCapacity + 2)] // +2 keeps it even, so only the range rule can fail

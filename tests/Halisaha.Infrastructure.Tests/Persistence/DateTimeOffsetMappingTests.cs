@@ -45,7 +45,8 @@ public class DateTimeOffsetMappingTests(PostgresFixture fixture)
     }
 
     // Npgsql timestamptz'ye yalnızca offset 0 yazar. Hata PostgresException değil ArgumentException'dır:
-    // PostgresErrorTranslator bunu tanımaz (500). Domain'e yalnızca UTC zaman (TimeProvider.GetUtcNow) girmeli.
+    // PostgresErrorTranslator bunu tanımaz (500). Dilim 7'den beri Match.Create başlangıcı kendisi UTC'ye çeviriyor;
+    // bu test o çevirinin NEDEN gerekli olduğunu kanıtlar: değer domain atlanarak (EF üzerinden) +03:00 yazılır.
     [Fact]
     public async Task NonUtcOffset_IsRejectedByNpgsqlBeforeReachingDatabase()
     {
@@ -55,7 +56,9 @@ public class DateTimeOffsetMappingTests(PostgresFixture fixture)
         var istanbulTime = new DateTimeOffset(2026, 11, 3, 21, 0, 0, TimeSpan.FromHours(3));
 
         await using var context = fixture.CreateContext();
-        context.Matches.Add(Match.Create(organizerId, venueId, MatchType.Mixed, istanbulTime, 10, 0, null, TestClock.Now));
+        var match = Match.Create(organizerId, venueId, MatchType.Mixed, TestClock.StartsAt, 10, 0, null, TestClock.Now);
+        context.Matches.Add(match);
+        context.Entry(match).Property(m => m.StartsAt).CurrentValue = istanbulTime;
 
         var exception = await Assert.ThrowsAsync<DbUpdateException>(() => context.SaveChangesAsync());
         Assert.IsType<ArgumentException>(exception.InnerException);

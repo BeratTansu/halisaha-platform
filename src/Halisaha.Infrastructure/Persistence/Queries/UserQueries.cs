@@ -36,4 +36,8 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
                      new LocationSummary(profile.PreferredDistrict!.Id, profile.PreferredDistrict.Name),
                      new LocationSummary(profile.PreferredDistrict.Province!.Id, profile.PreferredDistrict.Province.Name))))
         .SingleOrDefaultAsync(cancellationToken);
+
+    // AnyAsync entity yüklemez (SELECT EXISTS).
+    public Task<bool> HasPlayerProfileAsync(Guid userId, CancellationToken cancellationToken) =>
+        context.PlayerProfiles.AnyAsync(p => p.UserId == userId, cancellationToken);
 }

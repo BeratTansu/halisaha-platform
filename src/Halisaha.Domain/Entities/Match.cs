@@ -225,7 +225,21 @@ public class Match
             throw DomainException.Validation("match.start_in_past", "Match must start in the future.");
         }
 
+        if (startsAt > now + MatchRules.MaxScheduleAhead)
+        {
+            throw DomainException.Validation(
+                "match.start_too_far", $"Match must start within {MatchRules.MaxScheduleAhead.TotalDays} days.");
+        }
+
         ValidateCapacity(type, capacity, externalPlayerCount, rosterCount: 1);
+
+        // Blank text means "no description". The length rule lives only here (Karar 10); the database column is text.
+        description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        if (description?.Length > MatchRules.MaxDescriptionLength)
+        {
+            throw DomainException.Validation(
+                "match.description_too_long", $"Description cannot be longer than {MatchRules.MaxDescriptionLength} characters.");
+        }
 
         var match = new Match
         {
@@ -233,7 +247,9 @@ public class Match
             VenueId = venueId,
             OrganizerUserId = organizerUserId,
             Type = type,
-            StartsAt = startsAt,
+            // All times are stored in UTC (Karar 7). Normalizing here means a caller can never store an offset;
+            // Npgsql would also refuse to write a timestamptz with a non-zero offset.
+            StartsAt = startsAt.ToUniversalTime(),
             Capacity = capacity,
             ExternalPlayerCount = externalPlayerCount,
             Description = description,
