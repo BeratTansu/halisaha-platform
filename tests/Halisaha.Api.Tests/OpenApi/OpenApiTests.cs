@@ -117,7 +117,7 @@ public sealed class OpenApiTests
         // olmayan adres ayırt edilmez); giriş yapmış istek 404.
         using var factory = Create("Testing");
         using var client = factory.CreateClient();
-        var token = factory.Services.GetRequiredService<ITokenService>().CreateAccessToken(Guid.NewGuid()).Value;
+        var token = factory.Services.GetRequiredService<ITokenService>().CreateAccessToken(Guid.NewGuid(), roles: []).Value;
 
         var anonymous = await client.GetAsync(url);
         using var request = new HttpRequestMessage(HttpMethod.Get, url);

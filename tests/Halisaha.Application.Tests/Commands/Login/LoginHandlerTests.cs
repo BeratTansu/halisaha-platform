@@ -1,5 +1,6 @@
 using FluentValidation;
 using Halisaha.Application.Abstractions.Identity;
+using Halisaha.Application.Authorization;
 using Halisaha.Application.Commands.Login;
 using Halisaha.Application.Tests.Fakes;
 using Halisaha.Domain.Common;
@@ -31,7 +32,7 @@ public class LoginHandlerTests
     [Fact]
     public async Task ValidCredentials_VerifyOutsideAnyTransaction_ThenCreateToken()
     {
-        _identity.VerificationResult = CredentialVerificationResult.Succeeded(UserId);
+        _identity.VerificationResult = CredentialVerificationResult.Succeeded(UserId, roles: []);
 
         await _handler.HandleAsync(new LoginCommand("ahmet@example.com", "halisaha1"), CancellationToken.None);
 
@@ -42,7 +43,7 @@ public class LoginHandlerTests
     [Fact]
     public async Task ValidCredentials_ReturnTheVerifiedUserAndATokenForThatUser()
     {
-        _identity.VerificationResult = CredentialVerificationResult.Succeeded(UserId);
+        _identity.VerificationResult = CredentialVerificationResult.Succeeded(UserId, roles: []);
 
         var result = await _handler.HandleAsync(new LoginCommand("ahmet@example.com", "halisaha1"), CancellationToken.None);
 
@@ -50,6 +51,25 @@ public class LoginHandlerTests
         Assert.Equal(UserId, _tokens.ReceivedUserId);
         Assert.Equal($"token-for-{UserId}", result.AccessToken.Value);
         Assert.Equal(FakeTokenService.Lifetime, result.AccessToken.ExpiresIn);
+    }
+
+    [Fact]
+    public async Task Admin_TheVerifiedRolesGoIntoTheToken()
+    {
+        _identity.VerificationResult = CredentialVerificationResult.Succeeded(UserId, roles: [Roles.Admin]);
+
+        await _handler.HandleAsync(new LoginCommand("admin@example.com", "halisaha1"), CancellationToken.None);
+
+        // Rolü handler uydurmaz, kimlik sisteminin doğruladığı kullanıcıdan alır.
+        Assert.Equal([Roles.Admin], _tokens.ReceivedRoles);
+    }
+
+    [Fact]
+    public async Task Player_TokenHasNoRoles()
+    {
+        await _handler.HandleAsync(new LoginCommand("ahmet@example.com", "halisaha1"), CancellationToken.None);
+
+        Assert.Empty(_tokens.ReceivedRoles!);
     }
 
     [Fact]
@@ -113,6 +133,6 @@ public class LoginHandlerTests
     public void SuccessfulResult_RequiresAUserId()
     {
         // Sahte değil, port'un kendi sözleşmesi: başarı Id'siz olamaz; Guid.Empty için token üretilmez.
-        Assert.Throws<ArgumentException>(() => CredentialVerificationResult.Succeeded(Guid.Empty));
+        Assert.Throws<ArgumentException>(() => CredentialVerificationResult.Succeeded(Guid.Empty, roles: []));
     }
 }

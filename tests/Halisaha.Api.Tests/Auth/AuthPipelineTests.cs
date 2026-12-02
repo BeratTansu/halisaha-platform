@@ -94,7 +94,7 @@ public sealed class AuthPipelineTests : IDisposable
     [Fact]
     public async Task ValidToken_PassesTheFallbackPolicy_AndActorIdIsTheSubject()
     {
-        var token = _factory.Services.GetRequiredService<ITokenService>().CreateAccessToken(UserId).Value;
+        var token = _factory.Services.GetRequiredService<ITokenService>().CreateAccessToken(UserId, roles: []).Value;
 
         var response = await GetAsync(DefaultUrl, Bearer(token));
 
@@ -106,7 +106,7 @@ public sealed class AuthPipelineTests : IDisposable
     [Fact]
     public async Task ValidTokenWithoutTheRole_Returns403Problem_WithoutChallengeHeader()
     {
-        var token = _factory.Services.GetRequiredService<ITokenService>().CreateAccessToken(UserId).Value;
+        var token = _factory.Services.GetRequiredService<ITokenService>().CreateAccessToken(UserId, roles: []).Value;
 
         var response = await GetAsync(AdminUrl, Bearer(token));
 
@@ -147,7 +147,7 @@ public sealed class AuthPipelineTests : IDisposable
     [Fact]
     public async Task UnknownRoute_WithValidToken_Returns404()
     {
-        var token = _factory.Services.GetRequiredService<ITokenService>().CreateAccessToken(UserId).Value;
+        var token = _factory.Services.GetRequiredService<ITokenService>().CreateAccessToken(UserId, roles: []).Value;
 
         var response = await GetAsync("/api/does-not-exist", Bearer(token));
 
@@ -160,7 +160,7 @@ public sealed class AuthPipelineTests : IDisposable
         // Kontrol: test controller'ı başka bir host'a (ve üretime) sızmaz.
         using var plain = TestApp.Create(TestApp.UnusedConnectionString);
         using var client = plain.CreateClient();
-        var token = plain.Services.GetRequiredService<ITokenService>().CreateAccessToken(UserId).Value;
+        var token = plain.Services.GetRequiredService<ITokenService>().CreateAccessToken(UserId, roles: []).Value;
         using var request = new HttpRequestMessage(HttpMethod.Get, DefaultUrl);
         request.Headers.Authorization = Bearer(token);
 
@@ -199,7 +199,7 @@ public sealed class AuthPipelineTests : IDisposable
     private static string OtherHostToken()
     {
         using var other = TestApp.Create(TestApp.UnusedConnectionString);
-        return other.Services.GetRequiredService<ITokenService>().CreateAccessToken(UserId).Value;
+        return other.Services.GetRequiredService<ITokenService>().CreateAccessToken(UserId, roles: []).Value;
     }
 
     private static AuthenticationHeaderValue Bearer(string token) => new("Bearer", token);

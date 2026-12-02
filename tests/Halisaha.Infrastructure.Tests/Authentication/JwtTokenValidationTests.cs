@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Halisaha.Application.Authorization;
 using Halisaha.Infrastructure.Authentication;
 using Halisaha.Infrastructure.Tests.TestData;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -27,6 +28,20 @@ public class JwtTokenValidationTests
         Assert.True(result.IsValid, result.Exception?.Message);
         Assert.Equal(UserId.ToString(), result.ClaimsIdentity.Name); // NameClaimType = sub
         Assert.Equal(UserId.ToString(), result.ClaimsIdentity.FindFirst(JwtTokenValidation.SubjectClaimType)?.Value);
+    }
+
+    [Fact]
+    public async Task RoleFromService_IsReadAsARole()
+    {
+        var options = TestJwt.Options();
+        var token = JwtTokenServiceTests.CreateService(DateTimeOffset.UtcNow, options)
+            .CreateAccessToken(UserId, roles: [Roles.Admin]).Value;
+
+        var result = await _handler.ValidateTokenAsync(token, JwtTokenValidation.CreateParameters(options));
+
+        // [Authorize(Roles = ...)] ve IsInRole bu ayara (RoleClaimType = "role") bakar; ad uyuşmasaydı rol hiç okunmazdı.
+        Assert.True(result.IsValid, result.Exception?.Message);
+        Assert.True(new ClaimsPrincipal(result.ClaimsIdentity).IsInRole(Roles.Admin));
     }
 
     [Fact]
@@ -140,5 +155,5 @@ public class JwtTokenValidationTests
     }
 
     private static string Issue(JwtOptions options, DateTimeOffset issuedAt) =>
-        JwtTokenServiceTests.CreateService(issuedAt, options).CreateAccessToken(UserId).Value;
+        JwtTokenServiceTests.CreateService(issuedAt, options).CreateAccessToken(UserId, roles: []).Value;
 }

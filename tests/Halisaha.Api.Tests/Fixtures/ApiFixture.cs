@@ -1,8 +1,12 @@
-﻿using Halisaha.Infrastructure.Persistence;
+﻿using Halisaha.Application.Authorization;
+using Halisaha.Infrastructure.Identity;
+using Halisaha.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace Halisaha.Api.Tests.Fixtures;
@@ -36,10 +40,51 @@ public sealed class ApiFixture : IAsyncLifetime
     public WebApplicationFactory<Program> CreateFactory(Action<IWebHostBuilder>? configure = null) =>
         TestApp.Create(_container.GetConnectionString(), configure);
 
+    /// <summary>
+    /// Aynı PostgreSQL sunucusunda yeni, migrate edilmiş (il/ilçe seed'li) bir veritabanına bağlı host. "Hiç admin
+    /// yokken" gibi veritabanının bütününe dair durumlar paylaşılan veritabanında test edilemez: başka testler
+    /// orada admin oluşturuyor. Host'u çağıran dispose eder; veritabanı container'la birlikte silinir.
+    /// </summary>
+    public async Task<WebApplicationFactory<Program>> CreateFactoryWithEmptyDatabaseAsync(Action<IWebHostBuilder>? configure = null)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(_container.GetConnectionString());
+        var databaseName = $"isolated_{Guid.NewGuid():N}";
+        await using (var connection = new NpgsqlConnection(builder.ConnectionString))
+        {
+            await connection.OpenAsync();
+            await using var command = new NpgsqlCommand($"CREATE DATABASE \"{databaseName}\"", connection);
+            await command.ExecuteNonQueryAsync();
+        }
+
+        builder.Database = databaseName;
+        var factory = TestApp.Create(builder.ConnectionString, configure);
+        using var scope = factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<HalisahaDbContext>().Database.MigrateAsync();
+        return factory;
+    }
+
     public async Task<T> QueryAsync<T>(Func<HalisahaDbContext, Task<T>> query)
     {
         using var scope = Factory.Services.CreateScope();
         return await query(scope.ServiceProvider.GetRequiredService<HalisahaDbContext>());
+    }
+
+    /// <summary>
+    /// Kayıtlı bir kullanıcıyı Admin yapar (rol yoksa önce oluşturur), Identity'nin kendi servisleriyle. İlk admin
+    /// komutu gelene kadar testlerin admin'e ulaşma yolu; aynı collection'daki testler sırayla koşar, yarış yok.
+    /// </summary>
+    public async Task MakeAdminAsync(Guid userId)
+    {
+        using var scope = Factory.Services.CreateScope();
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+        if (!await roles.RoleExistsAsync(Roles.Admin))
+        {
+            Assert.True((await roles.CreateAsync(new IdentityRole<Guid>(Roles.Admin))).Succeeded);
+        }
+
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await users.FindByIdAsync(userId.ToString()) ?? throw new InvalidOperationException("User not found.");
+        Assert.True((await users.AddToRoleAsync(user, Roles.Admin)).Succeeded);
     }
 
     public async Task DisposeAsync()

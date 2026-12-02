@@ -1,6 +1,10 @@
 ﻿using Halisaha.Application.Abstractions.Identity;
+using Halisaha.Application.Authorization;
+using Halisaha.Infrastructure.Identity;
 using Halisaha.Infrastructure.Tests.Fixtures;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Halisaha.Infrastructure.Tests.TestData;
 
@@ -19,6 +23,24 @@ public static class TestUsers
         "Yılmaz",
         "+90 555 000 00 00",
         TestClock.Now);
+
+    /// <summary>
+    /// Kullanıcıyı Identity'nin kendi servisleriyle Admin yapar (rol yoksa önce rolü oluşturur). Testler aynı
+    /// collection'da sırayla koştuğu için rol oluşturmada yarış yok.
+    /// </summary>
+    public static async Task MakeAdminAsync(this IServiceProvider services, Guid userId)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+        if (!await roles.RoleExistsAsync(Roles.Admin))
+        {
+            Assert.True((await roles.CreateAsync(new IdentityRole<Guid>(Roles.Admin))).Succeeded);
+        }
+
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var user = await users.FindByIdAsync(userId.ToString()) ?? throw new InvalidOperationException("User not found.");
+        Assert.True((await users.AddToRoleAsync(user, Roles.Admin)).Succeeded);
+    }
 
     public static async Task<bool> UserExistsAsync(this PostgresFixture fixture, Guid userId)
     {

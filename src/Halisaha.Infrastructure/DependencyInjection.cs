@@ -34,10 +34,12 @@ public static class DependencyInjection
         services.AddScoped<IPlayerProfileRepository, PlayerProfileRepository>();
         services.AddScoped<ILocationQueries, LocationQueries>();
         services.AddScoped<IUserQueries, UserQueries>();
+        services.AddScoped<IVenueRepository, VenueRepository>();
+        services.AddScoped<IVenueQueries, VenueQueries>();
 
-        // AddIdentity değil AddIdentityCore: cookie kimlik doğrulaması eklemez (JWT kullanılır). Roller eklenmez
-        // (Player rolü yok; Admin kendi diliminde). AddEntityFrameworkStores store'u scoped kaydeder ve DI'daki
-        // HalisahaDbContext'i verir: UserManager'ın yazmaları UnitOfWork'ün transaction'ına katılır.
+        // AddIdentity değil AddIdentityCore: cookie kimlik doğrulaması eklemez (JWT kullanılır). AddEntityFrameworkStores
+        // store'u scoped kaydeder ve DI'daki HalisahaDbContext'i verir: UserManager'ın yazmaları UnitOfWork'ün
+        // transaction'ına katılır.
         services.AddIdentityCore<ApplicationUser>(options =>
             {
                 // Normal durumda düzgün DuplicateEmail sonucu; yarıştaki garantiyi EmailIndex (unique) verir.
@@ -65,6 +67,12 @@ public static class DependencyInjection
                 options.SignIn.RequireConfirmedPhoneNumber = false;
                 options.SignIn.RequireConfirmedAccount = false;
             })
+            // Dilim 6: tek rol Admin (Roles.Admin). Player rolü yok, oyuncu = PlayerProfile sahibi (Karar 2). Rol
+            // tabloları şemada zaten var (IdentityDbContext, Karar 10): migration gerekmez. AddRoles store'lardan
+            // ÖNCE çağrılmalı: AddEntityFrameworkStores rol store'unu yalnızca rol tipi o an kayıtlıysa ekler. Sıra
+            // ters olursa IRoleStore hiç kaydedilmez ve DI doğrulaması uygulamayı açılışta durdurur (2 Aralık'ta
+            // sabotajla ölçüldü: "Unable to resolve IRoleStore<IdentityRole<Guid>>").
+            .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<HalisahaDbContext>()
             // Yalnızca CheckPasswordSignInAsync kullanılır (kilit kontrolü, sayaç, eşzamanlılıkta reddetme);
             // SignInAsync/cookie kullanılmaz. Microsoft'un davranışını kopyalamak yerine kendisi (L4).

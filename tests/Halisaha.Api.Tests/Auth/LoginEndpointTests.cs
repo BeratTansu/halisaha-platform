@@ -201,7 +201,32 @@ public sealed class LoginEndpointTests(ApiFixture fixture)
         Assert.DoesNotContain("eyJ.gizli.token", response.ToString());
     }
 
+    [Fact]
+    public async Task AdminLogin_TokenOpensAnAdminOnlyEndpoint_PlayerTokenGets403()
+    {
+        // Uçtan uca zincir: rol DB'de -> login rolü okur -> token'a "role" yazılır -> JwtBearer rol olarak okur ->
+        // [Authorize(Roles = Roles.Admin)] geçer. Halkalardan biri koparsa admin de 403 alır.
+        using var factory = fixture.CreateFactory(AuthTestController.AddTo);
+        var client = factory.CreateClient();
+        var (adminEmail, adminId) = await RegisterAsync(client);
+        await fixture.MakeAdminAsync(adminId);
+        var (playerEmail, _) = await RegisterAsync(client);
+
+        var adminToken = await ReadTokenAsync(await LoginAsync(client, adminEmail, Password));
+        var playerToken = await ReadTokenAsync(await LoginAsync(client, playerEmail, Password));
+
+        Assert.Equal(HttpStatusCode.OK, (await GetAdminEndpointAsync(client, adminToken)).StatusCode);
+        await AssertProblemAsync(await GetAdminEndpointAsync(client, playerToken), HttpStatusCode.Forbidden, "auth.forbidden");
+    }
+
     // ---- yardımcılar ----
+
+    private static Task<HttpResponseMessage> GetAdminEndpointAsync(HttpClient client, string token)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/{AuthTestController.BasePath}/admin");
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        return client.SendAsync(request);
+    }
 
     private async Task<(string Email, Guid UserId)> RegisterAsync(HttpClient client, string? email = null, string password = Password)
     {

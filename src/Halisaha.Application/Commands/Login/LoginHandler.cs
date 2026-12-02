@@ -31,7 +31,7 @@ public sealed class LoginHandler(
         // 4. Token yalnızca doğrulanmış kullanıcıya, doğrulamadan SONRA üretilir.
         return result.Status switch
         {
-            CredentialVerificationStatus.Succeeded => new AuthResult(result.UserId, tokens.CreateAccessToken(result.UserId)),
+            CredentialVerificationStatus.Succeeded => new AuthResult(result.UserId, tokens.CreateAccessToken(result.UserId, result.Roles)),
             CredentialVerificationStatus.InvalidCredentials => throw AuthErrors.InvalidCredentials(), // 401
             CredentialVerificationStatus.LockedOut => throw AuthErrors.LockedOut(),                   // 429
             _ => throw new InvalidOperationException($"Unknown credential verification status '{result.Status}'."),

@@ -17,10 +17,11 @@ public enum CredentialVerificationStatus
 /// </summary>
 public sealed class CredentialVerificationResult
 {
-    private CredentialVerificationResult(CredentialVerificationStatus status, Guid userId)
+    private CredentialVerificationResult(CredentialVerificationStatus status, Guid userId, IReadOnlyList<string> roles)
     {
         Status = status;
         UserId = userId;
+        Roles = roles;
     }
 
     public CredentialVerificationStatus Status { get; }
@@ -28,19 +29,27 @@ public sealed class CredentialVerificationResult
     /// <summary>Yalnızca <see cref="CredentialVerificationStatus.Succeeded"/> için dolu; diğerlerinde <see cref="Guid.Empty"/>.</summary>
     public Guid UserId { get; }
 
+    /// <summary>
+    /// Doğrulanan kullanıcının Identity rolleri (Dilim 6); token'a bunlar yazılır. Oyuncuda ve başarısız sonuçlarda
+    /// boş. Rol, parola doğrulandıktan sonra okunur: yanlış parolayla bir hesabın rolü öğrenilemez.
+    /// </summary>
+    public IReadOnlyList<string> Roles { get; }
+
     public static CredentialVerificationResult InvalidCredentials { get; } =
-        new(CredentialVerificationStatus.InvalidCredentials, Guid.Empty);
+        new(CredentialVerificationStatus.InvalidCredentials, Guid.Empty, []);
 
     public static CredentialVerificationResult LockedOut { get; } =
-        new(CredentialVerificationStatus.LockedOut, Guid.Empty);
+        new(CredentialVerificationStatus.LockedOut, Guid.Empty, []);
 
-    public static CredentialVerificationResult Succeeded(Guid userId)
+    public static CredentialVerificationResult Succeeded(Guid userId, IReadOnlyList<string> roles)
     {
+        ArgumentNullException.ThrowIfNull(roles);
+
         if (userId == Guid.Empty)
         {
             throw new ArgumentException("A successful verification must carry the user's id.", nameof(userId));
         }
 
-        return new CredentialVerificationResult(CredentialVerificationStatus.Succeeded, userId);
+        return new CredentialVerificationResult(CredentialVerificationStatus.Succeeded, userId, roles);
     }
 }

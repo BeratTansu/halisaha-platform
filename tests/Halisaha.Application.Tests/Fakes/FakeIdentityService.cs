@@ -11,9 +11,16 @@ public sealed class FakeIdentityService(CallLog log, FakeUnitOfWork unitOfWork) 
     public string? ReceivedPassword { get; private set; }
 
     public CredentialVerificationResult VerificationResult { get; set; } =
-        CredentialVerificationResult.Succeeded(Guid.Parse("8d2f4a6c-1e3b-4c5d-9a7f-0b2c4d6e8f10"));
+        CredentialVerificationResult.Succeeded(Guid.Parse("8d2f4a6c-1e3b-4c5d-9a7f-0b2c4d6e8f10"), roles: []);
 
     public string? ReceivedEmail { get; private set; }
+
+    /// <summary>İlk admin komutu için: rolde kullanıcı var mı sorusunun cevabı.</summary>
+    public bool UserInRoleExists { get; set; }
+
+    public List<(Guid UserId, string Role)> AddedRoles { get; } = [];
+
+    public List<string> EnsuredRoles { get; } = [];
 
     public Task<IdentityCreationResult> CreateUserAsync(NewIdentityUser user, string password)
     {
@@ -30,5 +37,25 @@ public sealed class FakeIdentityService(CallLog log, FakeUnitOfWork unitOfWork) 
         ReceivedEmail = email;
         ReceivedPassword = password;
         return Task.FromResult(VerificationResult);
+    }
+
+    public Task<bool> AnyUserInRoleAsync(string role)
+    {
+        log.Record(unitOfWork.InTransaction ? "identity.any_in_role (in transaction)" : "identity.any_in_role (outside transaction)");
+        return Task.FromResult(UserInRoleExists);
+    }
+
+    public Task EnsureRoleExistsAsync(string role)
+    {
+        log.Record(unitOfWork.InTransaction ? "identity.ensure_role (in transaction)" : "identity.ensure_role (OUTSIDE transaction)");
+        EnsuredRoles.Add(role);
+        return Task.CompletedTask;
+    }
+
+    public Task AddToRoleAsync(Guid userId, string role)
+    {
+        log.Record(unitOfWork.InTransaction ? "identity.add_to_role (in transaction)" : "identity.add_to_role (OUTSIDE transaction)");
+        AddedRoles.Add((userId, role));
+        return Task.CompletedTask;
     }
 }

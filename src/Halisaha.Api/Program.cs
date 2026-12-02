@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Halisaha.Api.Administration;
 using Halisaha.Api.Authentication;
 using Halisaha.Api.Errors;
 using Halisaha.Api.OpenApi;
@@ -89,6 +90,14 @@ builder.Services.AddOpenApi(options =>
 
 var app = builder.Build();
 
+// Tek seferlik ilk admin komutu (Dilim 6, karar B): HTTP sunucusu açılmadan aynı DI ile çalışır ve çıkış koduyla
+// biter. Uygulama açılışında otomatik seed değil: migrate edilmemiş DB'de açılışı patlatmaz, testleri DB'ye
+// bağlamaz, admin parolası canlıda kalıcı ortam değişkeninde yaşamaz.
+if (args is [CreateAdminCommandLine.Verb])
+{
+    return await CreateAdminCommandLine.RunAsync(app.Services, app.Configuration, app.Logger);
+}
+
 // En başta: sonraki middleware'lerde ve controller'larda fırlayan her exception ApiExceptionHandler'a gelir.
 app.UseExceptionHandler();
 
@@ -114,3 +123,4 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+return 0;

@@ -17,7 +17,7 @@ public class GetMeHandlerTests
     [Fact]
     public async Task ExistingUser_IsReturnedAsIs_ForTheActorFromTheToken()
     {
-        var me = new MeResult(ActorId, "ahmet@example.com", "Ahmet", "Yılmaz", null,
+        var me = new MeResult(ActorId, "ahmet@example.com", "Ahmet", "Yılmaz", null, IsAdmin: false,
             new PlayerProfileSummary(Position.Forward, 3, new LocationSummary(34001, "Adalar"), new LocationSummary(34, "İstanbul")));
         _users.Result = me;
 
@@ -53,7 +53,7 @@ public class GetMeHandlerTests
     [Fact]
     public void Result_ToString_DoesNotRevealPersonalData()
     {
-        var me = new MeResult(ActorId, "ahmet@example.com", "Ahmet", "Yılmaz", "+90 555 123 45 67", null);
+        var me = new MeResult(ActorId, "ahmet@example.com", "Ahmet", "Yılmaz", "+90 555 123 45 67", IsAdmin: false, null);
 
         var text = me.ToString();
 

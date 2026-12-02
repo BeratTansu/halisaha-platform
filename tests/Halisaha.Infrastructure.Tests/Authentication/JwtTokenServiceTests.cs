@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Halisaha.Application.Authorization;
 using Halisaha.Infrastructure.Authentication;
 using Halisaha.Infrastructure.Tests.TestData;
 using Microsoft.Extensions.Options;
@@ -17,7 +18,7 @@ public class JwtTokenServiceTests
     [Fact]
     public void Payload_ContainsExactlyTheClaimsDecidedInL2()
     {
-        var token = CreateService(TestClock.Now).CreateAccessToken(UserId);
+        var token = CreateService(TestClock.Now).CreateAccessToken(UserId, roles: []);
 
         var payload = DecodeSegment(token.Value, segment: 1);
 
@@ -30,9 +31,42 @@ public class JwtTokenServiceTests
     }
 
     [Fact]
+    public void AdminToken_AddsTheRoleClaim_AsAnArray()
+    {
+        var token = CreateService(TestClock.Now).CreateAccessToken(UserId, roles: [Roles.Admin]);
+
+        var payload = DecodeSegment(token.Value, segment: 1);
+
+        // L2'deki set + yalnızca "role". Tek rolde bile dizi: okuyan taraf tek bir biçim bilir.
+        Assert.Equal(["aud", "exp", "iat", "iss", "role", "sub"], payload.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal(JsonValueKind.Array, payload.GetProperty("role").ValueKind);
+        Assert.Equal([Roles.Admin], payload.GetProperty("role").EnumerateArray().Select(r => r.GetString()));
+    }
+
+    [Fact]
+    public void DuplicateRoles_AreWrittenOnce()
+    {
+        var token = CreateService(TestClock.Now).CreateAccessToken(UserId, roles: [Roles.Admin, Roles.Admin]);
+
+        var payload = DecodeSegment(token.Value, segment: 1);
+
+        Assert.Equal([Roles.Admin], payload.GetProperty("role").EnumerateArray().Select(r => r.GetString()));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public void EmptyRoleName_IsRejected(string role)
+    {
+        var service = CreateService(TestClock.Now);
+
+        Assert.Throws<ArgumentException>(() => service.CreateAccessToken(UserId, roles: [role]));
+    }
+
+    [Fact]
     public void Header_ContainsOnlyHs256AndType()
     {
-        var token = CreateService(TestClock.Now).CreateAccessToken(UserId);
+        var token = CreateService(TestClock.Now).CreateAccessToken(UserId, roles: []);
 
         var header = DecodeSegment(token.Value, segment: 0);
 
@@ -45,7 +79,7 @@ public class JwtTokenServiceTests
     [Fact]
     public void Times_ComeFromTimeProvider_AndLifetimeFromOptions()
     {
-        var token = CreateService(TestClock.Now).CreateAccessToken(UserId);
+        var token = CreateService(TestClock.Now).CreateAccessToken(UserId, roles: []);
 
         var payload = DecodeSegment(token.Value, segment: 1);
 
@@ -58,7 +92,7 @@ public class JwtTokenServiceTests
     [Fact]
     public void ToString_DoesNotRevealTheToken()
     {
-        var token = CreateService(TestClock.Now).CreateAccessToken(UserId);
+        var token = CreateService(TestClock.Now).CreateAccessToken(UserId, roles: []);
 
         var text = token.ToString();
 
@@ -71,7 +105,7 @@ public class JwtTokenServiceTests
     {
         var service = CreateService(TestClock.Now);
 
-        Assert.Throws<ArgumentException>(() => service.CreateAccessToken(Guid.Empty));
+        Assert.Throws<ArgumentException>(() => service.CreateAccessToken(Guid.Empty, roles: []));
     }
 
     [Fact]

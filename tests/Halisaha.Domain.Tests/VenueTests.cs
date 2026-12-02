@@ -26,6 +26,39 @@ public class VenueTests
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Create_WithBlankAddress_Throws(string? address)
+    {
+        var ex = Assert.Throws<DomainException>(
+            () => new Venue("Yildiz", address!, 40.98, 29.03, 34001));
+
+        // null önceden Trim()'de NullReferenceException (500) verirdi; artık 400'e giden bir kural ihlali.
+        Assert.Equal("venue.address_required", ex.Code);
+        Assert.Equal(DomainErrorKind.Validation, ex.Kind);
+    }
+
+    [Fact]
+    public void Create_TrimsAddress()
+    {
+        var venue = new Venue("Yildiz", "  Moda Cd. 1 ", 40.98, 29.03, 34001);
+
+        Assert.Equal("Moda Cd. 1", venue.Address);
+    }
+
+    [Fact]
+    public void SetDetails_WithBlankAddress_LeavesVenueUnchanged()
+    {
+        var venue = new Venue("Yildiz", "Moda Cd. 1", 40.98, 29.03, 34001);
+
+        Assert.Throws<DomainException>(() => venue.SetDetails("Yildiz Spor", " ", 40.98, 29.03, 34001));
+
+        Assert.Equal("Yildiz", venue.Name);
+        Assert.Equal("Moda Cd. 1", venue.Address);
+    }
+
+    [Theory]
     [InlineData(90.1, 29.0)]
     [InlineData(-90.1, 29.0)]
     [InlineData(41.0, 180.1)]

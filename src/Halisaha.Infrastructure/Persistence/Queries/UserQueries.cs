@@ -1,4 +1,5 @@
 using Halisaha.Application.Abstractions.Persistence;
+using Halisaha.Application.Authorization;
 using Halisaha.Application.Queries.GetMe;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,6 +25,9 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
              user.FirstName,
              user.LastName,
              user.PhoneNumber,
+             // Ayrı bir sorgu değil, aynı komutun içinde EXISTS alt sorgusu (tek SQL komutu kuralı korunur).
+             context.UserRoles.Any(userRole => userRole.UserId == user.Id
+                 && context.Roles.Any(role => role.Id == userRole.RoleId && role.Name == Roles.Admin)),
              profile == null
                  ? null
                  : new PlayerProfileSummary(

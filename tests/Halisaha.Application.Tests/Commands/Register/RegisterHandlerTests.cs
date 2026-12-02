@@ -59,6 +59,7 @@ public class RegisterHandlerTests
         Assert.Equal(result.UserId, _tokens.ReceivedUserId);
         Assert.Equal($"token-for-{result.UserId}", result.AccessToken.Value);
         Assert.Equal(FakeTokenService.Lifetime, result.AccessToken.ExpiresIn);
+        Assert.Empty(_tokens.ReceivedRoles!); // Register rol atamaz (Karar 2): yeni kullanıcının token'ında rol yok
     }
 
     [Fact]

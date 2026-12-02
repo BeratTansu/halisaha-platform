@@ -27,6 +27,11 @@ public class Venue
         if (string.IsNullOrWhiteSpace(name))
             throw DomainException.Validation("venue.name_required", "Venue name is required.");
 
+        // Dilim 6: oyuncu sahayı bulabilmeli; koordinat tek başına yetmez. null da burada yakalanır (önceden
+        // Trim() NullReferenceException verirdi).
+        if (string.IsNullOrWhiteSpace(address))
+            throw DomainException.Validation("venue.address_required", "Venue address is required.");
+
         if (!double.IsFinite(latitude) || !double.IsFinite(longitude) || latitude is < -90 or > 90 || longitude is < -180 or > 180)
             throw DomainException.Validation("venue.invalid_coordinates", "Coordinates are out of range.");
 

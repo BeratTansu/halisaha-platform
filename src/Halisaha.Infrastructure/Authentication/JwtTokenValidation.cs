@@ -21,7 +21,10 @@ public static class JwtTokenValidation
     /// <summary>L2: kullanıcının Id'si. Api, MapInboundClaims kapalıyken claim'i bu adla okur.</summary>
     public const string SubjectClaimType = JwtRegisteredClaimNames.Sub;
 
-    /// <summary>Admin diliminde eklenecek rol claim'inin adı; RequireRole bu adı okusun diye şimdiden ayarlı.</summary>
+    /// <summary>
+    /// Rol claim'inin adı (Dilim 6). Token bu adla yazar, JwtBearer bu adı rol olarak okur:
+    /// <c>[Authorize(Roles = Roles.Admin)]</c> ve <c>User.IsInRole</c> buna bakar.
+    /// </summary>
     public const string RoleClaimType = "role";
 
     /// <summary>
