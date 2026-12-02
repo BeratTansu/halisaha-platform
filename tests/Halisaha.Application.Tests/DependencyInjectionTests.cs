@@ -2,6 +2,7 @@
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Commands.CreateAdmin;
 using Halisaha.Application.Commands.Login;
+using Halisaha.Application.Commands.Matches;
 using Halisaha.Application.Commands.Register;
 using Halisaha.Application.Commands.Venues;
 using Halisaha.Application.Queries.GetMe;
@@ -64,6 +65,15 @@ public class DependencyInjectionTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<GetVenueHandler>());
     }
 
+    [Fact]
+    public void AddApplication_RegistersCreateMatchHandlerWithItsValidator()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<CreateMatchHandler>());
+    }
+
     private static ServiceProvider BuildProvider()
     {
         // Port'lar Infrastructure'ın, TimeProvider composition root'un işi; burada sahteleriyle doldurulur.
@@ -80,6 +90,7 @@ public class DependencyInjectionTests
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IVenueRepository, FakeVenueRepository>();
         services.AddScoped<IVenueQueries, FakeVenueQueries>();
+        services.AddScoped<IMatchRepository, FakeMatchRepository>();
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>)); // host'un verdiği loglama
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });

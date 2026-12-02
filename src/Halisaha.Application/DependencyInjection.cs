@@ -1,6 +1,7 @@
 ﻿using FluentValidation;
 using Halisaha.Application.Commands.CreateAdmin;
 using Halisaha.Application.Commands.Login;
+using Halisaha.Application.Commands.Matches;
 using Halisaha.Application.Commands.Register;
 using Halisaha.Application.Commands.Venues;
 using Halisaha.Application.Queries.GetMe;
@@ -39,6 +40,10 @@ public static class DependencyInjection
         services.AddScoped<ChangeVenueStatusHandler>();
         services.AddScoped<ListVenuesHandler>();
         services.AddScoped<GetVenueHandler>();
+
+        // Maçlar (Dilim 7).
+        services.AddScoped<IValidator<CreateMatchCommand>, CreateMatchCommandValidator>();
+        services.AddScoped<CreateMatchHandler>();
 
         return services;
     }
