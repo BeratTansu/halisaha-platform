@@ -1,6 +1,6 @@
 # Postman collection
 
-`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama) ve hata durumlarını sırayla dener:
+`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası) ve hata durumlarını sırayla dener:
 
 | # | İstek | Beklenen |
 |---|---|---|
@@ -8,7 +8,7 @@
 | 2 | Register, aynı e-posta | 409 `auth.email_taken` |
 | 3 | Login | 200 `{ userId, accessToken, expiresIn }`; token `accessToken` değişkenine yazılır |
 | 4 | Login, yanlış parola | 401 `auth.invalid_credentials`, `WWW-Authenticate: Bearer` |
-| 5 | Me | 200, kendi bilgilerin ve profilin |
+| 5 | Me | 200, kendi bilgilerin ve profilin; `rating` ve `reliability` null (yeni oyuncu, eşiklerin altında) |
 | 6 | Me, token yok | 401 `auth.unauthenticated`, `WWW-Authenticate: Bearer` |
 | 7 | Me, geçersiz token | 401 `auth.unauthenticated`, `WWW-Authenticate: Bearer error="invalid_token"` |
 | 8 | Admin login | 200; token `adminToken` değişkenine yazılır |
@@ -30,11 +30,11 @@
 | 24 | Maç ara, bölge vermeden | 200, profil ilçesinde arar; yeni maç listede, `distanceKm: null` |
 | 25 | Maç ara, yarım konum | 400 `validation.failed`, `errors.longitude` |
 | 26 | Maç ara (admin, bölge yok) | 400 `match.search_area_required` (geriye düşülecek profil ilçesi yok) |
-| 27 | İkinci oyuncu kaydı (Mert) | 201; token `mertToken` değişkenine yazılır |
+| 27 | İkinci oyuncu kaydı (Mert) | 201; token `mertToken`, Id `mertId` değişkenine yazılır |
 | 28 | Mert başvurur | 201 `{ id }`; Id `applicationId` değişkenine yazılır |
 | 29 | Mert tekrar başvurur | 409 `request.pending_exists` |
 | 30 | Mert başvuru listesine bakar | 403 `match.not_organizer` (liste yalnızca organizatörün) |
-| 31 | Organizatör başvuruları görür | 200, Mert "Mert K." + pozisyon; tam soyadı cevapta yok |
+| 31 | Organizatör başvuruları görür | 200, Mert "Mert K." + pozisyon; `rating` ve `reliability` null; tam soyadı cevapta yok |
 | 32 | Mert kendini kabul etmeye çalışır | 403 `request.not_responder` |
 | 33 | Organizatör kabul eder | 204, Mert kadroya girer |
 | 34 | Kadro (Mert bakar) | 200, organizatör başta, herkes "Ad S." |
@@ -45,8 +45,26 @@
 | 39 | Mert maçı iptal etmeye çalışır | 403 `match.not_organizer` |
 | 40 | Organizatör iptal eder | 204 |
 | 41 | Tekrar iptal | 409 `match.not_open` (iptal bir olay, iki kez olmaz) |
+| 42 | İkinci maç aç | 201; Id `playedMatchId` değişkenine yazılır (ilk maç iptal edildi) |
+| 43 | Mert başvurur | 201; Id `playedApplicationId` değişkenine yazılır |
+| 44 | Organizatör kabul eder | 204 |
+| 45 | Mert maçı tamamlamaya çalışır | 403 `match.not_organizer` |
+| 46 | Tamamla, maç başlamadan | 409 `match.not_started` |
+| 47 | Yoklama, `NotRecorded` | 400 `validation.failed` (şekil hatası veritabanına gitmeden) |
+| 48 | Yoklama, maç tamamlanmadan | 409 `attendance.match_not_completed` |
+| 49 | Yoklama (organizatör) | 200, iki oyuncu, organizatör başta, hepsi `NotRecorded`, `editableUntil: null` |
+| 50 | Yoklama (Mert) | 200, yalnızca kendi satırı (G3) |
+| 51 | Puan, maç tamamlanmadan | 409 `rating.match_not_completed` |
+| 52 | Puan sayfası (Mert) | 200, `canRate: false`, `ratableUntil: null`, liste boş |
+| 53 | Puan sayfası (admin, kadroda değil) | 403 `rating.not_participant` |
+| 54 | İkinci maçı iptal et | 204 |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
+
+**Maç sonrasının mutlu yolu burada yok.** Maç başlamadan tamamlanamaz, başlangıç da gelecekte olmak zorunda; collection
+gerçek saatle koştuğu için tamamla → yoklama → puan akışını yalnızca hata ve erişim durumlarıyla dener (42–54). Mutlu yolu
+Api testleri ileri alınabilen bir saatle (`TestClock`) uçtan uca kanıtlar. Elle denemek istersen: başlangıcı 1–2 dakika
+sonrası olan bir maç aç, başlamasını bekle, sonra `POST …/complete`, `PUT …/attendance`, `POST …/ratings` gönder.
 
 ## Kullanım
 
@@ -83,6 +101,7 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
   veritabanında birikir; listede görünmez çünkü pasif.
 - Her çalıştırma "Newman Maç Sahası" adlı aktif bir saha ve iki gün sonrası için bir maç açar. Maçlar silinmez;
   başlangıç saati geçince aramadan kendiliğinden düşer (yalnızca başlamamış maçlar aranır).
+- Her çalıştırma ikinci bir maç açar (42), Mert'i kabul eder ve sonunda iptal eder (54).
 - Arama istekleri (23–26) `POST`: konum URL'de değil gövdede gider, sunucu ve proxy loglarına yazılmaz.
 - Her çalıştırma ikinci bir oyuncu (`newman+<guid>@test.local`, "Mert Kaya") kaydeder ve 17. istekte açılan maçı
   sonunda iptal eder: iptal edilen maç aramada görünmez.
