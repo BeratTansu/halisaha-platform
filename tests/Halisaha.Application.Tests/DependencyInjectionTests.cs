@@ -84,6 +84,7 @@ public class DependencyInjectionTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<RecordAttendanceHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Ratings.RatePlayerHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Matches.GetRatingSheetHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Players.ListTeammatesHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Matches.GetAttendanceHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<UpdateMatchCapacityHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Requests.ListPendingApplicationsHandler>());
@@ -111,6 +112,7 @@ public class DependencyInjectionTests
         services.AddScoped<IMatchQueries, FakeMatchQueries>();
         services.AddScoped<IRatingRepository, FakeRatingRepository>();
         services.AddScoped<IPlayerStatsQueries, FakePlayerStatsQueries>();
+        services.AddScoped<ITeammateQueries, FakeTeammateQueries>();
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>)); // host'un verdiği loglama
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });

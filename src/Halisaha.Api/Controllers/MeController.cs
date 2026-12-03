@@ -1,6 +1,7 @@
 using Halisaha.Api.Authentication;
 using Halisaha.Api.Contracts.Me;
 using Halisaha.Application.Queries.GetMe;
+using Halisaha.Application.Queries.Players;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Halisaha.Api.Controllers;
@@ -25,5 +26,19 @@ public sealed class MeController : ControllerBase
         var result = await handler.HandleAsync(new GetMeQuery(User.GetActorId()), cancellationToken);
 
         return Ok(MeResponse.From(result));
+    }
+
+    /// <summary>
+    /// Birlikte oynadıklarım (Dilim 10): tamamlanmış bir maçta ikimizin de "geldi" olduğu oyuncular, en son oynanan
+    /// üstte, en fazla 50. Herkes "Ad S."; seviye, özet, iletişim yok. Davet ekranının listesi. Profili olmayan için boş.
+    /// </summary>
+    [HttpGet("teammates")]
+    [ProducesResponseType<IReadOnlyList<TeammateResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<TeammateResponse>>> Teammates(
+        [FromServices] ListTeammatesHandler handler, CancellationToken cancellationToken)
+    {
+        var teammates = await handler.HandleAsync(new ListTeammatesQuery(User.GetActorId()), cancellationToken);
+        return Ok(teammates.Select(TeammateResponse.From).ToList());
     }
 }
