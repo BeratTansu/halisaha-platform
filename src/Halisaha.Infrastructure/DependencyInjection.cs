@@ -1,6 +1,7 @@
 ﻿using Halisaha.Application.Abstractions.Identity;
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Infrastructure.Authentication;
+using Halisaha.Infrastructure.Authentication.RefreshTokens;
 using Halisaha.Infrastructure.Identity;
 using Halisaha.Infrastructure.Persistence;
 using Halisaha.Infrastructure.Persistence.Queries;
@@ -17,10 +18,13 @@ public static class DependencyInjection
     /// <summary>
     /// Infrastructure servislerini kaydeder. Connection string'in ve JWT ayarlarının nereden geldiğini çağıran bilir
     /// (Api: configuration, testler: Testcontainers ve kendi test anahtarları); Infrastructure yalnızca onlarla ne
-    /// yapılacağını bilir.
+    /// yapılacağını bilir. Oturum ayarı verilmezse varsayılanlar (<see cref="RefreshTokenOptions"/>) geçerlidir.
     /// </summary>
     public static IServiceCollection AddInfrastructure(
-        this IServiceCollection services, string connectionString, Action<JwtOptions> configureJwt)
+        this IServiceCollection services,
+        string connectionString,
+        Action<JwtOptions> configureJwt,
+        Action<RefreshTokenOptions>? configureRefreshTokens = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         ArgumentNullException.ThrowIfNull(configureJwt);
@@ -100,6 +104,16 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<JwtOptions>, JwtOptionsValidator>();
         // Singleton: durum taşımaz; bağımlılıkları (IOptions, TimeProvider) da singleton.
         services.AddSingleton<ITokenService, JwtTokenService>();
+
+        // Oturumlar (Dilim 11). Store scoped: request scope'undaki context'e ve UnitOfWork'ün transaction'ına katılır.
+        // Ayar JWT'deki gibi açılışta doğrulanır: 0 gün her yenilemeyi reddeder, çok büyük değer bitmeyen oturumdur.
+        services.AddOptions<RefreshTokenOptions>()
+            .Configure(options => configureRefreshTokens?.Invoke(options))
+            .Validate(
+                options => options.SessionLifetimeDays is >= RefreshTokenOptions.MinSessionLifetimeDays and <= RefreshTokenOptions.MaxSessionLifetimeDays,
+                $"{RefreshTokenOptions.SectionName}:SessionLifetimeDays must be between {RefreshTokenOptions.MinSessionLifetimeDays} and {RefreshTokenOptions.MaxSessionLifetimeDays}.")
+            .ValidateOnStart();
+        services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
 
         return services;
     }

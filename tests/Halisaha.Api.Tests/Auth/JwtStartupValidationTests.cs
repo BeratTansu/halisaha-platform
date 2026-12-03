@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 namespace Halisaha.Api.Tests.Auth;
 
 /// <summary>
-/// Fail-fast (L6): JWT ayarı bozuksa uygulama açılmaz. Kuralların kendisi Infrastructure testlerinde;
+/// Fail-fast (L6): JWT ayarı (Dilim 11'den beri oturum süresi de) bozuksa uygulama açılmaz. Kuralların kendisi Infrastructure testlerinde;
 /// burada uygulamanın onları açılışta gerçekten çalıştırdığı (ValidateOnStart) kanıtlanır. ValidateOnStart
 /// olmasaydı uygulama açılır, hata ilk login'de (IDX10720) ya da her doğrulamada (herkes 401) çıkardı.
 /// Veritabanı gerekmez.
@@ -28,6 +28,9 @@ public sealed class JwtStartupValidationTests
     [InlineData("Jwt:AccessTokenLifetimeMinutes", "15.00:00:00", "Jwt:AccessTokenLifetimeMinutes")]
     [InlineData("Jwt:AccessTokenLifetimeMinutes", "0", "between 1 and 60")]
     [InlineData("Jwt:Issuer", "", "Jwt:Issuer is not configured")]
+    // Oturum süresi (Dilim 11): aynı fail-fast; 0 gün her yenilemeyi reddeder, çok büyük değer bitmeyen oturumdur.
+    [InlineData("RefreshToken:SessionLifetimeDays", "0", "RefreshToken:SessionLifetimeDays must be between 1 and 90")]
+    [InlineData("RefreshToken:SessionLifetimeDays", "91", "RefreshToken:SessionLifetimeDays must be between 1 and 90")]
     public void InvalidSetting_AppDoesNotStart(string key, string value, string expectedMessage)
     {
         using var factory = TestApp.Create(TestApp.UnusedConnectionString, builder => builder.UseSetting(key, value));
