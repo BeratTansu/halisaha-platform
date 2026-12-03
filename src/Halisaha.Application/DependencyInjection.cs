@@ -65,6 +65,7 @@ public static class DependencyInjection
         services.AddScoped<Halisaha.Application.Queries.Players.ListTeammatesHandler>();
         services.AddScoped<Halisaha.Application.Queries.Players.FindPlayerByCodeHandler>();
         services.AddScoped<ListPendingApplicationsHandler>();
+        services.AddScoped<ListMyInvitationsHandler>();
 
         // Maçlar (Dilim 7).
         services.AddScoped<IValidator<CreateMatchCommand>, CreateMatchCommandValidator>();

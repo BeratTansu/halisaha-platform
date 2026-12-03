@@ -2,6 +2,7 @@ using Halisaha.Api.Authentication;
 using Halisaha.Api.Contracts.Me;
 using Halisaha.Application.Queries.GetMe;
 using Halisaha.Application.Queries.Players;
+using Halisaha.Application.Queries.Requests;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Halisaha.Api.Controllers;
@@ -26,6 +27,20 @@ public sealed class MeController : ControllerBase
         var result = await handler.HandleAsync(new GetMeQuery(User.GetActorId()), cancellationToken);
 
         return Ok(MeResponse.From(result));
+    }
+
+    /// <summary>
+    /// Gelen davetlerim (Dilim 10): bekleyen, maçı başlamamış davetler, en erken maç üstte. Her birinde maçın görünen
+    /// durumu (Open, Full, Cancelled) ve eksik oyuncu sayısı. Cevap: <c>POST /api/matches/{matchId}/requests/{invitationId}/accept|reject</c>.
+    /// </summary>
+    [HttpGet("invitations")]
+    [ProducesResponseType<IReadOnlyList<MyInvitationResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<MyInvitationResponse>>> Invitations(
+        [FromServices] ListMyInvitationsHandler handler, CancellationToken cancellationToken)
+    {
+        var invitations = await handler.HandleAsync(new ListMyInvitationsQuery(User.GetActorId()), cancellationToken);
+        return Ok(invitations.Select(MyInvitationResponse.From).ToList());
     }
 
     /// <summary>

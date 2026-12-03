@@ -90,6 +90,7 @@ public class DependencyInjectionTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Matches.GetAttendanceHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<UpdateMatchCapacityHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Requests.ListPendingApplicationsHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Requests.ListMyInvitationsHandler>());
     }
 
     private static ServiceProvider BuildProvider()

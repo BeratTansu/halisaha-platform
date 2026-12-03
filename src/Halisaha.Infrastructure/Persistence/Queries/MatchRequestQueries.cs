@@ -33,4 +33,28 @@ internal sealed class MatchRequestQueries(HalisahaDbContext context) : IMatchReq
                    request.CreatedAt,
                    null))
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<MyInvitationRow>> ListMyInvitationsAsync(Guid playerId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await (from request in context.MatchRequests
+               where request.PlayerId == playerId
+                     && request.Type == RequestType.Invitation
+                     && request.Status == RequestStatus.Pending
+               join match in context.Matches on request.MatchId equals match.Id
+               where match.StartsAt > now // başlamış maçın daveti artık bir şey ifade etmez
+               join organizer in context.Users on match.OrganizerUserId equals organizer.Id
+               orderby match.StartsAt, request.Id
+               select new MyInvitationRow(
+                   request.Id,
+                   match.Id,
+                   match.Status,
+                   match.StartsAt,
+                   match.Capacity,
+                   match.ExternalPlayerCount,
+                   match.Participations.Count(),
+                   match.Venue!.Name,
+                   match.Venue.District!.Name,
+                   // G1: organizatör de "Ad S."
+                   organizer.FirstName + " " + organizer.LastName.Substring(0, 1) + ".",
+                   request.CreatedAt))
+            .ToListAsync(cancellationToken);
 }

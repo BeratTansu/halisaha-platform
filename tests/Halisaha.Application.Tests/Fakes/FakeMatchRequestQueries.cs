@@ -16,4 +16,13 @@ public sealed class FakeMatchRequestQueries : IMatchRequestQueries
         ListWasRead = true;
         return Task.FromResult<IReadOnlyList<PendingApplicationResult>>(Pending);
     }
+
+    public List<MyInvitationRow> MyInvitations { get; } = [];
+    public (Guid PlayerId, DateTimeOffset Now)? ReceivedInvitationsQuery { get; private set; }
+
+    public Task<IReadOnlyList<MyInvitationRow>> ListMyInvitationsAsync(Guid playerId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ReceivedInvitationsQuery = (playerId, now);
+        return Task.FromResult<IReadOnlyList<MyInvitationRow>>(MyInvitations);
+    }
 }
