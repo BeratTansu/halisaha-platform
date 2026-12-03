@@ -1,6 +1,7 @@
 ﻿using Halisaha.Api.Authentication;
 using Halisaha.Api.Contracts.Auth;
 using Halisaha.Application.Commands.Login;
+using Halisaha.Application.Commands.Logout;
 using Halisaha.Application.Commands.Refresh;
 using Halisaha.Application.Commands.Register;
 using Microsoft.AspNetCore.Authorization;
@@ -98,5 +99,22 @@ public sealed class AuthController : ControllerBase
         Response.Headers.CacheControl = "no-store";
         RefreshTokenCookie.Append(Response, result.RefreshToken);
         return Ok(AuthResponse.From(result));
+    }
+
+    /// <summary>
+    /// Çıkış (Dilim 11): çerezdeki oturum iptal edilir, çerez silinir, her zaman 204. Anonim: access token'ı süresi
+    /// dolmuş kullanıcı da çıkabilmeli. Yalnızca bu cihazın oturumu biter. Kota yenilemeyle ortak (IP başına).
+    /// </summary>
+    [HttpPost("logout")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RefreshRateLimiting.PolicyName)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> Logout([FromServices] EndSessionHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new EndSessionCommand(RefreshTokenCookie.Read(Request)), cancellationToken);
+
+        RefreshTokenCookie.Delete(Response);
+        return NoContent();
     }
 }

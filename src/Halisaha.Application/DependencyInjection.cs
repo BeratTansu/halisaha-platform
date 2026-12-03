@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<LoginHandler>();
 
         services.AddScoped<Commands.Refresh.RefreshSessionHandler>();
+        services.AddScoped<Commands.Logout.EndSessionHandler>();
 
         services.AddScoped<GetMeHandler>();
 
