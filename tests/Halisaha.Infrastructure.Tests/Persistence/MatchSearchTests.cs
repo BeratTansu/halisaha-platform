@@ -190,10 +190,11 @@ public sealed class MatchSearchTests(PostgresFixture fixture) : IAsyncLifetime
         await context.SaveChangesAsync();
     }
 
-    private async Task<IReadOnlyList<MatchSearchRow>> SearchAsync(SearchArea area, DateTimeOffset? now = null, int skip = 0, int take = 50)
+    private async Task<IReadOnlyList<MatchSearchRow>> SearchAsync(
+        SearchArea area, DateTimeOffset? now = null, int skip = 0, int take = 50, Guid? viewerId = null)
     {
         using var scope = _services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IMatchQueries>()
-            .SearchAsync(new MatchSearchCriteria(area, now ?? TestClock.Now, skip, take), CancellationToken.None);
+            .SearchAsync(new MatchSearchCriteria(area, now ?? TestClock.Now, skip, take, viewerId ?? Guid.NewGuid()), CancellationToken.None);
     }
 }

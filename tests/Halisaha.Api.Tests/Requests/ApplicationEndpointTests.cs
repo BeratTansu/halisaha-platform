@@ -258,11 +258,71 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
         Assert.Equal(["externalPlayerCount", "players"], Names(json.RootElement));
         Assert.Equal(2, json.RootElement.GetProperty("externalPlayerCount").GetInt32());
         var players = json.RootElement.GetProperty("players").EnumerateArray().ToList();
-        Assert.Equal(["displayName", "isOrganizer", "position"], Names(players[0]));
+        Assert.Equal(["displayName", "isMe", "isOrganizer", "position"], Names(players[0]));
         Assert.Equal(["Ahmet Y.", "Mert K."], players.Select(p => p.GetProperty("displayName").GetString()));
+        Assert.All(players, p => Assert.False(p.GetProperty("isMe").GetBoolean())); // Selin kadroda değil
         Assert.True(players[0].GetProperty("isOrganizer").GetBoolean());
         Assert.DoesNotContain("Yılmaz", raw);
         Assert.DoesNotContain("Kaya", raw);
+    }
+
+    [Fact]
+    public async Task Roster_IsMe_IsTrueOnlyOnTheCallersOwnRow() // Dilim 13
+    {
+        var (_, mert) = await RegisterAsync("Mert", "Kaya");
+        await RespondAsync(_ahmet, _matchId, await ApplyAndReadIdAsync(mert, _matchId), "accept");
+
+        foreach (var (token, me) in new[] { (mert, "Mert K."), (_ahmet, "Ahmet Y.") })
+        {
+            using var json = await ReadJsonAsync(await SendAsync("GET", $"/api/matches/{_matchId}/roster", token));
+            var mine = json.RootElement.GetProperty("players").EnumerateArray()
+                .Where(p => p.GetProperty("isMe").GetBoolean()).Select(p => p.GetProperty("displayName").GetString());
+            Assert.Equal([me], mine);
+        }
+    }
+
+    [Fact]
+    public async Task Viewer_FollowsMert_FromApplyToWithdraw_AndShowsNobodyElsesRequest() // Dilim 13
+    {
+        var (_, mert) = await RegisterAsync("Mert", "Kaya");
+        var (_, selin) = await RegisterAsync("Selin", "Aydın");
+
+        Assert.Equal(("None", null, "Apply"), await ViewerAsync(mert));
+
+        var applicationId = await ApplyAndReadIdAsync(mert, _matchId);
+
+        Assert.Equal(("Applicant", applicationId, "Withdraw"), await ViewerAsync(mert));
+        Assert.Equal(("None", null, "Apply"), await ViewerAsync(selin));       // Mert'in başvurusu Selin'e görünmez
+        Assert.Equal(("Organizer", null, ""), await ViewerAsync(_ahmet)); // yönetim Dilim 14
+
+        // Düğmenin verdiği requestId gerçekten geri çekmeye yarıyor.
+        Assert.Equal(HttpStatusCode.NoContent, (await WithdrawAsync(mert, _matchId, applicationId)).StatusCode);
+        Assert.Equal(("None", null, "Apply"), await ViewerAsync(mert));
+
+        // Kabul edilince: kadroda, ayrılabilir.
+        await RespondAsync(_ahmet, _matchId, await ApplyAndReadIdAsync(mert, _matchId), "accept");
+        Assert.Equal(("Participant", null, "Leave"), await ViewerAsync(mert));
+    }
+
+    [Fact]
+    public async Task Viewer_AfterARejection_HasNoButton()
+    {
+        var (_, mert) = await RegisterAsync("Mert", "Kaya");
+        await RespondAsync(_ahmet, _matchId, await ApplyAndReadIdAsync(mert, _matchId), "reject");
+
+        Assert.Equal(("Rejected", null, ""), await ViewerAsync(mert));
+    }
+
+    private async Task<(string? Relation, Guid? RequestId, string Actions)> ViewerAsync(string token)
+    {
+        using var json = await ReadJsonAsync(await SendAsync("GET", $"/api/matches/{_matchId}", token));
+        var viewer = json.RootElement.GetProperty("viewer");
+        var requestId = viewer.GetProperty("requestId");
+        return (
+            viewer.GetProperty("relation").GetString(),
+            requestId.ValueKind == JsonValueKind.Null ? null : requestId.GetGuid(),
+            // Dizi değil metin: tuple içindeki dizi referansla karşılaştırılırdı.
+            string.Join(",", viewer.GetProperty("actions").EnumerateArray().Select(a => a.GetString())));
     }
 
     [Fact]

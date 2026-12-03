@@ -3,6 +3,8 @@ using FluentValidation;
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Domain.Common;
 using Halisaha.Domain.Entities;
+using Halisaha.Domain.Enums;
+using Halisaha.Domain.Rules;
 using MatchType = Halisaha.Domain.Enums.MatchType;
 
 namespace Halisaha.Application.Queries.Matches;
@@ -39,7 +41,8 @@ public sealed record InDistrict(int DistrictId) : SearchArea;
 
 /// <param name="Now">"Başlamamış" bu ana göre; handler TimeProvider'dan verir, SQL'in kendi saati kullanılmaz.</param>
 /// <param name="Take">Bir sayfa + 1: fazladan gelen satır "sonraki sayfa var" demek (ayrı COUNT sorgusu yok).</param>
-public sealed record MatchSearchCriteria(SearchArea Area, DateTimeOffset Now, int Skip, int Take);
+/// <param name="ViewerId">Arayan: her satırda onun o maçla ilgili gerçekleri gelir (Dilim 13, rozet).</param>
+public sealed record MatchSearchCriteria(SearchArea Area, DateTimeOffset Now, int Skip, int Take, Guid ViewerId);
 
 /// <summary>Bir arama satırı, saklanan hâliyle. Eksik oyuncu handler'da domain formülüyle hesaplanır.</summary>
 /// <param name="DistanceKm">Yalnızca konumla aramada; ilçe aramasında <c>null</c>.</param>
@@ -53,8 +56,13 @@ public sealed record MatchSearchRow(
     int VenueId,
     string VenueName,
     string DistrictName,
-    double? DistanceKm);
+    double? DistanceKm,
+    MatchViewerRow Viewer);
 
+/// <param name="MyStatus">
+/// Arayanın bu maçla ilişkisi (Dilim 13, karar 2B): Organizer, Participant, Invited, Applicant; ilişki yoksa ya da
+/// reddedildiyse <c>null</c> (rozet yok).
+/// </param>
 public sealed record MatchSummaryResult(
     Guid Id,
     MatchType Type,
@@ -64,7 +72,8 @@ public sealed record MatchSummaryResult(
     int VenueId,
     string VenueName,
     string DistrictName,
-    double? DistanceKm);
+    double? DistanceKm,
+    ViewerRelation? MyStatus);
 
 public sealed record MatchSearchResult(IReadOnlyList<MatchSummaryResult> Items, int Page, int PageSize, bool HasMore);
 
@@ -140,7 +149,8 @@ public sealed class SearchMatchesHandler(
 
         var page = query.Page ?? 1;
         var pageSize = query.PageSize ?? MatchSearchLimits.DefaultPageSize;
-        var criteria = new MatchSearchCriteria(area, timeProvider.GetUtcNow(), Skip: (page - 1) * pageSize, Take: pageSize + 1);
+        var criteria = new MatchSearchCriteria(
+            area, timeProvider.GetUtcNow(), Skip: (page - 1) * pageSize, Take: pageSize + 1, ViewerId: query.ActorId);
 
         var rows = await matches.SearchAsync(criteria, cancellationToken);
 
@@ -154,10 +164,18 @@ public sealed class SearchMatchesHandler(
             row.VenueName,
             row.DistrictName,
             // 100 m hassasiyet yeter; virgülden sonraki 12 basamak bir şey anlatmaz.
-            row.DistanceKm is { } km ? Math.Round(km, 1) : null)).ToList();
+            row.DistanceKm is { } km ? Math.Round(km, 1) : null,
+            MyStatus(row.Viewer))).ToList();
 
         return new MatchSearchResult(items, page, pageSize, HasMore: rows.Count > pageSize);
     }
+
+    /// <summary>Sıralama kuralı domain'de tek yerde; burada yalnızca rozetsiz ilişkiler <c>null</c>'a çevrilir.</summary>
+    private static ViewerRelation? MyStatus(MatchViewerRow viewer) => ViewerActions.RelationOf(viewer.ToFacts()) switch
+    {
+        ViewerRelation.None or ViewerRelation.Rejected => null,
+        var relation => relation,
+    };
 
     private async Task<SearchArea> ResolveAreaAsync(SearchMatchesQuery query, CancellationToken cancellationToken)
     {

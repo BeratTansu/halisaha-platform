@@ -72,15 +72,85 @@ public class GetMatchHandlerTests
     public async Task Roster_OfAnUnknownMatch_Is404()
     {
         var exception = await Assert.ThrowsAsync<DomainException>(() =>
-            new GetRosterHandler(_matches).HandleAsync(new GetRosterQuery(MatchId), CancellationToken.None));
+            new GetRosterHandler(_matches).HandleAsync(new GetRosterQuery(MatchId, Mert), CancellationToken.None));
 
         Assert.Equal(("match.not_found", DomainErrorKind.NotFound), (exception.Code, exception.Kind));
     }
 
+    // ---- isteyenin düğmeleri (Dilim 13) ----
+
+    [Fact]
+    public async Task TheViewer_IsAskedForTheSignedInUser()
+    {
+        _matches.Single = Snapshot(capacity: 14, external: 2, roster: 3);
+
+        await HandleAsync(at: StartsAt.AddHours(-1));
+
+        Assert.Equal(Mert, _matches.ReceivedViewerId);
+    }
+
+    [Fact]
+    public async Task APendingApplication_BeforeKickOff_CanBeWithdrawn_WithItsId()
+    {
+        _matches.Single = Snapshot(capacity: 14, external: 2, roster: 3) with { Viewer = MertApplied };
+
+        var viewer = (await HandleAsync(at: StartsAt.AddHours(-1))).Viewer;
+
+        Assert.Equal((ViewerRelation.Applicant, RequestId), (viewer.Relation, viewer.RequestId));
+        Assert.Equal([ViewerAction.Withdraw], viewer.Actions);
+    }
+
+    [Fact]
+    public async Task TheButtons_FollowTheSameNowAsTheState() // saat 20:00'yi geçince düğme kendiliğinden kalkar
+    {
+        _matches.Single = Snapshot(capacity: 14, external: 2, roster: 3) with { Viewer = MertApplied };
+
+        var detail = await HandleAsync(at: StartsAt);
+
+        Assert.Equal((MatchState.Started, 0), (detail.State, detail.Viewer.Actions.Count));
+    }
+
+    [Fact]
+    public async Task AStranger_CanApply_EvenToAFullMatch() // Dilim 8, karar A: başvuru yer açılmasını bekler
+    {
+        _matches.Single = Snapshot(capacity: 10, external: 4, roster: 6);
+
+        Assert.Equal([ViewerAction.Apply], (await HandleAsync(at: StartsAt.AddHours(-1))).Viewer.Actions);
+    }
+
+    [Fact]
+    public async Task WithoutAProfile_ThereIsNoButton()
+    {
+        _matches.Single = Snapshot(capacity: 14, external: 2, roster: 3) with { ViewerHasProfile = false };
+
+        Assert.Empty((await HandleAsync(at: StartsAt.AddHours(-1))).Viewer.Actions);
+    }
+
+    [Fact]
+    public async Task AnEmptyActor_IsAProgrammingError() =>
+        await Assert.ThrowsAsync<ArgumentException>(() => new GetMatchHandler(_matches, new FixedTimeProvider(StartsAt))
+            .HandleAsync(new GetMatchQuery(MatchId, Guid.Empty), CancellationToken.None));
+
+    [Fact]
+    public async Task Roster_IsAskedForTheSignedInUser()
+    {
+        _matches.Roster = new MatchRosterResult([], 0);
+
+        await new GetRosterHandler(_matches).HandleAsync(new GetRosterQuery(MatchId, Mert), CancellationToken.None);
+
+        Assert.Equal((MatchId, Mert), (_matches.ReceivedMatchId, _matches.ReceivedViewerId));
+    }
+
+    private static readonly Guid Mert = Guid.Parse("5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
+    private static readonly Guid RequestId = Guid.Parse("6b2c3d4e-5f60-4b7c-9d8e-0f1a2b3c4d5e");
+    private static readonly MatchViewerRow Stranger = new(false, false, null, null, false);
+    private static readonly MatchViewerRow MertApplied = new(false, false, RequestId, RequestType.Application, false);
+
     private Task<MatchDetailResult> HandleAsync(DateTimeOffset at) =>
-        new GetMatchHandler(_matches, new FixedTimeProvider(at)).HandleAsync(new GetMatchQuery(MatchId), CancellationToken.None);
+        new GetMatchHandler(_matches, new FixedTimeProvider(at)).HandleAsync(new GetMatchQuery(MatchId, Mert), CancellationToken.None);
 
     private static MatchSnapshot Snapshot(int capacity, int external, int roster) => new(
         MatchId, MatchType.Mixed, MatchStatus.Open, StartsAt, capacity, external, roster, "Kramponsuz gelmeyin.", "Ahmet Y.",
-        new VenueResult(7, "Arena", "Moda Cd. 1", 40.98, 29.03, true, new LocationSummary(1, "Kadıköy"), new LocationSummary(34, "İstanbul")));
+        new VenueResult(7, "Arena", "Moda Cd. 1", 40.98, 29.03, true, new LocationSummary(1, "Kadıköy"), new LocationSummary(34, "İstanbul")),
+        Stranger, ViewerHasProfile: true);
 }

@@ -14,7 +14,7 @@ namespace Halisaha.Infrastructure.Persistence.Queries;
 /// </summary>
 internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
 {
-    public Task<MatchSnapshot?> GetAsync(Guid matchId, CancellationToken cancellationToken) =>
+    public Task<MatchSnapshot?> GetAsync(Guid matchId, Guid viewerId, CancellationToken cancellationToken) =>
         (from match in context.Matches
          join organizer in context.Users on match.OrganizerUserId equals organizer.Id
          where match.Id == matchId
@@ -37,10 +37,23 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                  match.Venue.Longitude,
                  match.Venue.IsActive,
                  new LocationSummary(match.Venue.District!.Id, match.Venue.District.Name),
-                 new LocationSummary(match.Venue.District.Province!.Id, match.Venue.District.Province.Name))))
+                 new LocationSummary(match.Venue.District.Province!.Id, match.Venue.District.Province.Name)),
+             // İsteyenin gerçekleri (Dilim 13): yalnızca kendisininki, aynı SQL komutunda alt sorgularla.
+             new MatchViewerRow(
+                 match.OrganizerUserId == viewerId,
+                 match.Participations.Any(p => p.PlayerId == viewerId),
+                 context.MatchRequests
+                     .Where(r => r.MatchId == match.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Pending)
+                     .Select(r => (Guid?)r.Id).FirstOrDefault(),
+                 context.MatchRequests
+                     .Where(r => r.MatchId == match.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Pending)
+                     .Select(r => (RequestType?)r.Type).FirstOrDefault(),
+                 context.MatchRequests.Any(r => r.MatchId == match.Id && r.PlayerId == viewerId
+                     && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected)),
+             context.PlayerProfiles.Any(p => p.UserId == viewerId)))
         .SingleOrDefaultAsync(cancellationToken);
 
-    public Task<MatchRosterResult?> GetRosterAsync(Guid matchId, CancellationToken cancellationToken) =>
+    public Task<MatchRosterResult?> GetRosterAsync(Guid matchId, Guid viewerId, CancellationToken cancellationToken) =>
         context.Matches
             .Where(m => m.Id == matchId)
             .Select(m => new MatchRosterResult(
@@ -52,7 +65,8 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                      // G1: herkes herkesi "Ad S." görür, kadrodakiler birbirini de. Soyadın ilk harfi SQL'de kesilir.
                      player.FirstName + " " + player.LastName.Substring(0, 1) + ".",
                      profile.PreferredPosition,
-                     participation.PlayerId == m.OrganizerUserId)).ToList(),
+                     participation.PlayerId == m.OrganizerUserId,
+                     participation.PlayerId == viewerId)).ToList(),
                 m.ExternalPlayerCount))
             .SingleOrDefaultAsync(cancellationToken);
 
@@ -106,6 +120,7 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
     public async Task<IReadOnlyList<MatchSearchRow>> SearchAsync(MatchSearchCriteria criteria, CancellationToken cancellationToken)
     {
         var now = criteria.Now;
+        var viewerId = criteria.ViewerId;
 
         // Katılınabilir maç = MatchStates.Of'un "Open" dediği maç: statü açık, başlamamış (now < StartsAt), boş yer var.
         // C# fonksiyonu SQL'e çevrilemez; boş yer formülü (Match.CountMissing > 0) burada SQL olarak tekrar yazılıyor.
@@ -124,8 +139,21 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                 .OrderBy(m => m.StartsAt).ThenBy(m => m.Id)
                 .Select(m => new MatchSearchRow(
                     m.Id, m.Type, m.StartsAt, m.Capacity, m.ExternalPlayerCount, m.Participations.Count(),
-                    m.Venue!.Id, m.Venue.Name, m.Venue.District!.Name, null)),
-            NearPoint near => Nearby(joinable, near),
+                    m.Venue!.Id, m.Venue.Name, m.Venue.District!.Name, null,
+                    // Arayanın gerçekleri (rozet, Dilim 13). Projeksiyon satır içinde kalmalı (aşağıdaki Nearby notu);
+                    // konum aramasında aynısı bir kez daha yazılı, iki arama da testli.
+                    new MatchViewerRow(
+                        m.OrganizerUserId == viewerId,
+                        m.Participations.Any(p => p.PlayerId == viewerId),
+                        context.MatchRequests
+                            .Where(r => r.MatchId == m.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Pending)
+                            .Select(r => (Guid?)r.Id).FirstOrDefault(),
+                        context.MatchRequests
+                            .Where(r => r.MatchId == m.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Pending)
+                            .Select(r => (RequestType?)r.Type).FirstOrDefault(),
+                        context.MatchRequests.Any(r => r.MatchId == m.Id && r.PlayerId == viewerId
+                            && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected)))),
+            NearPoint near => Nearby(joinable, near, viewerId),
             _ => throw new ArgumentOutOfRangeException(nameof(criteria), criteria.Area, "Unknown search area."),
         };
 
@@ -133,7 +161,7 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
         return await rows.Skip(criteria.Skip).Take(criteria.Take).ToListAsync(cancellationToken);
     }
 
-    private static IQueryable<MatchSearchRow> Nearby(IQueryable<Match> matches, NearPoint near)
+    private IQueryable<MatchSearchRow> Nearby(IQueryable<Match> matches, NearPoint near, Guid viewerId)
     {
         // 1) Kutu: enlem/boylam aralığı. Ucuz bir ön eleme; Haversine yalnızca kutunun içindeki sahalar için çalışır.
         //    Kutu çemberi tam içine alır (boylam payı asin ile; r/(R·cos φ) yaklaşımı çemberin kenarını kaçırabilirdi).
@@ -164,6 +192,17 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
             // belleğe çekip metodu C#'ta çalıştırırdı; yüklenmemiş kadronun Count()'u sessizce 0 olurdu.
             select new MatchSearchRow(
                 m.Id, m.Type, m.StartsAt, m.Capacity, m.ExternalPlayerCount, m.Participations.Count(),
-                m.Venue!.Id, m.Venue.Name, m.Venue.District!.Name, distanceKm);
+                m.Venue!.Id, m.Venue.Name, m.Venue.District!.Name, distanceKm,
+                new MatchViewerRow(
+                    m.OrganizerUserId == viewerId,
+                    m.Participations.Any(p => p.PlayerId == viewerId),
+                    context.MatchRequests
+                        .Where(r => r.MatchId == m.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Pending)
+                        .Select(r => (Guid?)r.Id).FirstOrDefault(),
+                    context.MatchRequests
+                        .Where(r => r.MatchId == m.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Pending)
+                        .Select(r => (RequestType?)r.Type).FirstOrDefault(),
+                    context.MatchRequests.Any(r => r.MatchId == m.Id && r.PlayerId == viewerId
+                        && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected)));
     }
 }

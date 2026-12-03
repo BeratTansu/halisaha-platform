@@ -7,7 +7,7 @@ namespace Halisaha.Api.Contracts.Matches;
 
 /// <summary>
 /// Maç detayı: <c>{ id, type, state, startsAt, capacity, missingPlayers, description, organizer: { displayName },
-/// venue: { ...saha cevabı } }</c>. <c>startsAt</c> UTC'dir (<c>+00:00</c>); yerel saate istemci çevirir. <c>state</c>
+/// venue: { ...saha cevabı }, viewer: { relation, requestId, actions } }</c>. <c>startsAt</c> UTC'dir (<c>+00:00</c>); yerel saate istemci çevirir. <c>state</c>
 /// saklanmaz, istek anında hesaplanır: Open, Full, Started, WithoutResult, Completed, Cancelled.
 /// </summary>
 public sealed record MatchResponse(
@@ -19,7 +19,8 @@ public sealed record MatchResponse(
     int MissingPlayers,
     string? Description,
     OrganizerResponse Organizer,
-    VenueResponse Venue)
+    VenueResponse Venue,
+    ViewerResponse Viewer)
 {
     public static MatchResponse From(MatchDetailResult match) => new(
         match.Id,
@@ -30,8 +31,16 @@ public sealed record MatchResponse(
         match.MissingPlayers,
         match.Description,
         new OrganizerResponse(match.OrganizerDisplayName),
-        VenueResponse.From(match.Venue));
+        VenueResponse.From(match.Venue),
+        new ViewerResponse(match.Viewer.Relation, match.Viewer.RequestId, match.Viewer.Actions));
 }
+
+/// <summary>
+/// İsteyenin bu maçla ilişkisi ve şu an basabileceği düğmeler (Dilim 13). Düğmeleri sunucu hesaplar: istemcide istek
+/// kuralının kopyası yok, web ve mobil aynı listeyi çizer. <c>requestId</c> yalnızca bekleyen istek varken dolu: geri çekme,
+/// kabul ve ret onunla yapılır. Başkasının durumu burada yok.
+/// </summary>
+public sealed record ViewerResponse(ViewerRelation Relation, Guid? RequestId, IReadOnlyList<ViewerAction> Actions);
 
 /// <summary>
 /// Organizatör yalnızca "Ahmet Y." (G1). Id, e-posta ve telefon yok: tanımadığın birinin maçına bakarken onun kim

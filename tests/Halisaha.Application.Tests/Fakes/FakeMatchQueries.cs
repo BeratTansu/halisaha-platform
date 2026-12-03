@@ -7,16 +7,21 @@ public sealed class FakeMatchQueries : IMatchQueries
 {
     public MatchSnapshot? Single { get; set; }
     public Guid? ReceivedMatchId { get; private set; }
+    public Guid? ReceivedViewerId { get; private set; }
 
-    public Task<MatchSnapshot?> GetAsync(Guid matchId, CancellationToken cancellationToken)
+    public Task<MatchSnapshot?> GetAsync(Guid matchId, Guid viewerId, CancellationToken cancellationToken)
     {
-        ReceivedMatchId = matchId;
+        (ReceivedMatchId, ReceivedViewerId) = (matchId, viewerId);
         return Task.FromResult(Single);
     }
 
     public MatchRosterResult? Roster { get; set; }
 
-    public Task<MatchRosterResult?> GetRosterAsync(Guid matchId, CancellationToken cancellationToken) => Task.FromResult(Roster);
+    public Task<MatchRosterResult?> GetRosterAsync(Guid matchId, Guid viewerId, CancellationToken cancellationToken)
+    {
+        (ReceivedMatchId, ReceivedViewerId) = (matchId, viewerId);
+        return Task.FromResult(Roster);
+    }
 
     public MatchAttendanceSnapshot? Attendance { get; set; }
 

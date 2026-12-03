@@ -88,13 +88,13 @@ public sealed class MatchRequestQueriesTests(PostgresFixture fixture) : IAsyncLi
         Halisaha.Application.Queries.Matches.MatchRosterResult? roster;
         using (var scope = _services.CreateScope())
         {
-            roster = await scope.ServiceProvider.GetRequiredService<IMatchQueries>().GetRosterAsync(matchId, CancellationToken.None);
+            roster = await scope.ServiceProvider.GetRequiredService<IMatchQueries>().GetRosterAsync(matchId, viewerId: mert, CancellationToken.None);
         }
 
         Assert.NotNull(roster);
         Assert.Equal(
-            [("Ahmet Y.", Position.Midfielder, true), ("Can Ç.", Position.Goalkeeper, false), ("Mert K.", Position.Forward, false)],
-            roster.Players.Select(p => (p.DisplayName, p.Position, p.IsOrganizer)));
+            [("Ahmet Y.", Position.Midfielder, true, false), ("Can Ç.", Position.Goalkeeper, false, false), ("Mert K.", Position.Forward, false, true)],
+            roster.Players.Select(p => (p.DisplayName, p.Position, p.IsOrganizer, p.IsMe))); // isMe yalnızca isteyenin (Mert) satırında
         Assert.Equal(0, roster.ExternalPlayerCount);
 
         var command = Assert.Single(_commands.Commands);
@@ -107,7 +107,7 @@ public sealed class MatchRequestQueriesTests(PostgresFixture fixture) : IAsyncLi
     public async Task Roster_OfAnUnknownMatch_IsNull()
     {
         using var scope = _services.CreateScope();
-        Assert.Null(await scope.ServiceProvider.GetRequiredService<IMatchQueries>().GetRosterAsync(Guid.NewGuid(), CancellationToken.None));
+        Assert.Null(await scope.ServiceProvider.GetRequiredService<IMatchQueries>().GetRosterAsync(Guid.NewGuid(), Guid.NewGuid(), CancellationToken.None));
     }
 
     [Fact]
