@@ -1,6 +1,8 @@
-﻿namespace Halisaha.Application.Abstractions.Persistence;
+﻿using Halisaha.Application.Queries.Locations;
 
-/// <summary>İl/ilçe okuma sorguları. Yalnızca bugünkü ihtiyaç: ilçe var mı.</summary>
+namespace Halisaha.Application.Abstractions.Persistence;
+
+/// <summary>İl/ilçe okuma sorguları: ilçe var mı (Register) ve seçim listeleri (Dilim 12, kayıt ekranı).</summary>
 public interface ILocationQueries
 {
     /// <summary>
@@ -8,4 +10,10 @@ public interface ILocationQueries
     /// yarış riski yoktur.
     /// </summary>
     Task<bool> DistrictExistsAsync(int districtId, CancellationToken cancellationToken);
+
+    /// <summary>Bütün iller, sırasız (sıralama handler'da, Türkçe alfabeyle).</summary>
+    Task<IReadOnlyList<LocationOption>> ListProvincesAsync(CancellationToken cancellationToken);
+
+    /// <summary>İlin ilçeleri, sırasız; il yoksa <c>null</c> (ilçesi olmayan il ile olmayan il ayrılır).</summary>
+    Task<IReadOnlyList<LocationOption>?> ListDistrictsAsync(int provinceId, CancellationToken cancellationToken);
 }

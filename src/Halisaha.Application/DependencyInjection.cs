@@ -36,6 +36,9 @@ public static class DependencyInjection
 
         services.AddScoped<GetMeHandler>();
 
+        services.AddScoped<Queries.Locations.ListProvincesHandler>();
+        services.AddScoped<Queries.Locations.ListDistrictsHandler>();
+
         services.AddScoped<IValidator<CreateAdminCommand>, CreateAdminCommandValidator>();
         services.AddScoped<CreateAdminHandler>();
 
