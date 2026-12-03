@@ -108,9 +108,22 @@ public sealed class OpenApiTests
         Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
     }
 
+    [Fact]
+    public async Task OutsideDevelopment_TheScalarAddressIsJustAnAppPage()
+    {
+        // Dilim 12'den beri /api dışındaki uzantısız adresler uygulamanın (Blazor) sayfasıdır: /scalar da. Canlıda
+        // uygulamanın index.html'i gelir, test ortamında uygulama dosyaları yüklü olmadığı için 404. İkisinde de API
+        // haritası (Scalar) gelmez; iddia bu.
+        using var factory = Create("Testing");
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync(ScalarUrl);
+
+        Assert.DoesNotContain("scalar", await response.Content.ReadAsStringAsync(), StringComparison.OrdinalIgnoreCase);
+    }
+
     [Theory]
     [InlineData(DocumentUrl)]
-    [InlineData(ScalarUrl)]
     public async Task OutsideDevelopment_TheApiMapIsNotServed(string url)
     {
         // Testing ortamı (Production gibi): adresler hiç yok. Anonim istek 401 alır (fallback policy, var olan ve
