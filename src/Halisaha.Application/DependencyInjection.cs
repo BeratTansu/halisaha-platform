@@ -7,6 +7,7 @@ using Halisaha.Application.Commands.Requests;
 using Halisaha.Application.Commands.Venues;
 using Halisaha.Application.Queries.GetMe;
 using Halisaha.Application.Queries.Matches;
+using Halisaha.Application.Queries.Me;
 using Halisaha.Application.Queries.Requests;
 using Halisaha.Application.Queries.Venues;
 using Microsoft.Extensions.DependencyInjection;
@@ -66,6 +67,8 @@ public static class DependencyInjection
         services.AddScoped<Halisaha.Application.Queries.Players.FindPlayerByCodeHandler>();
         services.AddScoped<ListPendingApplicationsHandler>();
         services.AddScoped<ListMyInvitationsHandler>();
+        services.AddScoped<ListMyMatchesHandler>();
+        services.AddScoped<IValidator<ListMyMatchesQuery>, ListMyMatchesQueryValidator>();
 
         // Maçlar (Dilim 7).
         services.AddScoped<IValidator<CreateMatchCommand>, CreateMatchCommandValidator>();
