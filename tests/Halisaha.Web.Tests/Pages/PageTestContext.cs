@@ -1,5 +1,6 @@
 using Bunit;
 using Halisaha.Web.Api;
+using Halisaha.Web.Matches;
 using Halisaha.Web.Session;
 using Halisaha.Web.Tests.TestDoubles;
 using Microsoft.AspNetCore.Components;
@@ -29,6 +30,8 @@ public abstract class PageTestContext : BunitContext
         Services.AddScoped<AuthClient>();
         Services.AddScoped<LocationClient>();
         Services.AddScoped<MeClient>();
+        Services.AddScoped<MatchClient>();
+        Services.AddScoped<DeviceLocation>();
     }
 
     protected FakeApi Api { get; } = new();

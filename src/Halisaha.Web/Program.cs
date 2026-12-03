@@ -1,5 +1,6 @@
 using Halisaha.Web;
 using Halisaha.Web.Api;
+using Halisaha.Web.Matches;
 using Halisaha.Web.Session;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
@@ -17,6 +18,8 @@ builder.Services.AddSingleton<SessionRefresher>();
 builder.Services.AddScoped<AuthClient>();
 builder.Services.AddScoped<LocationClient>();
 builder.Services.AddScoped<MeClient>();
+builder.Services.AddScoped<MatchClient>();
+builder.Services.AddScoped<DeviceLocation>();
 
 // API aynı adreste: uygulamayı sunan sunucu API'nin kendisi. CORS yok, refresh çerezi aynı siteye kendiliğinden gider.
 // Her istek AuthorizingHandler'dan geçer.

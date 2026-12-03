@@ -1,7 +1,268 @@
 @page "/search"
 @layout AppLayout
+@implements IDisposable
+@inject MatchClient Matches
+@inject MeClient MeApi
+@inject LocationClient Locations
+@inject DeviceLocation Device
+@inject NavigationManager Navigation
 
 <PageTitle>Ara · Halısaha</PageTitle>
 
-<h1>Ara</h1>
-<p class="muted">Yakındaki maçları arama ekranı bir sonraki adımda bu sekmeye geliyor.</p>
+@* Ara (Dilim 13, karar 1A): profil ilçesiyle açılır; konum yalnızca "Yakınımda"ya dokununca istenir. Seçilen bölge
+   adreste durur (?near=true ya da ?district=…): maça bakıp geri gelince aynı liste. Konumun kendisi adrese yazılmaz. *@
+
+<h1>Maç bul</h1>
+
+<div class="segments" role="group" aria-label="Nerede aranacak">
+    <button type="button" class="segment" aria-pressed="@(!showingNear ? "true" : "false")" @onclick="UseDistrict">
+        @DistrictLabel
+    </button>
+    <button type="button" class="segment" aria-pressed="@(showingNear ? "true" : "false")" @onclick="UseNear">
+        Yakınımda
+    </button>
+</div>
+
+<button type="button" class="link-button" @onclick="ToggleChooser" aria-expanded="@(chooserOpen ? "true" : "false")">
+    İlçeyi değiştir
+</button>
+
+@if (chooserOpen)
+{
+    <div class="chooser">
+        <label for="province">İl</label>
+        <select id="province" @onchange="ProvinceChangedAsync">
+            <option value="">İl seç</option>
+            @foreach (var province in provinces)
+            {
+                <option value="@province.Id">@province.Name</option>
+            }
+        </select>
+        <label for="district">İlçe</label>
+        <select id="district" @onchange="DistrictChanged" disabled="@(districts.Count == 0)">
+            <option value="">İlçe seç</option>
+            @foreach (var district in districts)
+            {
+                <option value="@district.Id">@district.Name</option>
+            }
+        </select>
+    </div>
+}
+
+@if (notice is not null)
+{
+    <p class="notice" role="status">@notice</p>
+}
+
+@if (needsDistrict)
+{
+    <EmptyState Title="Aramak için bir ilçe seç." Text="Oyuncu profilin olmadığı için ilçen bilinmiyor." />
+}
+else if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="RetryAsync" />
+}
+else if (items is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else if (items.Count == 0)
+{
+    <EmptyState Title="Yakında maç yok." Text="Bu bölgede katılabileceğin maç yok." ActionText="Sen aç?" ActionHref="/matches/new" />
+}
+else
+{
+    <p class="muted list-note">@(showingNear ? "10 km içinde · yakından uzağa" : "En erken üstte")</p>
+    @foreach (var match in items)
+    {
+        <MatchCard Id="match.Id" StartsAt="match.StartsAt" Venue="@match.Venue.Name" District="@match.Venue.District"
+                   MissingPlayers="match.MissingPlayers" Type="match.Type" Capacity="match.Capacity"
+                   DistanceKm="match.DistanceKm" MyStatus="match.MyStatus" />
+    }
+
+    @if (moreProblem is not null)
+    {
+        <ErrorBox Message="@moreProblem" OnRetry="LoadMoreAsync" />
+    }
+    else if (hasMore)
+    {
+        <button type="button" class="secondary wide" @onclick="LoadMoreAsync" disabled="@loadingMore">
+            @(loadingMore ? "Yükleniyor…" : "Daha fazla göster")
+        </button>
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery]
+    public bool Near { get; set; }
+
+    [SupplyParameterFromQuery(Name = "district")]
+    public int? DistrictId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "name")]
+    public string? DistrictName { get; set; }
+
+    private readonly CancellationTokenSource disposed = new();
+    private Me? me;
+    private SearchArea area = SearchArea.ProfileDistrict;
+    private bool showingNear;
+    private List<MatchSummary>? items;
+    private int page;
+    private bool hasMore;
+    private bool loadingMore;
+    private string? problem;
+    private string? moreProblem;
+    private string? notice;
+    private bool needsDistrict;
+    private bool chooserOpen;
+    private IReadOnlyList<LocationOption> provinces = [];
+    private IReadOnlyList<LocationOption> districts = [];
+    private int generation;
+
+    private string DistrictLabel => DistrictId is not null && DistrictName is not null
+        ? $"İlçe: {DistrictName}"
+        : me?.Profile is { } profile ? $"İlçem: {profile.District.Name}" : "İlçem";
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    // Adres değişince (bölge seçimi, geri tuşu) arama baştan yapılır.
+    protected override async Task OnParametersSetAsync()
+    {
+        var mine = ++generation;
+        (items, problem, moreProblem, notice, needsDistrict, page, hasMore) = (null, null, null, null, false, 0, false);
+
+        if (DistrictId is null)
+        {
+            me ??= await MeApi.GetAsync(disposed.Token);
+            if (mine != generation)
+            {
+                return;
+            }
+        }
+
+        if (Near)
+        {
+            showingNear = true;
+            var position = await Device.CurrentAsync();
+            if (mine != generation)
+            {
+                return;
+            }
+
+            if (position.Ok)
+            {
+                area = SearchArea.Near(position.Latitude, position.Longitude);
+            }
+            else
+            {
+                // İzin yoksa ilçede kalınır: kullanıcı bir şey kaybetmez, neden ilçede olduğunu görür.
+                showingNear = false;
+                notice = position.Reason == "denied"
+                    ? "Konum izni verilmedi. İlçende arıyorum."
+                    : "Konum alınamadı. İlçende arıyorum.";
+                area = SearchArea.ProfileDistrict;
+            }
+        }
+        else
+        {
+            showingNear = false;
+            area = DistrictId is { } districtId ? SearchArea.District(districtId) : SearchArea.ProfileDistrict;
+        }
+
+        // Profilsiz kullanıcı (admin) ve seçilmiş ilçe yok: sunucu 400 verirdi, sormadan ilçe seçtir.
+        if (area == SearchArea.ProfileDistrict && me is not null && me.Profile is null)
+        {
+            needsDistrict = true;
+            await OpenChooserAsync();
+            return;
+        }
+
+        await LoadPageAsync(1, mine);
+    }
+
+    private async Task LoadPageAsync(int number, int mine)
+    {
+        var result = await Matches.SearchAsync(area, number, disposed.Token);
+
+        // Bu arada bölge değiştiyse eski cevap yeni listenin üstüne yazılmaz.
+        if (mine != generation)
+        {
+            return;
+        }
+
+        if (result.Value is not { } found)
+        {
+            if (number == 1)
+            {
+                problem = MatchText.Problem(result);
+            }
+            else
+            {
+                moreProblem = MatchText.Problem(result);
+            }
+
+            return;
+        }
+
+        items = number == 1 ? [.. found.Items] : [.. items ?? [], .. found.Items];
+        page = number;
+        hasMore = found.HasMore;
+        moreProblem = null;
+    }
+
+    private Task RetryAsync() => OnParametersSetAsync();
+
+    private async Task LoadMoreAsync()
+    {
+        loadingMore = true;
+        await LoadPageAsync(page + 1, generation);
+        loadingMore = false;
+    }
+
+    private void UseDistrict() => Navigation.NavigateTo("/search", replace: true);
+
+    private void UseNear() => Navigation.NavigateTo("/search?near=true", replace: true);
+
+    private async Task ToggleChooser()
+    {
+        if (chooserOpen)
+        {
+            chooserOpen = false;
+            return;
+        }
+
+        await OpenChooserAsync();
+    }
+
+    private async Task OpenChooserAsync()
+    {
+        chooserOpen = true;
+        if (provinces.Count == 0)
+        {
+            provinces = await Locations.ProvincesAsync(disposed.Token) ?? [];
+        }
+    }
+
+    private async Task ProvinceChangedAsync(ChangeEventArgs e)
+    {
+        districts = [];
+        if (int.TryParse(e.Value?.ToString(), out var provinceId))
+        {
+            districts = await Locations.DistrictsAsync(provinceId, disposed.Token) ?? [];
+        }
+    }
+
+    private void DistrictChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var districtId) && districts.FirstOrDefault(d => d.Id == districtId) is { } district)
+        {
+            chooserOpen = false;
+            Navigation.NavigateTo(
+                $"/search?district={district.Id}&name={Uri.EscapeDataString(district.Name)}", replace: true);
+        }
+    }
+}
