@@ -1,6 +1,7 @@
 using Halisaha.Api.Authentication;
 using Halisaha.Api.Contracts.Matches;
 using Halisaha.Application.Commands.Matches;
+using Halisaha.Application.Commands.Ratings;
 using Halisaha.Application.Queries.Matches;
 using Microsoft.AspNetCore.Mvc;
 
@@ -132,6 +133,38 @@ public sealed class MatchesController : ControllerBase
     public async Task<ActionResult<AttendanceResponse>> GetAttendance(
         Guid matchId, [FromServices] GetAttendanceHandler handler, CancellationToken cancellationToken) =>
         AttendanceResponse.From(await handler.HandleAsync(new GetAttendanceQuery(User.GetActorId(), matchId), cancellationToken));
+
+    /// <summary>
+    /// Kadrodaki oyuncu, aynı maçta "geldi" olan bir başkasına 1–5 puan verir; tamamlandıktan sonra 7 gün. 201 + <c>{ id }</c>.
+    /// Puan değişmez. 400 şekil, aralık dışı puan, kendine puan; 403 kadroda değil; 404 maç yok; 409 tamamlanmamış, süre
+    /// dolmuş, iki taraftan biri "geldi" değil ya da zaten puan verilmiş (çift tıklama dahil).
+    /// </summary>
+    [HttpPost("{matchId:guid}/ratings")]
+    [ProducesResponseType<RatingCreatedResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<RatingCreatedResponse>> Rate(
+        Guid matchId, RatePlayerRequest request, [FromServices] RatePlayerHandler handler, CancellationToken cancellationToken)
+    {
+        var ratingId = await handler.HandleAsync(request.ToCommand(User.GetActorId(), matchId), cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, new RatingCreatedResponse(ratingId));
+    }
+
+    /// <summary>
+    /// Kendi puan sayfan: puan verebilir misin, ne zamana kadar, kime ve kime kaç verdin. Yalnızca kadrodaki oyuncu
+    /// (403 <c>rating.not_participant</c>); 404 maç yok. Sana verilen puanlar burada yok (G4).
+    /// </summary>
+    [HttpGet("{matchId:guid}/ratings/mine")]
+    [ProducesResponseType<RatingSheetResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RatingSheetResponse>> GetMyRatingSheet(
+        Guid matchId, [FromServices] GetRatingSheetHandler handler, CancellationToken cancellationToken) =>
+        RatingSheetResponse.From(await handler.HandleAsync(new GetRatingSheetQuery(User.GetActorId(), matchId), cancellationToken));
 
     /// <summary>
     /// Organizatör kapasiteyi değiştirir. 204. 400 şekil ya da kapasite kuralı; 403 organizatör değil; 404 maç yok;

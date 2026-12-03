@@ -24,6 +24,13 @@ public interface IMatchQueries
     Task<MatchAttendanceSnapshot?> GetAttendanceAsync(Guid matchId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Puan sayfasının ham hâli (Dilim 9): bütün kadro, yoklamasıyla ve <paramref name="raterId"/>'nin her birine bu maçta
+    /// verdiği puanla (vermediyse <c>null</c>); maç yoksa <c>null</c>. Başkalarının verdiği puanlar okunmaz (G4).
+    /// Tek SQL komutu.
+    /// </summary>
+    Task<MatchRatingSnapshot?> GetRatingSheetAsync(Guid matchId, Guid raterId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Katılınabilir maçlar: açık, başlamamış, boş yeri olan, sahası aktif. Filtre, sıralama ve sayfalama SQL'de;
     /// tek SQL komutu. Konumla: yarıçap içindekiler, yakından uzağa. İlçeyle: o ilçenin sahalarındakiler, en erkenden.
     /// </summary>

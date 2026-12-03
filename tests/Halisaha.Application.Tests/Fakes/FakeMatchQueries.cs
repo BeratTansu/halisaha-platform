@@ -25,6 +25,11 @@ public sealed class FakeMatchQueries : IMatchQueries
 
     public Guid AttendanceMatchId { get; set; }
 
+    public MatchRatingSnapshot? RatingSheet { get; set; }
+
+    public Task<MatchRatingSnapshot?> GetRatingSheetAsync(Guid matchId, Guid raterId, CancellationToken cancellationToken) =>
+        Task.FromResult(matchId == AttendanceMatchId ? RatingSheet : null);
+
     public List<MatchSearchRow> SearchRows { get; } = [];
     public MatchSearchCriteria? ReceivedCriteria { get; private set; }
 
