@@ -1,4 +1,5 @@
 using Halisaha.Web;
+using Halisaha.Web.Api;
 using Halisaha.Web.Session;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
@@ -11,6 +12,8 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 builder.Services.AddSingleton<AccessTokenStore>();
 builder.Services.AddSingleton<IRefreshCoordinator, BrowserRefreshCoordinator>();
 builder.Services.AddSingleton<SessionRefresher>();
+builder.Services.AddScoped<AuthClient>();
+builder.Services.AddScoped<LocationClient>();
 
 // API aynı adreste: uygulamayı sunan sunucu API'nin kendisi. CORS yok, refresh çerezi aynı siteye kendiliğinden gider.
 // Her istek AuthorizingHandler'dan geçer.
@@ -20,4 +23,11 @@ builder.Services.AddScoped(sp => new HttpClient(new AuthorizingHandler(
     BaseAddress = new Uri(builder.HostEnvironment.BaseAddress),
 });
 
-await builder.Build().RunAsync();
+var host = builder.Build();
+
+// Oturumu geri yükle: sayfa yenilenince bellek boşalır ama refresh çerezi durur. Çerez yoksa ya da reddedilirse
+// ziyaretçi anonim kalır (SessionEnded tetiklenmez); sunucuya ulaşılamazsa da anonim açılır, ilk 401 yeniden dener.
+// Bu süre boyunca index.html'deki "Halısaha yükleniyor…" görünür.
+await host.Services.GetRequiredService<SessionRefresher>().RefreshAsync();
+
+await host.RunAsync();

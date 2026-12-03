@@ -1,0 +1,265 @@
+@page "/register"
+@using System.Net
+@using Halisaha.Web.Api
+@using Halisaha.Web.Forms
+@inject AuthClient Auth
+@inject AccessTokenStore Tokens
+@inject LocationClient Locations
+@inject NavigationManager Navigation
+
+<PageTitle>Kayıt · Halısaha</PageTitle>
+
+<section class="auth-card">
+    <p class="step">Adım @step / 2 · @(step == 1 ? "Hesap" : "Oyuncu bilgileri")</p>
+
+    @if (step == 1)
+    {
+        <h1>Kayıt ol</h1>
+
+        <form @onsubmit="ContinueAsync" novalidate>
+            <label for="email">E-posta</label>
+            <input id="email" type="email" autocomplete="email" @bind="form.Email" aria-invalid="@Invalid(nameof(SignUpForm.Email))" />
+            <FieldError Message="@ErrorFor(nameof(SignUpForm.Email))" Id="email-error" />
+            @if (emailTaken)
+            {
+                <p class="hint"><a href="@LoginLink">Bu e-postayla giriş yap</a></p>
+            }
+
+            <label for="password">Parola</label>
+            <input id="password" type="password" autocomplete="new-password" @bind="form.Password" aria-invalid="@Invalid(nameof(SignUpForm.Password))" />
+            <FieldError Message="@ErrorFor(nameof(SignUpForm.Password))" Id="password-error" />
+            @if (ErrorFor(nameof(SignUpForm.Password)) is null)
+            {
+                <p class="hint">@SignUpForm.PasswordRule</p>
+            }
+
+            <label for="firstName">Ad</label>
+            <input id="firstName" autocomplete="given-name" @bind="form.FirstName" aria-invalid="@Invalid(nameof(SignUpForm.FirstName))" />
+            <FieldError Message="@ErrorFor(nameof(SignUpForm.FirstName))" Id="firstName-error" />
+
+            <label for="lastName">Soyad</label>
+            <input id="lastName" autocomplete="family-name" @bind="form.LastName" aria-invalid="@Invalid(nameof(SignUpForm.LastName))" />
+            <FieldError Message="@ErrorFor(nameof(SignUpForm.LastName))" Id="lastName-error" />
+
+            <button type="submit" class="primary">Devam</button>
+        </form>
+
+        <p class="switch">Hesabın var mı? <a href="@LoginLink">Giriş yap</a></p>
+    }
+    else
+    {
+        <h1>Nasıl oynuyorsun?</h1>
+
+        <form @onsubmit="SubmitAsync" novalidate>
+            <label for="position">Pozisyon</label>
+            <select id="position" @bind="form.Position" aria-invalid="@Invalid(nameof(SignUpForm.Position))">
+                <option value="">Seç</option>
+                @foreach (var (value, name) in PositionNames)
+                {
+                    <option value="@value">@name</option>
+                }
+            </select>
+            <FieldError Message="@ErrorFor(nameof(SignUpForm.Position))" Id="position-error" />
+
+            <label for="skillLevel">Seviye (1–5)</label>
+            <select id="skillLevel" @bind="form.SkillLevel" aria-invalid="@Invalid(nameof(SignUpForm.SkillLevel))">
+                <option value="">Seç</option>
+                @for (var level = SignUpForm.MinSkillLevel; level <= SignUpForm.MaxSkillLevel; level++)
+                {
+                    <option value="@level">@level</option>
+                }
+            </select>
+            <FieldError Message="@ErrorFor(nameof(SignUpForm.SkillLevel))" Id="skillLevel-error" />
+
+            <label for="province">İl</label>
+            <select id="province" value="@form.ProvinceId" @onchange="ProvinceChangedAsync" aria-invalid="@Invalid(nameof(SignUpForm.ProvinceId))">
+                <option value="">Seç</option>
+                @foreach (var province in provinces)
+                {
+                    <option value="@province.Id">@province.Name</option>
+                }
+            </select>
+            <FieldError Message="@ErrorFor(nameof(SignUpForm.ProvinceId))" Id="province-error" />
+
+            <label for="district">İlçe</label>
+            <select id="district" @bind="form.DistrictId" disabled="@(form.ProvinceId is null)" aria-invalid="@Invalid(nameof(SignUpForm.DistrictId))">
+                <option value="">Seç</option>
+                @foreach (var district in districts)
+                {
+                    <option value="@district.Id">@district.Name</option>
+                }
+            </select>
+            <FieldError Message="@ErrorFor(nameof(SignUpForm.DistrictId))" Id="district-error" />
+
+            @if (formError is not null)
+            {
+                <p class="form-error" role="alert">@formError</p>
+            }
+
+            <div class="actions">
+                <button type="button" class="secondary" @onclick="Back" disabled="@busy">Geri</button>
+                <button type="submit" class="primary" disabled="@busy">@(busy ? "Kaydediliyor…" : "Kayıt ol")</button>
+            </div>
+        </form>
+    }
+</section>
+
+@code {
+    private static readonly (Position Value, string Name)[] PositionNames =
+    [
+        (Position.Goalkeeper, "Kaleci"),
+        (Position.Defender, "Defans"),
+        (Position.Midfielder, "Orta saha"),
+        (Position.Forward, "Forvet"),
+    ];
+
+    // Adım 1'in alanları: sunucu bunlardan birine hata verirse 1. adıma dönülür (karar 1B).
+    private static readonly HashSet<string> AccountFields =
+        [nameof(SignUpForm.Email), nameof(SignUpForm.Password), nameof(SignUpForm.FirstName), nameof(SignUpForm.LastName)];
+
+    private readonly SignUpForm form = new();
+    private Dictionary<string, string> errors = [];
+    private IReadOnlyList<LocationOption> provinces = [];
+    private IReadOnlyList<LocationOption> districts = [];
+    private int step = 1;
+    private bool emailTaken;
+    private bool busy;
+    private string? formError;
+
+    [SupplyParameterFromQuery]
+    public string? ReturnUrl { get; set; }
+
+    private string Destination => Session.ReturnUrl.Sanitize(ReturnUrl);
+
+    private string LoginLink => LoginAddress.For(ReturnUrl);
+
+    protected override void OnInitialized()
+    {
+        if (Tokens.IsSignedIn)
+        {
+            Navigation.NavigateTo(Destination, replace: true);
+        }
+    }
+
+    private string? ErrorFor(string field) => errors.GetValueOrDefault(field);
+
+    private string? Invalid(string field) => errors.ContainsKey(field) ? "true" : null;
+
+    private async Task ContinueAsync()
+    {
+        errors = form.ValidateAccount();
+        emailTaken = false;
+        if (errors.Count > 0)
+        {
+            return;
+        }
+
+        step = 2;
+        formError = null;
+        if (provinces.Count == 0)
+        {
+            provinces = await Locations.ProvincesAsync() ?? [];
+            if (provinces.Count == 0)
+            {
+                formError = "İller yüklenemedi. Bağlantını kontrol edip tekrar dene.";
+            }
+        }
+    }
+
+    private void Back()
+    {
+        // Adım 2'deki seçimler formda kalır: Ahmet geri dönüp e-postayı düzeltince yeniden seçmez.
+        step = 1;
+        errors = [];
+        formError = null;
+    }
+
+    private async Task ProvinceChangedAsync(ChangeEventArgs args)
+    {
+        form.ProvinceId = int.TryParse(args.Value?.ToString(), out var id) ? id : null;
+        form.DistrictId = null;
+        districts = [];
+        if (form.ProvinceId is { } provinceId)
+        {
+            districts = await Locations.DistrictsAsync(provinceId) ?? [];
+            if (districts.Count == 0)
+            {
+                formError = "İlçeler yüklenemedi. Bağlantını kontrol edip tekrar dene.";
+            }
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (busy)
+        {
+            return;
+        }
+
+        errors = form.ValidatePlayer();
+        formError = null;
+        if (errors.Count > 0)
+        {
+            return;
+        }
+
+        busy = true;
+        var result = await Auth.SignUpAsync(form);
+        busy = false;
+
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo(Destination, replace: true);
+            return;
+        }
+
+        Show(result);
+    }
+
+    private void Show(ApiResult result)
+    {
+        if (result.Unreachable)
+        {
+            formError = "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.";
+            return;
+        }
+
+        var error = result.Error!;
+        if (error.Code == "auth.email_taken")
+        {
+            // Karar 1B: 1. adıma dön, e-posta alanı işaretli; 2. adımın seçimleri kalır.
+            step = 1;
+            emailTaken = true;
+            errors = new() { [nameof(SignUpForm.Email)] = "Bu e-postayla açılmış bir hesap var." };
+            return;
+        }
+
+        if (error.Code == "profile.district_not_found")
+        {
+            errors = new() { [nameof(SignUpForm.DistrictId)] = "Bu ilçe artık listede yok. Yeniden seç." };
+            return;
+        }
+
+        if (error.Status == HttpStatusCode.TooManyRequests)
+        {
+            formError = "Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.";
+            return;
+        }
+
+        // Sunucu adım 1'in bir alanını reddetti (tarayıcı kontrolünü geçen ama sunucunun kabul etmediği bir değer):
+        // o alanı işaretleyip 1. adıma dön. Mesaj Türkçe ve sabit; sunucunun İngilizce metni gösterilmez.
+        var accountErrors = AccountFields
+            .Where(field => error.HasFieldError(char.ToLowerInvariant(field[0]) + field[1..]))
+            .ToDictionary(field => field, field => field == nameof(SignUpForm.Password)
+                ? SignUpForm.PasswordRule
+                : "Bu alanı kontrol et.");
+        if (accountErrors.Count > 0)
+        {
+            step = 1;
+            errors = accountErrors;
+            return;
+        }
+
+        formError = "Kayıt yapılamadı. Biraz sonra tekrar dene.";
+    }
+}

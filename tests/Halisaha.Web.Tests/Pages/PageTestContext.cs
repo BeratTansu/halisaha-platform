@@ -1,0 +1,52 @@
+using Bunit;
+using Halisaha.Web.Api;
+using Halisaha.Web.Session;
+using Halisaha.Web.Tests.TestDoubles;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Halisaha.Web.Tests.Pages;
+
+/// <summary>
+/// Sayfaları gerçek servislerle, sahte API'yle çizen ortam (bUnit). Uygulamadaki gibi tek HttpClient: istekler
+/// AuthorizingHandler'dan geçip <see cref="Api"/>'ye gider.
+/// </summary>
+public abstract class PageTestContext : BunitContext
+{
+    protected const string TokenJson = """{"userId":"3a5c7e9b-2d4f-4b6a-8c1e-5f7a9b0c2d4e","accessToken":"new-token","expiresIn":900}""";
+
+    protected PageTestContext()
+    {
+        Services.AddSingleton(Tokens);
+        Services.AddSingleton<IRefreshCoordinator>(Coordinator);
+        Services.AddSingleton<SessionRefresher>();
+        Services.AddScoped(sp => new HttpClient(
+            new AuthorizingHandler(Tokens, sp.GetRequiredService<SessionRefresher>()) { InnerHandler = Api })
+        {
+            BaseAddress = new Uri("https://halisaha.test/"),
+        });
+        Services.AddScoped<AuthClient>();
+        Services.AddScoped<LocationClient>();
+    }
+
+    protected FakeApi Api { get; } = new();
+
+    protected AccessTokenStore Tokens { get; } = new();
+
+    protected FakeCoordinator Coordinator { get; } = new();
+
+    protected NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
+
+    /// <summary>Gidilen son adres, sitenin köküne göre (ör. "/matches/7").</summary>
+    protected string CurrentPath => "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+
+    /// <summary>Sayfayı tarayıcıdaki gibi açar: önce adrese gidilir, sorgu parametreleri ([SupplyParameterFromQuery]) oradan okunur.</summary>
+    protected IRenderedComponent<TPage> Open<TPage>(string url)
+        where TPage : IComponent
+    {
+        Navigation.NavigateTo(url);
+        return Render<TPage>();
+    }
+
+    protected void SignIn() => Tokens.Set(new AuthResponse(Guid.NewGuid(), "current-token", 900));
+}

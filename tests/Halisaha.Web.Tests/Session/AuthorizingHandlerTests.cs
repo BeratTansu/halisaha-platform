@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Halisaha.Web.Session;
+using Halisaha.Web.Tests.TestDoubles;
 
 namespace Halisaha.Web.Tests.Session;
 
@@ -173,28 +174,6 @@ public sealed class AuthorizingHandlerTests
 
         Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
         Assert.Equal(1, _coordinator.Calls);
-    }
-
-    private sealed class FakeCoordinator : IRefreshCoordinator
-    {
-        private int _calls;
-
-        public int Calls => _calls;
-
-        public (RefreshOutcome Outcome, AuthResponse? Response) Result { get; set; } = (RefreshOutcome.Rejected, null);
-
-        public TaskCompletionSource? Gate { get; set; }
-
-        public async Task<(RefreshOutcome Outcome, AuthResponse? Response)> RefreshAsync()
-        {
-            Interlocked.Increment(ref _calls);
-            if (Gate is not null)
-            {
-                await Gate.Task;
-            }
-
-            return Result;
-        }
     }
 
     private sealed class RecordingHandler : HttpMessageHandler

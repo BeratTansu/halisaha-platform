@@ -46,3 +46,141 @@ a {
     color: var(--danger);
     font-weight: 600;
 }
+
+/* Giriş ve kayıt (Dilim 12): mobil öncelikli, tek sütun, büyük dokunma alanları. */
+main {
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 24px 16px 96px;
+}
+
+.auth-card, .hero {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 24px 20px;
+}
+
+.auth-card h1, .hero h1 {
+    margin: 0 0 16px;
+    font-size: 1.6rem;
+}
+
+.step {
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+form {
+    display: flex;
+    flex-direction: column;
+}
+
+label {
+    margin: 14px 0 6px;
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+input, select {
+    min-height: 48px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+}
+
+input:focus, select:focus {
+    outline: 2px solid var(--green);
+    outline-offset: 1px;
+}
+
+[aria-invalid="true"] {
+    border-color: var(--danger);
+}
+
+.field-error, .form-error {
+    margin: 6px 0 0;
+    color: var(--danger);
+    font-size: 0.9rem;
+}
+
+.form-error {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--danger-ground);
+}
+
+.hint {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.notice {
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #EAF3EC;
+    color: var(--green-dark);
+}
+
+.notice p {
+    margin: 4px 0 0;
+}
+
+button, .button {
+    min-height: 48px;
+    margin-top: 20px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 12px;
+    font: inherit;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.primary {
+    background: var(--green);
+    color: #FFFFFF;
+}
+
+.primary:hover {
+    background: var(--green-dark);
+}
+
+.secondary {
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--line);
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.actions {
+    display: flex;
+    gap: 12px;
+}
+
+.actions > * {
+    flex: 1;
+}
+
+.switch {
+    margin: 20px 0 0;
+    color: var(--muted);
+    text-align: center;
+}

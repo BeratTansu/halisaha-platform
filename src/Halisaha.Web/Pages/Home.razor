@@ -1,6 +1,30 @@
 @page "/"
+@implements IDisposable
+@inject AccessTokenStore Tokens
 
 <PageTitle>Halısaha</PageTitle>
 
-<h1>Halısaha</h1>
-<p>Eksik oyuncu mu? Bu akşam tamamla.</p>
+<section class="hero">
+    <h1>Halısaha</h1>
+    <p>Eksik oyuncu mu? Bu akşam tamamla.</p>
+
+    @if (Tokens.IsSignedIn)
+    {
+        <p class="signed-in">Giriş yaptın.</p>
+    }
+    else
+    {
+        <div class="actions">
+            <a class="button primary" href="/register">Kayıt ol</a>
+            <a class="button secondary" href="/login">Giriş yap</a>
+        </div>
+    }
+</section>
+
+@code {
+    protected override void OnInitialized() => Tokens.Changed += OnChanged;
+
+    public void Dispose() => Tokens.Changed -= OnChanged;
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+}
