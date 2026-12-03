@@ -27,6 +27,7 @@ public abstract class PageTestContext : BunitContext
         });
         Services.AddScoped<AuthClient>();
         Services.AddScoped<LocationClient>();
+        Services.AddScoped<MeClient>();
     }
 
     protected FakeApi Api { get; } = new();

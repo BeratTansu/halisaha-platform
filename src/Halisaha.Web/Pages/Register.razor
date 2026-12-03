@@ -54,7 +54,7 @@
             <label for="position">Pozisyon</label>
             <select id="position" @bind="form.Position" aria-invalid="@Invalid(nameof(SignUpForm.Position))">
                 <option value="">Seç</option>
-                @foreach (var (value, name) in PositionNames)
+                @foreach (var (value, name) in PositionNames.All)
                 {
                     <option value="@value">@name</option>
                 }
@@ -105,14 +105,6 @@
 </section>
 
 @code {
-    private static readonly (Position Value, string Name)[] PositionNames =
-    [
-        (Position.Goalkeeper, "Kaleci"),
-        (Position.Defender, "Defans"),
-        (Position.Midfielder, "Orta saha"),
-        (Position.Forward, "Forvet"),
-    ];
-
     // Adım 1'in alanları: sunucu bunlardan birine hata verirse 1. adıma dönülür (karar 1B).
     private static readonly HashSet<string> AccountFields =
         [nameof(SignUpForm.Email), nameof(SignUpForm.Password), nameof(SignUpForm.FirstName), nameof(SignUpForm.LastName)];

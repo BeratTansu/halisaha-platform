@@ -1,0 +1,47 @@
+@inherits LayoutComponentBase
+@layout MainLayout
+@implements IDisposable
+@inject AccessTokenStore Tokens
+@inject NavigationManager Navigation
+
+@* Giriş gerektiren sayfaların çerçevesi (Dilim 12, karar 2): içerik ve alttaki üç sekme. Oturum yoksa sayfa
+   çizilmez, giriş sayfasına bu sayfanın adresiyle gidilir (karar 3B). Bu yalnızca arayüz: veriyi koruyan API'nin
+   fallback policy'si, buradaki kontrol değil. *@
+
+@if (Tokens.IsSignedIn)
+{
+    <div class="app">
+        @Body
+    </div>
+
+    <nav class="tabs" aria-label="Ana menü">
+        <NavLink href="/search" Match="NavLinkMatch.Prefix">Ara</NavLink>
+        <NavLink href="/me/matches" Match="NavLinkMatch.Prefix">Maçlarım</NavLink>
+        <NavLink href="/me" Match="NavLinkMatch.All">Profil</NavLink>
+    </nav>
+}
+
+@code {
+    protected override void OnInitialized()
+    {
+        Tokens.Changed += OnTokensChanged;
+        SendAwayIfSignedOut();
+    }
+
+    public void Dispose() => Tokens.Changed -= OnTokensChanged;
+
+    // Çıkış ya da başka sekmede biten oturum: çerçeve kendini kapatır.
+    private void OnTokensChanged() => _ = InvokeAsync(() =>
+    {
+        SendAwayIfSignedOut();
+        StateHasChanged();
+    });
+
+    private void SendAwayIfSignedOut()
+    {
+        if (!Tokens.IsSignedIn)
+        {
+            Navigation.NavigateTo(LoginAddress.For("/" + Navigation.ToBaseRelativePath(Navigation.Uri)), replace: true);
+        }
+    }
+}

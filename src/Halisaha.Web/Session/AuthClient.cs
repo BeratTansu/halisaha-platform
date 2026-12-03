@@ -20,6 +20,35 @@ public sealed class AuthClient(HttpClient http, AccessTokenStore tokens)
         return SendAsync("api/auth/register", form.ToRequest(), cancellationToken);
     }
 
+    /// <summary>
+    /// Çıkış: sunucu bu cihazın oturumunu iptal eder ve refresh çerezini siler (her zaman 204). Token yalnızca 204'te
+    /// silinir. İstek gitmezse çerez tarayıcıda kalır; token'ı yine de silseydik sayfa yenilenince açılıştaki geri
+    /// yükleme oturumu sessizce geri getirirdi: ortak bilgisayarda Ahmet çıktığını sanıp oturumu açık bırakırdı.
+    /// </summary>
+    public async Task<ApiResult> SignOutAsync(CancellationToken cancellationToken = default)
+    {
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.PostAsync("api/auth/logout", content: null, cancellationToken);
+        }
+        catch (HttpRequestException)
+        {
+            return ApiResult.NoConnection;
+        }
+
+        using (response)
+        {
+            if (response.StatusCode == HttpStatusCode.NoContent)
+            {
+                tokens.Clear();
+                return ApiResult.Success;
+            }
+
+            return ApiResult.Failed(await ApiError.ReadAsync(response, cancellationToken));
+        }
+    }
+
     private async Task<ApiResult> SendAsync(string url, object body, CancellationToken cancellationToken)
     {
         HttpResponseMessage response;

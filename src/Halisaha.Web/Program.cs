@@ -14,6 +14,7 @@ builder.Services.AddSingleton<IRefreshCoordinator, BrowserRefreshCoordinator>();
 builder.Services.AddSingleton<SessionRefresher>();
 builder.Services.AddScoped<AuthClient>();
 builder.Services.AddScoped<LocationClient>();
+builder.Services.AddScoped<MeClient>();
 
 // API aynı adreste: uygulamayı sunan sunucu API'nin kendisi. CORS yok, refresh çerezi aynı siteye kendiliğinden gider.
 // Her istek AuthorizingHandler'dan geçer.
