@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Halısaha Platformu API",
-    "description": "Register → Login → Me akışı, auth sözleşmesinin hata durumları, sahalar (Dilim 6), maçlar: açma, detay, arama (Dilim 7) ve başvuru, kabul, kadro, ayrılma, kapasite, iptal (Dilim 8), maç sonrası: tamamlama, yoklama, puan ve özet alanları (Dilim 9; mutlu yol saat gerektirdiği için Api testlerinde). Davet ve listelerim: oyuncu kodu, davet, gelen davetler, başvurularım, maçlarım (Dilim 10). Ayrıntı: docs/postman/README.md",
+    "description": "Register → Login → Me akışı, auth sözleşmesinin hata durumları, sahalar (Dilim 6), maçlar: açma, detay, arama (Dilim 7) ve başvuru, kabul, kadro, ayrılma, kapasite, iptal (Dilim 8), maç sonrası: tamamlama, yoklama, puan ve özet alanları (Dilim 9; mutlu yol saat gerektirdiği için Api testlerinde). Davet ve listelerim: oyuncu kodu, davet, gelen davetler, başvurularım, maçlarım (Dilim 10). Oturum: yenileme, tekrar kullanımda oturumun düşmesi, çıkış (Dilim 11). Ayrıntı: docs/postman/README.md",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -139,6 +139,16 @@
                   "});",
                   "pm.test('Token cevabı önbelleğe girmez', () => {",
                   "    pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');",
+                  "});",
+                  "pm.test('Refresh token çerezde: HttpOnly, Secure, SameSite=Strict, Path=/api/auth', () => {",
+                  "    const refresh = pm.response.headers.all()",
+                  "        .filter(h => h.key.toLowerCase() === 'set-cookie')",
+                  "        .map(h => h.value).find(v => v.startsWith('__Secure-halisaha_refresh='));",
+                  "    pm.expect(refresh, 'Set-Cookie').to.be.a('string');",
+                  "    const attributes = refresh.toLowerCase();",
+                  "    ['httponly', 'secure', 'samesite=strict', 'path=/api/auth', 'expires='].forEach(a => pm.expect(attributes).to.include(a));",
+                  "    pm.expect(pm.response.text()).to.not.include(refresh.split(';')[0].split('=')[1]); // gövdede yok",
+                  "    pm.collectionVariables.set('refreshCookie', refresh.split(';')[0].split('=')[1]);",
                   "});"
                 ]
               }
@@ -1335,6 +1345,13 @@
                   "    pm.response.to.have.status(201);",
                   "    pm.collectionVariables.set('mertToken', pm.response.json().accessToken);",
                   "    pm.collectionVariables.set('mertId', pm.response.json().userId);",
+                  "});",
+                  "pm.test('Kayıt da oturum başlatır (refresh çerezi)', () => {",
+                  "    const refresh = pm.response.headers.all()",
+                  "        .filter(h => h.key.toLowerCase() === 'set-cookie')",
+                  "        .map(h => h.value).find(v => v.startsWith('__Secure-halisaha_refresh='));",
+                  "    pm.expect(refresh, 'Set-Cookie').to.be.a('string');",
+                  "    pm.collectionVariables.set('mertRefreshCookie', refresh.split(';')[0].split('=')[1]);",
                   "});"
                 ]
               }
@@ -3755,6 +3772,374 @@
           }
         }
       ]
+    },
+    {
+      "name": "Session",
+      "item": [
+        {
+          "name": "80. Oturumu yenile (Ahmet) → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + AuthResponse, 15 dk', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(Object.keys(json).sort()).to.eql(['accessToken', 'expiresIn', 'userId']);",
+                  "    pm.expect(json.userId).to.eql(pm.collectionVariables.get('userId'));",
+                  "    pm.expect(json.expiresIn).to.eql(900);",
+                  "    pm.collectionVariables.set('accessToken', json.accessToken);",
+                  "});",
+                  "pm.test('Yeni refresh çerezi, eskisi saklanır', () => {",
+                  "    const refresh = pm.response.headers.all()",
+                  "        .filter(h => h.key.toLowerCase() === 'set-cookie')",
+                  "        .map(h => h.value).find(v => v.startsWith('__Secure-halisaha_refresh='));",
+                  "    const next = refresh.split(';')[0].split('=')[1];",
+                  "    pm.expect(next).to.not.eql(pm.collectionVariables.get('refreshCookie'));",
+                  "    pm.collectionVariables.set('oldRefreshCookie', pm.collectionVariables.get('refreshCookie'));",
+                  "    pm.collectionVariables.set('refreshCookie', next);",
+                  "});",
+                  "pm.test('Önbelleğe girmez', () => pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "__Secure-halisaha_refresh={{refreshCookie}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "81. Yeni access token'la Me → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, aynı kullanıcı', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().userId).to.eql(pm.collectionVariables.get('userId'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "82. Çerezsiz yenileme → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 auth.refresh_invalid', () => {",
+                  "    pm.response.to.have.status(401);",
+                  "    pm.expect(pm.response.json().code).to.eql('auth.refresh_invalid');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "83. Eski çerezle yenileme (tekrar kullanım) → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 auth.refresh_invalid', () => {",
+                  "    pm.response.to.have.status(401);",
+                  "    pm.expect(pm.response.json().code).to.eql('auth.refresh_invalid');",
+                  "});",
+                  "pm.test('Çerez silinir (geçmiş tarihli Set-Cookie)', () => {",
+                  "    const refresh = pm.response.headers.all()",
+                  "        .filter(h => h.key.toLowerCase() === 'set-cookie')",
+                  "        .map(h => h.value).find(v => v.startsWith('__Secure-halisaha_refresh='));",
+                  "    pm.expect(refresh, 'Set-Cookie').to.be.a('string');",
+                  "    pm.expect(new Date(refresh.match(/expires=([^;]+)/i)[1]).getTime()).to.be.below(Date.now());",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "__Secure-halisaha_refresh={{oldRefreshCookie}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "84. En yeni çerez de geçersiz (oturum iptal) → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 auth.refresh_invalid', () => {",
+                  "    pm.response.to.have.status(401);",
+                  "    pm.expect(pm.response.json().code).to.eql('auth.refresh_invalid');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "__Secure-halisaha_refresh={{refreshCookie}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "85. Mert çıkış yapar → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));",
+                  "pm.test('Çerez silinir (geçmiş tarihli Set-Cookie)', () => {",
+                  "    const refresh = pm.response.headers.all()",
+                  "        .filter(h => h.key.toLowerCase() === 'set-cookie')",
+                  "        .map(h => h.value).find(v => v.startsWith('__Secure-halisaha_refresh='));",
+                  "    pm.expect(refresh, 'Set-Cookie').to.be.a('string');",
+                  "    pm.expect(new Date(refresh.match(/expires=([^;]+)/i)[1]).getTime()).to.be.below(Date.now());",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "__Secure-halisaha_refresh={{mertRefreshCookie}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "86. Mert'in çerezi artık yenilenmez → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 auth.refresh_invalid', () => {",
+                  "    pm.response.to.have.status(401);",
+                  "    pm.expect(pm.response.json().code).to.eql('auth.refresh_invalid');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "__Secure-halisaha_refresh={{mertRefreshCookie}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "87. Çerezsiz çıkış → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204 (çıkış hiç hata vermez)', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        }
+      ],
+      "description": "Oturum istekleri (Dilim 11). Postman ve Newman'ın çerez kabı tek bir tarayıcı gibi davranır: en son kim giriş yaptıysa onun çerezini kendiliğinden ekler. Bu klasördeki istekler kabı kapatır (protocolProfileBehavior.disableCookies) ve kimin çerezinin gittiğini Cookie başlığıyla açıkça seçer."
     }
   ],
   "variable": [
@@ -3840,6 +4225,18 @@
     },
     {
       "key": "myApplicationId",
+      "value": ""
+    },
+    {
+      "key": "refreshCookie",
+      "value": ""
+    },
+    {
+      "key": "oldRefreshCookie",
+      "value": ""
+    },
+    {
+      "key": "mertRefreshCookie",
       "value": ""
     }
   ]
