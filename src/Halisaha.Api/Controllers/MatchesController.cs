@@ -85,6 +85,23 @@ public sealed class MatchesController : ControllerBase
     }
 
     /// <summary>
+    /// Organizatör maçı tamamlar: başlama anından itibaren, en geç 7 gün içinde. 204. Organizatör kendiliğinden
+    /// "geldi" olur. 403 organizatör değil; 404 maç yok; 409 iptal edilmiş ya da zaten tamamlanmış (<c>match.not_open</c>),
+    /// henüz başlamamış (<c>match.not_started</c>), 7 gün geçmiş (<c>match.completion_window_closed</c>).
+    /// </summary>
+    [HttpPost("{matchId:guid}/complete")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Complete(Guid matchId, [FromServices] CompleteMatchHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new CompleteMatchCommand(User.GetActorId(), matchId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
     /// Organizatör kapasiteyi değiştirir. 204. 400 şekil ya da kapasite kuralı; 403 organizatör değil; 404 maç yok;
     /// 409 maç açık değil, başlamış ya da kapasite kadroya yetmiyor.
     /// </summary>

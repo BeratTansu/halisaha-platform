@@ -37,6 +37,25 @@ public sealed class CancelMatchHandler(IMatchRepository matches, IUnitOfWork uni
     }
 }
 
+/// <summary>Organizatör maçı tamamlar (başladıktan sonra, en geç 7 gün içinde). Tamamlamak kendi katılımını da beyan eder (Karar 8).</summary>
+public sealed record CompleteMatchCommand(Guid ActorId, Guid MatchId);
+
+/// <summary>
+/// 404 maç yok; 403 <c>match.not_organizer</c>; 409 <c>match.not_open</c> (iptal edilmiş ya da zaten tamamlanmış),
+/// <c>match.not_started</c>, <c>match.completion_window_closed</c>. Tamamlanınca kadro ve kapasite donar, yoklama
+/// (48 saat) ve puan (7 gün) pencereleri <c>CompletedAt</c>'ten başlar. Kilit: tamamlama, aynı anda gelen bir
+/// iptal ya da yoklamayla sıraya girer; ikinci gelen maçı son hâliyle okur.
+/// </summary>
+public sealed class CompleteMatchHandler(IMatchRepository matches, IUnitOfWork unitOfWork, TimeProvider timeProvider)
+{
+    public Task HandleAsync(CompleteMatchCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
+            match => match.Complete(command.ActorId, timeProvider.GetUtcNow()));
+    }
+}
+
 /// <summary>Organizatör kapasiteyi ve dışarıdan gelen sayısını değiştirir. Değerler nullable: eksik alan 0 olmasın, 400 olsun.</summary>
 public sealed record UpdateMatchCapacityCommand(Guid ActorId, Guid MatchId, int? Capacity, int? ExternalPlayerCount);
 

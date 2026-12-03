@@ -80,6 +80,7 @@ public class DependencyInjectionTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Requests.RejectRequestHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<LeaveMatchHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<CancelMatchHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<CompleteMatchHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<UpdateMatchCapacityHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Requests.ListPendingApplicationsHandler>());
     }
