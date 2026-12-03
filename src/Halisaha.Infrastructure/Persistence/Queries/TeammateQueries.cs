@@ -43,4 +43,20 @@ internal sealed class TeammateQueries(HalisahaDbContext context) : ITeammateQuer
 
         return await rows.Take(take).ToListAsync(cancellationToken);
     }
+
+    // Listeyle aynı tanım; SELECT EXISTS, satır gelmez.
+    public Task<bool> PlayedTogetherAsync(Guid playerId, Guid otherId, CancellationToken cancellationToken)
+    {
+        var participations = context.Set<MatchParticipation>();
+        return (from mine in participations
+                join match in context.Matches on mine.MatchId equals match.Id
+                join other in participations on match.Id equals other.MatchId
+                where mine.PlayerId == playerId
+                      && mine.Attendance == Attendance.Present
+                      && match.Status == MatchStatus.Completed
+                      && other.PlayerId == otherId
+                      && other.PlayerId != playerId
+                      && other.Attendance == Attendance.Present
+                select match.Id).AnyAsync(cancellationToken);
+    }
 }

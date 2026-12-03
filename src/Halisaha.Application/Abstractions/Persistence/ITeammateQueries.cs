@@ -14,4 +14,7 @@ public interface ITeammateQueries
     /// Kendisi listede yoktur; profili olmayan (admin) için boş liste.
     /// </summary>
     Task<IReadOnlyList<TeammateResult>> ListAsync(Guid playerId, int take, CancellationToken cancellationToken);
+
+    /// <summary>İki oyuncu birlikte oynamış mı (listeyle aynı tanım). Davetin "birlikte oynadıklarım" yolu bunu sorar.</summary>
+    Task<bool> PlayedTogetherAsync(Guid playerId, Guid otherId, CancellationToken cancellationToken);
 }

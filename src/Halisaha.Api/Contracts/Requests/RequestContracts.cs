@@ -7,15 +7,33 @@ namespace Halisaha.Api.Contracts.Requests;
 /// <summary><c>POST /api/matches/{id}/applications</c> cevabı: yeni başvurunun Id'si (geri çekmek için gerekir).</summary>
 public sealed record ApplicationCreatedResponse(Guid Id);
 
+/// <summary><c>POST /api/matches/{id}/invitations</c> gövdesi: <c>{ playerId }</c> ya da <c>{ playerCode }</c>, biri.</summary>
+public sealed record InviteRequest(Guid? PlayerId, string? PlayerCode)
+{
+    public Halisaha.Application.Commands.Requests.InviteToMatchCommand ToCommand(Guid actorId, Guid matchId) => new(actorId, matchId, PlayerId, PlayerCode);
+
+    // Kod kişiyi bulan anahtardır: log'a yazılmaz (diğer gövdelerdeki kişisel veri maskesiyle aynı kalıp).
+    private bool PrintMembers(System.Text.StringBuilder builder)
+    {
+        builder.Append($"PlayerId = {PlayerId}, HasPlayerCode = {PlayerCode is not null}");
+        return true;
+    }
+}
+
+/// <summary>Yeni davetin Id'si (geri çekmek için). Location yok.</summary>
+public sealed record InvitationCreatedResponse(Guid Id);
+
 /// <summary>
 /// Organizatörün listesindeki bir başvuru: <c>{ id, player: { displayName, position, skillLevel, rating, reliability },
-/// appliedAt }</c>. Oyuncu "Ad S.": tam ad, e-posta, telefon yok. <c>player</c> nesne: Dilim 9'da iki alan eklendi,
+/// appliedAt }</c>. <c>type</c> (Dilim 10): <c>Application</c> ya da <c>Invitation</c> (organizatörün gönderdiği, cevap
+/// bekleyen davet); <c>appliedAt</c> davette gönderilme anıdır. Oyuncu "Ad S.": tam ad, e-posta, telefon yok. <c>player</c> nesne: Dilim 9'da iki alan eklendi,
 /// cevap kırılmadı. <c>rating</c> en az 3 puanla, <c>reliability</c> en az 3 maçla gelir; altında <c>null</c> (G3, G4).
 /// </summary>
-public sealed record PendingApplicationResponse(Guid Id, ApplicantResponse Player, DateTimeOffset AppliedAt)
+public sealed record PendingApplicationResponse(Guid Id, RequestType Type, ApplicantResponse Player, DateTimeOffset AppliedAt)
 {
     public static PendingApplicationResponse From(PendingApplicationResult application) => new(
         application.RequestId,
+        application.Type,
         new ApplicantResponse(
             application.PlayerDisplayName,
             application.Position,

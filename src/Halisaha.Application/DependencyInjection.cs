@@ -47,6 +47,8 @@ public static class DependencyInjection
         services.AddScoped<GetRosterHandler>();
         services.AddScoped<SearchMatchesHandler>();
         services.AddScoped<ApplyToMatchHandler>();
+        services.AddScoped<IValidator<InviteToMatchCommand>, InviteToMatchCommandValidator>();
+        services.AddScoped<InviteToMatchHandler>();
         services.AddScoped<WithdrawRequestHandler>();
         services.AddScoped<AcceptRequestHandler>();
         services.AddScoped<RejectRequestHandler>();

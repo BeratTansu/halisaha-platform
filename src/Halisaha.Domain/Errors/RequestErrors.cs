@@ -20,6 +20,9 @@ public static class RequestErrors
     public static DomainException PendingExists() =>
         DomainException.Conflict("request.pending_exists", "There is already an open request between this player and this match.");
 
+    public static DomainException InvitationLimitReached() =>
+        DomainException.Conflict("invitation.limit_reached", "There are as many pending invitations as free spots; withdraw one first.");
+
     public static DomainException RejectedBefore() =>
         DomainException.Conflict("request.rejected_before", "This request was rejected before and cannot be sent again for this match.");
 }

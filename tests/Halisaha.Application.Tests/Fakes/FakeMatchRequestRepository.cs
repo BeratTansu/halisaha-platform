@@ -21,6 +21,13 @@ public sealed class FakeMatchRequestRepository(CallLog log, FakeUnitOfWork unitO
         return Task.FromResult(Stored.SingleOrDefault(r => r.Id == requestId && r.MatchId == matchId));
     }
 
+    public Task<int> CountPendingInvitationsAsync(Guid matchId, CancellationToken cancellationToken)
+    {
+        log.Record(Where("requests.count_invitations"));
+        return Task.FromResult(Stored.Concat(Added).Count(r =>
+            r.MatchId == matchId && r.Type == Halisaha.Domain.Enums.RequestType.Invitation && r.Status == Halisaha.Domain.Enums.RequestStatus.Pending));
+    }
+
     public void Add(MatchRequest request)
     {
         log.Record(Where("requests.add"));
