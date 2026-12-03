@@ -110,6 +110,7 @@ public class DependencyInjectionTests
         services.AddScoped<IMatchRequestQueries, FakeMatchRequestQueries>();
         services.AddScoped<IMatchQueries, FakeMatchQueries>();
         services.AddScoped<IRatingRepository, FakeRatingRepository>();
+        services.AddScoped<IPlayerStatsQueries, FakePlayerStatsQueries>();
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>)); // host'un verdiği loglama
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });

@@ -1,4 +1,5 @@
 using Halisaha.Application.Queries.GetMe;
+using Halisaha.Api.Contracts.Requests;
 using Halisaha.Domain.Enums;
 
 namespace Halisaha.Api.Contracts.Me;
@@ -6,7 +7,8 @@ namespace Halisaha.Api.Contracts.Me;
 /// <summary>
 /// <c>GET /api/me</c> cevabı (L7):
 /// <c>{ userId, email, firstName, lastName, phoneNumber, isAdmin, profile: { preferredPosition, skillLevel,
-/// district: { id, name }, province: { id, name } } | null }</c>. <c>profile</c> her zaman yazılır; oyuncu profili
+/// district: { id, name }, province: { id, name }, rating, reliability } | null }</c>. <c>rating</c> ve <c>reliability</c>
+/// (Dilim 9): kendi özetin, başvuru listesindekiyle aynı eşiklerle; altında <c>null</c>. <c>profile</c> her zaman yazılır; oyuncu profili
 /// yoksa <c>null</c>. <c>isAdmin</c> (Dilim 6): istemci admin menüsünü buna göre gösterir, token'ı çözmez.
 /// </summary>
 public sealed record MeResponse(
@@ -30,7 +32,9 @@ public sealed record MeResponse(
                 profile.PreferredPosition,
                 profile.SkillLevel,
                 new LocationResponse(profile.District.Id, profile.District.Name),
-                new LocationResponse(profile.Province.Id, profile.Province.Name))
+                new LocationResponse(profile.Province.Id, profile.Province.Name),
+                RatingResponse.From(profile.Stats?.Rating),
+                ReliabilityResponse.From(profile.Stats?.Reliability))
             : null);
 
     // Kişisel veri ToString'de görünmez (LoginRequest ile aynı kalıp).
@@ -45,6 +49,8 @@ public sealed record MeProfileResponse(
     Position PreferredPosition,
     int SkillLevel,
     LocationResponse District,
-    LocationResponse Province);
+    LocationResponse Province,
+    RatingResponse? Rating,
+    ReliabilityResponse? Reliability);
 
 public sealed record LocationResponse(int Id, string Name);

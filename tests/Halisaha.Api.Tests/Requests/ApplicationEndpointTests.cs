@@ -65,7 +65,10 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
         var item = Assert.Single(json.RootElement.EnumerateArray());
         Assert.Equal(["appliedAt", "id", "player"], Names(item));
         Assert.Equal(requestId, item.GetProperty("id").GetGuid());
-        Assert.Equal(["displayName", "position", "skillLevel"], Names(item.GetProperty("player")));
+        Assert.Equal(["displayName", "position", "rating", "reliability", "skillLevel"], Names(item.GetProperty("player")));
+        // Dilim 9 (karar 2A): özet listede; Mert yeni, eşiklerin altında: null. Sayımların kendisi Infrastructure testlerinde.
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("player").GetProperty("rating").ValueKind);
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("player").GetProperty("reliability").ValueKind);
         Assert.Equal("Mert K.", item.GetProperty("player").GetProperty("displayName").GetString());
         Assert.Equal("Forward", item.GetProperty("player").GetProperty("position").GetString());
         Assert.DoesNotContain("Kaya", raw);

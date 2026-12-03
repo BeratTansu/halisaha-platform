@@ -1,5 +1,6 @@
 using System.Text;
 using Halisaha.Domain.Enums;
+using Halisaha.Domain.Rules;
 
 namespace Halisaha.Application.Queries.GetMe;
 
@@ -26,10 +27,12 @@ public sealed record MeResult(
     }
 }
 
+/// <summary><c>Stats</c>: kendi puan ve güvenilirlik özetin (Dilim 9); sorgudan boş gelir, handler doldurur.</summary>
 public sealed record PlayerProfileSummary(
     Position PreferredPosition,
     int SkillLevel,
     LocationSummary District,
-    LocationSummary Province);
+    LocationSummary Province,
+    PlayerStatsSummary? Stats);
 
 public sealed record LocationSummary(int Id, string Name);
