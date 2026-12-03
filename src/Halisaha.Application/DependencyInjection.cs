@@ -3,9 +3,11 @@ using Halisaha.Application.Commands.CreateAdmin;
 using Halisaha.Application.Commands.Login;
 using Halisaha.Application.Commands.Matches;
 using Halisaha.Application.Commands.Register;
+using Halisaha.Application.Commands.Requests;
 using Halisaha.Application.Commands.Venues;
 using Halisaha.Application.Queries.GetMe;
 using Halisaha.Application.Queries.Matches;
+using Halisaha.Application.Queries.Requests;
 using Halisaha.Application.Queries.Venues;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -42,11 +44,21 @@ public static class DependencyInjection
         services.AddScoped<ListVenuesHandler>();
         services.AddScoped<GetVenueHandler>();
         services.AddScoped<GetMatchHandler>();
+        services.AddScoped<GetRosterHandler>();
         services.AddScoped<SearchMatchesHandler>();
+        services.AddScoped<ApplyToMatchHandler>();
+        services.AddScoped<WithdrawRequestHandler>();
+        services.AddScoped<AcceptRequestHandler>();
+        services.AddScoped<RejectRequestHandler>();
+        services.AddScoped<LeaveMatchHandler>();
+        services.AddScoped<CancelMatchHandler>();
+        services.AddScoped<UpdateMatchCapacityHandler>();
+        services.AddScoped<ListPendingApplicationsHandler>();
 
         // Maçlar (Dilim 7).
         services.AddScoped<IValidator<CreateMatchCommand>, CreateMatchCommandValidator>();
         services.AddScoped<IValidator<SearchMatchesQuery>, SearchMatchesQueryValidator>();
+        services.AddScoped<IValidator<UpdateMatchCapacityCommand>, UpdateMatchCapacityCommandValidator>();
         services.AddScoped<CreateMatchHandler>();
 
         return services;

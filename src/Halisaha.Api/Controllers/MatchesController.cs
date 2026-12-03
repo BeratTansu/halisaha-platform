@@ -50,6 +50,58 @@ public sealed class MatchesController : ControllerBase
         return MatchSearchResponse.From(result);
     }
 
+    /// <summary>Kadro; giriş yapmış herkes görür, herkes "Ad S.". İptal edilmiş ya da bitmiş maçınki de. 404 maç yok.</summary>
+    [HttpGet("{matchId:guid}/roster")]
+    [ProducesResponseType<RosterResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RosterResponse>> GetRoster(
+        Guid matchId, [FromServices] GetRosterHandler handler, CancellationToken cancellationToken) =>
+        RosterResponse.From(await handler.HandleAsync(new GetRosterQuery(matchId), cancellationToken));
+
+    /// <summary>Kadrodaki oyuncu maçtan ayrılır. 204. 404 maç yok; 409 organizatör (iptal etmeli), kadroda değil, maç açık değil ya da başlamış.</summary>
+    [HttpPost("{matchId:guid}/leave")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Leave(Guid matchId, [FromServices] LeaveMatchHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new LeaveMatchCommand(User.GetActorId(), matchId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Organizatör maçı iptal eder. 204. 403 organizatör değil; 404 maç yok; 409 zaten iptal/bitmiş ya da başlamış.</summary>
+    [HttpPost("{matchId:guid}/cancel")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Cancel(Guid matchId, [FromServices] CancelMatchHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new CancelMatchCommand(User.GetActorId(), matchId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Organizatör kapasiteyi değiştirir. 204. 400 şekil ya da kapasite kuralı; 403 organizatör değil; 404 maç yok;
+    /// 409 maç açık değil, başlamış ya da kapasite kadroya yetmiyor.
+    /// </summary>
+    [HttpPut("{matchId:guid}/capacity")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateCapacity(
+        Guid matchId, UpdateCapacityRequest request, [FromServices] UpdateMatchCapacityHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request.ToCommand(User.GetActorId(), matchId), cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>
     /// Tek maç; giriş yapmış herkes görür (maç ilanı herkese açık). İptal edilmiş ya da bitmiş maç da döner. 404 maç
     /// yok; Id Guid değilse route eşleşmez, yine 404.

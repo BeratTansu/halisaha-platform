@@ -68,6 +68,15 @@ public class GetMatchHandlerTests
         Assert.Equal(MatchState.Cancelled, (await HandleAsync(at: StartsAt.AddHours(-1))).State);
     }
 
+    [Fact]
+    public async Task Roster_OfAnUnknownMatch_Is404()
+    {
+        var exception = await Assert.ThrowsAsync<DomainException>(() =>
+            new GetRosterHandler(_matches).HandleAsync(new GetRosterQuery(MatchId), CancellationToken.None));
+
+        Assert.Equal(("match.not_found", DomainErrorKind.NotFound), (exception.Code, exception.Kind));
+    }
+
     private Task<MatchDetailResult> HandleAsync(DateTimeOffset at) =>
         new GetMatchHandler(_matches, new FixedTimeProvider(at)).HandleAsync(new GetMatchQuery(MatchId), CancellationToken.None);
 

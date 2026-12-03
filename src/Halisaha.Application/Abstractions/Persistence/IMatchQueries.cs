@@ -12,6 +12,12 @@ public interface IMatchQueries
     Task<MatchSnapshot?> GetAsync(Guid matchId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Maçın kadrosu; maç yoksa <c>null</c>. Organizatör başta, sonra katılma sırasına göre. Herkes "Ad S." (G1, 3 Aralık:
+    /// kadroda da tam ad yok) ve pozisyonla; seviye, e-posta, telefon yok. Tek SQL komutu.
+    /// </summary>
+    Task<MatchRosterResult?> GetRosterAsync(Guid matchId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Katılınabilir maçlar: açık, başlamamış, boş yeri olan, sahası aktif. Filtre, sıralama ve sayfalama SQL'de;
     /// tek SQL komutu. Konumla: yarıçap içindekiler, yakından uzağa. İlçeyle: o ilçenin sahalarındakiler, en erkenden.
     /// </summary>

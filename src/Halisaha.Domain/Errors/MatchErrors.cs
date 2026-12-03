@@ -13,6 +13,9 @@ public static class MatchErrors
         DomainException.Validation("match.player_required", "Player is required.");
 
     /// <summary>Raised by <c>Match.AddParticipant</c> and by <c>RequestPolicy</c> when sending a request.</summary>
+    public static DomainException NotOrganizer() =>
+        DomainException.Forbidden("match.not_organizer", "Only the organizer can do this.");
+
     public static DomainException AlreadyParticipant() =>
         DomainException.Conflict("match.already_participant", "The player is already in the match.");
 }

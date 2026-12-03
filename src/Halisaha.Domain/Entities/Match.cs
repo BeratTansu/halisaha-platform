@@ -206,7 +206,7 @@ public class Match
     {
         if (!IsOrganizer(actorId))
         {
-            throw DomainException.Forbidden("match.not_organizer", "Only the organizer can do this.");
+            throw MatchErrors.NotOrganizer();
         }
     }
 

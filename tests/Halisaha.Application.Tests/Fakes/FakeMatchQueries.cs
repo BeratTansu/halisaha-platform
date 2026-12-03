@@ -14,6 +14,10 @@ public sealed class FakeMatchQueries : IMatchQueries
         return Task.FromResult(Single);
     }
 
+    public MatchRosterResult? Roster { get; set; }
+
+    public Task<MatchRosterResult?> GetRosterAsync(Guid matchId, CancellationToken cancellationToken) => Task.FromResult(Roster);
+
     public List<MatchSearchRow> SearchRows { get; } = [];
     public MatchSearchCriteria? ReceivedCriteria { get; private set; }
 
