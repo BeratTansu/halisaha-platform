@@ -28,6 +28,8 @@ public static class TestApp
             builder.UseSetting("RateLimiting:Auth:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
             // Kod araması da aynı tek kovaya düşer (Dilim 10); limitin kendisi PlayerCodeEndpointTests'te düşük limitle denenir.
             builder.UseSetting("RateLimiting:PlayerCode:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            // Oturum yenileme de (Dilim 11); limitin kendisi RefreshEndpointTests'te düşük limitle denenir.
+            builder.UseSetting("RateLimiting:Refresh:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
             configure?.Invoke(builder);
         });
 }

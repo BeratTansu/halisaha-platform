@@ -70,6 +70,8 @@ builder.Services.AddAuthorizationBuilder()
 builder.Services.AddAuthRateLimiting();
 // Oyuncu kodu araması (Dilim 10): IP başına ayrı kota; kod tahmin etmeye karşı.
 builder.Services.AddPlayerCodeRateLimiting();
+// Oturum yenileme ve çıkış (Dilim 11): IP başına ayrı kota.
+builder.Services.AddRefreshRateLimiting();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();

@@ -1,6 +1,7 @@
 ﻿using Halisaha.Api.Authentication;
 using Halisaha.Api.Contracts.Auth;
 using Halisaha.Application.Commands.Login;
+using Halisaha.Application.Commands.Refresh;
 using Halisaha.Application.Commands.Register;
 using Microsoft.AspNetCore.Authorization;
 using Halisaha.Api.RateLimiting;
@@ -60,6 +61,40 @@ public sealed class AuthController : ControllerBase
         var result = await handler.HandleAsync(request.ToCommand(), cancellationToken);
 
         // Token taşıyan cevap hiçbir önbellekte (tarayıcı, proxy) saklanmaz (RFC 6749 5.1).
+        Response.Headers.CacheControl = "no-store";
+        RefreshTokenCookie.Append(Response, result.RefreshToken);
+        return Ok(AuthResponse.From(result));
+    }
+
+    /// <summary>
+    /// Oturumu yeniler (Dilim 11): çerezdeki refresh token tüketilir, yeni access token gövdede, yeni refresh token
+    /// çerezde döner (gövde login ile aynı). Anonim: access token'ın süresi dolmuşken çağrılır, kimliği çerez taşır.
+    /// Hata: 401 auth.refresh_invalid (çerez yok, bilinmiyor, oturum bitti/iptal ya da tekrar kullanım); çerez silinir.
+    /// İstemci bu 401'de yeniden yenileme denemez, giriş ister. 429 system.rate_limited (IP başına, ayrı kota).
+    /// </summary>
+    [HttpPost("refresh")]
+    [AllowAnonymous]
+    [EnableRateLimiting(RefreshRateLimiting.PolicyName)]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<AuthResponse>> Refresh(
+        [FromServices] RefreshSessionHandler handler, CancellationToken cancellationToken)
+    {
+        // Reddedilen çerez tarayıcıda kalmasın: cevap 401 ile başlarsa silinir. Hata ApiExceptionHandler'da yazıldığı
+        // için controller try/catch yazmaz; OnStarting başlıklar gönderilmeden hemen önce, durum kodu belliyken çalışır.
+        Response.OnStarting(() =>
+        {
+            if (Response.StatusCode == StatusCodes.Status401Unauthorized)
+            {
+                RefreshTokenCookie.Delete(Response);
+            }
+
+            return Task.CompletedTask;
+        });
+
+        var result = await handler.HandleAsync(new RefreshSessionCommand(RefreshTokenCookie.Read(Request)), cancellationToken);
+
         Response.Headers.CacheControl = "no-store";
         RefreshTokenCookie.Append(Response, result.RefreshToken);
         return Ok(AuthResponse.From(result));

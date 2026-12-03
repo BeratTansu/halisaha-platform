@@ -45,6 +45,18 @@ public sealed class FakeIdentityService(CallLog log, FakeUnitOfWork unitOfWork) 
         return Task.FromResult(UserInRoleExists);
     }
 
+    /// <summary>Yenilemede okunan roller; null = kullanıcı yok.</summary>
+    public IReadOnlyList<string>? CurrentRoles { get; set; } = [];
+
+    public Guid? RolesReadFor { get; private set; }
+
+    public Task<IReadOnlyList<string>?> GetRolesAsync(Guid userId)
+    {
+        log.Record(unitOfWork.InTransaction ? "identity.get_roles (in transaction)" : "identity.get_roles (outside transaction)");
+        RolesReadFor = userId;
+        return Task.FromResult(CurrentRoles);
+    }
+
     public Task EnsureRoleExistsAsync(string role)
     {
         log.Record(unitOfWork.InTransaction ? "identity.ensure_role (in transaction)" : "identity.ensure_role (OUTSIDE transaction)");

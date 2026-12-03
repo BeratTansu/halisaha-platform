@@ -32,6 +32,13 @@ public interface IIdentityService
     Task<bool> AnyUserInRoleAsync(string role);
 
     /// <summary>
+    /// Kullanıcının şu anki rolleri (Dilim 11, yenileme). Kullanıcı yoksa <c>null</c>. Roller token'da taşınır ama
+    /// her yenilemede buradan, veritabanından yeniden okunur: rolü alınan admin en geç bir access token süresi sonra
+    /// admin olmaktan çıkar. Yalnızca okur; transaction gerektirmez.
+    /// </summary>
+    Task<IReadOnlyList<string>?> GetRolesAsync(Guid userId);
+
+    /// <summary>
     /// Rol yoksa oluşturur, varsa hiçbir şey yapmaz. Bir <c>IUnitOfWork</c> transaction'ı içinde çağrılmalıdır:
     /// sonraki adım başarısız olursa rol de geri alınır. Beklenmeyen her sonuç exception'dır.
     /// </summary>

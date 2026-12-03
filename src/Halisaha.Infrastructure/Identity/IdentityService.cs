@@ -107,6 +107,12 @@ internal sealed class IdentityService(
         return (await userManager.GetUsersInRoleAsync(role)).Count > 0;
     }
 
+    public async Task<IReadOnlyList<string>?> GetRolesAsync(Guid userId)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        return user is null ? null : [.. await userManager.GetRolesAsync(user)];
+    }
+
     public async Task EnsureRoleExistsAsync(string role)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(role);
