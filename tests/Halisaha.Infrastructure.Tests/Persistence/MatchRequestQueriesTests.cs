@@ -30,7 +30,7 @@ public sealed class MatchRequestQueriesTests(PostgresFixture fixture) : IAsyncLi
     public Task DisposeAsync() => _services.DisposeAsync().AsTask();
 
     [Fact]
-    public async Task PendingApplications_OnlyThisMatchesOpenApplications_FirstComeFirst()
+    public async Task PendingRequests_OnlyThisMatchesOpenApplicationsAndInvitations_FirstComeFirst()
     {
         var districtId = await _graph.CreateDistrictAsync();
         var ahmet = await CreatePlayerAsync("Ahmet", "Yılmaz", Position.Midfielder, 3, districtId);
@@ -46,15 +46,20 @@ public sealed class MatchRequestQueriesTests(PostgresFixture fixture) : IAsyncLi
         var cansApplication = await SendAsync(matchId, m => RequestPolicy.Apply(m, can, [], TestClock.Now.AddMinutes(5)));
         var emresApplication = await SendAsync(matchId, m => RequestPolicy.Apply(m, emre, [], TestClock.Now.AddMinutes(1)));
         await CloseAsync(matchId, emresApplication, (m, r) => RequestPolicy.Withdraw(m, r, emre, TestClock.Now));   // kapandı
-        await SendAsync(matchId, m => RequestPolicy.Invite(m, ahmet, deniz, [], TestClock.Now));                       // davet
+        // Davet (Dilim 10'dan beri listede): ayrı bir anda, yoksa sıra eşit CreatedAt'te rastgele Id'ye kalırdı.
+        var denizsInvitation = await SendAsync(matchId, m => RequestPolicy.Invite(m, ahmet, deniz, [], 0, TestClock.Now.AddMinutes(3)));
         await SendAsync(otherMatchId, m => RequestPolicy.Apply(m, emre, [], TestClock.Now));                           // başka maç
         _commands.Clear();
 
         var list = await QueriesAsync(q => q.ListPendingApplicationsAsync(matchId, CancellationToken.None));
 
         Assert.Equal(
-            [(mertsApplication, "Mert K.", Position.Forward, 4), (cansApplication, "Can Ç.", Position.Goalkeeper, 2)],
-            list.Select(a => (a.RequestId, a.PlayerDisplayName, a.Position, a.SkillLevel)));
+            [
+                (mertsApplication, RequestType.Application, "Mert K.", Position.Forward, 4),
+                (denizsInvitation, RequestType.Invitation, "Deniz A.", Position.Forward, 3),
+                (cansApplication, RequestType.Application, "Can Ç.", Position.Goalkeeper, 2),
+            ],
+            list.Select(a => (a.RequestId, a.Type, a.PlayerDisplayName, a.Position, a.SkillLevel)));
         Assert.Equal(TestClock.Now, list[0].AppliedAt);
 
         var command = Assert.Single(_commands.Commands);

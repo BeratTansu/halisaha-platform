@@ -21,7 +21,7 @@ public class GetMeHandlerTests
     public async Task ExistingPlayer_IsReturned_ForTheActorFromTheToken_WithHisOwnSummary()
     {
         var me = new MeResult(ActorId, "ahmet@example.com", "Ahmet", "Yılmaz", null, IsAdmin: false,
-            new PlayerProfileSummary(Position.Forward, 3, new LocationSummary(34001, "Adalar"), new LocationSummary(34, "İstanbul"), null));
+            new PlayerProfileSummary(Position.Forward, 3, new LocationSummary(34001, "Adalar"), new LocationSummary(34, "İstanbul"), "7K2Q9MXA", null));
         _users.Result = me;
         _stats.Snapshots[ActorId] = new PlayerStatsSnapshot(3, 3.75, [Attendance.Present, Attendance.Present]);
 

@@ -1,6 +1,9 @@
 using Halisaha.Api.Authentication;
 using Halisaha.Api.Contracts.Me;
 using Halisaha.Application.Queries.GetMe;
+using Halisaha.Application.Queries.Me;
+using Halisaha.Application.Queries.Players;
+using Halisaha.Application.Queries.Requests;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Halisaha.Api.Controllers;
@@ -25,5 +28,64 @@ public sealed class MeController : ControllerBase
         var result = await handler.HandleAsync(new GetMeQuery(User.GetActorId()), cancellationToken);
 
         return Ok(MeResponse.From(result));
+    }
+
+    /// <summary>
+    /// Gelen davetlerim (Dilim 10): bekleyen, maçı başlamamış davetler, en erken maç üstte. Her birinde maçın görünen
+    /// durumu (Open, Full, Cancelled) ve eksik oyuncu sayısı. Cevap: <c>POST /api/matches/{matchId}/requests/{invitationId}/accept|reject</c>.
+    /// </summary>
+    [HttpGet("invitations")]
+    [ProducesResponseType<IReadOnlyList<MyInvitationResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<MyInvitationResponse>>> Invitations(
+        [FromServices] ListMyInvitationsHandler handler, CancellationToken cancellationToken)
+    {
+        var invitations = await handler.HandleAsync(new ListMyInvitationsQuery(User.GetActorId()), cancellationToken);
+        return Ok(invitations.Select(MyInvitationResponse.From).ToList());
+    }
+
+    /// <summary>
+    /// Başvurularım (Dilim 10): gönderdiğim, cevap bekleyen, maçı başlamamış başvurular, en erken maç üstte. Davetlerle
+    /// aynı şekil. Geri çekme: <c>POST /api/matches/{matchId}/requests/{applicationId}/withdraw</c>.
+    /// </summary>
+    [HttpGet("applications")]
+    [ProducesResponseType<IReadOnlyList<MyApplicationResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<MyApplicationResponse>>> Applications(
+        [FromServices] ListMyApplicationsHandler handler, CancellationToken cancellationToken)
+    {
+        var applications = await handler.HandleAsync(new ListMyApplicationsQuery(User.GetActorId()), cancellationToken);
+        return Ok(applications.Select(MyApplicationResponse.From).ToList());
+    }
+
+    /// <summary>
+    /// Maçlarım (Dilim 10). <c>?when=upcoming</c> (varsayılan): kadrodaki açık, başlamamış maçlarım, en erken üstte.
+    /// <c>?when=past</c>: başlamış, tamamlanmış ya da iptal edilmiş maçlarım kendi yoklamamla, artı cevap vermeden
+    /// kaçırdığım davetler; en yeni üstte. <c>page</c>, <c>pageSize</c> aramadaki gibi. 400 bilinmeyen <c>when</c> ya da sayfa.
+    /// </summary>
+    [HttpGet("matches")]
+    [ProducesResponseType<MyMatchesResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<MyMatchesResponse>> Matches(
+        [FromQuery] string? when, [FromQuery] int? page, [FromQuery] int? pageSize,
+        [FromServices] ListMyMatchesHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(new ListMyMatchesQuery(User.GetActorId(), when, page, pageSize), cancellationToken);
+        return Ok(MyMatchesResponse.From(result));
+    }
+
+    /// <summary>
+    /// Birlikte oynadıklarım (Dilim 10): tamamlanmış bir maçta ikimizin de "geldi" olduğu oyuncular, en son oynanan
+    /// üstte, en fazla 50. Herkes "Ad S."; seviye, özet, iletişim yok. Davet ekranının listesi. Profili olmayan için boş.
+    /// </summary>
+    [HttpGet("teammates")]
+    [ProducesResponseType<IReadOnlyList<TeammateResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<TeammateResponse>>> Teammates(
+        [FromServices] ListTeammatesHandler handler, CancellationToken cancellationToken)
+    {
+        var teammates = await handler.HandleAsync(new ListTeammatesQuery(User.GetActorId()), cancellationToken);
+        return Ok(teammates.Select(TeammateResponse.From).ToList());
     }
 }

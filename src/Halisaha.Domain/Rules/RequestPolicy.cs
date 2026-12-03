@@ -29,17 +29,32 @@ public static class RequestPolicy
     }
 
     /// <summary>
-    /// The organizer invites a player. Same checks as <see cref="Apply"/>, plus Who: only the organizer (403 <c>match.not_organizer</c>).
+    /// The organizer invites a player. Same checks as <see cref="Apply"/>, plus Who: only the organizer (403 <c>match.not_organizer</c>),
+    /// and a last What (Dilim 10, decision 2B): pending invitations may not outnumber the free spots, so an invitation is a promise
+    /// of a place (409 <c>invitation.limit_reached</c>; a full match takes no invitations). Applications have no such limit.
     /// </summary>
-    public static MatchRequest Invite(Match match, Guid actorId, Guid playerId, IReadOnlyCollection<MatchRequest> pairHistory, DateTimeOffset now)
+    /// <param name="pendingInvitations">
+    /// Pending invitations of this match, counted after the match lock, so two invitations cannot both take the last spot.
+    /// </param>
+    public static MatchRequest Invite(
+        Match match, Guid actorId, Guid playerId, IReadOnlyCollection<MatchRequest> pairHistory, int pendingInvitations, DateTimeOffset now)
     {
         // Shape
         EnsurePlayerGiven(playerId);
+        ArgumentOutOfRangeException.ThrowIfNegative(pendingInvitations);
 
         // Who
         match.EnsureOrganizer(actorId);
 
-        return Send(match, playerId, RequestType.Invitation, pairHistory, now);
+        var invitation = Send(match, playerId, RequestType.Invitation, pairHistory, now);
+
+        // What, last: the rules about this player come before the count.
+        if (pendingInvitations >= match.MissingPlayers)
+        {
+            throw RequestErrors.InvitationLimitReached();
+        }
+
+        return invitation;
     }
 
     /// <summary>

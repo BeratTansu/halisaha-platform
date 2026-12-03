@@ -20,5 +20,11 @@ public interface IMatchRequestRepository
     /// </summary>
     Task<MatchRequest?> GetAsync(Guid requestId, Guid matchId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Maçın bekleyen davet sayısı (Dilim 10, karar 2B). Maç kilitlendikten sonra sayılır: iki davet aynı son boş yeri
+    /// tutamaz (kapasite gibi, "aynı sayıya bakan her işlem aynı kilidi alır").
+    /// </summary>
+    Task<int> CountPendingInvitationsAsync(Guid matchId, CancellationToken cancellationToken);
+
     void Add(MatchRequest request);
 }

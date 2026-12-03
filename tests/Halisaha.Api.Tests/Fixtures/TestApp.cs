@@ -26,6 +26,8 @@ public static class TestApp
             // Test sunucusu istemci IP'si vermez: bütün testler tek kovaya (unknown) düşer ve ortak host'ta kota
             // dolardı. Limit burada pratikte sınırsız; limitin kendisi AuthRateLimitingTests'te düşük limitle denenir.
             builder.UseSetting("RateLimiting:Auth:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            // Kod araması da aynı tek kovaya düşer (Dilim 10); limitin kendisi PlayerCodeEndpointTests'te düşük limitle denenir.
+            builder.UseSetting("RateLimiting:PlayerCode:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
             configure?.Invoke(builder);
         });
 }

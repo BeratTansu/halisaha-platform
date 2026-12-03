@@ -146,7 +146,7 @@ public sealed class MatchLockingTests(PostgresFixture fixture) : IAsyncLifetime
             RequestPolicy.Reject(match, (await requests.GetAsync(application, scenario.MatchId, ct))!, scenario.OrganizerId, TestClock.Now);
         });
         var invitation = await SendAsync(scenario.MatchId, m => RequestPolicy.Invite(
-            m, scenario.OrganizerId, scenario.PlayerId, [], TestClock.Now));
+            m, scenario.OrganizerId, scenario.PlayerId, [], 0, TestClock.Now));
         await SendAsync(other.MatchId, m => RequestPolicy.Apply(m, scenario.PlayerId, [], TestClock.Now)); // başka maç
         await SendAsync(scenario.MatchId, m => RequestPolicy.Apply(m, other.PlayerId, [], TestClock.Now));   // başka oyuncu
 

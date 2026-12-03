@@ -27,12 +27,16 @@ public sealed record MeResult(
     }
 }
 
-/// <summary><c>Stats</c>: kendi puan ve güvenilirlik özetin (Dilim 9); sorgudan boş gelir, handler doldurur.</summary>
+/// <summary>
+/// <c>PlayerCode</c>: kendi oyuncu kodun (Dilim 10), saklanan biçimde; yalnızca sana gösterilir, sen paylaşırsın.
+/// <c>Stats</c>: kendi puan ve güvenilirlik özetin (Dilim 9); sorgudan boş gelir, handler doldurur.
+/// </summary>
 public sealed record PlayerProfileSummary(
     Position PreferredPosition,
     int SkillLevel,
     LocationSummary District,
     LocationSummary Province,
+    string PlayerCode,
     PlayerStatsSummary? Stats);
 
 public sealed record LocationSummary(int Id, string Name);

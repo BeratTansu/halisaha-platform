@@ -1,5 +1,6 @@
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Queries.GetMe;
+using Halisaha.Application.Queries.Players;
 
 namespace Halisaha.Application.Tests.Fakes;
 
@@ -31,5 +32,16 @@ public sealed class FakeUserQueries : IUserQueries
     {
         ReceivedUserId = userId;
         return Task.FromResult(PreferredDistrictId);
+    }
+
+    /// <summary>Koda göre oyuncular (Dilim 10); sözlükte yoksa <c>null</c>.</summary>
+    public Dictionary<string, PlayerLookupResult> PlayersByCode { get; } = [];
+
+    public string? ReceivedCode { get; private set; }
+
+    public Task<PlayerLookupResult?> FindPlayerByCodeAsync(string code, CancellationToken cancellationToken)
+    {
+        ReceivedCode = code;
+        return Task.FromResult(PlayersByCode.GetValueOrDefault(code));
     }
 }

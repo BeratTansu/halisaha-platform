@@ -64,6 +64,8 @@ builder.Services.AddAuthorizationBuilder()
 
 // Kayıt ve girişin IP başına limiti (Dilim 5): kurallar ve bilinen sınırları AuthRateLimiting'de.
 builder.Services.AddAuthRateLimiting();
+// Oyuncu kodu araması (Dilim 10): IP başına ayrı kota; kod tahmin etmeye karşı.
+builder.Services.AddPlayerCodeRateLimiting();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();

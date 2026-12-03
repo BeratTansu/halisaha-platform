@@ -225,8 +225,8 @@ public class RequestHandlerTests
     {
         var queries = new FakeMatchRequestQueries { OrganizerId = Ahmet };
         var emre = Guid.NewGuid();
-        queries.Pending.Add(new PendingApplicationResult(Guid.NewGuid(), Mert, "Mert K.", Position.Forward, 4, Now, null));
-        queries.Pending.Add(new PendingApplicationResult(Guid.NewGuid(), emre, "Emre K.", Position.Defender, 3, Now, null));
+        queries.Pending.Add(new PendingApplicationResult(Guid.NewGuid(), RequestType.Application, Mert, "Mert K.", Position.Forward, 4, Now, null));
+        queries.Pending.Add(new PendingApplicationResult(Guid.NewGuid(), RequestType.Application, emre, "Emre K.", Position.Defender, 3, Now, null));
         var stats = new FakePlayerStatsQueries();
         stats.Snapshots[emre] = new PlayerStatsSnapshot(12, 4.1666, [.. Enumerable.Repeat(Attendance.Present, 9), Attendance.Absent]);
         stats.Snapshots[Mert] = new PlayerStatsSnapshot(2, 5.0, [Attendance.Present, Attendance.Absent]);

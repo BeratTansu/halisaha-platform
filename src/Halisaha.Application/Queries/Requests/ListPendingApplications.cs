@@ -8,10 +8,12 @@ namespace Halisaha.Application.Queries.Requests;
 
 /// <summary>
 /// Organizatörün göreceği bir başvuru: kim (yalnızca "Ad S."), ne oynar, ne zaman başvurdu ve özeti (Dilim 9, karar 2A).
-/// <c>PlayerId</c> özet için; API cevabına çıkmaz. <c>Stats</c> sorgudan boş gelir, handler doldurur.
+/// <c>PlayerId</c> özet için; API cevabına çıkmaz. <c>Stats</c> sorgudan boş gelir, handler doldurur. <c>Type</c> (Dilim 10):
+/// liste bekleyen davetleri de içerir; organizatör cevap bekleyen davetini görür ve geri çekebilir (karar 2B).
 /// </summary>
 public sealed record PendingApplicationResult(
     Guid RequestId,
+    RequestType Type,
     Guid PlayerId,
     string PlayerDisplayName,
     Position Position,

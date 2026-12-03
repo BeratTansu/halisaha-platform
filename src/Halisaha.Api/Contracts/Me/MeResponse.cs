@@ -1,6 +1,7 @@
 using Halisaha.Application.Queries.GetMe;
 using Halisaha.Api.Contracts.Requests;
 using Halisaha.Domain.Enums;
+using Halisaha.Domain.Rules;
 
 namespace Halisaha.Api.Contracts.Me;
 
@@ -8,7 +9,8 @@ namespace Halisaha.Api.Contracts.Me;
 /// <c>GET /api/me</c> cevabı (L7):
 /// <c>{ userId, email, firstName, lastName, phoneNumber, isAdmin, profile: { preferredPosition, skillLevel,
 /// district: { id, name }, province: { id, name }, rating, reliability } | null }</c>. <c>rating</c> ve <c>reliability</c>
-/// (Dilim 9): kendi özetin, başvuru listesindekiyle aynı eşiklerle; altında <c>null</c>. <c>profile</c> her zaman yazılır; oyuncu profili
+/// (Dilim 9): kendi özetin, başvuru listesindekiyle aynı eşiklerle; altında <c>null</c>. <c>playerCode</c> (Dilim 10):
+/// "HS-7K2Q-9MXA" biçiminde kendi kodun; yalnızca burada görünür, arkadaşına sen verirsin. <c>profile</c> her zaman yazılır; oyuncu profili
 /// yoksa <c>null</c>. <c>isAdmin</c> (Dilim 6): istemci admin menüsünü buna göre gösterir, token'ı çözmez.
 /// </summary>
 public sealed record MeResponse(
@@ -33,6 +35,7 @@ public sealed record MeResponse(
                 profile.SkillLevel,
                 new LocationResponse(profile.District.Id, profile.District.Name),
                 new LocationResponse(profile.Province.Id, profile.Province.Name),
+                PlayerCodes.Display(profile.PlayerCode),
                 RatingResponse.From(profile.Stats?.Rating),
                 ReliabilityResponse.From(profile.Stats?.Reliability))
             : null);
@@ -50,6 +53,7 @@ public sealed record MeProfileResponse(
     int SkillLevel,
     LocationResponse District,
     LocationResponse Province,
+    string PlayerCode,
     RatingResponse? Rating,
     ReliabilityResponse? Reliability);
 

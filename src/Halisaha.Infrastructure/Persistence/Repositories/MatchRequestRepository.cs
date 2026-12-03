@@ -1,5 +1,6 @@
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Domain.Entities;
+using Halisaha.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Halisaha.Infrastructure.Persistence.Repositories;
@@ -16,6 +17,10 @@ internal sealed class MatchRequestRepository(HalisahaDbContext context) : IMatch
 
     public Task<MatchRequest?> GetAsync(Guid requestId, Guid matchId, CancellationToken cancellationToken) =>
         context.MatchRequests.SingleOrDefaultAsync(r => r.Id == requestId && r.MatchId == matchId, cancellationToken);
+
+    public Task<int> CountPendingInvitationsAsync(Guid matchId, CancellationToken cancellationToken) =>
+        context.MatchRequests.CountAsync(
+            r => r.MatchId == matchId && r.Type == RequestType.Invitation && r.Status == RequestStatus.Pending, cancellationToken);
 
     public void Add(MatchRequest request)
     {

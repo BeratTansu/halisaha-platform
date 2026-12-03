@@ -33,7 +33,30 @@ public sealed class MatchRequestsController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, new ApplicationCreatedResponse(requestId));
     }
 
-    /// <summary>Bekleyen başvurular, ilk gelen üstte. Yalnızca organizatör (403 <c>match.not_organizer</c>); 404 maç yok.</summary>
+    /// <summary>
+    /// Organizatör bir oyuncuyu davet eder (Dilim 10): <c>{ playerId }</c> birlikte oynadıklarından biri ya da
+    /// <c>{ playerCode }</c> kodunu bildiğin biri. 201 <c>{ id }</c>. 400 şekil ya da kod biçimi; 403 organizatör değil ya da
+    /// birlikte oynamadığın biri (Id ile); 404 maç ya da kod yok; 409 maç açık değil/başlamış, zaten kadroda, bekleyen
+    /// istek var, daha önce reddedildi, bekleyen davet sayısı boş yere ulaştı (<c>invitation.limit_reached</c>).
+    /// </summary>
+    [HttpPost("invitations")]
+    [ProducesResponseType<InvitationCreatedResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<InvitationCreatedResponse>> Invite(
+        Guid matchId, InviteRequest request, [FromServices] InviteToMatchHandler handler, CancellationToken cancellationToken)
+    {
+        var invitationId = await handler.HandleAsync(request.ToCommand(User.GetActorId(), matchId), cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, new InvitationCreatedResponse(invitationId));
+    }
+
+    /// <summary>
+    /// Bekleyen başvurular ve (Dilim 10) organizatörün bekleyen davetleri, ilk gelen üstte; <c>type</c> hangisi olduğunu
+    /// söyler. Yalnızca organizatör (403 <c>match.not_organizer</c>); 404 maç yok.
+    /// </summary>
     [HttpGet("requests")]
     [ProducesResponseType<IReadOnlyList<PendingApplicationResponse>>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]

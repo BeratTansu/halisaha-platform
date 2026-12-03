@@ -14,13 +14,53 @@ public class RequestPolicyTests
     private static readonly MatchRequest[] NoHistory = [];
 
     private static MatchRequest MertApplies(Match match) => RequestPolicy.Apply(match, Mert, NoHistory, Now);
-    private static MatchRequest OrganizerInvitesMert(Match match) => RequestPolicy.Invite(match, Organizer, Mert, NoHistory, Now);
+    private static MatchRequest OrganizerInvitesMert(Match match) => RequestPolicy.Invite(match, Organizer, Mert, NoHistory, 0, Now);
 
     private static DomainException Fails(Action action, string code)
     {
         var ex = Assert.Throws<DomainException>(action);
         Assert.Equal(code, ex.Code);
         return ex;
+    }
+
+    // ---- Davet sınırı (Dilim 10, karar 2B) ----
+
+    [Fact]
+    public void Invite_WhilePendingInvitationsAreFewerThanFreeSpots_IsAllowed()
+    {
+        var match = TestData.OpenMatch(capacity: 4, externalPlayerCount: 1); // organizatör + 1 dışarıdan: 2 boş yer
+
+        var invitation = RequestPolicy.Invite(match, Organizer, Mert, NoHistory, pendingInvitations: 1, Now);
+
+        Assert.Equal(RequestType.Invitation, invitation.Type);
+    }
+
+    [Fact]
+    public void Invite_WhenPendingInvitationsFillTheFreeSpots_IsLimitReached()
+    {
+        var match = TestData.OpenMatch(capacity: 4, externalPlayerCount: 1); // 2 boş yer
+
+        Fails(() => RequestPolicy.Invite(match, Organizer, Mert, NoHistory, pendingInvitations: 2, Now), "invitation.limit_reached");
+    }
+
+    [Fact]
+    public void Invite_ToAFullMatch_IsLimitReached_ButApplyingStaysOpen()
+    {
+        var match = TestData.OpenMatch(capacity: 2, externalPlayerCount: 1); // organizatör + 1: dolu
+
+        Fails(() => RequestPolicy.Invite(match, Organizer, Mert, NoHistory, pendingInvitations: 0, Now), "invitation.limit_reached");
+        Assert.Equal(RequestType.Application, RequestPolicy.Apply(match, Mert, NoHistory, Now).Type); // Dilim 8 kararı A
+    }
+
+    [Fact]
+    public void Invite_LimitIsTheLastCheck_WhoAndThePlayersOwnStateComeFirst()
+    {
+        var match = TestData.OpenMatch(capacity: 2, externalPlayerCount: 1); // dolu
+        var pending = MertApplies(match);
+
+        Fails(() => RequestPolicy.Invite(match, Emre, Mert, NoHistory, pendingInvitations: 0, Now), "match.not_organizer");
+        Fails(() => RequestPolicy.Invite(match, Organizer, Mert, [pending], pendingInvitations: 0, Now), "request.pending_exists");
+        Assert.Throws<ArgumentOutOfRangeException>(() => RequestPolicy.Invite(match, Organizer, Mert, NoHistory, pendingInvitations: -1, Now));
     }
 
     // ---- Apply ----
@@ -155,7 +195,7 @@ public class RequestPolicyTests
         var match = TestData.OpenMatch();
         var application = MertApplies(match);
         RequestPolicy.Reject(match, application, Organizer, Now);
-        var invitation = RequestPolicy.Invite(match, Organizer, Mert, [application], Now);
+        var invitation = RequestPolicy.Invite(match, Organizer, Mert, [application], 0, Now);
 
         Fails(() => RequestPolicy.Apply(match, Mert, [application, invitation], Now), "request.pending_exists");
     }
@@ -183,7 +223,7 @@ public class RequestPolicyTests
     [Fact]
     public void Invite_ByStranger_ThrowsNotOrganizer()
     {
-        var ex = Fails(() => RequestPolicy.Invite(TestData.OpenMatch(), Emre, Mert, NoHistory, Now), "match.not_organizer");
+        var ex = Fails(() => RequestPolicy.Invite(TestData.OpenMatch(), Emre, Mert, NoHistory, 0, Now), "match.not_organizer");
         Assert.Equal(DomainErrorKind.Forbidden, ex.Kind);
     }
 
@@ -191,7 +231,7 @@ public class RequestPolicyTests
     [Fact]
     public void Invite_ByStrangerWithEmptyPlayer_ThrowsPlayerRequired()
     {
-        Fails(() => RequestPolicy.Invite(TestData.OpenMatch(), Emre, Guid.Empty, NoHistory, Now), "match.player_required");
+        Fails(() => RequestPolicy.Invite(TestData.OpenMatch(), Emre, Guid.Empty, NoHistory, 0, Now), "match.player_required");
     }
 
     // Who comes before When: a stranger learns nothing about the match state.
@@ -201,13 +241,13 @@ public class RequestPolicyTests
         var match = TestData.OpenMatch();
         match.Cancel(Organizer, Now);
 
-        Fails(() => RequestPolicy.Invite(match, Emre, Mert, NoHistory, Now), "match.not_organizer");
+        Fails(() => RequestPolicy.Invite(match, Emre, Mert, NoHistory, 0, Now), "match.not_organizer");
     }
 
     [Fact]
     public void Invite_Self_ThrowsAlreadyParticipant()
     {
-        Fails(() => RequestPolicy.Invite(TestData.OpenMatch(), Organizer, Organizer, NoHistory, Now), "match.already_participant");
+        Fails(() => RequestPolicy.Invite(TestData.OpenMatch(), Organizer, Organizer, NoHistory, 0, Now), "match.already_participant");
     }
 
     [Fact]
@@ -217,7 +257,7 @@ public class RequestPolicyTests
         var invitation = OrganizerInvitesMert(match);
         RequestPolicy.Reject(match, invitation, Mert, Now);
 
-        Fails(() => RequestPolicy.Invite(match, Organizer, Mert, [invitation], Now), "request.rejected_before");
+        Fails(() => RequestPolicy.Invite(match, Organizer, Mert, [invitation], 0, Now), "request.rejected_before");
     }
 
     // The organizer said no to the application; he can change his mind and invite.
@@ -228,7 +268,7 @@ public class RequestPolicyTests
         var application = MertApplies(match);
         RequestPolicy.Reject(match, application, Organizer, Now);
 
-        var invitation = RequestPolicy.Invite(match, Organizer, Mert, [application], Now);
+        var invitation = RequestPolicy.Invite(match, Organizer, Mert, [application], 0, Now);
 
         Assert.Equal(RequestStatus.Pending, invitation.Status);
     }
@@ -239,7 +279,7 @@ public class RequestPolicyTests
         var match = TestData.OpenMatch();
         var application = MertApplies(match);
 
-        Fails(() => RequestPolicy.Invite(match, Organizer, Mert, [application], Now), "request.pending_exists");
+        Fails(() => RequestPolicy.Invite(match, Organizer, Mert, [application], 0, Now), "request.pending_exists");
         Assert.False(match.IsParticipant(Mert));
     }
 

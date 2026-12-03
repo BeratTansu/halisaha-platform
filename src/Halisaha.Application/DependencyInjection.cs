@@ -7,6 +7,7 @@ using Halisaha.Application.Commands.Requests;
 using Halisaha.Application.Commands.Venues;
 using Halisaha.Application.Queries.GetMe;
 using Halisaha.Application.Queries.Matches;
+using Halisaha.Application.Queries.Me;
 using Halisaha.Application.Queries.Requests;
 using Halisaha.Application.Queries.Venues;
 using Microsoft.Extensions.DependencyInjection;
@@ -47,6 +48,8 @@ public static class DependencyInjection
         services.AddScoped<GetRosterHandler>();
         services.AddScoped<SearchMatchesHandler>();
         services.AddScoped<ApplyToMatchHandler>();
+        services.AddScoped<IValidator<InviteToMatchCommand>, InviteToMatchCommandValidator>();
+        services.AddScoped<InviteToMatchHandler>();
         services.AddScoped<WithdrawRequestHandler>();
         services.AddScoped<AcceptRequestHandler>();
         services.AddScoped<RejectRequestHandler>();
@@ -60,7 +63,13 @@ public static class DependencyInjection
         services.AddScoped<IValidator<Halisaha.Application.Commands.Ratings.RatePlayerCommand>, Halisaha.Application.Commands.Ratings.RatePlayerCommandValidator>();
         services.AddScoped<Halisaha.Application.Commands.Ratings.RatePlayerHandler>();
         services.AddScoped<GetRatingSheetHandler>();
+        services.AddScoped<Halisaha.Application.Queries.Players.ListTeammatesHandler>();
+        services.AddScoped<Halisaha.Application.Queries.Players.FindPlayerByCodeHandler>();
         services.AddScoped<ListPendingApplicationsHandler>();
+        services.AddScoped<ListMyInvitationsHandler>();
+        services.AddScoped<ListMyApplicationsHandler>();
+        services.AddScoped<ListMyMatchesHandler>();
+        services.AddScoped<IValidator<ListMyMatchesQuery>, ListMyMatchesQueryValidator>();
 
         // Maçlar (Dilim 7).
         services.AddScoped<IValidator<CreateMatchCommand>, CreateMatchCommandValidator>();

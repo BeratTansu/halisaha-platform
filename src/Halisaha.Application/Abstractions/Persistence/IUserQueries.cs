@@ -19,4 +19,10 @@ public interface IUserQueries
 
     /// <summary>Oyuncu profilindeki tercih edilen ilçe; profil yoksa <c>null</c>. Maç aramasının varsayılan bölgesi.</summary>
     Task<int?> GetPreferredDistrictIdAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Oyuncu kodu tam eşleşen oyuncu, "Ad S." ve pozisyonla; yoksa <c>null</c> (Dilim 10). Kod saklanan biçimde gelir
+    /// (normalize edilmiş). Benzersiz index'le tek satır; liste dönmez, önek araması yok.
+    /// </summary>
+    Task<Halisaha.Application.Queries.Players.PlayerLookupResult?> FindPlayerByCodeAsync(string code, CancellationToken cancellationToken);
 }

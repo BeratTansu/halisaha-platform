@@ -42,6 +42,8 @@ public static class DependencyInjection
         services.AddScoped<IMatchRequestRepository, MatchRequestRepository>();
         services.AddScoped<IRatingRepository, RatingRepository>();
         services.AddScoped<IPlayerStatsQueries, PlayerStatsQueries>();
+        services.AddScoped<ITeammateQueries, TeammateQueries>();
+        services.AddScoped<IMyMatchQueries, MyMatchQueries>();
 
         // AddIdentity değil AddIdentityCore: cookie kimlik doğrulaması eklemez (JWT kullanılır). AddEntityFrameworkStores
         // store'u scoped kaydeder ve DI'daki HalisahaDbContext'i verir: UserManager'ın yazmaları UnitOfWork'ün

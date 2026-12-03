@@ -63,7 +63,8 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
         var raw = await list.Content.ReadAsStringAsync();
         using var json = JsonDocument.Parse(raw);
         var item = Assert.Single(json.RootElement.EnumerateArray());
-        Assert.Equal(["appliedAt", "id", "player"], Names(item));
+        Assert.Equal(["appliedAt", "id", "player", "type"], Names(item));
+        Assert.Equal("Application", item.GetProperty("type").GetString()); // Dilim 10: davetler de bu listede
         Assert.Equal(requestId, item.GetProperty("id").GetGuid());
         Assert.Equal(["displayName", "position", "rating", "reliability", "skillLevel"], Names(item.GetProperty("player")));
         // Dilim 9 (karar 2A): özet listede; Mert yeni, eşiklerin altında: null. Sayımların kendisi Infrastructure testlerinde.

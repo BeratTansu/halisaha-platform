@@ -1,6 +1,6 @@
 # Postman collection
 
-`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası) ve hata durumlarını sırayla dener:
+`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim) ve hata durumlarını sırayla dener:
 
 | # | İstek | Beklenen |
 |---|---|---|
@@ -58,6 +58,31 @@
 | 52 | Puan sayfası (Mert) | 200, `canRate: false`, `ratableUntil: null`, liste boş |
 | 53 | Puan sayfası (admin, kadroda değil) | 403 `rating.not_participant` |
 | 54 | İkinci maçı iptal et | 204 |
+| 55 | Mert'in oyuncu kodu (Me) | 200, `profile.playerCode` `HS-XXXX-XXXX` biçiminde; `mertCode` değişkenine yazılır |
+| 56 | Kodla oyuncu bul | 200 `{ playerId, displayName, position }`, "Mert K."; tam soyadı cevapta yok |
+| 57 | Kodla oyuncu bul, bozuk kod | 400 `player.invalid_code` |
+| 58 | Kodla oyuncu bul, olmayan kod | 404 `player.not_found` |
+| 59 | Birlikte oynadıklarım | 200, boş liste (canlı API'de tamamlanmış maç yok) |
+| 60 | Üçüncü maç aç | 201; Id `inviteMatchId` değişkenine yazılır |
+| 61 | Mert'i id ile davet et | 403 `invitation.not_teammate` (birlikte oynamadılar; id ile yalnızca birlikte oynadıkların) |
+| 62 | Mert'i kodla davet et | 201 `{ id }`; Id `invitationId` değişkenine yazılır |
+| 63 | Tekrar davet | 409 `request.pending_exists` |
+| 64 | Davet, id ve kod birlikte | 400 `validation.failed` (ikisinden tam biri) |
+| 65 | Organizatörün istek listesi | 200, davet `type: Invitation` ile listede |
+| 66 | Mert'in gelen davetleri | 200, davet; organizatör "Ahmet Y.", `state: Open`, `missingPlayers: 13` |
+| 67 | Mert daveti kabul eder | 204, Mert kadroya girer |
+| 68 | Mert'in gelen davetleri | 200, boş |
+| 69 | Maçlarım, yaklaşan (Mert) | 200 `{ items, page, pageSize, hasMore }`, üçüncü maç `kind: Player`, `myAttendance: null` |
+| 70 | Maçlarım, geçmiş (Mert) | 200, iptal edilen ikinci maç (54), `Cancelled`, kendi yoklaması `NotRecorded`; ayrıldığı ilk maç yok |
+| 71 | Maçlarım, yaklaşan (organizatör) | 200, üçüncü maç `kind: Organizer`, `missingPlayers: 12` |
+| 72 | Maçlarım, bilinmeyen sekme | 400 `validation.failed`, `errors.when` |
+| 73 | Mert maç açar | 201; Id `mertMatchId` değişkenine yazılır |
+| 74 | Ahmet Mert'in maçına başvurur | 201; Id `myApplicationId` değişkenine yazılır |
+| 75 | Başvurularım (Ahmet) | 200 `[{ applicationId, match, appliedAt }]`, organizatör "Mert K." |
+| 76 | Mert maçını iptal eder | 204 |
+| 77 | Başvurularım | 200, başvuru duruyor, maç `Cancelled` (Karar 9: kapandığını görürsün) |
+| 78 | Ahmet başvurusunu geri çeker | 409 `match.not_open` (iptal edilen maçta geri çekilecek bir şey kalmadı) |
+| 79 | Üçüncü maçı iptal et | 204 |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -102,6 +127,9 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Her çalıştırma "Newman Maç Sahası" adlı aktif bir saha ve iki gün sonrası için bir maç açar. Maçlar silinmez;
   başlangıç saati geçince aramadan kendiliğinden düşer (yalnızca başlamamış maçlar aranır).
 - Her çalıştırma ikinci bir maç açar (42), Mert'i kabul eder ve sonunda iptal eder (54).
+- Her çalıştırma üçüncü bir maç (60) ve Mert'in bir maçını (73) açar, ikisini de sonunda iptal eder (79, 76).
+- Kodla oyuncu arama IP başına dakikada 20 istekle sınırlı (register ve login'den ayrı kota). Bir çalıştırma 3
+  istek harcar (56–58); bir dakikada 6'dan fazla çalıştırırsan 429 `system.rate_limited` alırsın.
 - Arama istekleri (23–26) `POST`: konum URL'de değil gövdede gider, sunucu ve proxy loglarına yazılmaz.
 - Her çalıştırma ikinci bir oyuncu (`newman+<guid>@test.local`, "Mert Kaya") kaydeder ve 17. istekte açılan maçı
   sonunda iptal eder: iptal edilen maç aramada görünmez.
