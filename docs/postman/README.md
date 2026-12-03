@@ -30,6 +30,21 @@
 | 24 | Maç ara, bölge vermeden | 200, profil ilçesinde arar; yeni maç listede, `distanceKm: null` |
 | 25 | Maç ara, yarım konum | 400 `validation.failed`, `errors.longitude` |
 | 26 | Maç ara (admin, bölge yok) | 400 `match.search_area_required` (geriye düşülecek profil ilçesi yok) |
+| 27 | İkinci oyuncu kaydı (Mert) | 201; token `mertToken` değişkenine yazılır |
+| 28 | Mert başvurur | 201 `{ id }`; Id `applicationId` değişkenine yazılır |
+| 29 | Mert tekrar başvurur | 409 `request.pending_exists` |
+| 30 | Mert başvuru listesine bakar | 403 `match.not_organizer` (liste yalnızca organizatörün) |
+| 31 | Organizatör başvuruları görür | 200, Mert "Mert K." + pozisyon; tam soyadı cevapta yok |
+| 32 | Mert kendini kabul etmeye çalışır | 403 `request.not_responder` |
+| 33 | Organizatör kabul eder | 204, Mert kadroya girer |
+| 34 | Kadro (Mert bakar) | 200, organizatör başta, herkes "Ad S." |
+| 35 | Organizatör maçtan ayrılmaya çalışır | 409 `match.organizer_cannot_withdraw` (iptal etmeli) |
+| 36 | Mert maçtan ayrılır | 204 |
+| 37 | Kapasite, eksik alan | 400 `validation.failed`, `errors.externalPlayerCount` |
+| 38 | Kapasite 10, dışarıdan 0 | 204 |
+| 39 | Mert maçı iptal etmeye çalışır | 403 `match.not_organizer` |
+| 40 | Organizatör iptal eder | 204 |
+| 41 | Tekrar iptal | 409 `match.not_open` (iptal bir olay, iki kez olmaz) |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -69,5 +84,7 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Her çalıştırma "Newman Maç Sahası" adlı aktif bir saha ve iki gün sonrası için bir maç açar. Maçlar silinmez;
   başlangıç saati geçince aramadan kendiliğinden düşer (yalnızca başlamamış maçlar aranır).
 - Arama istekleri (23–26) `POST`: konum URL'de değil gövdede gider, sunucu ve proxy loglarına yazılmaz.
-- Register ve login IP başına dakikada 20 istekle sınırlı (ortak kota). Bir çalıştırma 5 istek harcar (admin login dahil):
-  bir dakika içinde 4'ten fazla çalıştırırsan 429 `system.rate_limited` alırsın; `Retry-After` kadar bekle.
+- Her çalıştırma ikinci bir oyuncu (`newman+<guid>@test.local`, "Mert Kaya") kaydeder ve 17. istekte açılan maçı
+  sonunda iptal eder: iptal edilen maç aramada görünmez.
+- Register ve login IP başına dakikada 20 istekle sınırlı (ortak kota). Bir çalıştırma 6 istek harcar (admin login ve Mert'in kaydı dahil):
+  bir dakika içinde 3'ten fazla çalıştırırsan 429 `system.rate_limited` alırsın; `Retry-After` kadar bekle.
