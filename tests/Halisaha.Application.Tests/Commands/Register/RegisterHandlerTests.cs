@@ -21,6 +21,7 @@ public class RegisterHandlerTests
     private readonly FakePlayerProfileRepository _profiles;
     private readonly FakeLocationQueries _locations;
     private readonly FakeTokenService _tokens;
+    private readonly FakeRefreshTokenStore _sessions;
     private readonly RegisterHandler _handler;
 
     public RegisterHandlerTests()
@@ -30,8 +31,9 @@ public class RegisterHandlerTests
         _profiles = new FakePlayerProfileRepository(_log, _unitOfWork);
         _locations = new FakeLocationQueries(_log, _unitOfWork);
         _tokens = new FakeTokenService(_log);
+        _sessions = new FakeRefreshTokenStore(_log, _unitOfWork);
         _handler = new RegisterHandler(
-            new RegisterCommandValidator(), _locations, _identity, _profiles, _unitOfWork, _tokens, new FixedTimeProvider(Now));
+            new RegisterCommandValidator(), _locations, _identity, _profiles, _unitOfWork, _sessions, _tokens, new FixedTimeProvider(Now));
     }
 
     [Fact]
@@ -45,6 +47,7 @@ public class RegisterHandlerTests
             "uow.begin",
             "identity.create (in transaction)",
             "profiles.add (in transaction)",        // Identity başarılı olduktan sonra, aynı transaction'da
+            "sessions.start (in transaction)",      // Dilim 11: oturum da aynı transaction'da, kullanıcıyla birlikte
             "uow.commit",
             "tokens.create",                        // L7: commit'ten SONRA, transaction dışında
         ], _log.Calls);
@@ -60,6 +63,8 @@ public class RegisterHandlerTests
         Assert.Equal($"token-for-{result.UserId}", result.AccessToken.Value);
         Assert.Equal(FakeTokenService.Lifetime, result.AccessToken.ExpiresIn);
         Assert.Empty(_tokens.ReceivedRoles!); // Register rol atamaz (Karar 2): yeni kullanıcının token'ında rol yok
+        Assert.Equal(result.UserId, _sessions.StartedFor);
+        Assert.Equal($"refresh-for-{result.UserId}", result.RefreshToken.Value);
     }
 
     [Fact]
@@ -72,17 +77,17 @@ public class RegisterHandlerTests
 
         Assert.Null(_tokens.ReceivedUserId);
         Assert.DoesNotContain("tokens.create", _log.Calls);
+        Assert.Null(_sessions.StartedFor); // reddedilen kayda oturum da başlamaz
     }
 
     [Fact]
     public async Task CommitFailure_CreatesNoToken()
     {
-        // "Önce kalıcı yaz, sonra dışarı ver." Bugün access token yalnızca bellekte üretilir ve exception
-        // fırladığı için istemciye hiç ulaşmazdı; ama refresh token diliminde token veritabanına da yazılacak.
-        // O gün geri alınmış bir kaydın sahipsiz token'ı kalmamalı. Test bu sırayı şimdiden sabitler.
+        // "Önce kalıcı yaz, sonra dışarı ver." Oturum (Dilim 11) kayıtla aynı transaction'da yazılır; commit
+        // başarısızsa ikisi birlikte geri alınır ve istemciye ne access ne refresh token ulaşır.
         var handler = new RegisterHandler(
             new RegisterCommandValidator(), _locations, _identity, _profiles,
-            new ThrowingUnitOfWork(new InvalidOperationException("commit failed")), _tokens, new FixedTimeProvider(Now));
+            new ThrowingUnitOfWork(new InvalidOperationException("commit failed")), _sessions, _tokens, new FixedTimeProvider(Now));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => handler.HandleAsync(RegisterCommands.Valid(), CancellationToken.None));
 
@@ -218,7 +223,7 @@ public class RegisterHandlerTests
         var original = new InvalidOperationException("database unavailable");
         var handler = new RegisterHandler(
             new RegisterCommandValidator(), _locations, _identity, _profiles, new ThrowingUnitOfWork(original),
-            _tokens, new FixedTimeProvider(Now));
+            _sessions, _tokens, new FixedTimeProvider(Now));
 
         var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             handler.HandleAsync(RegisterCommands.Valid(), CancellationToken.None));

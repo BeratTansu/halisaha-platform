@@ -24,6 +24,14 @@ public static class AuthErrors
     public static DomainException Forbidden() =>
         DomainException.Forbidden(ForbiddenCode, "You do not have permission to perform this action.");
 
+    /// <summary>
+    /// Dilim 11: yenileme reddedildi. Çerez yok, token bilinmiyor, oturum bitti, çıkış yapıldı ya da tekrar kullanım
+    /// yüzünden oturum iptal edildi: hepsi aynı cevap, sebebi söylenmez. İstemcinin tek kuralı tekrar giriş istemektir;
+    /// bu 401'de bir daha yenileme denemez (yoksa sonsuz döngü).
+    /// </summary>
+    public static DomainException RefreshInvalid() =>
+        DomainException.Unauthenticated("auth.refresh_invalid", "The session has ended. Please sign in again.");
+
     public static DomainException EmailTaken() =>
         DomainException.Conflict("auth.email_taken", "An account with this email address already exists.");
 

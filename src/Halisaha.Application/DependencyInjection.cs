@@ -31,6 +31,9 @@ public static class DependencyInjection
         services.AddScoped<IValidator<LoginCommand>, LoginCommandValidator>();
         services.AddScoped<LoginHandler>();
 
+        services.AddScoped<Commands.Refresh.RefreshSessionHandler>();
+        services.AddScoped<Commands.Logout.EndSessionHandler>();
+
         services.AddScoped<GetMeHandler>();
 
         services.AddScoped<IValidator<CreateAdminCommand>, CreateAdminCommandValidator>();

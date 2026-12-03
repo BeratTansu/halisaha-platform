@@ -1,12 +1,12 @@
 # Postman collection
 
-`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim) ve hata durumlarını sırayla dener:
+`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum) ve hata durumlarını sırayla dener:
 
 | # | İstek | Beklenen |
 |---|---|---|
 | 1 | Register | 201 `{ userId, accessToken, expiresIn }` (her çalıştırmada yeni e-posta; otomatik giriş) |
 | 2 | Register, aynı e-posta | 409 `auth.email_taken` |
-| 3 | Login | 200 `{ userId, accessToken, expiresIn }`; token `accessToken` değişkenine yazılır |
+| 3 | Login | 200 `{ userId, accessToken, expiresIn }`; token `accessToken` değişkenine yazılır. Refresh token gövdede değil çerezde (`__Secure-halisaha_refresh`: HttpOnly, Secure, SameSite=Strict, Path=/api/auth); değeri `refreshCookie` değişkenine yazılır |
 | 4 | Login, yanlış parola | 401 `auth.invalid_credentials`, `WWW-Authenticate: Bearer` |
 | 5 | Me | 200, kendi bilgilerin ve profilin; `rating` ve `reliability` null (yeni oyuncu, eşiklerin altında) |
 | 6 | Me, token yok | 401 `auth.unauthenticated`, `WWW-Authenticate: Bearer` |
@@ -30,7 +30,7 @@
 | 24 | Maç ara, bölge vermeden | 200, profil ilçesinde arar; yeni maç listede, `distanceKm: null` |
 | 25 | Maç ara, yarım konum | 400 `validation.failed`, `errors.longitude` |
 | 26 | Maç ara (admin, bölge yok) | 400 `match.search_area_required` (geriye düşülecek profil ilçesi yok) |
-| 27 | İkinci oyuncu kaydı (Mert) | 201; token `mertToken`, Id `mertId` değişkenine yazılır |
+| 27 | İkinci oyuncu kaydı (Mert) | 201; token `mertToken`, Id `mertId`, refresh çerezi `mertRefreshCookie` değişkenine yazılır (kayıt da oturum başlatır) |
 | 28 | Mert başvurur | 201 `{ id }`; Id `applicationId` değişkenine yazılır |
 | 29 | Mert tekrar başvurur | 409 `request.pending_exists` |
 | 30 | Mert başvuru listesine bakar | 403 `match.not_organizer` (liste yalnızca organizatörün) |
@@ -83,6 +83,14 @@
 | 77 | Başvurularım | 200, başvuru duruyor, maç `Cancelled` (Karar 9: kapandığını görürsün) |
 | 78 | Ahmet başvurusunu geri çeker | 409 `match.not_open` (iptal edilen maçta geri çekilecek bir şey kalmadı) |
 | 79 | Üçüncü maçı iptal et | 204 |
+| 80 | Oturumu yenile (Ahmet) | 200, login ile aynı gövde, `expiresIn: 900` (15 dk); yeni çerez `refreshCookie`'ye, eskisi `oldRefreshCookie`'ye yazılır |
+| 81 | Yeni access token'la Me | 200, aynı kullanıcı |
+| 82 | Çerezsiz yenileme | 401 `auth.refresh_invalid` |
+| 83 | Eski çerezle yenileme | 401 `auth.refresh_invalid` + çerezi silen `Set-Cookie`: tüketilmiş token tekrar geldi (tekrar kullanım), oturum iptal edilir; API log'una uyarı düşer |
+| 84 | En yeni çerezle yenileme | 401: 83 bütün oturumu iptal etti, Ahmet'in yeni çerezi de geçersiz |
+| 85 | Mert çıkış yapar | 204 + çerezi silen `Set-Cookie` |
+| 86 | Mert'in çereziyle yenileme | 401: çıkış oturumu bitirdi |
+| 87 | Çerezsiz çıkış | 204 (çıkış hiç hata vermez) |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -103,6 +111,13 @@ sonrası olan bir maç aç, başlamasını bekle, sonra `POST …/complete`, `PU
 3. Sağ üstten **Halısaha local** environment'ını seç.
 4. Collection'a sağ tıkla → **Run collection**. Sıra önemli: 3. istek token'ı yazar, 5. istek onu kullanır.
 
+**Çerezler (Session, 80–87).** Postman'in ve Newman'ın çerez kabı tek bir tarayıcı gibi davranır: en son kim giriş
+yaptıysa (8. istekte admin, 27'de Mert) onun çerezini `/api/auth` isteklerine kendiliğinden ekler. Session
+klasöründeki istekler kabı kapatır (`protocolProfileBehavior.disableCookies`) ve kimin çerezinin gittiğini `Cookie`
+başlığıyla açıkça seçer (`refreshCookie`, `oldRefreshCookie`, `mertRefreshCookie`). Kap açık kalsaydı ikinci bir çerez
+eklenir ve API ilkini okurdu: 3 Aralık'ta Newman'la ölçüldü, 80. istek Ahmet yerine Mert'in oturumunu yeniledi.
+Çerez `Secure` olduğu halde http adresiyle çalışır: değeri elle taşıyoruz, tarayıcı kuralı burada devrede değil.
+
 Komut satırından (Newman):
 
 ```
@@ -122,6 +137,11 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 ```
 
 - 4. istek her çalıştırmada yeni kullanıcı için tek bir yanlış deneme yapar; hesap kilidine (5 deneme) ulaşmaz.
+- Her register ve login bir oturum (refresh token ailesi) başlatır: bir çalıştırma 4 oturum açar. Ahmet'inki 83'te
+  tekrar kullanım yüzünden, Mert'inki 85'te çıkışla iptal edilir. Satırlar kullanıcının bir sonraki girişinde ya da
+  kullanıcıyla birlikte (cascade) silinir; Newman kullanıcıları bir daha giriş yapmadığı için birikir, zararsızdır.
+- Yenileme ve çıkış IP başına dakikada 30 istekle sınırlı (ayrı kota). Bir çalıştırma 7 istek harcar (80, 82–87);
+  bir dakikada 4'ten fazla çalıştırırsan 429 `system.rate_limited` alırsın.
 - Her çalıştırma "Newman Halısaha" adlı bir saha ekler ve pasife alır (saha silinmez, Karar 5). Development
   veritabanında birikir; listede görünmez çünkü pasif.
 - Her çalıştırma "Newman Maç Sahası" adlı aktif bir saha ve iki gün sonrası için bir maç açar. Maçlar silinmez;

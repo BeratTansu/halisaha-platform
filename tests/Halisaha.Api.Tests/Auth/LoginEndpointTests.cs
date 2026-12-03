@@ -42,7 +42,7 @@ public sealed class LoginEndpointTests(ApiFixture fixture)
         Assert.Equal(["accessToken", "expiresIn", "userId"], json.RootElement.EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal(userId, json.RootElement.GetProperty("userId").GetGuid());
         Assert.False(string.IsNullOrEmpty(json.RootElement.GetProperty("accessToken").GetString()));
-        Assert.Equal(60 * 60, json.RootElement.GetProperty("expiresIn").GetInt32()); // appsettings: 60 dk, saniye
+        Assert.Equal(15 * 60, json.RootElement.GetProperty("expiresIn").GetInt32()); // appsettings: 15 dk (Dilim 11), saniye
     }
 
     [Fact]

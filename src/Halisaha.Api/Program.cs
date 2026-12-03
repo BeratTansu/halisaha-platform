@@ -7,6 +7,7 @@ using Halisaha.Api.RateLimiting;
 using Halisaha.Application;
 using Halisaha.Infrastructure;
 using Halisaha.Infrastructure.Authentication;
+using Halisaha.Infrastructure.Authentication.RefreshTokens;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -36,8 +37,11 @@ if (string.IsNullOrWhiteSpace(connectionString))
 builder.Services.AddApplication();
 // JWT ayarları (Karar 11, L6): issuer/audience/süre appsettings.json'da; anahtar repoda değil (Development:
 // user-secrets, diğer ortamlar: Jwt__SigningKey). Kurallar Infrastructure'da, uygulama açılırken doğrulanır.
+// Oturum süresi (Dilim 11): appsettings.json'da, gizli değil.
 builder.Services.AddInfrastructure(
-    connectionString, jwt => builder.Configuration.GetSection(JwtOptions.SectionName).Bind(jwt));
+    connectionString,
+    jwt => builder.Configuration.GetSection(JwtOptions.SectionName).Bind(jwt),
+    refreshTokens => builder.Configuration.GetSection(RefreshTokenOptions.SectionName).Bind(refreshTokens));
 
 // Uygulamanın saati (Karar 7): handler'lar "şimdi"yi buradan alır; testler sahte saat verebilir.
 builder.Services.AddSingleton(TimeProvider.System);
@@ -66,6 +70,8 @@ builder.Services.AddAuthorizationBuilder()
 builder.Services.AddAuthRateLimiting();
 // Oyuncu kodu araması (Dilim 10): IP başına ayrı kota; kod tahmin etmeye karşı.
 builder.Services.AddPlayerCodeRateLimiting();
+// Oturum yenileme ve çıkış (Dilim 11): IP başına ayrı kota.
+builder.Services.AddRefreshRateLimiting();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
