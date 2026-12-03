@@ -237,6 +237,37 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
         Assert.Equal((10, 6), (detail.RootElement.GetProperty("capacity").GetInt32(), detail.RootElement.GetProperty("missingPlayers").GetInt32()));
     }
 
+    // ---- kadro ----
+
+    [Fact]
+    public async Task Roster_AnyPlayerSeesEveryoneAsNameInitial_OrganizerFirst()
+    {
+        var (_, mert) = await RegisterAsync("Mert", "Kaya");
+        var (_, stranger) = await RegisterAsync("Selin", "Aydın");
+        await RespondAsync(_ahmet, _matchId, await ApplyAndReadIdAsync(mert, _matchId), "accept");
+
+        var response = await SendAsync("GET", $"/api/matches/{_matchId}/roster", stranger);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var raw = await response.Content.ReadAsStringAsync();
+        using var json = JsonDocument.Parse(raw);
+        Assert.Equal(["externalPlayerCount", "players"], Names(json.RootElement));
+        Assert.Equal(2, json.RootElement.GetProperty("externalPlayerCount").GetInt32());
+        var players = json.RootElement.GetProperty("players").EnumerateArray().ToList();
+        Assert.Equal(["displayName", "isOrganizer", "position"], Names(players[0]));
+        Assert.Equal(["Ahmet Y.", "Mert K."], players.Select(p => p.GetProperty("displayName").GetString()));
+        Assert.True(players[0].GetProperty("isOrganizer").GetBoolean());
+        Assert.DoesNotContain("Yılmaz", raw);
+        Assert.DoesNotContain("Kaya", raw);
+    }
+
+    [Fact]
+    public async Task Roster_Anonymous401_UnknownMatch404()
+    {
+        await AssertProblemAsync(await SendAsync("GET", $"/api/matches/{_matchId}/roster", token: null), HttpStatusCode.Unauthorized, "auth.unauthenticated");
+        await AssertProblemAsync(await SendAsync("GET", $"/api/matches/{Guid.NewGuid()}/roster", _ahmet), HttpStatusCode.NotFound, "match.not_found");
+    }
+
     // ---- yardımcılar ----
 
     private Task<HttpResponseMessage> RespondAsync(string token, Guid matchId, Guid requestId, string answer) =>

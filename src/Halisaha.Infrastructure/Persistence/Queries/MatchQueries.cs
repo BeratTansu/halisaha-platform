@@ -40,6 +40,22 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                  new LocationSummary(match.Venue.District.Province!.Id, match.Venue.District.Province.Name))))
         .SingleOrDefaultAsync(cancellationToken);
 
+    public Task<MatchRosterResult?> GetRosterAsync(Guid matchId, CancellationToken cancellationToken) =>
+        context.Matches
+            .Where(m => m.Id == matchId)
+            .Select(m => new MatchRosterResult(
+                (from participation in m.Participations
+                 join player in context.Users on participation.PlayerId equals player.Id
+                 join profile in context.PlayerProfiles on participation.PlayerId equals profile.UserId
+                 orderby participation.PlayerId == m.OrganizerUserId descending, participation.JoinedAt, participation.PlayerId
+                 select new RosterPlayerResult(
+                     // G1: herkes herkesi "Ad S." görür, kadrodakiler birbirini de. Soyadın ilk harfi SQL'de kesilir.
+                     player.FirstName + " " + player.LastName.Substring(0, 1) + ".",
+                     profile.PreferredPosition,
+                     participation.PlayerId == m.OrganizerUserId)).ToList(),
+                m.ExternalPlayerCount))
+            .SingleOrDefaultAsync(cancellationToken);
+
     /// <summary>Haversine'in kullandığı ortalama Dünya yarıçapı (km).</summary>
     internal const double EarthRadiusKm = 6371.0;
 

@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<ListVenuesHandler>();
         services.AddScoped<GetVenueHandler>();
         services.AddScoped<GetMatchHandler>();
+        services.AddScoped<GetRosterHandler>();
         services.AddScoped<SearchMatchesHandler>();
         services.AddScoped<ApplyToMatchHandler>();
         services.AddScoped<WithdrawRequestHandler>();

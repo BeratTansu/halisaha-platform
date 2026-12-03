@@ -64,6 +64,48 @@ public sealed class MatchRequestQueriesTests(PostgresFixture fixture) : IAsyncLi
     }
 
     [Fact]
+    public async Task Roster_OrganizerFirst_ThenByJoinTime_EveryoneAsNameInitial_InOneSqlCommand()
+    {
+        var districtId = await _graph.CreateDistrictAsync();
+        var ahmet = await CreatePlayerAsync("Ahmet", "Yılmaz", Position.Midfielder, 3, districtId);
+        var mert = await CreatePlayerAsync("Mert", "Kaya", Position.Forward, 4, districtId);
+        var can = await CreatePlayerAsync("Can", "Çelik", Position.Goalkeeper, 2, districtId);
+        var matchId = await _graph.CreateOpenMatchAsync(ahmet, await _graph.CreateVenueAsync(districtId));
+
+        // Can önce kabul edilir, Mert sonra: sıra Id'ye ya da ada değil, katılma anına göre.
+        foreach (var (player, at) in new[] { (can, TestClock.Now.AddMinutes(1)), (mert, TestClock.Now.AddMinutes(2)) })
+        {
+            var requestId = await SendAsync(matchId, m => RequestPolicy.Apply(m, player, [], TestClock.Now));
+            await CloseAsync(matchId, requestId, (m, r) => RequestPolicy.Accept(m, r, ahmet, at));
+        }
+        _commands.Clear();
+
+        Halisaha.Application.Queries.Matches.MatchRosterResult? roster;
+        using (var scope = _services.CreateScope())
+        {
+            roster = await scope.ServiceProvider.GetRequiredService<IMatchQueries>().GetRosterAsync(matchId, CancellationToken.None);
+        }
+
+        Assert.NotNull(roster);
+        Assert.Equal(
+            [("Ahmet Y.", Position.Midfielder, true), ("Can Ç.", Position.Goalkeeper, false), ("Mert K.", Position.Forward, false)],
+            roster.Players.Select(p => (p.DisplayName, p.Position, p.IsOrganizer)));
+        Assert.Equal(0, roster.ExternalPlayerCount);
+
+        var command = Assert.Single(_commands.Commands);
+        Assert.All(command.Split("\"LastName\"").Skip(1), after => Assert.StartsWith(", 1, 1)", after));
+        Assert.DoesNotContain("\"Email\"", command);
+        Assert.DoesNotContain("\"SkillLevel\"", command);
+    }
+
+    [Fact]
+    public async Task Roster_OfAnUnknownMatch_IsNull()
+    {
+        using var scope = _services.CreateScope();
+        Assert.Null(await scope.ServiceProvider.GetRequiredService<IMatchQueries>().GetRosterAsync(Guid.NewGuid(), CancellationToken.None));
+    }
+
+    [Fact]
     public async Task OrganizerId_OfAMatch_OrNullWhenItDoesNotExist()
     {
         var scenario = await _graph.CreateOpenMatchWithOutsiderAsync();

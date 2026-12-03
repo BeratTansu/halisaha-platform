@@ -50,6 +50,15 @@ public sealed class MatchesController : ControllerBase
         return MatchSearchResponse.From(result);
     }
 
+    /// <summary>Kadro; giriş yapmış herkes görür, herkes "Ad S.". İptal edilmiş ya da bitmiş maçınki de. 404 maç yok.</summary>
+    [HttpGet("{matchId:guid}/roster")]
+    [ProducesResponseType<RosterResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<RosterResponse>> GetRoster(
+        Guid matchId, [FromServices] GetRosterHandler handler, CancellationToken cancellationToken) =>
+        RosterResponse.From(await handler.HandleAsync(new GetRosterQuery(matchId), cancellationToken));
+
     /// <summary>Kadrodaki oyuncu maçtan ayrılır. 204. 404 maç yok; 409 organizatör (iptal etmeli), kadroda değil, maç açık değil ya da başlamış.</summary>
     [HttpPost("{matchId:guid}/leave")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
