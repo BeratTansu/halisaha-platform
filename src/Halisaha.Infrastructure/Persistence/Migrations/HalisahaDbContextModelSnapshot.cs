@@ -162,6 +162,12 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character(8)")
+                        .IsFixedLength();
+
                     b.Property<int>("PreferredDistrictId")
                         .HasColumnType("integer");
 
@@ -172,6 +178,10 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("UserId");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PlayerProfiles_Code");
 
                     b.HasIndex("PreferredDistrictId");
 

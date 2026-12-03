@@ -45,7 +45,8 @@ public sealed class MeEndpointTests(ApiFixture fixture)
         Assert.Equal("+90 555 123 45 67", root.GetProperty("phoneNumber").GetString());
 
         var profile = root.GetProperty("profile");
-        Assert.Equal(["district", "preferredPosition", "province", "rating", "reliability", "skillLevel"], Names(profile));
+        Assert.Equal(["district", "playerCode", "preferredPosition", "province", "rating", "reliability", "skillLevel"], Names(profile));
+        Assert.Matches("^HS-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$", profile.GetProperty("playerCode").GetString()); // Dilim 10
         // Yeni oyuncu: puan da maç da yok, eşiklerin altında (G4) ikisi de null ama alan her zaman yazılır.
         Assert.Equal((JsonValueKind.Null, JsonValueKind.Null), (profile.GetProperty("rating").ValueKind, profile.GetProperty("reliability").ValueKind));
         Assert.Equal("Forward", profile.GetProperty("preferredPosition").GetString()); // enum metin olarak

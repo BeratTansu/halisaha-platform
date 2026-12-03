@@ -1,6 +1,7 @@
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Authorization;
 using Halisaha.Application.Queries.GetMe;
+using Halisaha.Application.Queries.Players;
 using Microsoft.EntityFrameworkCore;
 
 namespace Halisaha.Infrastructure.Persistence.Queries;
@@ -35,7 +36,19 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
                      profile.SkillLevel,
                      new LocationSummary(profile.PreferredDistrict!.Id, profile.PreferredDistrict.Name),
                      new LocationSummary(profile.PreferredDistrict.Province!.Id, profile.PreferredDistrict.Province.Name),
+                     profile.Code,
                      null)))
+        .SingleOrDefaultAsync(cancellationToken);
+
+    public Task<PlayerLookupResult?> FindPlayerByCodeAsync(string code, CancellationToken cancellationToken) =>
+        (from profile in context.PlayerProfiles
+         join user in context.Users on profile.UserId equals user.Id
+         where profile.Code == code
+         select new PlayerLookupResult(
+             profile.UserId,
+             // G1: "Ad S." burada da; kodu bilen tam adı öğrenmez.
+             user.FirstName + " " + user.LastName.Substring(0, 1) + ".",
+             profile.PreferredPosition))
         .SingleOrDefaultAsync(cancellationToken);
 
     // AnyAsync entity yüklemez (SELECT EXISTS).

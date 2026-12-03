@@ -21,6 +21,10 @@ public class PlayerProfileConfiguration : IEntityTypeConfiguration<PlayerProfile
                .HasForeignKey<PlayerProfile>(p => p.UserId)
                .OnDelete(DeleteBehavior.Cascade);
 
+        // Oyuncu kodu (Dilim 10): sabit 8 karakter, benzersiz. Kodla arama bu index'i kullanır (tam eşleşme, liste yok).
+        builder.Property(p => p.Code).HasMaxLength(Halisaha.Domain.Rules.PlayerCodes.Length).IsFixedLength();
+        builder.HasIndex(p => p.Code).IsUnique().HasDatabaseName("IX_PlayerProfiles_Code");
+
         builder.HasOne(p => p.PreferredDistrict)
                .WithMany()
                .HasForeignKey(p => p.PreferredDistrictId)
