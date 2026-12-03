@@ -17,6 +17,7 @@ public abstract class PageTestContext : BunitContext
 
     protected PageTestContext()
     {
+        Services.AddSingleton<TimeProvider>(Clock);
         Services.AddSingleton(Tokens);
         Services.AddSingleton<IRefreshCoordinator>(Coordinator);
         Services.AddSingleton<SessionRefresher>();
@@ -31,6 +32,9 @@ public abstract class PageTestContext : BunitContext
     }
 
     protected FakeApi Api { get; } = new();
+
+    /// <summary>Cuma 4 Aralık 2026, 15:00 İstanbul (12:00 UTC).</summary>
+    protected FixedClock Clock { get; } = new(new DateTimeOffset(2026, 12, 4, 12, 0, 0, TimeSpan.Zero));
 
     protected AccessTokenStore Tokens { get; } = new();
 

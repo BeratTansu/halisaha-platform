@@ -1,0 +1,26 @@
+@* Boş liste: ne olduğunu söyler, varsa bir sonraki adımı önerir ("Yakında maç yok. Sen aç?"). *@
+<div class="empty-state">
+    <p class="empty-title">@Title</p>
+    @if (Text is not null)
+    {
+        <p class="muted">@Text</p>
+    }
+    @if (ActionText is not null && ActionHref is not null)
+    {
+        <a class="button primary" href="@ActionHref">@ActionText</a>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter]
+    public string? Text { get; set; }
+
+    [Parameter]
+    public string? ActionText { get; set; }
+
+    [Parameter]
+    public string? ActionHref { get; set; }
+}

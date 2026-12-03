@@ -1,0 +1,16 @@
+@* Hata kutusu: Türkçe metin (MatchText.Problem) ve varsa "Tekrar dene". role="alert": ekran okuyucu hemen okur. *@
+<div class="error-box" role="alert">
+    <p>@Message</p>
+    @if (OnRetry.HasDelegate)
+    {
+        <button type="button" class="secondary" @onclick="OnRetry">Tekrar dene</button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Message { get; set; } = "";
+
+    [Parameter]
+    public EventCallback OnRetry { get; set; }
+}

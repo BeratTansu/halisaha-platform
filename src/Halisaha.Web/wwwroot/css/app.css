@@ -291,3 +291,117 @@ dd {
 .sign-out {
     width: 100%;
 }
+
+/* Maç ekranlarının ortak parçaları (Dilim 13). Görsel tasarım Dilim 15'te; burada yapı ve okunabilirlik. */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.match-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.match-card:focus-visible {
+    outline: 2px solid var(--green);
+    outline-offset: 2px;
+}
+
+.match-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+}
+
+.when {
+    font-family: "Space Grotesk", Inter, system-ui, sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.where {
+    font-weight: 500;
+}
+
+.badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+}
+
+.badge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.badge-green { background: #E6F2E9; color: var(--green-dark); }
+.badge-solid { background: var(--green); color: #FFFFFF; }
+.badge-blue { background: #E7F1FB; color: #1D4E89; }
+.badge-amber { background: #FFF1D6; color: #7A4A00; }
+.badge-gray { background: #EEF0EA; color: #3A4037; }
+.badge-red { background: var(--danger-ground); color: var(--danger); }
+
+.empty-state {
+    padding: 32px 16px;
+    text-align: center;
+}
+
+.empty-title {
+    margin: 0 0 6px;
+    font-weight: 700;
+    font-size: 1.1rem;
+}
+
+.empty-state p {
+    margin: 0;
+}
+
+.skeleton-row {
+    height: 96px;
+    margin-bottom: 12px;
+    border-radius: 16px;
+    background: #E9ECE5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .skeleton-row {
+        animation: pulse 1.2s ease-in-out infinite;
+    }
+}
+
+@keyframes pulse {
+    50% { opacity: 0.55; }
+}
+
+.error-box {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--danger-ground);
+    color: var(--danger);
+}
+
+.error-box p {
+    margin: 0;
+}
+
+.error-box button {
+    margin-top: 10px;
+    background: var(--surface);
+}

@@ -9,6 +9,8 @@ builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
 // Oturum (Dilim 12): access token yalnızca bellekte; 401'de bir kez yenile; yenileme sekmeler arası kilitle.
+// Saat ve saat dilimi tek yerden (Dilim 13): maç saatleri tarayıcının saat diliminde gösterilir; testler sabit saat verir.
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<AccessTokenStore>();
 builder.Services.AddSingleton<IRefreshCoordinator, BrowserRefreshCoordinator>();
 builder.Services.AddSingleton<SessionRefresher>();
