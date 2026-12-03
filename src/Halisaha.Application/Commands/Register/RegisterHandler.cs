@@ -18,6 +18,7 @@ public sealed class RegisterHandler(
     IIdentityService identity,
     IPlayerProfileRepository profiles,
     IUnitOfWork unitOfWork,
+    IRefreshTokenStore sessions,
     ITokenService tokenService,
     TimeProvider timeProvider)
 {
@@ -53,10 +54,12 @@ public sealed class RegisterHandler(
             normalized.PhoneNumber,
             timeProvider.GetUtcNow());
 
-        // 6. Tek transaction: Identity'nin kendi SaveChanges'i de bu transaction'ın içinde kalır; profil
-        //    eklendikten sonra UoW kaydeder ve commit eder. Herhangi bir hata ikisini birlikte geri alır.
+        // 6. Tek transaction: Identity'nin kendi SaveChanges'i de bu transaction'ın içinde kalır; profil ve oturum
+        //    (Dilim 11) eklendikten sonra UoW kaydeder ve commit eder. Herhangi bir hata üçünü birlikte geri alır:
+        //    kullanıcısı olmayan oturum ya da oturumu olmayan yeni kullanıcı kalmaz.
         //    Yarışta 23505 (EmailIndex) UoW'de auth.email_taken'a çevrilir.
-        await unitOfWork.ExecuteInTransactionAsync(async _ =>
+        IssuedRefreshToken refreshToken = null!;
+        await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             var result = await identity.CreateUserAsync(newUser, normalized.Password);
 
@@ -73,12 +76,13 @@ public sealed class RegisterHandler(
             }
 
             profiles.Add(profile);
+            refreshToken = await sessions.StartSessionAsync(userId, ct);
         }, cancellationToken);
 
         // 7. Token commit'ten SONRA ve transaction dışında üretilir: önce kayıt kalıcı olur, sonra dışarı token verilir.
         //    Commit başarısız olursa buraya hiç gelinmez, var olmayan bir kullanıcıya token üretilmez.
         //    Yeni kullanıcının rolü yoktur (Register rol atamaz, Karar 2): token'a rol yazılmaz.
-        return new AuthResult(userId, tokenService.CreateAccessToken(userId, roles: []));
+        return new AuthResult(userId, tokenService.CreateAccessToken(userId, roles: []), refreshToken);
     }
 
     // Identity'nin reddi, validator'ın hatalarıyla aynı biçimde (ValidationException, command'ın alan adları)

@@ -1,16 +1,20 @@
 using FluentValidation;
 using Halisaha.Application.Abstractions.Identity;
+using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Errors;
 
 namespace Halisaha.Application.Commands.Login;
 
 /// <summary>
-/// Login use case'i: giriş bilgilerini doğrular, başarılıysa access token üretir. Transaction yok: tek yazma
-/// (başarısız deneme sayacı) kimlik sisteminin içindedir ve hemen kalıcı olmalıdır (bkz. IIdentityService).
+/// Login use case'i: giriş bilgilerini doğrular, başarılıysa oturum başlatır (Dilim 11) ve access token üretir.
+/// Doğrulama transaction DIŞINDA: başarısız deneme sayacı kimlik sisteminin içindedir ve hemen kalıcı olmalıdır
+/// (bkz. IIdentityService). Transaction yalnızca doğrulama başarılı olduktan sonra, oturumu yazmak için açılır.
 /// </summary>
 public sealed class LoginHandler(
     IValidator<LoginCommand> validator,
     IIdentityService identity,
+    IUnitOfWork unitOfWork,
+    IRefreshTokenStore sessions,
     ITokenService tokens)
 {
     public async Task<AuthResult> HandleAsync(LoginCommand command, CancellationToken cancellationToken)
@@ -28,13 +32,24 @@ public sealed class LoginHandler(
         cancellationToken.ThrowIfCancellationRequested();
         var result = await identity.VerifyCredentialsAsync(normalized.Email, normalized.Password);
 
-        // 4. Token yalnızca doğrulanmış kullanıcıya, doğrulamadan SONRA üretilir.
-        return result.Status switch
+        switch (result.Status)
         {
-            CredentialVerificationStatus.Succeeded => new AuthResult(result.UserId, tokens.CreateAccessToken(result.UserId, result.Roles)),
-            CredentialVerificationStatus.InvalidCredentials => throw AuthErrors.InvalidCredentials(), // 401
-            CredentialVerificationStatus.LockedOut => throw AuthErrors.LockedOut(),                   // 429
-            _ => throw new InvalidOperationException($"Unknown credential verification status '{result.Status}'."),
-        };
+            case CredentialVerificationStatus.Succeeded:
+                break;
+            case CredentialVerificationStatus.InvalidCredentials:
+                throw AuthErrors.InvalidCredentials(); // 401
+            case CredentialVerificationStatus.LockedOut:
+                throw AuthErrors.LockedOut();          // 429
+            default:
+                throw new InvalidOperationException($"Unknown credential verification status '{result.Status}'.");
+        }
+
+        // 4. Oturum yalnızca doğrulanmış kullanıcıya, doğrulamadan SONRA başlar ve önce kalıcı olur.
+        IssuedRefreshToken refreshToken = null!;
+        await unitOfWork.ExecuteInTransactionAsync(
+            async ct => refreshToken = await sessions.StartSessionAsync(result.UserId, ct), cancellationToken);
+
+        // 5. Access token commit'ten SONRA (Register ile aynı kural): kayıt kalıcı olmadan dışarı token verilmez.
+        return new AuthResult(result.UserId, tokens.CreateAccessToken(result.UserId, result.Roles), refreshToken);
     }
 }

@@ -108,6 +108,7 @@ public class DependencyInjectionTests
         services.AddScoped<ILocationQueries, FakeLocationQueries>();
         services.AddScoped<IUserQueries, FakeUserQueries>();
         services.AddSingleton<ITokenService, FakeTokenService>();
+        services.AddScoped<IRefreshTokenStore, FakeRefreshTokenStore>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IVenueRepository, FakeVenueRepository>();
         services.AddScoped<IVenueQueries, FakeVenueQueries>();

@@ -19,6 +19,7 @@ public class LoginHandlerTests
     private readonly FakeUnitOfWork _unitOfWork;
     private readonly FakeIdentityService _identity;
     private readonly FakeTokenService _tokens;
+    private readonly FakeRefreshTokenStore _sessions;
     private readonly LoginHandler _handler;
 
     public LoginHandlerTests()
@@ -26,18 +27,51 @@ public class LoginHandlerTests
         _unitOfWork = new FakeUnitOfWork(_log);
         _identity = new FakeIdentityService(_log, _unitOfWork);
         _tokens = new FakeTokenService(_log);
-        _handler = new LoginHandler(new LoginCommandValidator(), _identity, _tokens);
+        _sessions = new FakeRefreshTokenStore(_log, _unitOfWork);
+        _handler = new LoginHandler(new LoginCommandValidator(), _identity, _unitOfWork, _sessions, _tokens);
     }
 
     [Fact]
-    public async Task ValidCredentials_VerifyOutsideAnyTransaction_ThenCreateToken()
+    public async Task ValidCredentials_VerifyOutsideAnyTransaction_ThenStartASession_ThenCreateToken()
     {
         _identity.VerificationResult = CredentialVerificationResult.Succeeded(UserId, roles: []);
 
         await _handler.HandleAsync(new LoginCommand("ahmet@example.com", "halisaha1"), CancellationToken.None);
 
-        // Sıra: önce doğrulama, sonra token. Transaction hiç açılmadı (uow.begin yok).
-        Assert.Equal(["identity.verify (outside transaction)", "tokens.create"], _log.Calls);
+        // Sıra: doğrulama transaction dışında (sayaç hemen kalıcı), oturum kendi transaction'ında, access token
+        // commit'ten sonra.
+        Assert.Equal(
+        [
+            "identity.verify (outside transaction)",
+            "uow.begin",
+            "sessions.start (in transaction)",
+            "uow.commit",
+            "tokens.create",
+        ], _log.Calls);
+    }
+
+    [Fact]
+    public async Task InvalidCredentialsOrLockedOut_StartNoSession()
+    {
+        _identity.VerificationResult = CredentialVerificationResult.InvalidCredentials;
+        await Assert.ThrowsAsync<DomainException>(() => _handler.HandleAsync(new LoginCommand("ahmet@example.com", "yanlis"), CancellationToken.None));
+        _identity.VerificationResult = CredentialVerificationResult.LockedOut;
+        await Assert.ThrowsAsync<DomainException>(() => _handler.HandleAsync(new LoginCommand("ahmet@example.com", "yanlis"), CancellationToken.None));
+
+        Assert.Null(_sessions.StartedFor);
+        Assert.DoesNotContain("uow.begin", _log.Calls);
+    }
+
+    [Fact]
+    public async Task ValidCredentials_ReturnTheSessionOfTheVerifiedUser()
+    {
+        _identity.VerificationResult = CredentialVerificationResult.Succeeded(UserId, roles: []);
+
+        var result = await _handler.HandleAsync(new LoginCommand("ahmet@example.com", "halisaha1"), CancellationToken.None);
+
+        Assert.Equal(UserId, _sessions.StartedFor);
+        Assert.Equal($"refresh-for-{UserId}", result.RefreshToken.Value);
+        Assert.Equal(FakeRefreshTokenStore.SessionEnd, result.RefreshToken.ExpiresAt);
     }
 
     [Fact]
