@@ -51,7 +51,7 @@ public sealed class RegisterEndpointTests(ApiFixture fixture)
         // L7: login ile aynı gövde. userId korundu, mevcut istemciler bozulmaz.
         Assert.Equal(["accessToken", "expiresIn", "userId"], json.RootElement.EnumerateObject().Select(p => p.Name).Order());
         Assert.False(string.IsNullOrEmpty(json.RootElement.GetProperty("accessToken").GetString()));
-        Assert.Equal(60 * 60, json.RootElement.GetProperty("expiresIn").GetInt32());
+        Assert.Equal(15 * 60, json.RootElement.GetProperty("expiresIn").GetInt32());
         var userId = json.RootElement.GetProperty("userId").GetGuid();
 
         // Request → command → handler zinciri hiçbir alanı kaybetmedi; kullanıcı ve profil birlikte yazıldı.

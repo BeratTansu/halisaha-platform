@@ -31,6 +31,7 @@ public sealed class RefreshEndpointTests(ApiFixture fixture)
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal(["accessToken", "expiresIn", "userId"], json.RootElement.EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal(userId, json.RootElement.GetProperty("userId").GetGuid());
+        Assert.Equal(15 * 60, json.RootElement.GetProperty("expiresIn").GetInt32()); // login'le aynı süre
         Assert.True(response.Headers.CacheControl?.NoStore);
 
         var second = SessionCookies.RefreshCookie(response);

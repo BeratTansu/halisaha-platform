@@ -29,8 +29,8 @@ public sealed class JwtOptions
     public string? Audience { get; set; }
 
     /// <summary>
-    /// Dakika (int, TimeSpan değil: config'deki "15" TimeSpan olarak 15 gün okunur). Refresh token dilimi
-    /// tamamlanana kadar geçici olarak 60, sonra 15.
+    /// Dakika (int, TimeSpan değil: config'deki "15" TimeSpan olarak 15 gün okunur). 15 (Dilim 11): çalınan bir access
+    /// token ya da alınan bir rol en fazla bu kadar yaşar; süre dolunca istemci refresh ile yenisini alır.
     /// </summary>
     public int AccessTokenLifetimeMinutes { get; set; }
 }
