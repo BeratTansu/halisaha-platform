@@ -102,6 +102,38 @@ public sealed class MatchesController : ControllerBase
     }
 
     /// <summary>
+    /// Organizatör yoklamayı toplu girer ya da düzeltir (tamamlandıktan sonra 48 saat). 204. Hepsi ya da hiçbiri.
+    /// 400 şekil (boş liste, aynı oyuncu iki kez, NotRecorded) ya da organizatörün kendi satırı; 403 organizatör
+    /// değil; 404 maç yok; 409 maç tamamlanmamış, pencere kapanmış ya da listedeki biri kadroda değil.
+    /// </summary>
+    [HttpPut("{matchId:guid}/attendance")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RecordAttendance(
+        Guid matchId, RecordAttendanceRequest request, [FromServices] RecordAttendanceHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request.ToCommand(User.GetActorId(), matchId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Yoklama (G3): organizatör bütün kadroyu, kadrodaki oyuncu yalnızca kendi satırını görür. 403 kadroda değil;
+    /// 404 maç yok. Tamamlanmamış maçta herkes NotRecorded ve <c>editableUntil</c> null.
+    /// </summary>
+    [HttpGet("{matchId:guid}/attendance")]
+    [ProducesResponseType<AttendanceResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<AttendanceResponse>> GetAttendance(
+        Guid matchId, [FromServices] GetAttendanceHandler handler, CancellationToken cancellationToken) =>
+        AttendanceResponse.From(await handler.HandleAsync(new GetAttendanceQuery(User.GetActorId(), matchId), cancellationToken));
+
+    /// <summary>
     /// Organizatör kapasiteyi değiştirir. 204. 400 şekil ya da kapasite kuralı; 403 organizatör değil; 404 maç yok;
     /// 409 maç açık değil, başlamış ya da kapasite kadroya yetmiyor.
     /// </summary>

@@ -75,6 +75,10 @@ public sealed class MatchScenario : IAsyncDisposable
         var requestId = json.RootElement.GetProperty("id").GetGuid();
         var accepted = await SendAsync("POST", $"/api/matches/{matchId}/requests/{requestId}/accept", organizerToken);
         Assert.Equal(HttpStatusCode.NoContent, accepted.StatusCode);
+
+        // Saat kendiliğinden ilerlemez: ilerletilmezse herkes aynı anda katılır ve kadro sırası JoinedAt eşitliğinde
+        // rastgele Guid'e kalır (Dilim 8 kalıbı: rastgele veriyi elle yazılmış sırayla karşılaştırma).
+        Clock.Advance(TimeSpan.FromSeconds(1));
     }
 
     public Task<HttpResponseMessage> SendAsync(string method, string url, string? token, object? body = null)
