@@ -1,6 +1,6 @@
 # Postman collection
 
-`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum) ve hata durumlarını sırayla dener:
+`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması) ve hata durumlarını sırayla dener:
 
 | # | İstek | Beklenen |
 |---|---|---|
@@ -91,6 +91,12 @@
 | 85 | Mert çıkış yapar | 204 + çerezi silen `Set-Cookie` |
 | 86 | Mert'in çereziyle yenileme | 401: çıkış oturumu bitirdi |
 | 87 | Çerezsiz çıkış | 204 (çıkış hiç hata vermez) |
+| 88 | İller (anonim) | 200, 81 il Türkçe alfabe sırasıyla (Bursa, Çanakkale, Denizli; Iğdır, Isparta, İstanbul, İzmir), `Cache-Control: public, max-age=86400`; Burdur'un Id'si `provinceId` değişkenine yazılır |
+| 89 | Burdur'un ilçeleri (anonim) | 200, profil ilçesi (`districtId`) listede |
+| 90 | Olmayan il | 404 `location.province_not_found` |
+| 91 | Web uygulaması (`/`) | 200 `text/html`, Blazor uygulamasının sayfası (anonim) |
+| 92 | Uygulama sayfası (`/me/matches`) | 200, aynı sayfa: sayfalar arası yönlendirmeyi tarayıcıdaki uygulama yapar |
+| 93 | Bilinmeyen API adresi | 401 `auth.unauthenticated`, JSON; uygulama sayfası dönmez (`/api/...` için ayrı fallback) |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -148,6 +154,7 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
   başlangıç saati geçince aramadan kendiliğinden düşer (yalnızca başlamamış maçlar aranır).
 - Her çalıştırma ikinci bir maç açar (42), Mert'i kabul eder ve sonunda iptal eder (54).
 - Her çalıştırma üçüncü bir maç (60) ve Mert'in bir maçını (73) açar, ikisini de sonunda iptal eder (79, 76).
+- Konum istekleri (88–90) anonim ve sınırsız: kayıt formu giriş yapmadan önce il ve ilçe listesini ister.
 - Kodla oyuncu arama IP başına dakikada 20 istekle sınırlı (register ve login'den ayrı kota). Bir çalıştırma 3
   istek harcar (56–58); bir dakikada 6'dan fazla çalıştırırsan 429 `system.rate_limited` alırsın.
 - Arama istekleri (23–26) `POST`: konum URL'de değil gövdede gider, sunucu ve proxy loglarına yazılmaz.

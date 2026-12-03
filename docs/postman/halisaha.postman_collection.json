@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Halısaha Platformu API",
-    "description": "Register → Login → Me akışı, auth sözleşmesinin hata durumları, sahalar (Dilim 6), maçlar: açma, detay, arama (Dilim 7) ve başvuru, kabul, kadro, ayrılma, kapasite, iptal (Dilim 8), maç sonrası: tamamlama, yoklama, puan ve özet alanları (Dilim 9; mutlu yol saat gerektirdiği için Api testlerinde). Davet ve listelerim: oyuncu kodu, davet, gelen davetler, başvurularım, maçlarım (Dilim 10). Oturum: yenileme, tekrar kullanımda oturumun düşmesi, çıkış (Dilim 11). Ayrıntı: docs/postman/README.md",
+    "description": "Register → Login → Me akışı, auth sözleşmesinin hata durumları, sahalar (Dilim 6), maçlar: açma, detay, arama (Dilim 7) ve başvuru, kabul, kadro, ayrılma, kapasite, iptal (Dilim 8), maç sonrası: tamamlama, yoklama, puan ve özet alanları (Dilim 9; mutlu yol saat gerektirdiği için Api testlerinde). Davet ve listelerim: oyuncu kodu, davet, gelen davetler, başvurularım, maçlarım (Dilim 10). Oturum: yenileme, tekrar kullanımda oturumun düşmesi, çıkış (Dilim 11). İl ve ilçe listeleri, API'nin sunduğu web uygulaması (Dilim 12). Ayrıntı: docs/postman/README.md",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -4140,6 +4140,241 @@
         }
       ],
       "description": "Oturum istekleri (Dilim 11). Postman ve Newman'ın çerez kabı tek bir tarayıcı gibi davranır: en son kim giriş yaptıysa onun çerezini kendiliğinden ekler. Bu klasördeki istekler kabı kapatır (protocolProfileBehavior.disableCookies) ve kimin çerezinin gittiğini Cookie başlığıyla açıkça seçer."
+    },
+    {
+      "name": "Locations and web app",
+      "description": "Dilim 12: il ve ilçe listeleri (anonim, kayıt formu için) ve API'nin sunduğu web uygulaması.",
+      "item": [
+        {
+          "name": "88. İller (anonim) → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, 81 il, Türkçe alfabe sırası, bir gün önbellek', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const names = pm.response.json().map(p => p.name);",
+                  "    pm.expect(names).to.have.lengthOf(81);",
+                  "    pm.expect(names[0]).to.eql('Adana');",
+                  "    // Ç, C'den sonra; noktasız I, İ'den önce (Iğdır, Isparta, İstanbul); Ş, S'den sonra. Sıra kodda (tr-TR), veritabanında değil.",
+                  "    pm.expect(names.indexOf('Çanakkale')).to.be.above(names.indexOf('Bursa')).and.below(names.indexOf('Denizli'));",
+                  "    pm.expect(names.slice(names.indexOf('Iğdır'), names.indexOf('Iğdır') + 4)).to.eql(['Iğdır', 'Isparta', 'İstanbul', 'İzmir']);",
+                  "    pm.expect(names.indexOf('Şanlıurfa')).to.be.above(names.indexOf('Sivas'));",
+                  "    pm.expect(pm.response.headers.get('Cache-Control')).to.eql('public, max-age=86400');",
+                  "    pm.collectionVariables.set('provinceId', pm.response.json().find(p => p.name === 'Burdur').id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/locations/provinces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "locations",
+                "provinces"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "89. Burdur'un ilçeleri (anonim) → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, profil ilçesi (districtId) listede', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const ids = pm.response.json().map(d => d.id);",
+                  "    pm.expect(ids).to.include(Number(pm.environment.get('districtId')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/locations/provinces/{{provinceId}}/districts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "locations",
+                "provinces",
+                "{{provinceId}}",
+                "districts"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "90. Olmayan il → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 location.province_not_found', () => {",
+                  "    pm.response.to.have.status(404);",
+                  "    pm.expect(pm.response.json().code).to.eql('location.province_not_found');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/locations/provinces/999999/districts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "locations",
+                "provinces",
+                "999999",
+                "districts"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "91. Web uygulaması (/) → 200 HTML",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, Blazor uygulamasının sayfası (anonim)', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
+                  "    pm.expect(pm.response.text()).to.include('Halısaha yükleniyor');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": []
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "92. Uygulama sayfası (/me/matches) → 200 HTML",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, aynı sayfa: yönlendirmeyi tarayıcıdaki uygulama yapar', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.text()).to.include('Halısaha yükleniyor');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/html"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me/matches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me",
+                "matches"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "93. Bilinmeyen API adresi → 401, HTML değil",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 auth.unauthenticated; uygulama sayfası dönmez', () => {",
+                  "    pm.response.to.have.status(401);",
+                  "    pm.expect(pm.response.text()).to.not.include('<html');",
+                  "    pm.expect(pm.response.json().code).to.eql('auth.unauthenticated');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/olmayan-adres",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "olmayan-adres"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
     }
   ],
   "variable": [
@@ -4237,6 +4472,10 @@
     },
     {
       "key": "mertRefreshCookie",
+      "value": ""
+    },
+    {
+      "key": "provinceId",
       "value": ""
     }
   ]
