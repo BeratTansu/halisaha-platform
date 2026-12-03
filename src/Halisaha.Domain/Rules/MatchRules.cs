@@ -24,6 +24,15 @@ public static class MatchRules
     public const int MinCapacity = 2;
     public const int MaxCapacity = 30;
 
+    /// <summary>G4: bu kadar puan birikmeden ortalama gösterilmez; tek puanlı ortalama puanı kimin verdiğini ele verir.</summary>
+    public const int MinRatingsForAverage = 3;
+
+    /// <summary>Güvenilirlik özeti son bu kadar uygun maça bakar (Dilim 9, Karar 3A): eski bir "gelmedi" zamanla özetten düşer.</summary>
+    public const int ReliabilityWindow = 10;
+
+    /// <summary>Bu kadar uygun maç olmadan güvenilirlik gösterilmez (G4'teki eşikle aynı): tek kötü gün etiket olmasın.</summary>
+    public const int MinMatchesForReliability = 3;
+
     public const int MinScore = 1;
     public const int MaxScore = 5;
     public const int MinSkillLevel = 1;

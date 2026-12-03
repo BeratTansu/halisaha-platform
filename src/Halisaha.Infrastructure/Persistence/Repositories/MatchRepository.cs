@@ -14,6 +14,12 @@ internal sealed class MatchRepository(HalisahaDbContext context) : IMatchReposit
         context.Matches.Add(match);
     }
 
+    public Task<Match?> GetWithRosterAsync(Guid matchId, CancellationToken cancellationToken) =>
+        context.Matches
+            .AsNoTracking()
+            .Include(m => m.Participations)
+            .SingleOrDefaultAsync(m => m.Id == matchId, cancellationToken);
+
     public async Task<Match?> GetForUpdateAsync(Guid matchId, CancellationToken cancellationToken)
     {
         if (context.Database.CurrentTransaction is null)

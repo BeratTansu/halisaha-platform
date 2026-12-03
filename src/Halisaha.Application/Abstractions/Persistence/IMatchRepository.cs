@@ -21,4 +21,11 @@ public interface IMatchRepository
     /// <see cref="InvalidOperationException"/>.
     /// </remarks>
     Task<Match?> GetForUpdateAsync(Guid matchId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Maçı kadrosuyla, KİLİTSİZ ve izlenmeyen hâliyle yükler; yoksa <c>null</c>. Yalnızca maçı değiştirmeyen ve bayat
+    /// okumanın sonradan düzeltildiği komutlar için: puanlama (Karar 10, kilit tablosu). Puan yazılırken yoklama
+    /// değişirse puan durur ama istatistik onu güncel yoklamayla filtreler.
+    /// </summary>
+    Task<Match?> GetWithRosterAsync(Guid matchId, CancellationToken cancellationToken);
 }

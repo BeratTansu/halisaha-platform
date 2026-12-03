@@ -16,6 +16,12 @@ public sealed class FakeMatchRepository(CallLog log, FakeUnitOfWork unitOfWork) 
         Added.Add(match);
     }
 
+    public Task<Match?> GetWithRosterAsync(Guid matchId, CancellationToken cancellationToken)
+    {
+        log.Record(unitOfWork.InTransaction ? "matches.read (in transaction)" : "matches.read (OUTSIDE transaction)");
+        return Task.FromResult(Stored?.Id == matchId ? Stored : null);
+    }
+
     public Task<Match?> GetForUpdateAsync(Guid matchId, CancellationToken cancellationToken)
     {
         log.Record(unitOfWork.InTransaction ? "matches.lock (in transaction)" : "matches.lock (OUTSIDE transaction)");

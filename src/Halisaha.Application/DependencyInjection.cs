@@ -53,6 +53,13 @@ public static class DependencyInjection
         services.AddScoped<LeaveMatchHandler>();
         services.AddScoped<CancelMatchHandler>();
         services.AddScoped<UpdateMatchCapacityHandler>();
+        services.AddScoped<CompleteMatchHandler>();
+        services.AddScoped<IValidator<RecordAttendanceCommand>, RecordAttendanceCommandValidator>();
+        services.AddScoped<RecordAttendanceHandler>();
+        services.AddScoped<GetAttendanceHandler>();
+        services.AddScoped<IValidator<Halisaha.Application.Commands.Ratings.RatePlayerCommand>, Halisaha.Application.Commands.Ratings.RatePlayerCommandValidator>();
+        services.AddScoped<Halisaha.Application.Commands.Ratings.RatePlayerHandler>();
+        services.AddScoped<GetRatingSheetHandler>();
         services.AddScoped<ListPendingApplicationsHandler>();
 
         // Maçlar (Dilim 7).

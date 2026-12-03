@@ -1,3 +1,4 @@
+using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Commands.Requests;
 using Halisaha.Application.Queries.Requests;
 using Halisaha.Application.Tests.Fakes;
@@ -220,14 +221,22 @@ public class RequestHandlerTests
     // ---- organizatörün listesi ----
 
     [Fact]
-    public async Task List_TheOrganizerSeesIt()
+    public async Task List_TheOrganizerSeesIt_WithEachApplicantsSummary_FromOneStatsCall()
     {
         var queries = new FakeMatchRequestQueries { OrganizerId = Ahmet };
-        queries.Pending.Add(new PendingApplicationResult(Guid.NewGuid(), "Mert K.", Position.Forward, 4, Now));
+        var emre = Guid.NewGuid();
+        queries.Pending.Add(new PendingApplicationResult(Guid.NewGuid(), Mert, "Mert K.", Position.Forward, 4, Now, null));
+        queries.Pending.Add(new PendingApplicationResult(Guid.NewGuid(), emre, "Emre K.", Position.Defender, 3, Now, null));
+        var stats = new FakePlayerStatsQueries();
+        stats.Snapshots[emre] = new PlayerStatsSnapshot(12, 4.1666, [.. Enumerable.Repeat(Attendance.Present, 9), Attendance.Absent]);
+        stats.Snapshots[Mert] = new PlayerStatsSnapshot(2, 5.0, [Attendance.Present, Attendance.Absent]);
 
-        var list = await new ListPendingApplicationsHandler(queries).HandleAsync(new ListPendingApplicationsQuery(Ahmet, _match.Id), CancellationToken.None);
+        var list = await new ListPendingApplicationsHandler(queries, stats).HandleAsync(new ListPendingApplicationsQuery(Ahmet, _match.Id), CancellationToken.None);
 
-        Assert.Equal("Mert K.", Assert.Single(list).PlayerDisplayName);
+        Assert.Equal(1, stats.Calls);
+        Assert.Equal([Mert, emre], stats.ReceivedIds!);
+        Assert.Equal(("Mert K.", (RatingSummary?)null, (ReliabilitySummary?)null), (list[0].PlayerDisplayName, list[0].Stats!.Rating, list[0].Stats!.Reliability));
+        Assert.Equal((new RatingSummary(4.2, 12), new ReliabilitySummary(9, 10)), (list[1].Stats!.Rating, list[1].Stats!.Reliability));
     }
 
     [Fact]
@@ -236,7 +245,7 @@ public class RequestHandlerTests
         var queries = new FakeMatchRequestQueries { OrganizerId = Ahmet };
 
         var exception = await Assert.ThrowsAsync<DomainException>(() =>
-            new ListPendingApplicationsHandler(queries).HandleAsync(new ListPendingApplicationsQuery(Mert, _match.Id), CancellationToken.None));
+            new ListPendingApplicationsHandler(queries, new FakePlayerStatsQueries()).HandleAsync(new ListPendingApplicationsQuery(Mert, _match.Id), CancellationToken.None));
 
         Assert.Equal(("match.not_organizer", DomainErrorKind.Forbidden), (exception.Code, exception.Kind));
         Assert.False(queries.ListWasRead);
@@ -246,7 +255,7 @@ public class RequestHandlerTests
     public async Task List_UnknownMatch_Is404()
     {
         var exception = await Assert.ThrowsAsync<DomainException>(() =>
-            new ListPendingApplicationsHandler(new FakeMatchRequestQueries()).HandleAsync(
+            new ListPendingApplicationsHandler(new FakeMatchRequestQueries(), new FakePlayerStatsQueries()).HandleAsync(
                 new ListPendingApplicationsQuery(Ahmet, Guid.NewGuid()), CancellationToken.None));
 
         Assert.Equal("match.not_found", exception.Code);

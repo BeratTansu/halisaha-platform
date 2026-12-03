@@ -45,7 +45,9 @@ public sealed class MeEndpointTests(ApiFixture fixture)
         Assert.Equal("+90 555 123 45 67", root.GetProperty("phoneNumber").GetString());
 
         var profile = root.GetProperty("profile");
-        Assert.Equal(["district", "preferredPosition", "province", "skillLevel"], Names(profile));
+        Assert.Equal(["district", "preferredPosition", "province", "rating", "reliability", "skillLevel"], Names(profile));
+        // Yeni oyuncu: puan da maç da yok, eşiklerin altında (G4) ikisi de null ama alan her zaman yazılır.
+        Assert.Equal((JsonValueKind.Null, JsonValueKind.Null), (profile.GetProperty("rating").ValueKind, profile.GetProperty("reliability").ValueKind));
         Assert.Equal("Forward", profile.GetProperty("preferredPosition").GetString()); // enum metin olarak
         Assert.Equal(3, profile.GetProperty("skillLevel").GetInt32());
 
@@ -125,7 +127,7 @@ public sealed class MeEndpointTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task WholeRequest_RunsExactlyOneSqlCommand()
+    public async Task WholeRequest_RunsExactlyTwoSqlCommands_UserThenSummary()
     {
         // LINQ'tan varsayılmaz, sayılır: kimlik doğrulama dahil bütün istek boyunca veritabanına giden komutlar.
         var logs = new ListLoggerProvider();
@@ -141,8 +143,11 @@ public sealed class MeEndpointTests(ApiFixture fixture)
         var response = await GetMeAsync(client, token);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var command = Assert.Single(ExecutedCommands(logs).Skip(before));
-        Assert.Contains("LEFT JOIN \"PlayerProfiles\"", command);
+        // Dilim 9: özet ayrı komut (formül tek yerde, başvuru listesiyle ortak); kimlik doğrulama veritabanına gitmez.
+        var commands = ExecutedCommands(logs).Skip(before).ToList();
+        Assert.Equal(2, commands.Count);
+        Assert.Contains("LEFT JOIN \"PlayerProfiles\"", commands[0]);
+        Assert.Contains("\"Ratings\"", commands[1]);
     }
 
     [Fact]

@@ -25,10 +25,12 @@ internal sealed class MatchRequestQueries(HalisahaDbContext context) : IMatchReq
                orderby request.CreatedAt, request.Id // ilk gelen üstte; aynı anda gelenler her seferinde aynı sırada
                select new PendingApplicationResult(
                    request.Id,
+                   request.PlayerId,
                    // G1: herkes "Ad S." görür, organizatör de. Soyadın ilk harfi SQL'de kesilir.
                    player.FirstName + " " + player.LastName.Substring(0, 1) + ".",
                    profile.PreferredPosition,
                    profile.SkillLevel,
-                   request.CreatedAt))
+                   request.CreatedAt,
+                   null))
             .ToListAsync(cancellationToken);
 }

@@ -34,7 +34,8 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
                      profile.PreferredPosition,
                      profile.SkillLevel,
                      new LocationSummary(profile.PreferredDistrict!.Id, profile.PreferredDistrict.Name),
-                     new LocationSummary(profile.PreferredDistrict.Province!.Id, profile.PreferredDistrict.Province.Name))))
+                     new LocationSummary(profile.PreferredDistrict.Province!.Id, profile.PreferredDistrict.Province.Name),
+                     null)))
         .SingleOrDefaultAsync(cancellationToken);
 
     // AnyAsync entity yüklemez (SELECT EXISTS).

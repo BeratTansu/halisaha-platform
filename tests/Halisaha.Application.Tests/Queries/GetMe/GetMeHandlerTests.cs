@@ -1,7 +1,9 @@
 using Halisaha.Application.Queries.GetMe;
 using Halisaha.Application.Tests.Fakes;
 using Halisaha.Domain.Common;
+using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Domain.Enums;
+using Halisaha.Domain.Rules;
 
 namespace Halisaha.Application.Tests.Queries.GetMe;
 
@@ -10,21 +12,37 @@ public class GetMeHandlerTests
     private static readonly Guid ActorId = Guid.Parse("9e4c2a1b-6d3f-4b8a-a5c7-1f2e3d4c5b6a");
 
     private readonly FakeUserQueries _users = new();
+    private readonly FakePlayerStatsQueries _stats = new();
     private readonly GetMeHandler _handler;
 
-    public GetMeHandlerTests() => _handler = new GetMeHandler(_users);
+    public GetMeHandlerTests() => _handler = new GetMeHandler(_users, _stats);
 
     [Fact]
-    public async Task ExistingUser_IsReturnedAsIs_ForTheActorFromTheToken()
+    public async Task ExistingPlayer_IsReturned_ForTheActorFromTheToken_WithHisOwnSummary()
     {
         var me = new MeResult(ActorId, "ahmet@example.com", "Ahmet", "Yılmaz", null, IsAdmin: false,
-            new PlayerProfileSummary(Position.Forward, 3, new LocationSummary(34001, "Adalar"), new LocationSummary(34, "İstanbul")));
+            new PlayerProfileSummary(Position.Forward, 3, new LocationSummary(34001, "Adalar"), new LocationSummary(34, "İstanbul"), null));
         _users.Result = me;
+        _stats.Snapshots[ActorId] = new PlayerStatsSnapshot(3, 3.75, [Attendance.Present, Attendance.Present]);
 
         var result = await _handler.HandleAsync(new GetMeQuery(ActorId), CancellationToken.None);
 
-        Assert.Same(me, result);
+        Assert.Equal(me with { Profile = me.Profile! with { Stats = result.Profile!.Stats } }, result);
         Assert.Equal(ActorId, _users.ReceivedUserId);
+        Assert.Equal([ActorId], _stats.ReceivedIds!);
+        // 3 puan eşiği tutuyor (3,75 → 3,8); 2 maç güvenilirlik için az: kendisi de görmez (G4 eşiği herkese aynı).
+        Assert.Equal(new PlayerStatsSummary(new RatingSummary(3.8, 3), null), result.Profile.Stats);
+    }
+
+    [Fact]
+    public async Task Admin_WithoutAProfile_HasNoSummary_AndStatsAreNotQueried()
+    {
+        _users.Result = new MeResult(ActorId, "admin@example.com", "Ada", "Admin", null, IsAdmin: true, null);
+
+        var result = await _handler.HandleAsync(new GetMeQuery(ActorId), CancellationToken.None);
+
+        Assert.Null(result.Profile);
+        Assert.Equal(0, _stats.Calls);
     }
 
     [Fact]
