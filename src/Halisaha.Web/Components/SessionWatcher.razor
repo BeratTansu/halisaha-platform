@@ -1,0 +1,24 @@
+@implements IDisposable
+@inject SessionRefresher Refresher
+@inject NavigationManager Navigation
+
+@* Açık oturum yenileme reddiyle bittiğinde (30. gün, başka cihazdan çıkış, tekrar kullanım) Ahmet'i giriş sayfasına,
+   bulunduğu sayfanın adresiyle gönderir (karar 3B). Görünür bir şey çizmez; MainLayout'ta bir kez durur. *@
+
+@code {
+    protected override void OnInitialized() => Refresher.SessionEnded += OnSessionEnded;
+
+    public void Dispose() => Refresher.SessionEnded -= OnSessionEnded;
+
+    private void OnSessionEnded() => _ = InvokeAsync(() =>
+    {
+        var here = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+        if (here.StartsWith("/login", StringComparison.OrdinalIgnoreCase)
+            || here.StartsWith("/register", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        Navigation.NavigateTo(LoginAddress.For(here, expired: true));
+    });
+}

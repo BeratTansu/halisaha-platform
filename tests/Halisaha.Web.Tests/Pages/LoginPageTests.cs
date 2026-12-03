@@ -1,0 +1,123 @@
+using System.Net;
+using Bunit;
+using Halisaha.Web.Pages;
+using Halisaha.Web.Tests.TestDoubles;
+
+namespace Halisaha.Web.Tests.Pages;
+
+/// <summary>Giriş sayfası (Dilim 12): giriş, Türkçe hata metinleri, kaldığın yere dönüş (karar 3B).</summary>
+public sealed class LoginPageTests : PageTestContext
+{
+    private const string LoginRoute = "POST api/auth/login";
+
+    [Fact]
+    public void SigningIn_StoresTheToken_AndReturnsToThePageAhmetWasOn()
+    {
+        Api.On(LoginRoute, HttpStatusCode.OK, TokenJson);
+        var page = Open<Login>("/login?returnUrl=%2Fmatches%2F7");
+
+        Fill(page, "ahmet@example.com", "futbol12");
+
+        page.WaitForAssertion(() => Assert.Equal("/matches/7", CurrentPath));
+        Assert.Equal("new-token", Tokens.AccessToken);
+        Assert.Equal("""{"email":"ahmet@example.com","password":"futbol12"}""", Assert.Single(Api.Requests).Body);
+    }
+
+    [Theory]
+    [InlineData("//sahte-halisaha.com")]
+    [InlineData("https://sahte-halisaha.com/giris")]
+    [InlineData(null)]
+    public void AForeignOrMissingReturnAddress_GoesHome(string? returnUrl)
+    {
+        Api.On(LoginRoute, HttpStatusCode.OK, TokenJson);
+        var page = Open<Login>(returnUrl is null ? "/login" : "/login?returnUrl=" + Uri.EscapeDataString(returnUrl));
+
+        Fill(page, "ahmet@example.com", "futbol12");
+
+        page.WaitForAssertion(() => Assert.Equal("/", CurrentPath));
+    }
+
+    [Fact]
+    public void WrongPassword_SaysSoInTurkish_ClearsThePassword_AndStays()
+    {
+        Api.On(LoginRoute, () => FakeApi.Problem(HttpStatusCode.Unauthorized, "auth.invalid_credentials"));
+        var page = Open<Login>("/login?returnUrl=%2Fmatches%2F7");
+
+        Fill(page, "ahmet@example.com", "yanlis12");
+
+        page.WaitForAssertion(() => Assert.Equal("E-posta ya da parola yanlış.", page.Find("[role=alert]").TextContent));
+        Assert.Equal(string.Empty, page.Find("#password").GetAttribute("value"));
+        Assert.Equal("/login?returnUrl=%2Fmatches%2F7", CurrentPath); // yerinden kımıldamadı
+        Assert.False(Tokens.IsSignedIn);
+        Assert.Equal(0, Coordinator.Calls); // girişteki 401 yenileme tetiklemez
+    }
+
+    [Theory]
+    [InlineData("auth.locked_out", HttpStatusCode.TooManyRequests, "Çok fazla hatalı deneme. Birkaç dakika sonra tekrar dene.")]
+    [InlineData("system.rate_limited", HttpStatusCode.TooManyRequests, "Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.")]
+    [InlineData("system.unexpected", HttpStatusCode.InternalServerError, "Giriş yapılamadı. Biraz sonra tekrar dene.")]
+    public void OtherRefusals_HaveTheirOwnMessages(string code, HttpStatusCode status, string message)
+    {
+        Api.On(LoginRoute, () => FakeApi.Problem(status, code));
+        var page = Open<Login>("/login");
+
+        Fill(page, "ahmet@example.com", "futbol12");
+
+        page.WaitForAssertion(() => Assert.Equal(message, page.Find("[role=alert]").TextContent));
+    }
+
+    [Fact]
+    public void NoConnection_SaysTheServerIsUnreachable()
+    {
+        Api.Offline = true;
+        var page = Open<Login>("/login");
+
+        Fill(page, "ahmet@example.com", "futbol12");
+
+        page.WaitForAssertion(() => Assert.StartsWith("Sunucuya ulaşılamadı.", page.Find("[role=alert]").TextContent));
+    }
+
+    [Fact]
+    public void EmptyFields_AreNotSent()
+    {
+        var page = Open<Login>("/login");
+
+        Fill(page, " ", string.Empty);
+
+        Assert.Equal("E-posta ve parolanı yaz.", page.Find("[role=alert]").TextContent);
+        Assert.Empty(Api.Requests);
+    }
+
+    [Fact]
+    public void AlreadySignedIn_SkipsTheForm()
+    {
+        SignIn();
+
+        Open<Login>("/login?returnUrl=%2Fme%2Fmatches");
+
+        Assert.Equal("/me/matches", CurrentPath);
+    }
+
+    [Fact]
+    public void AfterTheSessionEnded_ItSaysSo()
+    {
+        var page = Open<Login>("/login?expired=true");
+
+        Assert.Contains("Oturumun sona erdi", page.Find("[role=status]").TextContent);
+    }
+
+    [Fact]
+    public void TheSignUpLink_KeepsTheReturnAddress()
+    {
+        var page = Open<Login>("/login?returnUrl=%2Fmatches%2F7");
+
+        Assert.Equal("/register?returnUrl=%2Fmatches%2F7", page.Find(".switch a").GetAttribute("href"));
+    }
+
+    private static void Fill(IRenderedComponent<Login> page, string email, string password)
+    {
+        page.Find("#email").Change(email);
+        page.Find("#password").Change(password);
+        page.Find("form").Submit();
+    }
+}

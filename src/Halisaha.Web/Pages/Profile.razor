@@ -1,0 +1,114 @@
+@page "/me"
+@layout AppLayout
+@using Halisaha.Web.Forms
+@inject MeClient MeApi
+@inject AuthClient Auth
+@inject IJSRuntime Js
+@inject NavigationManager Navigation
+
+<PageTitle>Profil · Halısaha</PageTitle>
+
+<h1>Profil</h1>
+
+@if (me is null)
+{
+    @if (loadFailed)
+    {
+        <p class="form-error" role="alert">Profil yüklenemedi.</p>
+        <button type="button" class="secondary" @onclick="LoadAsync">Tekrar dene</button>
+    }
+    else
+    {
+        <p class="muted">Yükleniyor…</p>
+    }
+}
+else
+{
+    <section class="card">
+        <p class="name">@me.FirstName @me.LastName</p>
+        <p class="muted">@me.Email</p>
+    </section>
+
+    @if (me.Profile is { } profile)
+    {
+        <section class="card">
+            <h2>Oyuncu kodun</h2>
+            <p class="muted">Arkadaşın seni bu kodla maçına davet eder.</p>
+            <div class="code-row">
+                <code id="player-code">@profile.PlayerCode</code>
+                <button type="button" class="secondary" @onclick="() => CopyAsync(profile.PlayerCode)">Kopyala</button>
+            </div>
+            @if (copyMessage is not null)
+            {
+                <p class="hint" role="status">@copyMessage</p>
+            }
+        </section>
+
+        <section class="card">
+            <dl>
+                <dt>Pozisyon</dt>
+                <dd>@PositionNames.Of(profile.PreferredPosition)</dd>
+                <dt>Seviye</dt>
+                <dd>@profile.SkillLevel / 5</dd>
+                <dt>Bölge</dt>
+                <dd>@profile.District.Name, @profile.Province.Name</dd>
+            </dl>
+        </section>
+    }
+}
+
+@if (signOutError is not null)
+{
+    <p class="form-error" role="alert">@signOutError</p>
+}
+
+<button type="button" class="secondary sign-out" @onclick="SignOutAsync" disabled="@signingOut">
+    @(signingOut ? "Çıkış yapılıyor…" : "Çıkış yap")
+</button>
+
+@code {
+    private Me? me;
+    private bool loadFailed;
+    private string? copyMessage;
+    private string? signOutError;
+    private bool signingOut;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        loadFailed = false;
+        me = await MeApi.GetAsync();
+        loadFailed = me is null;
+    }
+
+    private async Task CopyAsync(string code)
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", code);
+            copyMessage = "Kopyalandı.";
+        }
+        catch (JSException)
+        {
+            // Pano izni yoksa (eski tarayıcı, http): kod ekranda, elle seçilebilir.
+            copyMessage = "Kopyalanamadı. Kodu basılı tutup seçebilirsin.";
+        }
+    }
+
+    private async Task SignOutAsync()
+    {
+        signingOut = true;
+        signOutError = null;
+        var result = await Auth.SignOutAsync();
+        signingOut = false;
+
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo("/", replace: true);
+            return;
+        }
+
+        signOutError = "Çıkış yapılamadı. Bağlantını kontrol edip tekrar dene.";
+    }
+}

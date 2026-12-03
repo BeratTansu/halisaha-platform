@@ -1,0 +1,94 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.RegularExpressions;
+using Halisaha.Api.Tests.Fixtures;
+using Halisaha.Application.Abstractions.Identity;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Halisaha.Api.Tests.Web;
+
+/// <summary>
+/// Uygulama (Blazor WebAssembly) API ile aynı adresten sunulur (Dilim 12). Sayfa adresleri uygulamanın index.html'ine
+/// düşer, giriş istemez; /api ile başlayan bilinmeyen adres düşmez, eskisi gibi JSON 401 / 404 alır. Uygulama
+/// dosyaları test host'una <c>UseStaticWebAssets</c> ile yüklenir (canlıda publish'in wwwroot'undan gelir).
+/// </summary>
+[Collection(ApiCollection.Name)]
+public sealed partial class WebHostingTests(ApiFixture fixture) : IAsyncLifetime
+{
+    private WebApplicationFactory<Program> _factory = null!;
+    private HttpClient _client = null!;
+
+    public Task InitializeAsync()
+    {
+        _factory = fixture.CreateFactory(builder => builder.UseStaticWebAssets());
+        _client = _factory.CreateClient();
+        return Task.CompletedTask;
+    }
+
+    public async Task DisposeAsync()
+    {
+        _client.Dispose();
+        await _factory.DisposeAsync();
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/matches/3f2a9c1e-5b7d-4e8a-9c21-7d4e5f6a8b90")]
+    [InlineData("/login?returnUrl=%2Fmatches%2F1")]
+    public async Task PageAddresses_ServeTheApp_WithoutSigningIn(string url)
+    {
+        var response = await _client.GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("<html lang=\"tr\">", html, StringComparison.Ordinal);
+        Assert.Contains("<title>Halısaha</title>", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheScriptTheAppLoads_IsServed()
+    {
+        var html = await _client.GetStringAsync("/");
+
+        // index.html derlemede parmak izli adresle yazılır (blazor.webassembly.<iz>.js); sayfa onu bulabilmeli.
+        var script = ScriptSource().Match(html);
+        Assert.True(script.Success, "index.html references the Blazor script");
+        var response = await _client.GetAsync("/" + script.Groups["src"].Value);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/javascript", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Theory]
+    [InlineData("/api/nope")]
+    [InlineData("/api")]
+    [InlineData("/api/matches/not-a-guid")]
+    public async Task UnknownApiAddresses_NeverFallToTheApp(string url)
+    {
+        // Anonim: 401 problem+json (fallback policy, Dilim 3). Giriş yapmış: 404. İkisinde de HTML yok.
+        var anonymous = await _client.GetAsync(url);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        var token = _factory.Services.GetRequiredService<ITokenService>().CreateAccessToken(Guid.NewGuid(), roles: []).Value;
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var authenticated = await _client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Equal("application/problem+json", anonymous.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(HttpStatusCode.NotFound, authenticated.StatusCode);
+        Assert.NotEqual("text/html", authenticated.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task ApiEndpoints_StillAnswerAsBefore()
+    {
+        var response = await _client.GetAsync("/api/locations/provinces");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [GeneratedRegex("<script src=\"(?<src>_framework/blazor\\.webassembly[^\"]*\\.js)\"")]
+    private static partial Regex ScriptSource();
+}

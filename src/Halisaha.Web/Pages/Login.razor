@@ -1,0 +1,104 @@
+@page "/login"
+@using System.Net
+@using Halisaha.Web.Api
+@inject AuthClient Auth
+@inject AccessTokenStore Tokens
+@inject NavigationManager Navigation
+
+<PageTitle>Giriş · Halısaha</PageTitle>
+
+<section class="auth-card">
+    @if (Expired)
+    {
+        <div class="notice" role="status">
+            <strong>Oturumun sona erdi</strong>
+            <p>Giriş yapınca kaldığın yere döneceksin.</p>
+        </div>
+    }
+
+    <h1>Giriş yap</h1>
+
+    <form @onsubmit="SubmitAsync" novalidate>
+        <label for="email">E-posta</label>
+        <input id="email" type="email" autocomplete="username" @bind="email" />
+
+        <label for="password">Parola</label>
+        <input id="password" type="password" autocomplete="current-password" @bind="password" />
+
+        @if (error is not null)
+        {
+            <p class="form-error" role="alert">@error</p>
+        }
+
+        <button type="submit" class="primary" disabled="@busy">@(busy ? "Giriş yapılıyor…" : "Giriş yap")</button>
+    </form>
+
+    <p class="switch">Hesabın yok mu? <a href="@RegisterLink">Kayıt ol</a></p>
+</section>
+
+@code {
+    private string email = string.Empty;
+    private string password = string.Empty;
+    private string? error;
+    private bool busy;
+
+    /// <summary>Girişten sonra dönülecek sayfa (karar 3B). Yalnızca uygulamanın kendi sayfaları: ReturnUrl.Sanitize.</summary>
+    [SupplyParameterFromQuery]
+    public string? ReturnUrl { get; set; }
+
+    /// <summary>Oturum yenileme reddedildiği için buraya gelindi: "Oturumun sona erdi" kutusu.</summary>
+    [SupplyParameterFromQuery]
+    public bool Expired { get; set; }
+
+    private string Destination => Session.ReturnUrl.Sanitize(ReturnUrl);
+
+    private string RegisterLink => Destination == Session.ReturnUrl.Home
+        ? "/register"
+        : $"/register?returnUrl={Uri.EscapeDataString(Destination)}";
+
+    protected override void OnInitialized()
+    {
+        // Zaten giriş yapmış biri bu sayfaya gelirse (geri tuşu, eski bağlantı) form gösterilmez.
+        if (Tokens.IsSignedIn)
+        {
+            Navigation.NavigateTo(Destination, replace: true);
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (busy)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(email) || password.Length == 0)
+        {
+            error = "E-posta ve parolanı yaz.";
+            return;
+        }
+
+        busy = true;
+        error = null;
+        var result = await Auth.SignInAsync(email, password);
+        busy = false;
+
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo(Destination, replace: true);
+            return;
+        }
+
+        password = string.Empty;
+        error = MessageFor(result);
+    }
+
+    private static string MessageFor(ApiResult result) => result switch
+    {
+        { Unreachable: true } => "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.",
+        { Error.Code: "auth.invalid_credentials" } => "E-posta ya da parola yanlış.",
+        { Error.Code: "auth.locked_out" } => "Çok fazla hatalı deneme. Birkaç dakika sonra tekrar dene.",
+        { Error.Status: HttpStatusCode.TooManyRequests } => "Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.",
+        _ => "Giriş yapılamadı. Biraz sonra tekrar dene.",
+    };
+}

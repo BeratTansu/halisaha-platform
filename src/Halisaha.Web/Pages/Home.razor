@@ -1,0 +1,29 @@
+@page "/"
+@inject AccessTokenStore Tokens
+@inject NavigationManager Navigation
+
+<PageTitle>Halısaha</PageTitle>
+
+@if (!Tokens.IsSignedIn)
+{
+    <section class="hero">
+        <h1>Halısaha</h1>
+        <p>Eksik oyuncu mu? Bu akşam tamamla.</p>
+
+        <div class="actions">
+            <a class="button primary" href="/register">Kayıt ol</a>
+            <a class="button secondary" href="/login">Giriş yap</a>
+        </div>
+    </section>
+}
+
+@code {
+    // Giriş yapmış biri için uygulamanın kapısı Ara sekmesi.
+    protected override void OnInitialized()
+    {
+        if (Tokens.IsSignedIn)
+        {
+            Navigation.NavigateTo("/search", replace: true);
+        }
+    }
+}

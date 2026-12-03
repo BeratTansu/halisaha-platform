@@ -297,5 +297,11 @@ public sealed class RegisterEndpointTests(ApiFixture fixture)
     private sealed class ThrowingLocationQueries(Exception exception) : ILocationQueries
     {
         public Task<bool> DistrictExistsAsync(int districtId, CancellationToken cancellationToken) => Task.FromException<bool>(exception);
+
+        public Task<IReadOnlyList<Halisaha.Application.Queries.Locations.LocationOption>> ListProvincesAsync(CancellationToken cancellationToken) =>
+            Task.FromException<IReadOnlyList<Halisaha.Application.Queries.Locations.LocationOption>>(exception);
+
+        public Task<IReadOnlyList<Halisaha.Application.Queries.Locations.LocationOption>?> ListDistrictsAsync(int provinceId, CancellationToken cancellationToken) =>
+            Task.FromException<IReadOnlyList<Halisaha.Application.Queries.Locations.LocationOption>?>(exception);
     }
 }

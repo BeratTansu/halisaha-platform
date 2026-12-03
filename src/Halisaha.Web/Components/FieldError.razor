@@ -1,0 +1,13 @@
+@* Bir form alanının altındaki hata satırı. Mesaj yoksa hiçbir şey çizmez. *@
+@if (Message is not null)
+{
+    <p class="field-error" id="@Id">@Message</p>
+}
+
+@code {
+    [Parameter]
+    public string? Message { get; set; }
+
+    [Parameter]
+    public string? Id { get; set; }
+}

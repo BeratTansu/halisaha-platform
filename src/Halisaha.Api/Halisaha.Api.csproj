@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.14" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.14" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.13" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -26,6 +27,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Halisaha.Application\Halisaha.Application.csproj" />
     <ProjectReference Include="..\Halisaha.Infrastructure\Halisaha.Infrastructure.csproj" />
+    <!-- Dilim 12: uygulama (Blazor WebAssembly) API ile aynı adresten sunulur. -->
+    <ProjectReference Include="..\Halisaha.Web\Halisaha.Web.csproj" />
   </ItemGroup>
 
 </Project>
