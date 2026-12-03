@@ -67,6 +67,7 @@ public static class DependencyInjection
         services.AddScoped<Halisaha.Application.Queries.Players.FindPlayerByCodeHandler>();
         services.AddScoped<ListPendingApplicationsHandler>();
         services.AddScoped<ListMyInvitationsHandler>();
+        services.AddScoped<ListMyApplicationsHandler>();
         services.AddScoped<ListMyMatchesHandler>();
         services.AddScoped<IValidator<ListMyMatchesQuery>, ListMyMatchesQueryValidator>();
 

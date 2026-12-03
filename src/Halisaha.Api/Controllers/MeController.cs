@@ -45,6 +45,20 @@ public sealed class MeController : ControllerBase
     }
 
     /// <summary>
+    /// Başvurularım (Dilim 10): gönderdiğim, cevap bekleyen, maçı başlamamış başvurular, en erken maç üstte. Davetlerle
+    /// aynı şekil. Geri çekme: <c>POST /api/matches/{matchId}/requests/{applicationId}/withdraw</c>.
+    /// </summary>
+    [HttpGet("applications")]
+    [ProducesResponseType<IReadOnlyList<MyApplicationResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<MyApplicationResponse>>> Applications(
+        [FromServices] ListMyApplicationsHandler handler, CancellationToken cancellationToken)
+    {
+        var applications = await handler.HandleAsync(new ListMyApplicationsQuery(User.GetActorId()), cancellationToken);
+        return Ok(applications.Select(MyApplicationResponse.From).ToList());
+    }
+
+    /// <summary>
     /// Maçlarım (Dilim 10). <c>?when=upcoming</c> (varsayılan): kadrodaki açık, başlamamış maçlarım, en erken üstte.
     /// <c>?when=past</c>: başlamış, tamamlanmış ya da iptal edilmiş maçlarım kendi yoklamamla, artı cevap vermeden
     /// kaçırdığım davetler; en yeni üstte. <c>page</c>, <c>pageSize</c> aramadaki gibi. 400 bilinmeyen <c>when</c> ya da sayfa.

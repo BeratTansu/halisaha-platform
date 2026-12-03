@@ -20,7 +20,7 @@ public class ListMyInvitationsHandlerTests
 
         var list = await new ListMyInvitationsHandler(queries, new FixedTimeProvider(Now)).HandleAsync(new ListMyInvitationsQuery(Mert), CancellationToken.None);
 
-        Assert.Equal((Mert, Now), queries.ReceivedInvitationsQuery);
+        Assert.Equal((Mert, RequestType.Invitation, Now), queries.ReceivedMyPendingQuery);
         Assert.Equal(
             [(MatchState.Open, 7), (MatchState.Full, 0), (MatchState.Cancelled, 7)],
             list.Select(i => (i.State, i.MissingPlayers)));
@@ -45,6 +45,6 @@ public class ListMyInvitationsHandlerTests
             new ListMyInvitationsHandler(new FakeMatchRequestQueries(), new FixedTimeProvider(Now)).HandleAsync(new ListMyInvitationsQuery(Guid.Empty), CancellationToken.None));
     }
 
-    private static MyInvitationRow Row(MatchStatus status, int capacity, int external, int roster) =>
+    private static MyRequestRow Row(MatchStatus status, int capacity, int external, int roster) =>
         new(Guid.NewGuid(), Guid.NewGuid(), status, Now.AddDays(1), capacity, external, roster, "Arena", "Kadıköy", "Ahmet Y.", Now.AddHours(-1));
 }

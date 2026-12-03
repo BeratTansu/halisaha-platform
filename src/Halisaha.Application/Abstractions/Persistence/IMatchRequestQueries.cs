@@ -1,4 +1,5 @@
 using Halisaha.Application.Queries.Requests;
+using Halisaha.Domain.Enums;
 
 namespace Halisaha.Application.Abstractions.Persistence;
 
@@ -18,8 +19,9 @@ public interface IMatchRequestQueries
     Task<IReadOnlyList<PendingApplicationResult>> ListPendingApplicationsAsync(Guid matchId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Oyuncuya gelen bekleyen davetler (Dilim 10), henüz başlamamış maçlarınki, en erken maç üstte. Maç iptal edildiyse
-    /// de döner (davet "kapandı" görünür, Karar 9); başlamış maçın daveti düşer. Organizatör "Ad S.". Tek SQL komutu.
+    /// Oyuncunun bekleyen istekleri (Dilim 10), türüne göre: <c>Invitation</c> = bana gelen davetler, <c>Application</c> =
+    /// gönderdiğim başvurular. Yalnızca henüz başlamamış maçlarınki, en erken maç üstte. Maç iptal edildiyse de döner
+    /// (istek "kapandı" görünür, Karar 9); başlamış maçınki düşer. Organizatör "Ad S.". Tek SQL komutu.
     /// </summary>
-    Task<IReadOnlyList<MyInvitationRow>> ListMyInvitationsAsync(Guid playerId, DateTimeOffset now, CancellationToken cancellationToken);
+    Task<IReadOnlyList<MyRequestRow>> ListMyPendingAsync(Guid playerId, RequestType type, DateTimeOffset now, CancellationToken cancellationToken);
 }

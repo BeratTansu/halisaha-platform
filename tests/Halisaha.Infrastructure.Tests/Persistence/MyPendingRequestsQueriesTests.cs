@@ -11,11 +11,11 @@ using MatchType = Halisaha.Domain.Enums.MatchType;
 namespace Halisaha.Infrastructure.Tests.Persistence;
 
 /// <summary>
-/// Gelen davetler gerçek PostgreSQL'de (Dilim 10): yalnızca bana gelen, bekleyen davetler; başvurular ve kapanmış
-/// istekler değil; başlamış maçınki düşer, iptal edilmişinki kalır; en erken maç üstte; tek SQL.
+/// Bekleyen isteklerim gerçek PostgreSQL'de (Dilim 10), iki yönde: bana gelen davetler ve gönderdiğim başvurular.
+/// Yalnızca istenen tür ve bekleyenler; başlamış maçınki düşer, iptal edilmişinki kalır; en erken maç üstte; tek SQL.
 /// </summary>
 [Collection(PostgresCollection.Name)]
-public sealed class MyInvitationsQueriesTests(PostgresFixture fixture) : IAsyncLifetime
+public sealed class MyPendingRequestsQueriesTests(PostgresFixture fixture) : IAsyncLifetime
 {
     private readonly GraphBuilder _graph = new(fixture);
     private readonly CommandLog _commands = new();
@@ -59,14 +59,54 @@ public sealed class MyInvitationsQueriesTests(PostgresFixture fixture) : IAsyncL
 
         using var scope = _services.CreateScope();
         var rows = await scope.ServiceProvider.GetRequiredService<IMatchRequestQueries>()
-            .ListMyInvitationsAsync(mert, now.AddHours(3), CancellationToken.None); // "started" maç 1 saat önce başladı
+            .ListMyPendingAsync(mert, RequestType.Invitation, now.AddHours(3), CancellationToken.None); // "started" maç 1 saat önce başladı
 
         Assert.Single(_commands.Commands);
         Assert.Equal(
             [(toSooner, MatchStatus.Open), (toCancelled, MatchStatus.Cancelled), (toLater, MatchStatus.Open)],
-            rows.Select(r => (r.InvitationId, r.Status)));
+            rows.Select(r => (r.RequestId, r.Status)));
         Assert.All(rows, r => Assert.Matches(@"^\S+ \S\.$", r.OrganizerDisplayName));
         Assert.All(rows, r => Assert.Equal(1, r.RosterCount)); // yalnızca organizatör
+    }
+
+    [Fact]
+    public async Task OnlyMyPendingApplications_ToMatchesNotStarted_EarliestFirst_InOneCommand()
+    {
+        var (ahmet, mert, emre) = (await _graph.CreatePlayerAsync(_districtId), await _graph.CreatePlayerAsync(_districtId), await _graph.CreatePlayerAsync(_districtId));
+        var now = TestClock.Now;
+
+        var later = await OpenMatchAsync(ahmet, now.AddDays(3));
+        var sooner = await OpenMatchAsync(ahmet, now.AddDays(1));
+        var cancelled = await OpenMatchAsync(ahmet, now.AddDays(2));
+        var started = await OpenMatchAsync(ahmet, now.AddHours(2));
+        var withdrawn = await OpenMatchAsync(ahmet, now.AddDays(4));
+        var accepted = await OpenMatchAsync(ahmet, now.AddDays(5));
+        var invited = await OpenMatchAsync(ahmet, now.AddDays(6));
+
+        // Başvuru sırası maç sırasının tersi: "en eski başvuru üstte" sıralaması burada kesin olarak ayrışır.
+        var toLater = await SendAsync(later, m => RequestPolicy.Apply(m, mert, [], now));
+        var toSooner = await SendAsync(sooner, m => RequestPolicy.Apply(m, mert, [], now.AddMinutes(2)));
+        var toCancelled = await SendAsync(cancelled, m => RequestPolicy.Apply(m, mert, [], now.AddMinutes(1)));
+        await ChangeAsync(cancelled, m => m.Cancel(ahmet, now));
+        await SendAsync(started, m => RequestPolicy.Apply(m, mert, [], now));
+        var toWithdrawn = await SendAsync(withdrawn, m => RequestPolicy.Apply(m, mert, [], now));
+        await CloseAsync(withdrawn, toWithdrawn, (m, r) => RequestPolicy.Withdraw(m, r, mert, now));
+        var toAccepted = await SendAsync(accepted, m => RequestPolicy.Apply(m, mert, [], now));
+        await CloseAsync(accepted, toAccepted, (m, r) => RequestPolicy.Accept(m, r, ahmet, now));
+        await SendAsync(invited, m => RequestPolicy.Invite(m, ahmet, mert, [], 0, now)); // davet: başvurum değil
+        await SendAsync(later, m => RequestPolicy.Apply(m, emre, [], now)); // başkasının
+        _commands.Clear();
+
+        using var scope = _services.CreateScope();
+        var rows = await scope.ServiceProvider.GetRequiredService<IMatchRequestQueries>()
+            .ListMyPendingAsync(mert, RequestType.Application, now.AddHours(3), CancellationToken.None);
+
+        Assert.Single(_commands.Commands);
+        Assert.Equal(
+            [(toSooner, MatchStatus.Open), (toCancelled, MatchStatus.Cancelled), (toLater, MatchStatus.Open)],
+            rows.Select(r => (r.RequestId, r.Status)));
+        Assert.Equal([now.AddMinutes(2), now.AddMinutes(1), now], rows.Select(r => r.SentAt));
+        Assert.All(rows, r => Assert.Matches(@"^\S+ \S\.$", r.OrganizerDisplayName));
     }
 
     private async Task<Guid> OpenMatchAsync(Guid organizerId, DateTimeOffset startsAt)

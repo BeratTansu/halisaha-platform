@@ -1,5 +1,6 @@
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Queries.Requests;
+using Halisaha.Domain.Enums;
 
 namespace Halisaha.Application.Tests.Fakes;
 
@@ -17,12 +18,14 @@ public sealed class FakeMatchRequestQueries : IMatchRequestQueries
         return Task.FromResult<IReadOnlyList<PendingApplicationResult>>(Pending);
     }
 
-    public List<MyInvitationRow> MyInvitations { get; } = [];
-    public (Guid PlayerId, DateTimeOffset Now)? ReceivedInvitationsQuery { get; private set; }
+    /// <summary>Türüne göre bekleyen isteklerim: davetler ve başvurular ayrı listeler.</summary>
+    public List<MyRequestRow> MyInvitations { get; } = [];
+    public List<MyRequestRow> MyApplications { get; } = [];
+    public (Guid PlayerId, RequestType Type, DateTimeOffset Now)? ReceivedMyPendingQuery { get; private set; }
 
-    public Task<IReadOnlyList<MyInvitationRow>> ListMyInvitationsAsync(Guid playerId, DateTimeOffset now, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<MyRequestRow>> ListMyPendingAsync(Guid playerId, RequestType type, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        ReceivedInvitationsQuery = (playerId, now);
-        return Task.FromResult<IReadOnlyList<MyInvitationRow>>(MyInvitations);
+        ReceivedMyPendingQuery = (playerId, type, now);
+        return Task.FromResult<IReadOnlyList<MyRequestRow>>(type == RequestType.Invitation ? MyInvitations : MyApplications);
     }
 }
