@@ -88,7 +88,7 @@ public sealed class MatchRequestQueriesTests(PostgresFixture fixture) : IAsyncLi
         Halisaha.Application.Queries.Matches.MatchRosterResult? roster;
         using (var scope = _services.CreateScope())
         {
-            roster = await scope.ServiceProvider.GetRequiredService<IMatchQueries>().GetRosterAsync(matchId, viewerId: mert, CancellationToken.None);
+            roster = await scope.ServiceProvider.GetRequiredService<IMatchQueries>().GetRosterAsync(matchId, viewerId: mert, DateTimeOffset.UtcNow, CancellationToken.None);
         }
 
         Assert.NotNull(roster);
@@ -107,7 +107,7 @@ public sealed class MatchRequestQueriesTests(PostgresFixture fixture) : IAsyncLi
     public async Task Roster_OfAnUnknownMatch_IsNull()
     {
         using var scope = _services.CreateScope();
-        Assert.Null(await scope.ServiceProvider.GetRequiredService<IMatchQueries>().GetRosterAsync(Guid.NewGuid(), Guid.NewGuid(), CancellationToken.None));
+        Assert.Null(await scope.ServiceProvider.GetRequiredService<IMatchQueries>().GetRosterAsync(Guid.NewGuid(), Guid.NewGuid(), DateTimeOffset.UtcNow, CancellationToken.None));
     }
 
     [Fact]

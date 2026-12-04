@@ -4,6 +4,7 @@ using Halisaha.Application.Queries.Matches;
 using Halisaha.Application.Queries.Venues;
 using Halisaha.Domain.Entities;
 using Halisaha.Domain.Enums;
+using Halisaha.Domain.Rules;
 using Microsoft.EntityFrameworkCore;
 
 namespace Halisaha.Infrastructure.Persistence.Queries;
@@ -53,8 +54,13 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
              context.PlayerProfiles.Any(p => p.UserId == viewerId)))
         .SingleOrDefaultAsync(cancellationToken);
 
-    public Task<MatchRosterResult?> GetRosterAsync(Guid matchId, Guid viewerId, CancellationToken cancellationToken) =>
-        context.Matches
+    public Task<MatchRosterResult?> GetRosterAsync(Guid matchId, Guid viewerId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        // G2 (RosterPhones): pencere "açık ve now < StartsAt + 3 saat". C# fonksiyonu SQL'e çevrilemez; aynı eşitsizlik
+        // StartsAt > now - 3 saat olarak burada. Sınır testleri (RosterPhoneEndpointTests) ikisini bağlar.
+        var phoneCutoff = now - RosterPhones.VisibleAfterStart;
+
+        return context.Matches
             .Where(m => m.Id == matchId)
             .Select(m => new MatchRosterResult(
                 (from participation in m.Participations
@@ -66,9 +72,17 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                      player.FirstName + " " + player.LastName.Substring(0, 1) + ".",
                      profile.PreferredPosition,
                      participation.PlayerId == m.OrganizerUserId,
-                     participation.PlayerId == viewerId)).ToList(),
+                     participation.PlayerId == viewerId,
+                     // Üç koşul da SQL'de: koşulu tutmayan numara veritabanından hiç çıkmaz (G4'teki puan filtresi gibi).
+                     m.Participations.Any(p => p.PlayerId == viewerId)
+                         && m.Status == MatchStatus.Open
+                         && m.StartsAt > phoneCutoff
+                         && player.ShowPhoneOnRoster
+                         ? player.PhoneNumber
+                         : null)).ToList(),
                 m.ExternalPlayerCount))
             .SingleOrDefaultAsync(cancellationToken);
+    }
 
     public Task<MatchAttendanceSnapshot?> GetAttendanceAsync(Guid matchId, CancellationToken cancellationToken) =>
         context.Matches

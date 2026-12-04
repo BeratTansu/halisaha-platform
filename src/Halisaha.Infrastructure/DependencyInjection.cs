@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IPlayerProfileRepository, PlayerProfileRepository>();
         services.AddScoped<ILocationQueries, LocationQueries>();
         services.AddScoped<IUserQueries, UserQueries>();
+        services.AddScoped<IContactSettingsStore, ContactSettingsStore>();
         services.AddScoped<IVenueRepository, VenueRepository>();
         services.AddScoped<IVenueQueries, VenueQueries>();
         services.AddScoped<IMatchQueries, MatchQueries>();

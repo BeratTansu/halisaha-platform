@@ -7,7 +7,7 @@ namespace Halisaha.Api.Contracts.Me;
 
 /// <summary>
 /// <c>GET /api/me</c> cevabı (L7):
-/// <c>{ userId, email, firstName, lastName, phoneNumber, isAdmin, profile: { preferredPosition, skillLevel,
+/// <c>{ userId, email, firstName, lastName, phoneNumber, showPhoneOnRoster, isAdmin, profile: { preferredPosition, skillLevel,
 /// district: { id, name }, province: { id, name }, rating, reliability } | null }</c>. <c>rating</c> ve <c>reliability</c>
 /// (Dilim 9): kendi özetin, başvuru listesindekiyle aynı eşiklerle; altında <c>null</c>. <c>playerCode</c> (Dilim 10):
 /// "HS-7K2Q-9MXA" biçiminde kendi kodun; yalnızca burada görünür, arkadaşına sen verirsin. <c>profile</c> her zaman yazılır; oyuncu profili
@@ -19,6 +19,7 @@ public sealed record MeResponse(
     string FirstName,
     string LastName,
     string? PhoneNumber,
+    bool ShowPhoneOnRoster,
     bool IsAdmin,
     MeProfileResponse? Profile)
 {
@@ -28,6 +29,7 @@ public sealed record MeResponse(
         result.FirstName,
         result.LastName,
         result.PhoneNumber,
+        result.ShowPhoneOnRoster,
         result.IsAdmin,
         result.Profile is { } profile
             ? new MeProfileResponse(

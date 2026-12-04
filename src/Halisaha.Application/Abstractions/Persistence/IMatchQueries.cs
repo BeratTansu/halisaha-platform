@@ -14,10 +14,11 @@ public interface IMatchQueries
 
     /// <summary>
     /// Maçın kadrosu; maç yoksa <c>null</c>. Organizatör başta, sonra katılma sırasına göre. Herkes "Ad S." (G1, 3 Aralık:
-    /// kadroda da tam ad yok) ve pozisyonla; seviye, e-posta, telefon yok. <c>IsMe</c> yalnızca <paramref name="viewerId"/>'nin
-    /// satırında doğru. Tek SQL komutu.
+    /// kadroda da tam ad yok) ve pozisyonla; seviye ve e-posta yok. <c>IsMe</c> yalnızca <paramref name="viewerId"/>'nin
+    /// satırında doğru. Telefon (Dilim 14, G2) yalnızca <see cref="Halisaha.Domain.Rules.RosterPhones"/>'un koşulları
+    /// <paramref name="now"/> anında tutunca; filtre SQL'de. Tek SQL komutu.
     /// </summary>
-    Task<MatchRosterResult?> GetRosterAsync(Guid matchId, Guid viewerId, CancellationToken cancellationToken);
+    Task<MatchRosterResult?> GetRosterAsync(Guid matchId, Guid viewerId, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>
     /// Maçın bütün kadrosu yoklamasıyla (Dilim 9); maç yoksa <c>null</c>. Organizatör başta, sonra katılma sırasına

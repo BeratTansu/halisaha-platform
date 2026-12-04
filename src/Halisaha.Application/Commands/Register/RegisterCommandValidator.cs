@@ -19,7 +19,8 @@ public sealed class RegisterCommandValidator : AbstractValidator<RegisterCommand
     public const int MaxPhoneNumberLength = 20;
 
     // Rakam ve boşluk; '+' yalnızca en başta ve tek; en az bir rakam. E.164 normalizasyonu yapılmaz.
-    private const string PhoneNumberPattern = @"^\+?[0-9 ]*[0-9][0-9 ]*$";
+    // Profilde telefon değiştirme (Dilim 14) aynı kuralı kullanır: iki yerde iki ayrı desen bir gün ayrışırdı.
+    public const string PhoneNumberPattern = @"^\+?[0-9 ]*[0-9][0-9 ]*$";
 
     public RegisterCommandValidator()
     {

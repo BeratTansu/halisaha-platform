@@ -44,6 +44,15 @@ public class DependencyInjectionTests
     }
 
     [Fact]
+    public void AddApplication_RegistersUpdatePhoneHandlerWithItsValidator()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Me.UpdatePhoneHandler>());
+    }
+
+    [Fact]
     public void AddApplication_RegistersCreateAdminHandlerWithItsValidator()
     {
         using var provider = BuildProvider();
@@ -120,6 +129,7 @@ public class DependencyInjectionTests
         services.AddScoped<IPlayerStatsQueries, FakePlayerStatsQueries>();
         services.AddScoped<ITeammateQueries, FakeTeammateQueries>();
         services.AddScoped<IMyMatchQueries, FakeMyMatchQueries>();
+        services.AddScoped<IContactSettingsStore, FakeContactSettingsStore>();
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>)); // host'un verdiği loglama
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
