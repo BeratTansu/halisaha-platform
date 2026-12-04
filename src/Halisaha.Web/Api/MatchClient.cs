@@ -61,6 +61,22 @@ public sealed record VenueOption(int Id, string Name, string Address);
 
 public sealed record MatchCreated(Guid Id);
 
+/// <summary>
+/// Yönet ekranı (Dilim 14): <c>GET /api/matches/{id}/requests</c> elemanı. Başvuru ve organizatörün kendi gönderdiği bekleyen
+/// davet aynı listede; <see cref="Type"/> hangisi olduğunu söyler. Oyuncunun Id'si yok: istek kendi Id'siyle yönetilir.
+/// </summary>
+public sealed record PendingRequest(Guid Id, RequestType Type, Applicant Player, DateTimeOffset AppliedAt);
+
+public sealed record Applicant(string DisplayName, Position Position, int SkillLevel, PlayerRating? Rating, PlayerReliability? Reliability);
+
+public sealed record PlayerRating(double Average, int Count);
+
+/// <summary>"Son <see cref="Total"/> maçın <see cref="Present"/> tanesine geldi."</summary>
+public sealed record PlayerReliability(int Present, int Total);
+
+/// <summary><c>GET /api/players/by-code/{code}</c>: davet etmeden önce kimi davet ettiğini görmek için.</summary>
+public sealed record PlayerLookup(Guid PlayerId, string DisplayName, Position Position);
+
 /// <summary>Maç çağrıları (Dilim 13). Hepsi <see cref="ApiCall"/> kalıbıyla: değer, kodlu red ya da ulaşılamadı.</summary>
 public sealed class MatchClient(HttpClient http)
 {
@@ -118,6 +134,39 @@ public sealed class MatchClient(HttpClient http)
     public Task<ApiResult<MatchCreated>> CreateAsync(object request, CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<MatchCreated>(ct => http.PostAsJsonAsync("api/matches", request, ApiJson.Options, ct), cancellationToken);
 
+    // ---- Yönet ekranı (Dilim 14) ----
+
+    public Task<ApiResult<List<PendingRequest>>> PendingRequestsAsync(Guid matchId, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<List<PendingRequest>>(ct => http.GetAsync($"api/matches/{matchId}/requests", ct), cancellationToken);
+
+    /// <summary>Başvuruyu kabul/ret ya da gönderdiğin daveti geri al. Hangi isteğe ne yapılabileceğini sunucu söyler.</summary>
+    public Task<ApiResult> RespondAsync(Guid matchId, Guid requestId, RequestResponse response, CancellationToken cancellationToken = default)
+    {
+        var verb = response switch
+        {
+            RequestResponse.Accept => "accept",
+            RequestResponse.Reject => "reject",
+            RequestResponse.Withdraw => "withdraw",
+            _ => throw new ArgumentOutOfRangeException(nameof(response), response, "Unknown response."),
+        };
+
+        return ApiCall.SendAsync(ct => http.PostAsync($"api/matches/{matchId}/requests/{requestId}/{verb}", content: null, ct), cancellationToken);
+    }
+
+    /// <summary>Kod adreste gider: kaçışlanır (kullanıcı ne yazarsa yazsın adresin yapısı değişmez).</summary>
+    public Task<ApiResult<PlayerLookup>> FindPlayerAsync(string code, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<PlayerLookup>(ct => http.GetAsync($"api/players/by-code/{Uri.EscapeDataString(code)}", ct), cancellationToken);
+
+    /// <summary>Oyuncu koduyla davet: herkese (kodu bilen davet eder).</summary>
+    public Task<ApiResult> InviteByCodeAsync(Guid matchId, string code, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PostAsJsonAsync($"api/matches/{matchId}/invitations", new { playerCode = code }, ApiJson.Options, ct), cancellationToken);
+
+    /// <summary>Id ile davet: yalnızca birlikte oynadıklarına (sunucu kontrol eder, 403 <c>invitation.not_teammate</c>).</summary>
+    public Task<ApiResult> InviteTeammateAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PostAsJsonAsync($"api/matches/{matchId}/invitations", new { playerId }, ApiJson.Options, ct), cancellationToken);
+
     private static Guid Required(Guid? requestId) =>
         requestId ?? throw new ArgumentException("This action needs the pending request's id.", nameof(requestId));
 }
+
+public enum RequestResponse { Accept, Reject, Withdraw }

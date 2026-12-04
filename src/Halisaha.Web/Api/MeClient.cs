@@ -30,6 +30,9 @@ public sealed record MyInvitation(Guid InvitationId, MyMatchSummary Match, DateT
 
 public sealed record MyApplication(Guid ApplicationId, MyMatchSummary Match, DateTimeOffset AppliedAt);
 
+/// <summary>Birlikte "geldi" olduğum oyuncular (Dilim 10), en son oynanan üstte; Yönet ekranında davet için.</summary>
+public sealed record Teammate(Guid PlayerId, string DisplayName, Position Position, int MatchesTogether, DateTimeOffset LastPlayedAt);
+
 public sealed class MeClient(HttpClient http)
 {
     /// <summary>Profil; API'ye ulaşılamaz ya da reddederse null (oturum düştüyse SessionWatcher girişe götürür).</summary>
@@ -56,6 +59,9 @@ public sealed class MeClient(HttpClient http)
     /// <summary>Cevabımı bekleyen davetler: bekleyen, maçı başlamamış.</summary>
     public Task<ApiResult<List<MyInvitation>>> InvitationsAsync(CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<List<MyInvitation>>(ct => http.GetAsync("api/me/invitations", ct), cancellationToken);
+
+    public Task<ApiResult<List<Teammate>>> TeammatesAsync(CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<List<Teammate>>(ct => http.GetAsync("api/me/teammates", ct), cancellationToken);
 
     /// <summary>Organizatörün cevabını bekleyen başvurularım.</summary>
     public Task<ApiResult<List<MyApplication>>> ApplicationsAsync(CancellationToken cancellationToken = default) =>

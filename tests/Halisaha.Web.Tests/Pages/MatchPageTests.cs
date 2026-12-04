@@ -56,6 +56,19 @@ public sealed class MatchPageTests : PageTestContext
     }
 
     [Fact]
+    public void TheOrganizer_GetsALinkToTheManageScreen_OthersDoNot()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Organizer", null, "Manage"));
+        var page = OpenMatch();
+        page.WaitForAssertion(() => Assert.Equal($"/matches/{MatchId}/manage", page.Find("[data-manage]").GetAttribute("href")));
+
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Leave"));
+        var other = OpenMatch();
+        other.WaitForElement("button[data-action='Leave']");
+        Assert.Empty(other.FindAll("[data-manage]"));
+    }
+
+    [Fact]
     public void MyRow_IsMarked()
     {
         Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Leave"));

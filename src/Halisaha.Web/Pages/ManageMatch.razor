@@ -1,0 +1,379 @@
+@page "/matches/{MatchId:guid}/manage"
+@layout AppLayout
+@using Halisaha.Web.Forms
+@implements IDisposable
+@inject MatchClient Matches
+@inject MeClient MeApi
+@inject TimeProvider Clock
+
+<PageTitle>Maçı yönet · Halısaha</PageTitle>
+
+@* Organizatörün ekranı (Dilim 14, karar 1A): tek sayfa, maçın durumuna göre bölümler; her zaman "şimdi yapılacak" olan.
+   Kural sunucuda: kim neyi yapabilir, kaç davet hakkı var, kabul dolu maçta olur mu. Sayfa çizer, her işten sonra hepsini
+   yeniden okur (Dilim 13 kalıbı) ve geç gelen eski cevabı kuşak sayacıyla atar. *@
+
+<a class="link-button" href="@($"/matches/{MatchId}")">‹ Maça dön</a>
+
+@if (notFound)
+{
+    <EmptyState Title="Bu maç bulunamadı." Text="Silinmiş ya da link hatalı olabilir." ActionText="Maçlarım" ActionHref="/me/matches" />
+}
+else if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (match is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else if (match.Viewer.Relation != ViewerRelation.Organizer)
+{
+    <EmptyState Title="Bu maçı yalnızca organizatörü yönetebilir." ActionText="Maça dön" ActionHref="@($"/matches/{MatchId}")" />
+}
+else
+{
+    <h1>Maçı yönet</h1>
+    <p class="muted manage-summary">@MatchText.When(match.StartsAt, Clock) · @match.Venue.Name · @MatchText.Missing(match.MissingPlayers)</p>
+
+    <div aria-live="polite">
+        @if (actionProblem is not null)
+        {
+            <ErrorBox Message="@actionProblem" />
+        }
+
+        @if (done is not null)
+        {
+            <p class="notice" role="status">@done</p>
+        }
+    </div>
+
+    @if (match.State is MatchState.Open or MatchState.Full)
+    {
+        <section class="applications">
+            <h2 class="section-title">Cevabını bekleyen başvurular (@Applications.Count)</h2>
+            @if (Applications.Count == 0)
+            {
+                <p class="muted">Bekleyen başvuru yok.</p>
+            }
+            else
+            {
+                @if (match.State == MatchState.Full)
+                {
+                    <p class="hint">Maç dolu: kabul etmek için önce yer açılmalı (biri ayrılır ya da kişi sayısını artırırsın).</p>
+                }
+
+                <ul class="roster requests">
+                    @foreach (var application in Applications)
+                    {
+                        <li data-request="@application.Id">
+                            <span class="col">
+                                <span class="request-name">@application.Player.DisplayName</span>
+                                <span class="muted">@ApplicantText(application.Player)</span>
+                            </span>
+                            <span class="request-actions">
+                                <button type="button" class="secondary" data-reject disabled="@busy" @onclick="() => rejecting = application">Reddet</button>
+                                <button type="button" class="primary" data-accept disabled="@busy"
+                                        @onclick="() => AcceptAsync(application)">
+                                    Kabul
+                                </button>
+                            </span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="card invite">
+            <h2 class="section-title">Davet et</h2>
+            <p class="hint">@InviteHint</p>
+
+            <form class="code-row" @onsubmit="FindAsync" @onsubmit:preventDefault novalidate>
+                <label for="invite-code" class="visually-hidden">Oyuncu kodu</label>
+                <input id="invite-code" @bind="code" @bind:event="oninput" placeholder="HS-XXXX-XXXX" autocomplete="off"
+                       autocapitalize="characters" />
+                <button type="submit" class="secondary" disabled="@(busy || string.IsNullOrWhiteSpace(code))">Bul</button>
+            </form>
+            @if (findProblem is not null)
+            {
+                <p class="form-error" role="alert">@findProblem</p>
+            }
+
+            @if (found is { } player)
+            {
+                <div class="found">
+                    <span>@player.DisplayName · @PositionNames.Of(player.Position)</span>
+                    <button type="button" class="primary" data-invite-code disabled="@busy" @onclick="InviteFoundAsync">Davet et</button>
+                </div>
+            }
+
+            <h3 class="list-title">Birlikte oynadıkların</h3>
+            @if (teammates.Count == 0)
+            {
+                <p class="muted">İlk maçından sonra birlikte oynadığın oyuncular burada görünür.</p>
+            }
+            else
+            {
+                <ul class="roster teammates">
+                    @foreach (var teammate in teammates)
+                    {
+                        <li>
+                            <span class="col">
+                                <span>@teammate.DisplayName</span>
+                                <span class="muted">@PositionNames.Of(teammate.Position) · @teammate.MatchesTogether maç birlikte</span>
+                            </span>
+                            <button type="button" class="link-button" data-invite-teammate="@teammate.PlayerId" disabled="@busy"
+                                    @onclick="() => InviteTeammateAsync(teammate)">
+                                Davet et
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+
+            <h3 class="list-title">Gönderdiğin davetler (@Invitations.Count)</h3>
+            @if (Invitations.Count == 0)
+            {
+                <p class="muted">Cevap bekleyen davetin yok.</p>
+            }
+            else
+            {
+                <ul class="roster sent">
+                    @foreach (var invitation in Invitations)
+                    {
+                        <li data-request="@invitation.Id">
+                            <span class="col">
+                                <span>@invitation.Player.DisplayName</span>
+                                <span class="muted">@PositionNames.Of(invitation.Player.Position) · cevap bekliyor</span>
+                            </span>
+                            <button type="button" class="link-button" data-withdraw disabled="@busy"
+                                    @onclick="() => WithdrawAsync(invitation)">
+                                Geri al
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+            <p class="hint">Kabul eden kadroya geçer; reddeden bu listeden düşer.</p>
+        </section>
+    }
+    else
+    {
+        <p class="muted">@NothingToDoText</p>
+    }
+}
+
+@if (rejecting is { } toReject)
+{
+    <div class="sheet-backdrop">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="reject-title">
+            <h2 id="reject-title">@toReject.Player.DisplayName reddedilsin mi?</h2>
+            <p>Bu oyuncu bu maça bir daha başvuramaz.</p>
+            <div class="actions">
+                <button type="button" class="secondary" @onclick="() => rejecting = null">Vazgeç</button>
+                <button type="button" class="danger" @onclick="ConfirmRejectAsync">Reddet</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public Guid MatchId { get; set; }
+
+    private readonly CancellationTokenSource disposed = new();
+    private MatchDetail? match;
+    private List<PendingRequest> requests = [];
+    private List<Teammate> teammates = [];
+    private PlayerLookup? found;
+    private PendingRequest? rejecting;
+    private string code = "";
+    private string? foundCode;
+    private bool notFound;
+    private bool busy;
+    private string? problem;
+    private string? actionProblem;
+    private string? findProblem;
+    private string? done;
+    private int generation;
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private List<PendingRequest> Applications => [.. requests.Where(r => r.Type == RequestType.Application)];
+
+    private List<PendingRequest> Invitations => [.. requests.Where(r => r.Type == RequestType.Invitation)];
+
+    /// <summary>
+    /// Sunucunun kuralının (bekleyen davet ≤ boş yer, Dilim 10) bilgi olarak gösterimi; sınırı sunucu uygular
+    /// (409 <c>invitation.limit_reached</c>).
+    /// </summary>
+    private string InviteHint
+    {
+        get
+        {
+            var left = Math.Max(0, (match?.MissingPlayers ?? 0) - Invitations.Count);
+            return left > 0
+                ? $"Boş yer kadar davet gönderebilirsin: {left} davet hakkın kaldı."
+                : "Davet hakkın kalmadı: bekleyen davetler boş yerleri tutuyor. Birini geri alabilirsin.";
+        }
+    }
+
+    private string NothingToDoText => match?.State switch
+    {
+        MatchState.Cancelled => "Bu maç iptal edildi.",
+        _ => "Bu maçta şu an yapılacak bir şey yok.",
+    };
+
+    private async Task LoadAsync()
+    {
+        var mine = ++generation;
+        problem = null;
+
+        var detail = await Matches.GetAsync(MatchId, disposed.Token);
+        if (mine != generation)
+        {
+            return;
+        }
+
+        if (detail.Value is not { } loaded)
+        {
+            notFound = detail.Error?.Code == "match.not_found";
+            problem = notFound ? null : MatchText.Problem(detail);
+            return;
+        }
+
+        if (loaded.Viewer.Relation != ViewerRelation.Organizer || loaded.State is not (MatchState.Open or MatchState.Full))
+        {
+            (match, requests, teammates) = (loaded, [], []);
+            return;
+        }
+
+        // İki liste birlikte; biri gelmezse bölüm "tekrar dene" der (yarım liste yanıltır: "bekleyen başvuru yok" sanılır).
+        var requestsTask = Matches.PendingRequestsAsync(MatchId, disposed.Token);
+        var teammatesTask = MeApi.TeammatesAsync(disposed.Token);
+        var pending = await requestsTask;
+        var mates = await teammatesTask;
+        if (mine != generation)
+        {
+            return;
+        }
+
+        if (pending.Value is null || mates.Value is null)
+        {
+            problem = MatchText.Problem(pending.Unreachable || mates.Unreachable, pending.Error ?? mates.Error);
+            return;
+        }
+
+        (match, requests, teammates) = (loaded, pending.Value, mates.Value);
+    }
+
+    private async Task FindAsync()
+    {
+        var typed = code.Trim();
+        if (typed.Length == 0 || busy)
+        {
+            return;
+        }
+
+        (found, foundCode, findProblem) = (null, null, null);
+        var mine = generation;
+        var result = await Matches.FindPlayerAsync(typed, disposed.Token);
+        if (mine != generation || typed != code.Trim())
+        {
+            return; // arada kod değişti ya da sayfa yeniden yüklendi: eski cevabı gösterme
+        }
+
+        if (result.Value is { } player)
+        {
+            (found, foundCode) = (player, typed);
+            return;
+        }
+
+        findProblem = MatchText.ManageProblem(result);
+    }
+
+    private async Task InviteFoundAsync()
+    {
+        if (found is null || foundCode is null)
+        {
+            return;
+        }
+
+        var (name, invitedCode) = (found.DisplayName, foundCode);
+        if (await RunAsync(ct => Matches.InviteByCodeAsync(MatchId, invitedCode, ct), $"{name} davet edildi."))
+        {
+            (found, foundCode, code) = (null, null, "");
+        }
+    }
+
+    private Task AcceptAsync(PendingRequest application) =>
+        RunAsync(ct => Matches.RespondAsync(MatchId, application.Id, RequestResponse.Accept, ct), $"{application.Player.DisplayName} kadroya alındı.");
+
+    private Task InviteTeammateAsync(Teammate teammate) =>
+        RunAsync(ct => Matches.InviteTeammateAsync(MatchId, teammate.PlayerId, ct), $"{teammate.DisplayName} davet edildi.");
+
+    private Task WithdrawAsync(PendingRequest invitation) =>
+        RunAsync(ct => Matches.RespondAsync(MatchId, invitation.Id, RequestResponse.Withdraw, ct), $"{invitation.Player.DisplayName} davetini geri aldın.");
+
+    private async Task ConfirmRejectAsync()
+    {
+        if (rejecting is not { } request)
+        {
+            return;
+        }
+
+        rejecting = null;
+        await RunAsync(ct => Matches.RespondAsync(MatchId, request.Id, RequestResponse.Reject, ct), $"{request.Player.DisplayName} reddedildi.");
+    }
+
+    /// <summary>Bir iş: aynı anda tek iş (görünen koruma: kilitli düğmeler; gizli koruma: <c>busy</c>), sonra hepsi yeniden.</summary>
+    private async Task<bool> RunAsync(Func<CancellationToken, Task<ApiResult>> call, string doneText)
+    {
+        if (busy)
+        {
+            return false;
+        }
+
+        busy = true;
+        (actionProblem, done) = (null, null);
+        var result = await call(disposed.Token);
+        if (result.Succeeded)
+        {
+            done = doneText;
+        }
+        else
+        {
+            actionProblem = MatchText.ManageProblem(result);
+        }
+
+        // Başarıda da redde de durum değişmiş olabilir (ör. 409 match.full): sunucudan yeniden oku.
+        if (!result.Unreachable)
+        {
+            await LoadAsync();
+        }
+
+        busy = false;
+        return result.Succeeded;
+    }
+
+    private static string ApplicantText(Applicant player)
+    {
+        var parts = new List<string> { PositionNames.Of(player.Position), $"Seviye {player.SkillLevel}/5" };
+        if (player.Rating is { } rating)
+        {
+            parts.Add($"Puan {rating.Average.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',')} ({rating.Count})");
+        }
+
+        if (player.Reliability is { } reliability)
+        {
+            parts.Add($"Son {reliability.Total} maçın {reliability.Present} tanesine geldi");
+        }
+
+        return string.Join(" · ", parts);
+    }
+}

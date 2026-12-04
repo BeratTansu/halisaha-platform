@@ -662,3 +662,32 @@ h1:focus {
 .badge {
     white-space: nowrap;
 }
+
+/* Yönet ekranı (Dilim 14) */
+.manage-summary {
+    margin-top: -8px;
+}
+
+.requests li,
+.teammates li,
+.sent li {
+    align-items: center;
+}
+
+.request-name {
+    font-weight: 600;
+}
+
+.request-actions {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.found {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin: 12px 0;
+}

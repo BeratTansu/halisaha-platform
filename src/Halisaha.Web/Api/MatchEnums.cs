@@ -13,3 +13,6 @@ public enum ViewerRelation { None = 0, Organizer = 1, Participant = 2, Invited =
 /// <summary>Detayda çizilecek düğmeler: listeyi sunucu verir, istemci kural bilmez.</summary>
 // Manage ve Rate (Dilim 14) komut değil, başka bir sayfaya giriş: MatchPage onları düğme olarak basmaz (bağlantıları ayrı).
 public enum ViewerAction { Apply = 1, Withdraw = 2, Leave = 3, AcceptInvitation = 4, DeclineInvitation = 5, Manage = 6, Rate = 7 }
+
+// Bekleyen isteğin türü (Dilim 14, Yönet ekranı): başvuru oyuncudan, davet organizatörden.
+public enum RequestType { Application = 1, Invitation = 2 }
