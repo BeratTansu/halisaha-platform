@@ -4375,6 +4375,625 @@
           }
         }
       ]
+    },
+    {
+      "name": "Match screens",
+      "item": [
+        {
+          "name": "94. Ekranlar için maç aç (Ahmet) → 201",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// İki gün sonra 20:00 İstanbul (17. istekteki gibi).",
+                  "const d = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);",
+                  "pm.collectionVariables.set('startsAt', `${d.toISOString().slice(0, 10)}T20:00:00+03:00`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 + { id }', () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.collectionVariables.set('screenMatchId', pm.response.json().id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"capacity\": 10,\n  \"externalPlayerCount\": 0,\n  \"description\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "95. Detay (Ahmet, organizatör) → viewer Organizer, düğme yok",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + viewer: Organizer, requestId null, actions [] (yönetim Dilim 14)', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const v = pm.response.json().viewer;",
+                  "    pm.expect(Object.keys(v).sort()).to.eql(['actions', 'relation', 'requestId']);",
+                  "    pm.expect(v.relation).to.eql('Organizer');",
+                  "    pm.expect(v.requestId).to.eql(null);",
+                  "    pm.expect(v.actions).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{screenMatchId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{screenMatchId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "96. Detay (Mert) → viewer None, Apply",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + viewer: None, Apply', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const v = pm.response.json().viewer;",
+                  "    pm.expect(Object.keys(v).sort()).to.eql(['actions', 'relation', 'requestId']);",
+                  "    pm.expect(v.relation).to.eql('None');",
+                  "    pm.expect(v.requestId).to.eql(null);",
+                  "    pm.expect(v.actions).to.eql([\"Apply\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{screenMatchId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{screenMatchId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mertToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "97. Mert başvurur → 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 + { id }', () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.collectionVariables.set('screenApplicationId', pm.response.json().id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{screenMatchId}}/applications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{screenMatchId}}",
+                "applications"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mertToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "98. Detay (Mert) → Applicant, Withdraw, başvurunun Id'si",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('viewer: Applicant, requestId = başvuru, Withdraw', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const v = pm.response.json().viewer;",
+                  "    pm.expect(Object.keys(v).sort()).to.eql(['actions', 'relation', 'requestId']);",
+                  "    pm.expect(v.relation).to.eql('Applicant');",
+                  "    pm.expect(v.requestId).to.eql(pm.collectionVariables.get('screenApplicationId'));",
+                  "    pm.expect(v.actions).to.eql([\"Withdraw\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{screenMatchId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{screenMatchId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mertToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "99. Maç ara (Mert, konumla) → myStatus Applicant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kartta rozet: Applicant (karar 2B)', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const match = pm.response.json().items.find(m => m.id === pm.collectionVariables.get('screenMatchId'));",
+                  "    pm.expect(match, 'maç listede').to.exist;",
+                  "    pm.expect(match.myStatus).to.eql('Applicant');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "search"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mertToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 37.72,\n  \"longitude\": 30.29,\n  \"radiusKm\": 5,\n  \"pageSize\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "100. Maç ara (Ahmet, konumla) → myStatus Organizer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Kendi maçı aramada, rozetle: Organizer', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const match = pm.response.json().items.find(m => m.id === pm.collectionVariables.get('screenMatchId'));",
+                  "    pm.expect(match.myStatus).to.eql('Organizer');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "search"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 37.72,\n  \"longitude\": 30.29,\n  \"radiusKm\": 5,\n  \"pageSize\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "101. Ahmet Mert'i kabul eder → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{screenMatchId}}/requests/{{screenApplicationId}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{screenMatchId}}",
+                "requests",
+                "{{screenApplicationId}}",
+                "accept"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "102. Detay (Mert) → Participant, Leave",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('viewer: Participant, Leave', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const v = pm.response.json().viewer;",
+                  "    pm.expect(Object.keys(v).sort()).to.eql(['actions', 'relation', 'requestId']);",
+                  "    pm.expect(v.relation).to.eql('Participant');",
+                  "    pm.expect(v.requestId).to.eql(null);",
+                  "    pm.expect(v.actions).to.eql([\"Leave\"]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{screenMatchId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{screenMatchId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mertToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "103. Kadro (Mert) → isMe yalnızca kendi satırında",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('isMe: Mert K. true, Ahmet false', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const players = pm.response.json().players;",
+                  "    pm.expect(Object.keys(players[0]).sort()).to.eql(['displayName', 'isMe', 'isOrganizer', 'position']);",
+                  "    pm.expect(players.filter(p => p.isMe).map(p => p.displayName)).to.eql(['Mert K.']);",
+                  "    pm.expect(players[0].isOrganizer && !players[0].isMe).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{screenMatchId}}/roster",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{screenMatchId}}",
+                "roster"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mertToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "104. Detay (admin, profili yok) → None, düğme yok",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('viewer: None, actions [] (oyuncu profili yok)', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const v = pm.response.json().viewer;",
+                  "    pm.expect(Object.keys(v).sort()).to.eql(['actions', 'relation', 'requestId']);",
+                  "    pm.expect(v.relation).to.eql('None');",
+                  "    pm.expect(v.requestId).to.eql(null);",
+                  "    pm.expect(v.actions).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{screenMatchId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{screenMatchId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "105. Maçı iptal et (Ahmet) → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{screenMatchId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{screenMatchId}}",
+                "cancel"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "106. Detay (Mert) → iptal edilmiş maçta düğme yok",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('state Cancelled; Mert hâlâ kadroda ama düğme yok', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().state).to.eql('Cancelled');",
+                  "    const v = pm.response.json().viewer;",
+                  "    pm.expect(Object.keys(v).sort()).to.eql(['actions', 'relation', 'requestId']);",
+                  "    pm.expect(v.relation).to.eql('Participant');",
+                  "    pm.expect(v.requestId).to.eql(null);",
+                  "    pm.expect(v.actions).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{screenMatchId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{screenMatchId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mertToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
     }
   ],
   "variable": [
@@ -4476,6 +5095,14 @@
     },
     {
       "key": "provinceId",
+      "value": ""
+    },
+    {
+      "key": "screenMatchId",
+      "value": ""
+    },
+    {
+      "key": "screenApplicationId",
       "value": ""
     }
   ]
