@@ -77,6 +77,14 @@ public sealed record PlayerReliability(int Present, int Total);
 /// <summary><c>GET /api/players/by-code/{code}</c>: davet etmeden önce kimi davet ettiğini görmek için.</summary>
 public sealed record PlayerLookup(Guid PlayerId, string DisplayName, Position Position);
 
+/// <summary>
+/// <c>GET /api/matches/{id}/attendance</c>: organizatör bütün kadroyu görür (G3). <see cref="EditableUntil"/> tamamlanmamış
+/// maçta null.
+/// </summary>
+public sealed record AttendanceSheet(DateTimeOffset? EditableUntil, IReadOnlyList<AttendanceRow> Players);
+
+public sealed record AttendanceRow(Guid PlayerId, string DisplayName, Position Position, bool IsOrganizer, Attendance Attendance);
+
 /// <summary>Maç çağrıları (Dilim 13). Hepsi <see cref="ApiCall"/> kalıbıyla: değer, kodlu red ya da ulaşılamadı.</summary>
 public sealed class MatchClient(HttpClient http)
 {
@@ -164,6 +172,27 @@ public sealed class MatchClient(HttpClient http)
     /// <summary>Id ile davet: yalnızca birlikte oynadıklarına (sunucu kontrol eder, 403 <c>invitation.not_teammate</c>).</summary>
     public Task<ApiResult> InviteTeammateAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PostAsJsonAsync($"api/matches/{matchId}/invitations", new { playerId }, ApiJson.Options, ct), cancellationToken);
+
+    public Task<ApiResult> UpdateCapacityAsync(Guid matchId, int? capacity, int? externalPlayerCount, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PutAsJsonAsync($"api/matches/{matchId}/capacity", new { capacity, externalPlayerCount }, ApiJson.Options, ct), cancellationToken);
+
+    public Task<ApiResult> CancelAsync(Guid matchId, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PostAsync($"api/matches/{matchId}/cancel", content: null, ct), cancellationToken);
+
+    public Task<ApiResult> CompleteAsync(Guid matchId, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PostAsync($"api/matches/{matchId}/complete", content: null, ct), cancellationToken);
+
+    public Task<ApiResult<AttendanceSheet>> AttendanceAsync(Guid matchId, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<AttendanceSheet>(ct => http.GetAsync($"api/matches/{matchId}/attendance", ct), cancellationToken);
+
+    /// <summary>
+    /// Uç toplu (hepsi ya da hiçbiri); ekranda her dokunuş tek oyuncu gönderir: yarım kalmış bir toplu form olmaz, her dokunuş
+    /// ya yazılır ya yazılmaz.
+    /// </summary>
+    public Task<ApiResult> RecordAttendanceAsync(Guid matchId, Guid playerId, Attendance attendance, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PutAsJsonAsync(
+            $"api/matches/{matchId}/attendance", new { entries = new[] { new { playerId, attendance } } }, ApiJson.Options, ct),
+            cancellationToken);
 
     private static Guid Required(Guid? requestId) =>
         requestId ?? throw new ArgumentException("This action needs the pending request's id.", nameof(requestId));

@@ -155,11 +155,125 @@ else
             }
             <p class="hint">Kabul eden kadroya geçer; reddeden bu listeden düşer.</p>
         </section>
+
+        <section class="card settings">
+            <h2 class="section-title">Maç ayarları</h2>
+            @if (editingCapacity)
+            {
+                <form @onsubmit="SaveCapacityAsync" @onsubmit:preventDefault novalidate>
+                    <div class="row">
+                        <div class="col">
+                            <label for="capacity">Kişi sayısı</label>
+                            <input id="capacity" type="number" inputmode="numeric" min="2" max="30" @bind="capacity" />
+                        </div>
+                        <div class="col">
+                            <label for="external">Senin getirdiğin</label>
+                            <input id="external" type="number" inputmode="numeric" min="0" @bind="external" />
+                        </div>
+                    </div>
+                    <p class="hint">Kadrodakiler (@(roster?.Players.Count ?? 0) kişi) ve getirdiklerin kişi sayısına sığmalı.</p>
+                    <div class="actions">
+                        <button type="button" class="secondary" @onclick="() => editingCapacity = false">Vazgeç</button>
+                        <button type="submit" class="primary" disabled="@busy">Kaydet</button>
+                    </div>
+                </form>
+            }
+            else
+            {
+                <div class="settings-row">
+                    <span>@match.Capacity kişilik@(roster is { ExternalPlayerCount: > 0 } r ? $" · {r.ExternalPlayerCount} kişiyi sen getiriyorsun" : "")</span>
+                    <button type="button" class="link-button" data-edit-capacity disabled="@busy" @onclick="StartCapacity">Değiştir</button>
+                </div>
+            }
+            <button type="button" class="danger-outline wide" data-cancel disabled="@busy" @onclick="() => confirming = Confirm.Cancel">Maçı iptal et</button>
+        </section>
+    }
+    else if (match.State == MatchState.Started)
+    {
+        <section class="card">
+            <h2 class="section-title">Maç başladı</h2>
+            <p>Maç oynandıysa tamamla; sonra kimin geldiğini işaretlersin. Gelenler birbirine puan verebilir.</p>
+            <button type="button" class="primary wide" data-complete disabled="@busy" @onclick="() => confirming = Confirm.Complete">Maçı tamamla</button>
+            <p class="hint">Oynanmadıysa tamamlama: başlangıçtan 7 gün sonra maç “sonuçsuz” olur.</p>
+        </section>
+    }
+    else if (match.State == MatchState.Completed && attendance is not null)
+    {
+        <section class="attendance">
+            <h2 class="section-title">Yoklama</h2>
+            @if (AttendanceOpen)
+            {
+                <p class="hint">@MatchText.When(attendance.EditableUntil!.Value, Clock) kadar değiştirebilirsin. “Geldi” işaretlediklerin birbirine puan verebilir.</p>
+            }
+            else
+            {
+                <p class="hint">Yoklama süresi doldu; artık değiştirilemez.</p>
+            }
+
+            <ul class="roster attendance-list">
+                @foreach (var row in attendance.Players)
+                {
+                    <li data-player="@row.PlayerId">
+                        <span class="col">
+                            <span>@row.DisplayName@(row.IsOrganizer ? " (sen)" : "")</span>
+                            <span class="muted">@PositionNames.Of(row.Position)</span>
+                        </span>
+                        @if (row.IsOrganizer)
+                        {
+                            <span class="muted">Geldi</span>
+                        }
+                        else if (AttendanceOpen)
+                        {
+                            <span class="request-actions" role="group" aria-label="@($"{row.DisplayName} geldi mi")">
+                                <button type="button" class="@(row.Attendance == Attendance.Present ? "primary" : "secondary")" data-present
+                                        aria-pressed="@(row.Attendance == Attendance.Present ? "true" : "false")" disabled="@busy"
+                                        @onclick="() => MarkAsync(row, Attendance.Present)">Geldi</button>
+                                <button type="button" class="@(row.Attendance == Attendance.Absent ? "primary" : "secondary")" data-absent
+                                        aria-pressed="@(row.Attendance == Attendance.Absent ? "true" : "false")" disabled="@busy"
+                                        @onclick="() => MarkAsync(row, Attendance.Absent)">Gelmedi</button>
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="muted">@AttendanceText(row.Attendance)</span>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
     }
     else
     {
         <p class="muted">@NothingToDoText</p>
     }
+}
+
+@if (confirming == Confirm.Cancel)
+{
+    <div class="sheet-backdrop">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
+            <h2 id="cancel-title">Maç iptal edilsin mi?</h2>
+            <p>Kadrodakiler maçı “iptal edildi” olarak görür. Geri alınamaz.</p>
+            <div class="actions">
+                <button type="button" class="secondary" @onclick="() => confirming = Confirm.None">Vazgeç</button>
+                <button type="button" class="danger" @onclick="CancelMatchAsync">İptal et</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (confirming == Confirm.Complete)
+{
+    <div class="sheet-backdrop">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="complete-title">
+            <h2 id="complete-title">Maç oynandı mı?</h2>
+            <p>Tamamlayınca yoklamayı girersin. Geri alınamaz.</p>
+            <div class="actions">
+                <button type="button" class="secondary" @onclick="() => confirming = Confirm.None">Vazgeç</button>
+                <button type="button" class="primary" @onclick="CompleteMatchAsync">Tamamla</button>
+            </div>
+        </div>
+    </div>
 }
 
 @if (rejecting is { } toReject)
@@ -226,8 +340,56 @@ else
     private string NothingToDoText => match?.State switch
     {
         MatchState.Cancelled => "Bu maç iptal edildi.",
+        MatchState.WithoutResult => "Maç 7 gün içinde tamamlanmadı; sonuçsuz kaldı.",
         _ => "Bu maçta şu an yapılacak bir şey yok.",
     };
+
+    private enum Confirm { None, Cancel, Complete }
+
+    private Confirm confirming;
+    private MatchRoster? roster;
+    private AttendanceSheet? attendance;
+    private bool editingCapacity;
+    private int? capacity;
+    private int? external;
+
+    /// <summary>Sunucunun verdiği sona göre gösterim; sınırı sunucu uygular (409 <c>attendance.window_closed</c>).</summary>
+    private bool AttendanceOpen => attendance?.EditableUntil is { } until && Clock.GetUtcNow() <= until;
+
+    private static string AttendanceText(Attendance value) => value switch
+    {
+        Attendance.Present => "Geldi",
+        Attendance.Absent => "Gelmedi",
+        _ => "İşaretlenmedi",
+    };
+
+    private void StartCapacity()
+    {
+        (capacity, external, editingCapacity) = (match?.Capacity, roster?.ExternalPlayerCount ?? 0, true);
+    }
+
+    private async Task SaveCapacityAsync()
+    {
+        if (await RunAsync(ct => Matches.UpdateCapacityAsync(MatchId, capacity, external, ct), "Kişi sayısı güncellendi."))
+        {
+            editingCapacity = false;
+        }
+    }
+
+    private async Task CancelMatchAsync()
+    {
+        confirming = Confirm.None;
+        await RunAsync(ct => Matches.CancelAsync(MatchId, ct), "Maç iptal edildi.");
+    }
+
+    private async Task CompleteMatchAsync()
+    {
+        confirming = Confirm.None;
+        await RunAsync(ct => Matches.CompleteAsync(MatchId, ct), "Maç tamamlandı. Şimdi kimin geldiğini işaretle.");
+    }
+
+    private Task MarkAsync(AttendanceRow row, Attendance value) =>
+        RunAsync(ct => Matches.RecordAttendanceAsync(MatchId, row.PlayerId, value, ct), $"{row.DisplayName}: {AttendanceText(value).ToLowerInvariant()}.");
 
     private async Task LoadAsync()
     {
@@ -247,29 +409,57 @@ else
             return;
         }
 
-        if (loaded.Viewer.Relation != ViewerRelation.Organizer || loaded.State is not (MatchState.Open or MatchState.Full))
+        if (loaded.Viewer.Relation != ViewerRelation.Organizer)
         {
-            (match, requests, teammates) = (loaded, [], []);
+            (match, requests, teammates, roster, attendance) = (loaded, [], [], null, null);
             return;
         }
 
-        // İki liste birlikte; biri gelmezse bölüm "tekrar dene" der (yarım liste yanıltır: "bekleyen başvuru yok" sanılır).
+        if (loaded.State == MatchState.Completed)
+        {
+            // Tamamlanınca yalnızca yoklama (karar 5A): tamamla → aynı sayfa yoklamayı açar.
+            var sheet = await Matches.AttendanceAsync(MatchId, disposed.Token);
+            if (mine != generation)
+            {
+                return;
+            }
+
+            if (sheet.Value is null)
+            {
+                problem = MatchText.Problem(sheet);
+                return;
+            }
+
+            (match, requests, teammates, roster, attendance) = (loaded, [], [], null, sheet.Value);
+            return;
+        }
+
+        if (loaded.State is not (MatchState.Open or MatchState.Full))
+        {
+            (match, requests, teammates, roster, attendance) = (loaded, [], [], null, null);
+            return;
+        }
+
+        // Üç liste birlikte; biri gelmezse ekran "tekrar dene" der (yarım liste yanıltır: "bekleyen başvuru yok" sanılır).
         var requestsTask = Matches.PendingRequestsAsync(MatchId, disposed.Token);
         var teammatesTask = MeApi.TeammatesAsync(disposed.Token);
+        var rosterTask = Matches.GetRosterAsync(MatchId, disposed.Token);
         var pending = await requestsTask;
         var mates = await teammatesTask;
+        var players = await rosterTask;
         if (mine != generation)
         {
             return;
         }
 
-        if (pending.Value is null || mates.Value is null)
+        if (pending.Value is null || mates.Value is null || players.Value is null)
         {
-            problem = MatchText.Problem(pending.Unreachable || mates.Unreachable, pending.Error ?? mates.Error);
+            problem = MatchText.Problem(
+                pending.Unreachable || mates.Unreachable || players.Unreachable, pending.Error ?? mates.Error ?? players.Error);
             return;
         }
 
-        (match, requests, teammates) = (loaded, pending.Value, mates.Value);
+        (match, requests, teammates, roster, attendance) = (loaded, pending.Value, mates.Value, players.Value, null);
     }
 
     private async Task FindAsync()

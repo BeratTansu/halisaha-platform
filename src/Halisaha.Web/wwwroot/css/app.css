@@ -684,7 +684,8 @@ h1:focus {
     flex-shrink: 0;
 }
 
-.found {
+.found,
+.settings-row {
     display: flex;
     justify-content: space-between;
     align-items: center;

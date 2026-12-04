@@ -19,12 +19,16 @@ public sealed class ManageMatchPageTests : PageTestContext
     private static readonly string Detail = $"GET api/matches/{MatchId}";
     private static readonly string Requests = $"GET api/matches/{MatchId}/requests";
     private const string Teammates = "GET api/me/teammates";
+    private static readonly string Roster = $"GET api/matches/{MatchId}/roster";
+    private static readonly string Attendance = $"GET api/matches/{MatchId}/attendance";
 
     public ManageMatchPageTests()
     {
         SignIn();
         Api.On(Detail, HttpStatusCode.OK, DetailJson("Organizer", "Open", missing: 2));
         Api.On(Requests, HttpStatusCode.OK, RequestsJson);
+        Api.On(Roster, HttpStatusCode.OK,
+            """{"players":[{"displayName":"Ahmet Y.","position":"Midfielder","isOrganizer":true,"isMe":true,"phone":null}],"externalPlayerCount":2}""");
         Api.On(Teammates, HttpStatusCode.OK, $$"""[{"playerId":"{{MertId}}","displayName":"Mert K.","position":"Goalkeeper","matchesTogether":3,"lastPlayedAt":"2026-11-28T17:00:00+00:00"}]""");
     }
 
@@ -227,6 +231,133 @@ public sealed class ManageMatchPageTests : PageTestContext
 
         page.WaitForAssertion(() => Assert.StartsWith("Davet hakkın kalmadı", page.Find(".invite > .hint").TextContent));
     }
+
+    // ---- maç ayarları, tamamlama, yoklama (commit 4) ----
+
+    [Fact]
+    public void Capacity_StartsFromTheCurrentNumbers_AndSendsBoth()
+    {
+        Api.On($"PUT api/matches/{MatchId}/capacity", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = OpenManage();
+        page.WaitForElement("[data-edit-capacity]");
+        Assert.Equal("14 kişilik · 2 kişiyi sen getiriyorsun", page.Find(".settings-row span").TextContent);
+
+        page.Find("[data-edit-capacity]").Click();
+        Assert.Equal(("14", "2"), (page.Find("#capacity").GetAttribute("value"), page.Find("#external").GetAttribute("value")));
+        page.Find("#capacity").Change("16");
+        page.Find(".settings form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal("Kişi sayısı güncellendi.", page.Find(".notice").TextContent));
+        Assert.Equal("""{"capacity":16,"externalPlayerCount":2}""", Api.Requests.Single(r => r.Route.StartsWith("PUT", StringComparison.Ordinal)).Body);
+        Assert.Empty(page.FindAll(".settings form"));
+    }
+
+    [Fact]
+    public void ARefusedCapacity_KeepsTheFormOpen_WithTheReason()
+    {
+        Api.On($"PUT api/matches/{MatchId}/capacity", () => FakeApi.Problem(HttpStatusCode.Conflict, "match.capacity_exceeded"));
+        var page = OpenManage();
+        page.WaitForElement("[data-edit-capacity]");
+
+        page.Find("[data-edit-capacity]").Click();
+        page.Find("#capacity").Change("2");
+        page.Find(".settings form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal("Kadroda bundan fazla kişi var; kişi sayısı bu kadar küçülemez.", page.Find(".error-box p").TextContent));
+        Assert.Single(page.FindAll(".settings form"));
+    }
+
+    [Fact]
+    public void Cancel_AsksFirst_ThenTheScreenFollowsTheServer()
+    {
+        var cancel = $"POST api/matches/{MatchId}/cancel";
+        Api.On(cancel, () =>
+        {
+            Api.On(Detail, HttpStatusCode.OK, DetailJson("Organizer", "Cancelled", missing: 2));
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+        var page = OpenManage();
+        page.WaitForElement("[data-cancel]");
+
+        page.Find("[data-cancel]").Click();
+        page.Find(".sheet .secondary").Click();
+        Assert.DoesNotContain(cancel, Api.Routes);
+
+        page.Find("[data-cancel]").Click();
+        page.Find(".sheet .danger").Click();
+
+        page.WaitForAssertion(() => Assert.Contains("Bu maç iptal edildi.", page.Markup));
+        Assert.Empty(page.FindAll("[data-cancel]"));
+    }
+
+    [Fact]
+    public void Completing_AsksFirst_ThenOpensTheAttendance()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Organizer", "Started", missing: 0));
+        Api.On($"POST api/matches/{MatchId}/complete", () =>
+        {
+            Api.On(Detail, HttpStatusCode.OK, DetailJson("Organizer", "Completed", missing: 0));
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
+        });
+        Api.On(Attendance, HttpStatusCode.OK, AttendanceJson(editableUntil: "2026-12-06T12:00:00+00:00", mert: "NotRecorded"));
+        var page = OpenManage();
+        page.WaitForElement("[data-complete]");
+        Assert.DoesNotContain(Requests, Api.Routes); // başlamış maçta istek listesi istenmez
+
+        page.Find("[data-complete]").Click();
+        Assert.Equal("Maç oynandı mı?", page.Find("#complete-title").TextContent);
+        page.Find(".sheet .primary").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Yoklama", page.Find(".attendance .section-title").TextContent));
+        Assert.Equal("Maç tamamlandı. Şimdi kimin geldiğini işaretle.", page.Find(".notice").TextContent);
+    }
+
+    [Fact]
+    public void Attendance_EachTapSendsOnePlayer_AndTheOrganizerRowHasNoButtons()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Organizer", "Completed", missing: 0));
+        Api.On(Attendance, HttpStatusCode.OK, AttendanceJson(editableUntil: "2026-12-06T12:00:00+00:00", mert: "Present"));
+        Api.On($"PUT api/matches/{MatchId}/attendance", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = OpenManage();
+        page.WaitForElement(".attendance-list");
+
+        Assert.Empty(page.FindAll("li:first-child button")); // Ahmet: tamamlayınca "geldi"
+        Assert.Equal("true", page.Find($"li[data-player='{MertId}'] [data-present]").GetAttribute("aria-pressed"));
+        page.Find($"li[data-player='{MertId}'] [data-absent]").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Mert K.: gelmedi.", page.Find(".notice").TextContent));
+        Assert.Equal($$"""{"entries":[{"playerId":"{{MertId}}","attendance":"Absent"}]}""",
+            Api.Requests.Single(r => r.Route.StartsWith("PUT", StringComparison.Ordinal)).Body);
+    }
+
+    [Fact]
+    public void AfterTheAttendanceWindow_TheListIsReadOnly()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Organizer", "Completed", missing: 0));
+        Api.On(Attendance, HttpStatusCode.OK, AttendanceJson(editableUntil: "2026-12-04T11:59:59+00:00", mert: "Absent")); // saat 12:00
+
+        var page = OpenManage();
+
+        page.WaitForAssertion(() => Assert.Equal("Yoklama süresi doldu; artık değiştirilemez.", page.Find(".attendance .hint").TextContent));
+        Assert.Empty(page.FindAll(".attendance-list button"));
+        Assert.Equal("Gelmedi", page.Find($"li[data-player='{MertId}'] > .muted").TextContent);
+    }
+
+    [Fact]
+    public void AMatchWithoutResult_SaysWhy()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Organizer", "WithoutResult", missing: 0));
+
+        var page = OpenManage();
+
+        page.WaitForAssertion(() => Assert.Contains("Maç 7 gün içinde tamamlanmadı; sonuçsuz kaldı.", page.Markup));
+    }
+
+    private static string AttendanceJson(string editableUntil, string mert) => $$$"""
+        {"editableUntil":"{{{editableUntil}}}","players":[
+          {"playerId":"{{{Guid.NewGuid()}}}","displayName":"Ahmet Y.","position":"Midfielder","isOrganizer":true,"attendance":"Present"},
+          {"playerId":"{{{MertId}}}","displayName":"Mert K.","position":"Goalkeeper","isOrganizer":false,"attendance":"{{{mert}}}"}]}
+        """;
 
     private IRenderedComponent<ManageMatch> OpenManage()
     {
