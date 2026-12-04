@@ -118,7 +118,18 @@ else
                 {
                     <li class="@(player.IsMe ? "me" : null)">
                         <span>@player.DisplayName@(player.IsMe ? " (sen)" : "")@(player.IsOrganizer ? " · Organizatör" : "")</span>
-                        <span class="muted">@PositionNames.Of(player.Position)</span>
+                        <span class="roster-end">
+                            <span class="muted">@PositionNames.Of(player.Position)</span>
+                            @* Karar 2B: numara yazılmaz, tek dokunuşla arama. Kendi satırında yalnızca bilgisi. *@
+                            @if (player.Phone is { } phone && !player.IsMe)
+                            {
+                                <a class="button secondary call" href="@CallLink(phone)" aria-label="@($"Ara: {player.DisplayName}")">Ara</a>
+                            }
+                            else if (player.Phone is not null)
+                            {
+                                <span class="muted" data-my-phone>numaran görünüyor</span>
+                            }
+                        </span>
                     </li>
                 }
                 @if (roster.ExternalPlayerCount > 0)
@@ -126,6 +137,10 @@ else
                     <li class="muted">+ @roster.ExternalPlayerCount kişi dışarıdan</li>
                 }
             </ul>
+            @if (roster.Players.Any(p => p.Phone is not null))
+            {
+                <p class="hint" data-phone-hint>Numaralar maç başlangıcından 3 saat sonra gizlenir.</p>
+            }
         }
     </section>
 
@@ -199,6 +214,10 @@ else
         roster = result.Value;
         rosterProblem = result.Value is null && result.Error?.Code != "match.not_found" ? MatchText.Problem(result) : null;
     }
+
+    /// <summary><c>tel:</c> bağlantısı yalnızca rakam ve baştaki +: numaradaki boşluklar bağlantıya girmez.</summary>
+    internal static string CallLink(string phone) =>
+        "tel:" + new string([.. phone.Where((c, i) => char.IsAsciiDigit(c) || (c == '+' && i == 0))]);
 
     private string? ExternalText => roster is { ExternalPlayerCount: > 0 } r
         ? $" · {r.ExternalPlayerCount} kişi dışarıdan"

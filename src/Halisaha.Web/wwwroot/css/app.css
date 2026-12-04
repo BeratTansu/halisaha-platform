@@ -709,3 +709,27 @@ h1:focus {
     min-width: 44px;
     padding: 0;
 }
+
+/* Kadroda telefon (Dilim 14, G2) */
+.roster-end {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.call {
+    min-height: 36px;
+    padding: 0 14px;
+}
+
+.check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.check input {
+    width: 22px;
+    height: 22px;
+}

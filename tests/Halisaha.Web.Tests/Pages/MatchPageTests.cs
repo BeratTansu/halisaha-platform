@@ -95,6 +95,36 @@ public sealed class MatchPageTests : PageTestContext
     }
 
     [Fact]
+    public void ANumberTheServerGives_BecomesACallButton_MyOwnIsOnlyNoted()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Leave"));
+        Api.On(Roster, HttpStatusCode.OK,
+            "{\"players\":[{\"displayName\":\"Ahmet Y.\",\"position\":\"Midfielder\",\"isOrganizer\":true,\"isMe\":false,\"phone\":\"+90 532 418 27 17\"},"
+            + "{\"displayName\":\"Mert K.\",\"position\":\"Goalkeeper\",\"isOrganizer\":false,\"isMe\":true,\"phone\":\"0541 200 30 40\"},"
+            + "{\"displayName\":\"Emre D.\",\"position\":\"Defender\",\"isOrganizer\":false,\"isMe\":false,\"phone\":null}],\"externalPlayerCount\":0}");
+
+        var page = OpenMatch();
+
+        page.WaitForElement(".call");
+        var call = Assert.Single(page.FindAll(".call")); // Emre göstermiyor; kendi numaram düğme değil
+        Assert.Equal(("tel:+905324182717", "Ara: Ahmet Y."), (call.GetAttribute("href"), call.GetAttribute("aria-label")));
+        Assert.Equal("numaran görünüyor", page.Find("[data-my-phone]").TextContent);
+        Assert.Equal("Numaralar maç başlangıcından 3 saat sonra gizlenir.", page.Find("[data-phone-hint]").TextContent);
+    }
+
+    [Fact]
+    public void WithoutNumbers_NoCallButtonAndNoHint()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("None", null, "Apply"));
+
+        var page = OpenMatch();
+
+        page.WaitForElement(".roster");
+        Assert.Empty(page.FindAll(".call"));
+        Assert.Empty(page.FindAll("[data-phone-hint]"));
+    }
+
+    [Fact]
     public void MyRow_IsMarked()
     {
         Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Leave"));

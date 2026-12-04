@@ -3,8 +3,12 @@ using Halisaha.Web.Forms;
 
 namespace Halisaha.Web.Api;
 
-/// <summary><c>GET /api/me</c> cevabının arayüzün kullandığı kısmı. Admin'in oyuncu profili yoktur (Profile null).</summary>
-public sealed record Me(Guid UserId, string Email, string FirstName, string LastName, MeProfile? Profile);
+/// <summary>
+/// <c>GET /api/me</c> cevabının arayüzün kullandığı kısmı. Admin'in oyuncu profili yoktur (Profile null). Telefon ve
+/// "kadroma göster" (Dilim 14, G2) Profil sayfasında düzenlenir.
+/// </summary>
+public sealed record Me(
+    Guid UserId, string Email, string FirstName, string LastName, string? PhoneNumber, bool ShowPhoneOnRoster, MeProfile? Profile);
 
 public sealed record MeProfile(
     Position PreferredPosition,
@@ -59,6 +63,10 @@ public sealed class MeClient(HttpClient http)
     /// <summary>Cevabımı bekleyen davetler: bekleyen, maçı başlamamış.</summary>
     public Task<ApiResult<List<MyInvitation>>> InvitationsAsync(CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<List<MyInvitation>>(ct => http.GetAsync("api/me/invitations", ct), cancellationToken);
+
+    /// <summary><c>PUT /api/me/phone</c>: boş numara siler. Sonra <c>GET /api/me</c> yeniden okunur.</summary>
+    public Task<ApiResult> UpdatePhoneAsync(string? phoneNumber, bool showOnRoster, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PutAsJsonAsync("api/me/phone", new { phoneNumber, showOnRoster }, ApiJson.Options, ct), cancellationToken);
 
     public Task<ApiResult<List<Teammate>>> TeammatesAsync(CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<List<Teammate>>(ct => http.GetAsync("api/me/teammates", ct), cancellationToken);

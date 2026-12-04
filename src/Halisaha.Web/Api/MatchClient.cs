@@ -54,7 +54,8 @@ public sealed record MatchViewer(ViewerRelation Relation, Guid? RequestId, IRead
 /// <summary><c>GET /api/matches/{id}/roster</c>: herkes "Ad S."; <see cref="RosterPlayer.IsMe"/> yalnızca benim satırım.</summary>
 public sealed record MatchRoster(IReadOnlyList<RosterPlayer> Players, int ExternalPlayerCount);
 
-public sealed record RosterPlayer(string DisplayName, Position Position, bool IsOrganizer, bool IsMe);
+/// <summary><see cref="Phone"/> (Dilim 14, G2): yalnızca sunucu izin verince dolu; çoğu zaman null.</summary>
+public sealed record RosterPlayer(string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone = null);
 
 /// <summary>Maç aç formundaki saha: <c>GET /api/venues?districtId=</c> elemanının kullanılan kısmı (yalnızca aktifler gelir).</summary>
 public sealed record VenueOption(int Id, string Name, string Address);

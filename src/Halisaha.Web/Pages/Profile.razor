@@ -54,6 +54,35 @@ else
                 <dd>@profile.District.Name, @profile.Province.Name</dd>
             </dl>
         </section>
+
+        @* G2 (Dilim 14): numara ve "kadroma göster". Varsayılan kapalı; kural (kim, ne zamana kadar) sunucuda. *@
+        <section class="card phone">
+            <h2>Telefon</h2>
+            <form @onsubmit="SavePhoneAsync" @onsubmit:preventDefault novalidate>
+                <label for="phone">Numaran</label>
+                <input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="0532 000 00 00"
+                       value="@phone" @oninput="PhoneChanged" aria-invalid="@(phoneError is null ? "false" : "true")" />
+                <FieldError Id="phone-error" Message="@phoneError" />
+
+                <label class="check">
+                    <input id="show-phone" type="checkbox" checked="@showPhone" disabled="@string.IsNullOrWhiteSpace(phone)"
+                           @onchange="e => showPhone = e.Value is true" />
+                    Telefonumu maç kadroma göster
+                </label>
+                <p class="hint">Yalnızca kabul edildiğin maçlarda organizatör ve kadrodakiler görür; maç başlangıcından 3 saat sonra gizlenir.</p>
+                @if (phoneProblem is not null)
+                {
+                    <p class="form-error" role="alert">@phoneProblem</p>
+                }
+
+                @if (phoneSaved)
+                {
+                    <p class="notice" role="status">Kaydedildi.</p>
+                }
+
+                <button type="submit" class="primary" disabled="@savingPhone">@(savingPhone ? "Kaydediliyor…" : "Kaydet")</button>
+            </form>
+        </section>
     }
 }
 
@@ -75,11 +104,60 @@ else
 
     protected override Task OnInitializedAsync() => LoadAsync();
 
+    private string phone = "";
+    private bool showPhone;
+    private bool savingPhone;
+    private bool phoneSaved;
+    private string? phoneError;
+    private string? phoneProblem;
+
     private async Task LoadAsync()
     {
         loadFailed = false;
         me = await MeApi.GetAsync();
         loadFailed = me is null;
+        (phone, showPhone) = (me?.PhoneNumber ?? "", me?.ShowPhoneOnRoster ?? false);
+    }
+
+    private void PhoneChanged(ChangeEventArgs e)
+    {
+        phone = e.Value?.ToString() ?? "";
+        phoneSaved = false;
+        // Numarasız "göster" anlamsız (sunucu da 400 der): numara silinince anahtar da kapanır.
+        if (string.IsNullOrWhiteSpace(phone))
+        {
+            showPhone = false;
+        }
+    }
+
+    private async Task SavePhoneAsync()
+    {
+        if (savingPhone)
+        {
+            return;
+        }
+
+        (savingPhone, phoneSaved, phoneError, phoneProblem) = (true, false, null, null);
+        var number = string.IsNullOrWhiteSpace(phone) ? null : phone.Trim();
+        var result = await MeApi.UpdatePhoneAsync(number, number is not null && showPhone);
+        savingPhone = false;
+
+        if (result.Succeeded)
+        {
+            await LoadAsync(); // kaydedilen hâli sunucudan oku (boşluklar kırpılmış)
+            phoneSaved = true;
+            return;
+        }
+
+        if (result.Error?.HasFieldError("phoneNumber") == true)
+        {
+            phoneError = "Numara rakam ve boşluklardan oluşmalı; + yalnızca başta olabilir (en fazla 20 karakter).";
+            return;
+        }
+
+        phoneProblem = result.Unreachable
+            ? "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene."
+            : "Kaydedilemedi. Tekrar dene.";
     }
 
     private async Task CopyAsync(string code)
