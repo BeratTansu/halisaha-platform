@@ -17,9 +17,11 @@ public sealed class FakeMatchQueries : IMatchQueries
 
     public MatchRosterResult? Roster { get; set; }
 
-    public Task<MatchRosterResult?> GetRosterAsync(Guid matchId, Guid viewerId, CancellationToken cancellationToken)
+    public DateTimeOffset? ReceivedNow { get; private set; }
+
+    public Task<MatchRosterResult?> GetRosterAsync(Guid matchId, Guid viewerId, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        (ReceivedMatchId, ReceivedViewerId) = (matchId, viewerId);
+        (ReceivedMatchId, ReceivedViewerId, ReceivedNow) = (matchId, viewerId, now);
         return Task.FromResult(Roster);
     }
 

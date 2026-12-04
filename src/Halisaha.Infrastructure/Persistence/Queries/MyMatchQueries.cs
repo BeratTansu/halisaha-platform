@@ -75,7 +75,12 @@ internal sealed class MyMatchQueries(HalisahaDbContext context) : IMyMatchQuerie
                 x.match.Venue.District!.Name,
                 // G1: organizatör de "Ad S."
                 x.organizer.FirstName + " " + x.organizer.LastName.Substring(0, 1) + ".",
-                x.entry.MyAttendance));
+                x.entry.MyAttendance,
+                // Organizatörsem maçıma gelen bekleyen başvurular (Dilim 14); aynı komutta alt sorgu.
+                x.match.OrganizerUserId == playerId
+                    ? context.MatchRequests.Count(r => r.MatchId == x.match.Id
+                        && r.Type == RequestType.Application && r.Status == RequestStatus.Pending)
+                    : 0));
     }
 
     // UNION ALL'un iki kolu aynı şekli taşır; maç bilgisi birleşimden sonra bir kez eklenir. Kurucu değil nesne

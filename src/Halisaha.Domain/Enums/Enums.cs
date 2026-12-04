@@ -26,5 +26,8 @@ public enum Attendance { NotRecorded = 0, Present = 1, Absent = 2 }
 /// </summary>
 public enum ViewerRelation { None = 0, Organizer = 1, Participant = 2, Invited = 3, Applicant = 4, Rejected = 5 }
 
-/// <summary>What the signed-in user may do on the match page right now (Dilim 13). The client draws one button per action.</summary>
-public enum ViewerAction { Apply = 1, Withdraw = 2, Leave = 3, AcceptInvitation = 4, DeclineInvitation = 5 }
+/// <summary>
+/// What the signed-in user may do on the match page right now (Dilim 13). The client draws one button per action.
+/// <c>Manage</c> and <c>Rate</c> (Dilim 14) open another page (the organizer's screen, the rating sheet) instead of sending a command.
+/// </summary>
+public enum ViewerAction { Apply = 1, Withdraw = 2, Leave = 3, AcceptInvitation = 4, DeclineInvitation = 5, Manage = 6, Rate = 7 }

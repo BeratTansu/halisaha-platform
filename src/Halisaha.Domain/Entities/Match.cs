@@ -95,21 +95,10 @@ public class Match
             && now > StartsAt + MatchRules.CompletionWindow;
     }
 
-    public bool IsAttendanceOpen(DateTimeOffset now)
-    {
-        return Status == MatchStatus.Completed
-            && CompletedAt.HasValue
-            && now >= CompletedAt.Value
-            && now <= CompletedAt.Value + MatchRules.AttendanceWindow;
-    }
+    // Dilim 14: the windows moved to PostMatchWindows, so the match page's buttons read the same rule as these commands.
+    public bool IsAttendanceOpen(DateTimeOffset now) => PostMatchWindows.Of(Status, CompletedAt, now).AttendanceOpen;
 
-    public bool IsRatingOpen(DateTimeOffset now)
-    {
-        return Status == MatchStatus.Completed
-            && CompletedAt.HasValue
-            && now >= CompletedAt.Value
-            && now <= CompletedAt.Value + MatchRules.RatingWindow;
-    }
+    public bool IsRatingOpen(DateTimeOffset now) => PostMatchWindows.Of(Status, CompletedAt, now).RatingOpen;
 
     public void UpdateCapacity(Guid actorId, int capacity, int externalPlayerCount, DateTimeOffset now)
     {

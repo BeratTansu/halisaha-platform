@@ -117,8 +117,53 @@ public static class MatchText
         (_, "match.player_profile_required") => "Bunun için oyuncu profilin olmalı.",
         (_, "match.search_area_required") => "Aramak için bir ilçe seç.",
         (_, "system.concurrency_conflict") => "Aynı anda başka bir işlem yapıldı. Tekrar dene.",
+        // Organizatör ekranları (Dilim 14).
+        (_, "invitation.limit_reached") => "Boş yer kadar davet gönderebilirsin. Bir daveti geri al ya da yer aç.",
+        (_, "invitation.not_teammate") => "Bu oyuncuyu yalnızca oyuncu koduyla davet edebilirsin.",
+        (_, "player.not_found") => "Bu koda sahip bir oyuncu yok.",
+        (_, "player.invalid_code") => "Kod HS-XXXX-XXXX biçiminde olmalı.",
+        (_, "match.capacity_exceeded") => "Kadroda bundan fazla kişi var; kişi sayısı bu kadar küçülemez.",
+        (_, "match.invalid_capacity") => "Kişi sayısı 2 ile 30 arasında olmalı.",
+        (_, "match.mixed_capacity_odd") => "Karma maçta kişi sayısı çift olmalı.",
+        (_, "match.invalid_external_count") => "Dışarıdan gelen sayısı geçersiz.",
+        (_, "match.not_started") => "Maç henüz başlamadı.",
+        (_, "match.completion_window_closed") => "Tamamlama süresi (başlangıçtan 7 gün) geçti.",
+        (_, "attendance.window_closed") => "Yoklama süresi (tamamlandıktan sonra 48 saat) geçti.",
+        (_, "attendance.match_not_completed") => "Önce maçı tamamla.",
+        (_, "rating.already_rated") => "Bu oyuncuya zaten puan verdin.",
+        (_, "rating.window_closed") => "Puan verme süresi (tamamlandıktan sonra 7 gün) geçti.",
+        (_, "rating.rater_not_present") => "Puan verebilmek için organizatörün seni “geldi” işaretlemesi gerekir.",
+        (_, "rating.ratee_not_present") => "Bu oyuncu maça gelmedi olarak işaretli.",
+        (_, "rating.not_participant") => "Bu maçın kadrosunda değilsin.",
+        (_, "match.not_organizer" or "request.not_responder" or "request.not_creator") => "Bunu yalnızca maçın organizatörü yapabilir.",
         _ => "Bir şeyler ters gitti. Tekrar dene.",
     };
+
+    /// <summary>
+    /// Organizatörün gözünden (Dilim 14): aynı kodun oyuncuya söylediği cümle ("Zaten kadrodasın") organizatöre yanlış olur.
+    /// </summary>
+    public static string ManageProblem(bool unreachable, ApiError? error) => error?.Code switch
+    {
+        _ when unreachable => Problem(unreachable, error),
+        "match.already_participant" => "Bu oyuncu zaten kadroda.",
+        "request.pending_exists" => "Bu oyuncunun bu maçla bekleyen bir isteği var (başvurusu ya da davetin).",
+        "request.rejected_before" => "Bu oyuncunun başvurusunu daha önce reddettin.",
+        "match.full" => "Maç dolu. Kabul etmek için önce yer açılmalı.",
+        _ => Problem(unreachable, error),
+    };
+
+    public static string ManageProblem(ApiResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return ManageProblem(result.Unreachable, result.Error);
+    }
+
+    public static string ManageProblem<T>(ApiResult<T> result)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return ManageProblem(result.Unreachable, result.Error);
+    }
 
     public static string Problem<T>(ApiResult<T> result)
         where T : class

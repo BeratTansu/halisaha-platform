@@ -16,6 +16,7 @@ public sealed record MeResult(
     string FirstName,
     string LastName,
     string? PhoneNumber,
+    bool ShowPhoneOnRoster,
     bool IsAdmin,
     PlayerProfileSummary? Profile)
 {

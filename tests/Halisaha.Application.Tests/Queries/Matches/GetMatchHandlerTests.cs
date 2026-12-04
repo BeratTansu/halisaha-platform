@@ -72,7 +72,7 @@ public class GetMatchHandlerTests
     public async Task Roster_OfAnUnknownMatch_Is404()
     {
         var exception = await Assert.ThrowsAsync<DomainException>(() =>
-            new GetRosterHandler(_matches).HandleAsync(new GetRosterQuery(MatchId, Mert), CancellationToken.None));
+            new GetRosterHandler(_matches, new FixedTimeProvider(StartsAt)).HandleAsync(new GetRosterQuery(MatchId, Mert), CancellationToken.None));
 
         Assert.Equal(("match.not_found", DomainErrorKind.NotFound), (exception.Code, exception.Kind));
     }
@@ -132,13 +132,15 @@ public class GetMatchHandlerTests
             .HandleAsync(new GetMatchQuery(MatchId, Guid.Empty), CancellationToken.None));
 
     [Fact]
-    public async Task Roster_IsAskedForTheSignedInUser()
+    public async Task Roster_IsAskedForTheSignedInUser_AtTheServersNow()
     {
         _matches.Roster = new MatchRosterResult([], 0);
+        var now = StartsAt.AddMinutes(-30);
 
-        await new GetRosterHandler(_matches).HandleAsync(new GetRosterQuery(MatchId, Mert), CancellationToken.None);
+        await new GetRosterHandler(_matches, new FixedTimeProvider(now)).HandleAsync(new GetRosterQuery(MatchId, Mert), CancellationToken.None);
 
-        Assert.Equal((MatchId, Mert), (_matches.ReceivedMatchId, _matches.ReceivedViewerId));
+        // "Şu an" telefon penceresi (G2) için: sunucunun saati sorguya gider.
+        Assert.Equal((MatchId, Mert, (DateTimeOffset?)now), (_matches.ReceivedMatchId, _matches.ReceivedViewerId, _matches.ReceivedNow));
     }
 
     private static readonly Guid Mert = Guid.Parse("5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");

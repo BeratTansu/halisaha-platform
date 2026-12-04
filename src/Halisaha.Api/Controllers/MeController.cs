@@ -1,5 +1,6 @@
 using Halisaha.Api.Authentication;
 using Halisaha.Api.Contracts.Me;
+using Halisaha.Application.Commands.Me;
 using Halisaha.Application.Queries.GetMe;
 using Halisaha.Application.Queries.Me;
 using Halisaha.Application.Queries.Players;
@@ -28,6 +29,22 @@ public sealed class MeController : ControllerBase
         var result = await handler.HandleAsync(new GetMeQuery(User.GetActorId()), cancellationToken);
 
         return Ok(MeResponse.From(result));
+    }
+
+    /// <summary>
+    /// Kendi telefonun ve "telefonumu kadroma göster" (Dilim 14, G2). 204; istemci sonra <c>GET /api/me</c>'yi yeniden okur.
+    /// 400 <c>validation.failed</c>: numara biçimi, eksik <c>showOnRoster</c> ya da numarasız <c>showOnRoster: true</c>.
+    /// Boş numara = sil. 401 token'ın sahibi yok.
+    /// </summary>
+    [HttpPut("phone")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> UpdatePhone(
+        UpdatePhoneRequest request, [FromServices] UpdatePhoneHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request.ToCommand(User.GetActorId()), cancellationToken);
+        return NoContent();
     }
 
     /// <summary>

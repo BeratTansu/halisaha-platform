@@ -1,0 +1,179 @@
+@page "/matches/{MatchId:guid}/rate"
+@layout AppLayout
+@using Halisaha.Web.Forms
+@implements IDisposable
+@inject MatchClient Matches
+@inject TimeProvider Clock
+
+<PageTitle>Puan ver · Halısaha</PageTitle>
+
+@* Puan ver (Dilim 14, karar 4A; kurallar Dilim 9). Kime verebileceğini sunucu söyler (yalnızca "geldi" olanlar, kendin hariç).
+   Puan bir kez verilir ve değişmez: önce seçilir, sonra sorulur. Başkalarının verdiği puan burada yok (G4). *@
+
+<a class="link-button" href="@($"/matches/{MatchId}")">‹ Maça dön</a>
+<h1>Puan ver</h1>
+
+@if (notFound)
+{
+    <EmptyState Title="Bu maç bulunamadı." ActionText="Maçlarım" ActionHref="/me/matches" />
+}
+else if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (sheet is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else
+{
+    <p class="hint">@IntroText</p>
+
+    <div aria-live="polite">
+        @if (actionProblem is not null)
+        {
+            <ErrorBox Message="@actionProblem" />
+        }
+
+        @if (done is not null)
+        {
+            <p class="notice" role="status">@done</p>
+        }
+    </div>
+
+    @if (sheet.Players.Count > 0)
+    {
+        <ul class="roster ratings">
+            @foreach (var player in sheet.Players)
+            {
+                <li data-player="@player.PlayerId">
+                    <span class="col">
+                        <span>@player.DisplayName@(player.IsOrganizer ? " · Organizatör" : "")</span>
+                        <span class="muted">@PositionNames.Of(player.Position)</span>
+                    </span>
+                    @if (player.MyScore is { } given)
+                    {
+                        <span class="muted" data-given>Verdiğin puan: @given</span>
+                    }
+                    else if (sheet.CanRate)
+                    {
+                        <span class="scores" role="group" aria-label="@($"{player.DisplayName} için puan")">
+                            @for (var score = 1; score <= 5; score++)
+                            {
+                                var value = score;
+                                var chosen = picked.TryGetValue(player.PlayerId, out var p) && p == value;
+                                <button type="button" class="score @(chosen ? "primary" : "secondary")" data-score="@value"
+                                        aria-pressed="@(chosen ? "true" : "false")" disabled="@busy"
+                                        @onclick="() => picked[player.PlayerId] = value">@value</button>
+                            }
+                            @if (picked.ContainsKey(player.PlayerId))
+                            {
+                                <button type="button" class="primary" data-send disabled="@busy" @onclick="() => confirming = player">Gönder</button>
+                            }
+                        </span>
+                    }
+                </li>
+            }
+        </ul>
+    }
+}
+
+@if (confirming is { } ratee && picked.TryGetValue(ratee.PlayerId, out var pickedScore))
+{
+    <div class="sheet-backdrop">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rate-title">
+            <h2 id="rate-title">@ratee.DisplayName için @pickedScore puan verilsin mi?</h2>
+            <p>Puan sonradan değiştirilemez. Kimin kaç verdiği görünmez; yalnızca en az 3 puanın ortalaması gösterilir.</p>
+            <div class="actions">
+                <button type="button" class="secondary" @onclick="() => confirming = null">Vazgeç</button>
+                <button type="button" class="primary" @onclick="() => SendAsync(ratee, pickedScore)">Puanı ver</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public Guid MatchId { get; set; }
+
+    private readonly CancellationTokenSource disposed = new();
+    private readonly Dictionary<Guid, int> picked = [];
+    private RatingSheet? sheet;
+    private RateablePlayer? confirming;
+    private bool notFound;
+    private bool busy;
+    private string? problem;
+    private string? actionProblem;
+    private string? done;
+    private int generation;
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    /// <summary>
+    /// Sunucunun cevabından üç durum: "geldi" değilsin (liste boş, puan veremezsin), süre doldu (liste var, veremezsin),
+    /// verebilirsin. Neden "geldi" olmadığını söylemez (gelmedi mi, işaretlenmedi mi): G3.
+    /// </summary>
+    private string IntroText => sheet switch
+    {
+        { CanRate: false, Players.Count: 0 } => "Puan verebilmek için organizatörün seni “geldi” işaretlemesi gerekir.",
+        { CanRate: false } => "Puan verme süresi doldu.",
+        { Players.Count: 0 } => "Puan verebileceğin, maça gelmiş başka oyuncu yok.",
+        { RatableUntil: { } until } => $"Maça gelen oyunculara 1–5 arası puan ver. {MatchText.When(until, Clock)} kadar.",
+        _ => "Maça gelen oyunculara 1–5 arası puan ver.",
+    };
+
+    private async Task LoadAsync()
+    {
+        var mine = ++generation;
+        problem = null;
+        var result = await Matches.RatingSheetAsync(MatchId, disposed.Token);
+        if (mine != generation)
+        {
+            return;
+        }
+
+        if (result.Value is { } loaded)
+        {
+            sheet = loaded;
+            return;
+        }
+
+        notFound = result.Error?.Code == "match.not_found";
+        problem = notFound ? null : MatchText.Problem(result);
+    }
+
+    private async Task SendAsync(RateablePlayer ratee, int score)
+    {
+        confirming = null;
+        if (busy)
+        {
+            return;
+        }
+
+        busy = true;
+        (actionProblem, done) = (null, null);
+        var result = await Matches.RateAsync(MatchId, ratee.PlayerId, score, disposed.Token);
+        if (result.Succeeded)
+        {
+            done = $"{ratee.DisplayName} için puanın kaydedildi.";
+            picked.Remove(ratee.PlayerId);
+        }
+        else
+        {
+            actionProblem = MatchText.Problem(result);
+        }
+
+        if (!result.Unreachable)
+        {
+            await LoadAsync();
+        }
+
+        busy = false;
+    }
+}

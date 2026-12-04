@@ -52,6 +52,9 @@ public static class DependencyInjection
         services.AddScoped<GetVenueHandler>();
         services.AddScoped<GetMatchHandler>();
         services.AddScoped<GetRosterHandler>();
+        // Telefon (Dilim 14, G2).
+        services.AddScoped<IValidator<Commands.Me.UpdatePhoneCommand>, Commands.Me.UpdatePhoneCommandValidator>();
+        services.AddScoped<Commands.Me.UpdatePhoneHandler>();
         services.AddScoped<SearchMatchesHandler>();
         services.AddScoped<ApplyToMatchHandler>();
         services.AddScoped<IValidator<InviteToMatchCommand>, InviteToMatchCommandValidator>();

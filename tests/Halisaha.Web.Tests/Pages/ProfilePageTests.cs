@@ -35,6 +35,73 @@ public sealed class ProfilePageTests : PageTestContext
         Assert.Equal(["Forvet", "3 / 5", "Kadıköy, İstanbul"], page.FindAll("dd").Select(d => d.TextContent));
     }
 
+    // ---- telefon (Dilim 14, G2) ----
+
+    private static string WithPhone(string phone, bool show) =>
+        MeJson.Replace("\"phoneNumber\":null", $"\"phoneNumber\":\"{phone}\",\"showPhoneOnRoster\":{(show ? "true" : "false")}");
+
+    [Fact]
+    public void ThePhoneSection_StartsFromTheServer()
+    {
+        Api.On("GET api/me", HttpStatusCode.OK, WithPhone("0532 418 27 17", show: true));
+
+        var page = Render<Profile>();
+
+        page.WaitForAssertion(() => Assert.Equal("0532 418 27 17", page.Find("#phone").GetAttribute("value")));
+        Assert.True(page.Find("#show-phone").HasAttribute("checked"));
+        Assert.False(page.Find("#show-phone").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void Saving_SendsBoth_ThenReadsTheProfileAgain()
+    {
+        Api.On("GET api/me", HttpStatusCode.OK, MeJson);
+        Api.On("PUT api/me/phone", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = Render<Profile>();
+        page.WaitForElement("#phone");
+        Assert.True(page.Find("#show-phone").HasAttribute("disabled")); // numara yokken anahtar kilitli
+
+        page.Find("#phone").Input("0532 418 27 17 ");
+        page.Find("#show-phone").Change(true);
+        page.Find(".phone form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal("Kaydedildi.", page.Find(".phone .notice").TextContent));
+        Assert.Equal("""{"phoneNumber":"0532 418 27 17","showOnRoster":true}""", Api.Requests.Single(r => r.Route == "PUT api/me/phone").Body);
+        Assert.Equal(2, Api.Routes.Count(r => r == "GET api/me"));
+    }
+
+    [Fact]
+    public void ClearingTheNumber_TurnsTheSwitchOff_AndDeletesIt()
+    {
+        Api.On("GET api/me", HttpStatusCode.OK, WithPhone("0532 418 27 17", show: true));
+        Api.On("PUT api/me/phone", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = Render<Profile>();
+        page.WaitForElement("#phone");
+
+        page.Find("#phone").Input("");
+        Assert.False(page.Find("#show-phone").HasAttribute("checked"));
+        Assert.True(page.Find("#show-phone").HasAttribute("disabled"));
+        page.Find(".phone form").Submit();
+
+        page.WaitForAssertion(() => Assert.Contains("PUT api/me/phone", Api.Routes));
+        Assert.Equal("""{"phoneNumber":null,"showOnRoster":false}""", Api.Requests.Single(r => r.Route == "PUT api/me/phone").Body);
+    }
+
+    [Fact]
+    public void ABadNumber_IsExplainedUnderTheField()
+    {
+        Api.On("GET api/me", HttpStatusCode.OK, MeJson);
+        Api.On("PUT api/me/phone", () => FakeApi.Problem(HttpStatusCode.BadRequest, "validation.failed", """{"phoneNumber":["bad"]}"""));
+        var page = Render<Profile>();
+        page.WaitForElement("#phone");
+
+        page.Find("#phone").Input("0532-418");
+        page.Find(".phone form").Submit();
+
+        page.WaitForAssertion(() => Assert.StartsWith("Numara rakam ve boşluklardan oluşmalı", page.Find("#phone-error").TextContent));
+        Assert.Equal("true", page.Find("#phone").GetAttribute("aria-invalid"));
+    }
+
     [Fact]
     public void CopyingTheCode_PutsItOnTheClipboard()
     {

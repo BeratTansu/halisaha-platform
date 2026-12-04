@@ -20,7 +20,7 @@ public class GetMeHandlerTests
     [Fact]
     public async Task ExistingPlayer_IsReturned_ForTheActorFromTheToken_WithHisOwnSummary()
     {
-        var me = new MeResult(ActorId, "ahmet@example.com", "Ahmet", "Yılmaz", null, IsAdmin: false,
+        var me = new MeResult(ActorId, "ahmet@example.com", "Ahmet", "Yılmaz", null, false, IsAdmin: false,
             new PlayerProfileSummary(Position.Forward, 3, new LocationSummary(34001, "Adalar"), new LocationSummary(34, "İstanbul"), "7K2Q9MXA", null));
         _users.Result = me;
         _stats.Snapshots[ActorId] = new PlayerStatsSnapshot(3, 3.75, [Attendance.Present, Attendance.Present]);
@@ -37,7 +37,7 @@ public class GetMeHandlerTests
     [Fact]
     public async Task Admin_WithoutAProfile_HasNoSummary_AndStatsAreNotQueried()
     {
-        _users.Result = new MeResult(ActorId, "admin@example.com", "Ada", "Admin", null, IsAdmin: true, null);
+        _users.Result = new MeResult(ActorId, "admin@example.com", "Ada", "Admin", null, false, IsAdmin: true, null);
 
         var result = await _handler.HandleAsync(new GetMeQuery(ActorId), CancellationToken.None);
 
@@ -71,7 +71,7 @@ public class GetMeHandlerTests
     [Fact]
     public void Result_ToString_DoesNotRevealPersonalData()
     {
-        var me = new MeResult(ActorId, "ahmet@example.com", "Ahmet", "Yılmaz", "+90 555 123 45 67", IsAdmin: false, null);
+        var me = new MeResult(ActorId, "ahmet@example.com", "Ahmet", "Yılmaz", "+90 555 123 45 67", true, IsAdmin: false, null);
 
         var text = me.ToString();
 

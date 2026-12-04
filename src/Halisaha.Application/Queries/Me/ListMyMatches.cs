@@ -29,6 +29,10 @@ public static class MyMatchesWhen
 
 /// <summary>Veritabanından gelen ham satır: maçın saklanan gerçekleri. Görünen durumu ve türü handler hesaplar.</summary>
 /// <param name="MyAttendance">Kadrodaysam kendi yoklamam (yalnızca geçmişte); kaçırılan davette ve yaklaşanda <c>null</c>.</param>
+/// <param name="PendingApplications">
+/// Organizatörsem maçıma gelen, cevap bekleyen başvuru sayısı (Dilim 14, Karar 3A); değilsem 0. Davetler sayılmaz: onlarda
+/// hamle oyuncuda.
+/// </param>
 public sealed record MyMatchRow(
     Guid MatchId,
     bool IsOrganizer,
@@ -41,8 +45,13 @@ public sealed record MyMatchRow(
     string VenueName,
     string DistrictName,
     string OrganizerDisplayName,
-    Attendance? MyAttendance);
+    Attendance? MyAttendance,
+    int PendingApplications);
 
+/// <param name="PendingApplications">
+/// Yalnızca organizatör satırında ve başvuruların hâlâ kabul edilebildiği durumda (Açık, Dolu) 0'dan büyük olabilir:
+/// başlamış maçta bekleyen başvuruya kimse cevap veremez, "cevap bekliyor" demek yanlış olurdu.
+/// </param>
 public sealed record MyMatchResult(
     Guid MatchId,
     MyMatchKind Kind,
@@ -52,7 +61,8 @@ public sealed record MyMatchResult(
     string OrganizerDisplayName,
     MatchState State,
     int MissingPlayers,
-    Attendance? MyAttendance);
+    Attendance? MyAttendance,
+    int PendingApplications);
 
 public sealed record MyMatchesResult(IReadOnlyList<MyMatchResult> Items, int Page, int PageSize, bool HasMore);
 
@@ -105,6 +115,7 @@ public sealed class ListMyMatchesHandler(
         var items = rows.Take(pageSize).Select(row =>
         {
             var missing = Math.Max(0, Match.CountMissing(row.Capacity, row.ExternalPlayerCount, row.RosterCount));
+            var state = MatchStates.Of(row.Status, row.StartsAt, missing, now);
             return new MyMatchResult(
                 row.MatchId,
                 KindOf(row),
@@ -112,9 +123,10 @@ public sealed class ListMyMatchesHandler(
                 row.VenueName,
                 row.DistrictName,
                 row.OrganizerDisplayName,
-                MatchStates.Of(row.Status, row.StartsAt, missing, now),
+                state,
                 missing,
-                row.MyAttendance);
+                row.MyAttendance,
+                row.IsOrganizer && state is (MatchState.Open or MatchState.Full) ? row.PendingApplications : 0);
         }).ToList();
 
         return new MyMatchesResult(items, page, pageSize, HasMore: rows.Count > pageSize);

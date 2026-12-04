@@ -36,7 +36,8 @@ public sealed class MeEndpointTests(ApiFixture fixture)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = json.RootElement;
-        Assert.Equal(["email", "firstName", "isAdmin", "lastName", "phoneNumber", "profile", "userId"], Names(root));
+        Assert.Equal(["email", "firstName", "isAdmin", "lastName", "phoneNumber", "profile", "showPhoneOnRoster", "userId"], Names(root));
+        Assert.False(root.GetProperty("showPhoneOnRoster").GetBoolean()); // G2: kayıtta numara verse de varsayılan kapalı
         Assert.False(root.GetProperty("isAdmin").GetBoolean());
         Assert.Equal(userId, root.GetProperty("userId").GetGuid());
         Assert.Equal(email, root.GetProperty("email").GetString());
@@ -168,7 +169,7 @@ public sealed class MeEndpointTests(ApiFixture fixture)
     [Fact]
     public void Response_ToString_DoesNotRevealPersonalData()
     {
-        var response = new MeResponse(Guid.NewGuid(), "ahmet@example.com", "Ahmet", "Yılmaz", "+90 555 123 45 67", IsAdmin: false, null);
+        var response = new MeResponse(Guid.NewGuid(), "ahmet@example.com", "Ahmet", "Yılmaz", "+90 555 123 45 67", true, IsAdmin: false, null);
 
         Assert.DoesNotContain("ahmet@example.com", response.ToString());
         Assert.DoesNotContain("Yılmaz", response.ToString());

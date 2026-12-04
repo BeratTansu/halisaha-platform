@@ -46,6 +46,40 @@ public sealed class MyMatchesPageTests : PageTestContext
     }
 
     [Fact]
+    public void MyMatchWithApplications_IsMyMove_AndGoesToTheManageScreen_ThenGoesBackWhenAnswered()
+    {
+        Api.On(Invitations, HttpStatusCode.OK, $"[{{\"invitationId\":\"{Guid.NewGuid()}\",\"match\":{Match("Göztepe Park", "Open", day: 12)},\"invitedAt\":\"2026-12-04T10:00:00+00:00\"}}]");
+        Api.On(Upcoming, HttpStatusCode.OK, Page(false,
+            Item("Organizer", Match("Arena Halısaha", "Open", missing: 3), pending: 2),
+            Item("Organizer", Match("Kartal Halısaha", "Full", day: 8, missing: 0)),
+            Item("Player", Match("Fenerbahçe Saha", "Open", day: 9), pending: 1))); // oyuncu satırında sayı olmaz; olsa da hamle onun değil
+
+        var page = OpenAt("/me/matches");
+
+        page.WaitForAssertion(() => Assert.Equal(4, page.FindAll(".match-row").Count));
+        Assert.Equal(["Senin cevabını bekliyor", "Gidiyorsun"], page.FindAll(".list-title").Select(h => h.TextContent));
+        Assert.Equal(
+            [
+                "Senin maçın · Arena Halısaha · 2 başvuru cevap bekliyor|Yönet",
+                "Ahmet Y. seni çağırdı · Göztepe Park|Cevap ver",
+                "Sen açtın · Kartal Halısaha · Dolu|Senin maçın",
+                "Kadrodasın · Fenerbahçe Saha|",
+            ],
+            page.FindAll(".match-row").Select(Row));
+        Assert.Equal($"/matches/{MatchIds["Arena Halısaha"]}/manage", page.Find(".match-row").GetAttribute("href"));
+    }
+
+    [Fact]
+    public void ApplicationsAlone_OpenTheSection()
+    {
+        Api.On(Upcoming, HttpStatusCode.OK, Page(false, Item("Organizer", Match("Arena Halısaha", "Open"), pending: 1)));
+
+        var page = OpenAt("/me/matches");
+
+        page.WaitForAssertion(() => Assert.Equal(["Senin cevabını bekliyor"], page.FindAll(".list-title").Select(h => h.TextContent)));
+    }
+
+    [Fact]
     public void ACancelledMatch_InTheWaitingLists_SaysSo()
     {
         Api.On(Applications, HttpStatusCode.OK, $"[{{\"applicationId\":\"{Guid.NewGuid()}\",\"match\":{Match("Moda Spor Tesisi", "Cancelled")},\"appliedAt\":\"2026-12-04T10:00:00+00:00\"}}]");
@@ -169,8 +203,8 @@ public sealed class MyMatchesPageTests : PageTestContext
             """;
     }
 
-    private static string Item(string kind, string match, string? attendance = null) =>
-        $$$"""{"kind":"{{{kind}}}","match":{{{match}}},"myAttendance":{{{(attendance is null ? "null" : $"\"{attendance}\"")}}}}""";
+    private static string Item(string kind, string match, string? attendance = null, int pending = 0) =>
+        $$$"""{"kind":"{{{kind}}}","match":{{{match}}},"myAttendance":{{{(attendance is null ? "null" : $"\"{attendance}\"")}}},"pendingApplications":{{{pending}}}}""";
 
     private static string Page(bool hasMore, params string[] items) =>
         $$$"""{"items":[{{{string.Join(",", items)}}}],"page":1,"pageSize":20,"hasMore":{{{(hasMore ? "true" : "false")}}}}""";

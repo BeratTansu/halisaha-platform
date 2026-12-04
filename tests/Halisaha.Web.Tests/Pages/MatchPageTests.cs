@@ -40,6 +40,90 @@ public sealed class MatchPageTests : PageTestContext
         Assert.Empty(description.QuerySelectorAll("b"));
     }
 
+    [Theory]
+    [InlineData("Organizer", "Manage", "Open")]
+    [InlineData("Participant", "Rate", "Completed")]
+    public void ManageAndRate_FromTheServer_DoNotBreakThePage_AndAreNotDrawnAsCommands(string relation, string action, string state)
+    {
+        // Dilim 14 commit 2: API yeni eylemleri gönderir; istemci enum'u onları tanır (tanımasa sayfa açılmazdı) ama
+        // komut düğmesi çizmez: ikisi de başka bir sayfaya giriş.
+        Api.On(Detail, HttpStatusCode.OK, DetailJson(relation, null, action, state: state));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal("Bugün 20:00", page.Find(".match-title").TextContent));
+        Assert.Empty(page.FindAll("button[data-action]"));
+    }
+
+    [Fact]
+    public void TheOrganizer_GetsALinkToTheManageScreen_OthersDoNot()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Organizer", null, "Manage"));
+        var page = OpenMatch();
+        page.WaitForAssertion(() => Assert.Equal($"/matches/{MatchId}/manage", page.Find("[data-manage]").GetAttribute("href")));
+
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Leave"));
+        var other = OpenMatch();
+        other.WaitForElement("button[data-action='Leave']");
+        Assert.Empty(other.FindAll("[data-manage]"));
+    }
+
+    [Fact]
+    public void APresentPlayer_GetsALinkToRate()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Rate", state: "Completed"));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal($"/matches/{MatchId}/rate", page.Find("[data-rate]").GetAttribute("href")));
+        Assert.Empty(page.FindAll("[data-rate-hint]"));
+    }
+
+    [Theory]
+    [InlineData("Participant", true)] // yoklama girilmedi ya da gelmedi ya da süre doldu: cümle üçünü de doğru anlatır
+    [InlineData("Organizer", false)]
+    [InlineData("None", false)]
+    public void WithoutRate_OnlyAPlayerOnTheRoster_IsToldWhy(string relation, bool hint)
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson(relation, null, "", state: "Completed"));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal("Bugün 20:00", page.Find(".match-title").TextContent));
+        Assert.Equal(hint, page.FindAll("[data-rate-hint]").Count == 1);
+        Assert.Empty(page.FindAll("[data-rate]"));
+    }
+
+    [Fact]
+    public void ANumberTheServerGives_BecomesACallButton_MyOwnIsOnlyNoted()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Leave"));
+        Api.On(Roster, HttpStatusCode.OK,
+            "{\"players\":[{\"displayName\":\"Ahmet Y.\",\"position\":\"Midfielder\",\"isOrganizer\":true,\"isMe\":false,\"phone\":\"+90 532 418 27 17\"},"
+            + "{\"displayName\":\"Mert K.\",\"position\":\"Goalkeeper\",\"isOrganizer\":false,\"isMe\":true,\"phone\":\"0541 200 30 40\"},"
+            + "{\"displayName\":\"Emre D.\",\"position\":\"Defender\",\"isOrganizer\":false,\"isMe\":false,\"phone\":null}],\"externalPlayerCount\":0}");
+
+        var page = OpenMatch();
+
+        page.WaitForElement(".call");
+        var call = Assert.Single(page.FindAll(".call")); // Emre göstermiyor; kendi numaram düğme değil
+        Assert.Equal(("tel:+905324182717", "Ara: Ahmet Y."), (call.GetAttribute("href"), call.GetAttribute("aria-label")));
+        Assert.Equal("numaran görünüyor", page.Find("[data-my-phone]").TextContent);
+        Assert.Equal("Numaralar maç başlangıcından 3 saat sonra gizlenir.", page.Find("[data-phone-hint]").TextContent);
+    }
+
+    [Fact]
+    public void WithoutNumbers_NoCallButtonAndNoHint()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("None", null, "Apply"));
+
+        var page = OpenMatch();
+
+        page.WaitForElement(".roster");
+        Assert.Empty(page.FindAll(".call"));
+        Assert.Empty(page.FindAll("[data-phone-hint]"));
+    }
+
     [Fact]
     public void MyRow_IsMarked()
     {

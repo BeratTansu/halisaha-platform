@@ -3,8 +3,12 @@ using Halisaha.Web.Forms;
 
 namespace Halisaha.Web.Api;
 
-/// <summary><c>GET /api/me</c> cevabının arayüzün kullandığı kısmı. Admin'in oyuncu profili yoktur (Profile null).</summary>
-public sealed record Me(Guid UserId, string Email, string FirstName, string LastName, MeProfile? Profile);
+/// <summary>
+/// <c>GET /api/me</c> cevabının arayüzün kullandığı kısmı. Admin'in oyuncu profili yoktur (Profile null). Telefon ve
+/// "kadroma göster" (Dilim 14, G2) Profil sayfasında düzenlenir.
+/// </summary>
+public sealed record Me(
+    Guid UserId, string Email, string FirstName, string LastName, string? PhoneNumber, bool ShowPhoneOnRoster, MeProfile? Profile);
 
 public sealed record MeProfile(
     Position PreferredPosition,
@@ -22,13 +26,17 @@ public enum Attendance { NotRecorded = 0, Present = 1, Absent = 2 }
 public sealed record MyMatchSummary(
     Guid Id, DateTimeOffset StartsAt, string VenueName, string DistrictName, string Organizer, MatchState State, int MissingPlayers);
 
-public sealed record MyMatchItem(MyMatchKind Kind, MyMatchSummary Match, Attendance? MyAttendance);
+/// <summary><see cref="PendingApplications"/> (Dilim 14): organizatörsem maçıma gelen, cevabımı bekleyen başvurular.</summary>
+public sealed record MyMatchItem(MyMatchKind Kind, MyMatchSummary Match, Attendance? MyAttendance, int PendingApplications = 0);
 
 public sealed record MyMatchesPage(IReadOnlyList<MyMatchItem> Items, int Page, int PageSize, bool HasMore);
 
 public sealed record MyInvitation(Guid InvitationId, MyMatchSummary Match, DateTimeOffset InvitedAt);
 
 public sealed record MyApplication(Guid ApplicationId, MyMatchSummary Match, DateTimeOffset AppliedAt);
+
+/// <summary>Birlikte "geldi" olduğum oyuncular (Dilim 10), en son oynanan üstte; Yönet ekranında davet için.</summary>
+public sealed record Teammate(Guid PlayerId, string DisplayName, Position Position, int MatchesTogether, DateTimeOffset LastPlayedAt);
 
 public sealed class MeClient(HttpClient http)
 {
@@ -56,6 +64,13 @@ public sealed class MeClient(HttpClient http)
     /// <summary>Cevabımı bekleyen davetler: bekleyen, maçı başlamamış.</summary>
     public Task<ApiResult<List<MyInvitation>>> InvitationsAsync(CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<List<MyInvitation>>(ct => http.GetAsync("api/me/invitations", ct), cancellationToken);
+
+    /// <summary><c>PUT /api/me/phone</c>: boş numara siler. Sonra <c>GET /api/me</c> yeniden okunur.</summary>
+    public Task<ApiResult> UpdatePhoneAsync(string? phoneNumber, bool showOnRoster, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PutAsJsonAsync("api/me/phone", new { phoneNumber, showOnRoster }, ApiJson.Options, ct), cancellationToken);
+
+    public Task<ApiResult<List<Teammate>>> TeammatesAsync(CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<List<Teammate>>(ct => http.GetAsync("api/me/teammates", ct), cancellationToken);
 
     /// <summary>Organizatörün cevabını bekleyen başvurularım.</summary>
     public Task<ApiResult<List<MyApplication>>> ApplicationsAsync(CancellationToken cancellationToken = default) =>
