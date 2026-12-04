@@ -1,6 +1,6 @@
 # Postman collection
 
-`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması) ve hata durumlarını sırayla dener:
+`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları) ve hata durumlarını sırayla dener:
 
 | # | İstek | Beklenen |
 |---|---|---|
@@ -97,6 +97,19 @@
 | 91 | Web uygulaması (`/`) | 200 `text/html`, Blazor uygulamasının sayfası (anonim) |
 | 92 | Uygulama sayfası (`/me/matches`) | 200, aynı sayfa: sayfalar arası yönlendirmeyi tarayıcıdaki uygulama yapar |
 | 93 | Bilinmeyen API adresi | 401 `auth.unauthenticated`, JSON; uygulama sayfası dönmez (`/api/...` için ayrı fallback) |
+| 94 | Ekranlar için maç aç (Ahmet) | 201; Id `screenMatchId` değişkenine yazılır |
+| 95 | Detay (Ahmet, organizatör) | 200, `viewer: { relation: Organizer, requestId: null, actions: [] }` (yönetim ekranı Dilim 14) |
+| 96 | Detay (Mert) | `viewer.relation: None`, `actions: [Apply]` |
+| 97 | Mert başvurur | 201; Id `screenApplicationId` değişkenine yazılır |
+| 98 | Detay (Mert) | `relation: Applicant`, `requestId` = başvurunun Id'si, `actions: [Withdraw]` |
+| 99 | Maç ara (Mert, konumla) | Kartta `myStatus: Applicant` (karar 2B) |
+| 100 | Maç ara (Ahmet, konumla) | Kendi maçı listede, `myStatus: Organizer` |
+| 101 | Ahmet Mert'i kabul eder | 204 |
+| 102 | Detay (Mert) | `relation: Participant`, `actions: [Leave]` |
+| 103 | Kadro (Mert) | `isMe` yalnızca "Mert K." satırında `true` |
+| 104 | Detay (admin, profili yok) | `relation: None`, `actions: []` |
+| 105 | Maçı iptal et (Ahmet) | 204 |
+| 106 | Detay (Mert) | `state: Cancelled`; Mert kadroda (`Participant`) ama düğme yok |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 

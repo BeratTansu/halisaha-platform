@@ -19,3 +19,12 @@ public enum RequestStatus { Pending = 1, Accepted = 2, Rejected = 3, Withdrawn =
 public enum Team { A = 1, B = 2 }
 
 public enum Attendance { NotRecorded = 0, Present = 1, Absent = 2 }
+
+/// <summary>
+/// How the signed-in user stands to a match (Dilim 13). Computed from stored facts, never stored. Precedence is fixed in
+/// <c>ViewerActions.RelationOf</c>: the organizer is also on the roster, so Organizer wins over Participant.
+/// </summary>
+public enum ViewerRelation { None = 0, Organizer = 1, Participant = 2, Invited = 3, Applicant = 4, Rejected = 5 }
+
+/// <summary>What the signed-in user may do on the match page right now (Dilim 13). The client draws one button per action.</summary>
+public enum ViewerAction { Apply = 1, Withdraw = 2, Leave = 3, AcceptInvitation = 4, DeclineInvitation = 5 }

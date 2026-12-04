@@ -291,3 +291,374 @@ dd {
 .sign-out {
     width: 100%;
 }
+
+/* Maç ekranlarının ortak parçaları (Dilim 13). Görsel tasarım Dilim 15'te; burada yapı ve okunabilirlik. */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.match-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    border-radius: 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.match-card:focus-visible {
+    outline: 2px solid var(--green);
+    outline-offset: 2px;
+}
+
+.match-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+}
+
+.when {
+    font-family: "Space Grotesk", Inter, system-ui, sans-serif;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.where {
+    font-weight: 500;
+}
+
+.badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+}
+
+.badge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.badge-green { background: #E6F2E9; color: var(--green-dark); }
+.badge-solid { background: var(--green); color: #FFFFFF; }
+.badge-blue { background: #E7F1FB; color: #1D4E89; }
+.badge-amber { background: #FFF1D6; color: #7A4A00; }
+.badge-gray { background: #EEF0EA; color: #3A4037; }
+.badge-red { background: var(--danger-ground); color: var(--danger); }
+
+.empty-state {
+    padding: 32px 16px;
+    text-align: center;
+}
+
+.empty-title {
+    margin: 0 0 6px;
+    font-weight: 700;
+    font-size: 1.1rem;
+}
+
+.empty-state p {
+    margin: 0;
+}
+
+.skeleton-row {
+    height: 96px;
+    margin-bottom: 12px;
+    border-radius: 16px;
+    background: #E9ECE5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .skeleton-row {
+        animation: pulse 1.2s ease-in-out infinite;
+    }
+}
+
+@keyframes pulse {
+    50% { opacity: 0.55; }
+}
+
+.error-box {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--danger-ground);
+    color: var(--danger);
+}
+
+.error-box p {
+    margin: 0;
+}
+
+.error-box button {
+    margin-top: 10px;
+    background: var(--surface);
+}
+
+/* Ara (Dilim 13). */
+.segments {
+    display: flex;
+    gap: 8px;
+}
+
+.segment {
+    flex: 1;
+    margin-top: 0;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    font-weight: 500;
+}
+
+.segment[aria-pressed="true"] {
+    background: #E6F2E9;
+    color: var(--green-dark);
+    border: 1.5px solid var(--green);
+    font-weight: 600;
+}
+
+.link-button {
+    min-height: 44px;
+    margin-top: 4px;
+    padding: 0;
+    background: none;
+    color: var(--green);
+}
+
+.chooser {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 12px;
+}
+
+.list-note {
+    margin: 4px 0 12px;
+    font-size: 0.9rem;
+}
+
+.wide {
+    width: 100%;
+}
+
+/* Maç detayı (Dilim 13). */
+.match-title {
+    margin: 8px 0 4px;
+    font-size: 1.8rem;
+}
+
+.description {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #EEF0EA;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.viewer {
+    margin: 16px 0;
+}
+
+.viewer-text {
+    margin: 0;
+    font-weight: 600;
+}
+
+.viewer button {
+    margin-top: 12px;
+}
+
+.section-title {
+    font-size: 1.05rem;
+    margin: 20px 0 8px;
+}
+
+.roster {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+}
+
+.roster li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+}
+
+.roster li:last-child {
+    border-bottom: 0;
+}
+
+.roster li.me {
+    background: #EAF3EC;
+    font-weight: 600;
+}
+
+.danger {
+    background: var(--danger);
+    color: #FFFFFF;
+}
+
+.danger-outline {
+    background: var(--surface);
+    color: var(--danger);
+    border: 1px solid #E2BDB6;
+}
+
+.sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(27, 31, 26, 0.4);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 10;
+}
+
+.sheet {
+    width: 100%;
+    max-width: 440px;
+    box-sizing: border-box;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+    border-radius: 16px 16px 0 0;
+    background: var(--surface);
+}
+
+.sheet h2 {
+    margin: 0 0 8px;
+    font-size: 1.2rem;
+}
+
+/* Maçlarım (Dilim 13, karar 3C). */
+.list-title {
+    margin: 20px 0 8px;
+    color: var(--muted);
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.match-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.match-row-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.match-row-when {
+    font-weight: 600;
+}
+
+/* Maç aç (Dilim 13, karar 4A). */
+.row {
+    display: flex;
+    gap: 12px;
+}
+
+.col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+fieldset {
+    margin: 16px 0 0;
+    padding: 0;
+    border: 0;
+}
+
+legend {
+    margin-bottom: 6px;
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.venue {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 8px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-weight: 400;
+}
+
+.venue.chosen {
+    border: 1.5px solid var(--green);
+}
+
+.venue input, .types input {
+    min-height: auto;
+    width: 20px;
+    height: 20px;
+    accent-color: var(--green);
+}
+
+.venue > span {
+    display: flex;
+    flex-direction: column;
+}
+
+.venue-name {
+    font-weight: 600;
+}
+
+.types label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 6px 0;
+    font-weight: 400;
+}
+
+textarea {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font: inherit;
+    resize: vertical;
+}
+
+/* Sayfa açılınca Blazor odağı başlığa taşır (FocusOnNavigate): ekran okuyucu yeni sayfayı duyurur. Odak kalır,
+   yalnızca fareyle/dokunarak gelen kullanıcıya görünen çerçeve gizlenir. */
+h1:focus {
+    outline: none;
+}
+
+/* Rozet tek satır: "Cevap ver" dar satırda ikiye bölünmesin. */
+.badge {
+    white-space: nowrap;
+}

@@ -1,5 +1,6 @@
 using System.Text;
 using Halisaha.Application.Queries.Matches;
+using Halisaha.Domain.Enums;
 using MatchType = Halisaha.Domain.Enums.MatchType;
 
 namespace Halisaha.Api.Contracts.Matches;
@@ -41,7 +42,8 @@ public sealed record MatchSearchResponse(IReadOnlyList<MatchSummaryResponse> Ite
 
 /// <summary>
 /// Listedeki bir maç: detaydan ince. Durum yok (listede yalnızca katılınabilir maçlar var), organizatör yok (detayda).
-/// <c>distanceKm</c> yalnızca konumla aramada dolu, 0,1 km'ye yuvarlı.
+/// <c>distanceKm</c> yalnızca konumla aramada dolu, 0,1 km'ye yuvarlı. <c>myStatus</c> (Dilim 13, karar 2B): arayanın bu
+/// maçla ilişkisi (Organizer, Participant, Invited, Applicant) ya da <c>null</c>; kartta rozet olur.
 /// </summary>
 public sealed record MatchSummaryResponse(
     Guid Id,
@@ -50,7 +52,8 @@ public sealed record MatchSummaryResponse(
     int Capacity,
     int MissingPlayers,
     MatchVenueSummaryResponse Venue,
-    double? DistanceKm)
+    double? DistanceKm,
+    ViewerRelation? MyStatus)
 {
     public static MatchSummaryResponse From(MatchSummaryResult match) => new(
         match.Id,
@@ -59,7 +62,8 @@ public sealed record MatchSummaryResponse(
         match.Capacity,
         match.MissingPlayers,
         new MatchVenueSummaryResponse(match.VenueId, match.VenueName, match.DistrictName),
-        match.DistanceKm);
+        match.DistanceKm,
+        match.MyStatus);
 }
 
 public sealed record MatchVenueSummaryResponse(int Id, string Name, string District);

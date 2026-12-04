@@ -120,7 +120,7 @@ public sealed class MatchQueriesTests(PostgresFixture fixture) : IAsyncLifetime
     private async Task<MatchSnapshot?> GetAsync(Guid matchId)
     {
         using var scope = _services.CreateScope();
-        return await scope.ServiceProvider.GetRequiredService<IMatchQueries>().GetAsync(matchId, CancellationToken.None);
+        return await scope.ServiceProvider.GetRequiredService<IMatchQueries>().GetAsync(matchId, viewerId: Guid.NewGuid(), CancellationToken.None);
     }
 
     private async Task SaveAsync(Match match)

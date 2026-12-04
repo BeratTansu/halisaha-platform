@@ -51,14 +51,17 @@ public sealed class MatchesController : ControllerBase
         return MatchSearchResponse.From(result);
     }
 
-    /// <summary>Kadro; giriş yapmış herkes görür, herkes "Ad S.". İptal edilmiş ya da bitmiş maçınki de. 404 maç yok.</summary>
+    /// <summary>
+    /// Kadro; giriş yapmış herkes görür, herkes "Ad S.". İptal edilmiş ya da bitmiş maçınki de. <c>isMe</c> yalnızca isteyenin
+    /// satırında doğru (Dilim 13). 404 maç yok.
+    /// </summary>
     [HttpGet("{matchId:guid}/roster")]
     [ProducesResponseType<RosterResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<RosterResponse>> GetRoster(
         Guid matchId, [FromServices] GetRosterHandler handler, CancellationToken cancellationToken) =>
-        RosterResponse.From(await handler.HandleAsync(new GetRosterQuery(matchId), cancellationToken));
+        RosterResponse.From(await handler.HandleAsync(new GetRosterQuery(matchId, User.GetActorId()), cancellationToken));
 
     /// <summary>Kadrodaki oyuncu maçtan ayrılır. 204. 404 maç yok; 409 organizatör (iptal etmeli), kadroda değil, maç açık değil ya da başlamış.</summary>
     [HttpPost("{matchId:guid}/leave")]
@@ -185,8 +188,8 @@ public sealed class MatchesController : ControllerBase
     }
 
     /// <summary>
-    /// Tek maç; giriş yapmış herkes görür (maç ilanı herkese açık). İptal edilmiş ya da bitmiş maç da döner. 404 maç
-    /// yok; Id Guid değilse route eşleşmez, yine 404.
+    /// Tek maç; giriş yapmış herkes görür (maç ilanı herkese açık). İptal edilmiş ya da bitmiş maç da döner. <c>viewer</c>
+    /// bloğu isteyenin kendi durumu ve basabileceği düğmeler (Dilim 13). 404 maç yok; Id Guid değilse route eşleşmez, yine 404.
     /// </summary>
     [HttpGet("{matchId:guid}")]
     [ProducesResponseType<MatchResponse>(StatusCodes.Status200OK)]
@@ -195,7 +198,7 @@ public sealed class MatchesController : ControllerBase
     public async Task<ActionResult<MatchResponse>> GetById(
         Guid matchId, [FromServices] GetMatchHandler handler, CancellationToken cancellationToken)
     {
-        var match = await handler.HandleAsync(new GetMatchQuery(matchId), cancellationToken);
+        var match = await handler.HandleAsync(new GetMatchQuery(matchId, User.GetActorId()), cancellationToken);
         return MatchResponse.From(match);
     }
 }

@@ -1,0 +1,59 @@
+@using Halisaha.Web.Matches
+@inject TimeProvider Clock
+
+@* Maç kartı (Dilim 13): arama listesi ve boş durum dışındaki her maç listesi aynı kartı kullanır. Bütün kart tek
+   bağlantı: telefonda parmak hedefi büyük, ekran okuyucu tek cümle okur. *@
+<a class="match-card" href="@($"/matches/{Id}")">
+    <span class="match-card-top">
+        <span class="when">@MatchText.When(StartsAt, Clock)</span>
+        @if (DistanceKm is { } km)
+        {
+            <span class="muted">@MatchText.Distance(km)</span>
+        }
+    </span>
+    <span class="where">@Venue · @District</span>
+    <span class="badges">
+        <span class="badge @(MissingPlayers > 0 ? "badge-green" : "badge-gray")">@MatchText.Missing(MissingPlayers)</span>
+        @if (MatchText.Relation(MyStatus) is { } relation)
+        {
+            <span class="badge @RelationClass">@relation</span>
+        }
+        <span class="muted">@MatchText.Type(Type) · @Capacity kişi</span>
+    </span>
+</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid Id { get; set; }
+
+    [Parameter, EditorRequired]
+    public DateTimeOffset StartsAt { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Venue { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string District { get; set; } = "";
+
+    [Parameter]
+    public int MissingPlayers { get; set; }
+
+    [Parameter]
+    public MatchType Type { get; set; }
+
+    [Parameter]
+    public int Capacity { get; set; }
+
+    [Parameter]
+    public double? DistanceKm { get; set; }
+
+    [Parameter]
+    public ViewerRelation? MyStatus { get; set; }
+
+    private string RelationClass => MyStatus switch
+    {
+        ViewerRelation.Organizer or ViewerRelation.Invited => "badge-blue",
+        ViewerRelation.Applicant => "badge-amber",
+        _ => "badge-solid",
+    };
+}

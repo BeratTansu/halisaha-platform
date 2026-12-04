@@ -7,15 +7,17 @@ public interface IMatchQueries
 {
     /// <summary>
     /// Tek maç, iptal ya da tamamlanmış olsa da; yoksa <c>null</c>. Tek SQL komutu: saha, ilçe, il, organizatörün adı ve
-    /// kadro sayısı aynı sorguda gelir. Kadronun kendisi gelmez (Dilim 8).
+    /// kadro sayısı aynı sorguda gelir. Kadronun kendisi gelmez (Dilim 8). <paramref name="viewerId"/>'nin bu maçla ilgili
+    /// gerçekleri (organizatör mü, kadroda mı, bekleyen isteği, reddedilmiş başvurusu, profili) de aynı komutta (Dilim 13).
     /// </summary>
-    Task<MatchSnapshot?> GetAsync(Guid matchId, CancellationToken cancellationToken);
+    Task<MatchSnapshot?> GetAsync(Guid matchId, Guid viewerId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Maçın kadrosu; maç yoksa <c>null</c>. Organizatör başta, sonra katılma sırasına göre. Herkes "Ad S." (G1, 3 Aralık:
-    /// kadroda da tam ad yok) ve pozisyonla; seviye, e-posta, telefon yok. Tek SQL komutu.
+    /// kadroda da tam ad yok) ve pozisyonla; seviye, e-posta, telefon yok. <c>IsMe</c> yalnızca <paramref name="viewerId"/>'nin
+    /// satırında doğru. Tek SQL komutu.
     /// </summary>
-    Task<MatchRosterResult?> GetRosterAsync(Guid matchId, CancellationToken cancellationToken);
+    Task<MatchRosterResult?> GetRosterAsync(Guid matchId, Guid viewerId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Maçın bütün kadrosu yoklamasıyla (Dilim 9); maç yoksa <c>null</c>. Organizatör başta, sonra katılma sırasına
@@ -33,6 +35,7 @@ public interface IMatchQueries
     /// <summary>
     /// Katılınabilir maçlar: açık, başlamamış, boş yeri olan, sahası aktif. Filtre, sıralama ve sayfalama SQL'de;
     /// tek SQL komutu. Konumla: yarıçap içindekiler, yakından uzağa. İlçeyle: o ilçenin sahalarındakiler, en erkenden.
+    /// Her satırda arayanın o maçla ilgili gerçekleri de gelir (Dilim 13, rozet), aynı komutta.
     /// </summary>
     Task<IReadOnlyList<MatchSearchRow>> SearchAsync(MatchSearchCriteria criteria, CancellationToken cancellationToken);
 }

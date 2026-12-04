@@ -1,11 +1,196 @@
 @page "/me/matches"
 @layout AppLayout
+@implements IDisposable
+@inject MeClient MeApi
+@inject NavigationManager Navigation
 
 <PageTitle>Maçlarım · Halısaha</PageTitle>
 
+@* Maçlarım (Dilim 13, karar 3C). Üç soru, üç bölüm: kim cevap verecek, sen mi organizatör mü, kesin gidiyor musun.
+   Senin gönderdiğin davetler ve maçına gelen başvurular burada yok: onlar maçın yönetim ekranında (Dilim 14).
+   Sekme adreste durur (?when=past): maça bakıp geri gelince aynı sekme. *@
+
 <div class="page-head">
     <h1>Maçlarım</h1>
-    @* Karar 2: "Maç aç" ayrı sekme değil, Maçlarım'ın içinde. *@
+    @* Karar 2 (Dilim 12): "Maç aç" ayrı sekme değil, Maçlarım'ın içinde. *@
     <a class="button primary" href="/matches/new">Maç aç</a>
 </div>
-<p class="muted">Açtığın ve katıldığın maçların listesi bir sonraki adımda burada.</p>
+
+<div class="segments" role="group" aria-label="Hangi maçlar">
+    <button type="button" class="segment" aria-pressed="@(!Past ? "true" : "false")" @onclick='() => Go("/me/matches")'>Yaklaşan</button>
+    <button type="button" class="segment" aria-pressed="@(Past ? "true" : "false")" @onclick='() => Go("/me/matches?when=past")'>Geçmiş</button>
+</div>
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (matches is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else if (!Past)
+{
+    @if (invitations.Count == 0 && applications.Count == 0 && matches.Count == 0)
+    {
+        <EmptyState Title="Yaklaşan maçın yok." Text="Bir maça katıl ya da kendin aç." ActionText="Maç ara" ActionHref="/search" />
+    }
+
+    @if (invitations.Count > 0)
+    {
+        <h2 class="list-title">Senin cevabını bekliyor</h2>
+        @foreach (var invitation in invitations)
+        {
+            <MatchRow Id="invitation.Match.Id" StartsAt="invitation.Match.StartsAt"
+                      Text="@($"{invitation.Match.Organizer} seni çağırdı · {invitation.Match.VenueName}")"
+                      Badge="@(Cancelled(invitation.Match) ? "İptal edildi" : "Cevap ver")"
+                      BadgeClass="@(Cancelled(invitation.Match) ? "badge-red" : "badge-blue")" />
+        }
+    }
+
+    @if (applications.Count > 0)
+    {
+        <h2 class="list-title">Organizatörün cevabını bekliyorsun</h2>
+        @foreach (var application in applications)
+        {
+            <MatchRow Id="application.Match.Id" StartsAt="application.Match.StartsAt"
+                      Text="@($"Başvurdun · {application.Match.VenueName}")"
+                      Badge="@(Cancelled(application.Match) ? "İptal edildi" : "Bekliyor")"
+                      BadgeClass="@(Cancelled(application.Match) ? "badge-red" : "badge-amber")" />
+        }
+    }
+
+    @if (matches.Count > 0)
+    {
+        <h2 class="list-title">Gidiyorsun</h2>
+        @foreach (var item in matches)
+        {
+            <MatchRow Id="item.Match.Id" StartsAt="item.Match.StartsAt" Text="@UpcomingText(item)"
+                      Badge="@(item.Kind == MyMatchKind.Organizer ? "Senin maçın" : null)" BadgeClass="badge-solid" />
+        }
+    }
+}
+else
+{
+    @if (matches.Count == 0)
+    {
+        <EmptyState Title="Geçmiş maçın yok." />
+    }
+
+    @foreach (var item in matches)
+    {
+        <MatchRow Id="item.Match.Id" StartsAt="item.Match.StartsAt" Text="@PastText(item)"
+                  Badge="@MatchText.State(item.Match.State)" BadgeClass="@MatchText.StateClass(item.Match.State)" />
+    }
+}
+
+@if (matches is not null && problem is null)
+{
+    @if (moreProblem is not null)
+    {
+        <ErrorBox Message="@moreProblem" OnRetry="LoadMoreAsync" />
+    }
+    else if (hasMore)
+    {
+        <button type="button" class="secondary wide" @onclick="LoadMoreAsync" disabled="@loadingMore">
+            @(loadingMore ? "Yükleniyor…" : "Daha fazla göster")
+        </button>
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "when")]
+    public string? When { get; set; }
+
+    private bool Past => When == "past";
+
+    private readonly CancellationTokenSource disposed = new();
+    private List<MyMatchItem>? matches;
+    private List<MyInvitation> invitations = [];
+    private List<MyApplication> applications = [];
+    private int page;
+    private bool hasMore;
+    private bool loadingMore;
+    private string? problem;
+    private string? moreProblem;
+    private int generation;
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var mine = ++generation;
+        (matches, invitations, applications, problem, moreProblem, page, hasMore) = (null, [], [], null, null, 0, false);
+
+        // Yaklaşan'da üç liste aynı anda istenir; biri bile gelmezse bütün sekme "tekrar dene" der (yarım liste yanıltır).
+        var matchesTask = MeApi.MatchesAsync(Past, 1, disposed.Token);
+        var invitationsTask = Past ? null : MeApi.InvitationsAsync(disposed.Token);
+        var applicationsTask = Past ? null : MeApi.ApplicationsAsync(disposed.Token);
+        var found = await matchesTask;
+        var invited = invitationsTask is null ? null : await invitationsTask;
+        var applied = applicationsTask is null ? null : await applicationsTask;
+
+        if (mine != generation)
+        {
+            return;
+        }
+
+        if (found.Value is null || invited is { Value: null } || applied is { Value: null })
+        {
+            problem = MatchText.Problem(
+                found.Unreachable || invited is { Unreachable: true } || applied is { Unreachable: true },
+                found.Error ?? invited?.Error ?? applied?.Error);
+            return;
+        }
+
+        invitations = invited?.Value ?? [];
+        applications = applied?.Value ?? [];
+        matches = [.. found.Value.Items];
+        page = 1;
+        hasMore = found.Value.HasMore;
+    }
+
+    private async Task LoadMoreAsync()
+    {
+        var mine = generation;
+        loadingMore = true;
+        var result = await MeApi.MatchesAsync(Past, page + 1, disposed.Token);
+        loadingMore = false;
+        if (mine != generation)
+        {
+            return;
+        }
+
+        if (result.Value is not { } more)
+        {
+            moreProblem = MatchText.Problem(result);
+            return;
+        }
+
+        matches = [.. matches ?? [], .. more.Items];
+        page++;
+        hasMore = more.HasMore;
+        moreProblem = null;
+    }
+
+    private void Go(string address) => Navigation.NavigateTo(address, replace: true);
+
+    private static bool Cancelled(MyMatchSummary match) => match.State == MatchState.Cancelled;
+
+    private static string UpcomingText(MyMatchItem item) => item.Kind == MyMatchKind.Organizer
+        ? $"Sen açtın · {item.Match.VenueName} · {MatchText.Missing(item.Match.MissingPlayers)}"
+        : $"Kadrodasın · {item.Match.VenueName}";
+
+    private static string PastText(MyMatchItem item) => item.Kind switch
+    {
+        MyMatchKind.Organizer => $"Sen açtın · {item.Match.VenueName}",
+        MyMatchKind.MissedInvitation => $"Davete cevap vermedin · {item.Match.VenueName}",
+        _ => $"{MatchText.Attendance(item.MyAttendance)} · {item.Match.VenueName}",
+    };
+}

@@ -53,11 +53,25 @@ public sealed class MatchSearchEndpointTests(ApiFixture fixture) : IAsyncLifetim
         Assert.Equal(["hasMore", "items", "page", "pageSize"], Names(root));
         Assert.Equal((1, 20, false), (root.GetProperty("page").GetInt32(), root.GetProperty("pageSize").GetInt32(), root.GetProperty("hasMore").GetBoolean()));
         var item = root.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == matchId);
-        Assert.Equal(["capacity", "distanceKm", "id", "missingPlayers", "startsAt", "type", "venue"], Names(item));
+        Assert.Equal(["capacity", "distanceKm", "id", "missingPlayers", "myStatus", "startsAt", "type", "venue"], Names(item));
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("myStatus").ValueKind); // Mert'in bu maçla ilişkisi yok: rozet yok
         Assert.Equal(11, item.GetProperty("missingPlayers").GetInt32()); // 14 - (2 + organizatör)
         Assert.Equal(1.1, item.GetProperty("distanceKm").GetDouble());
         Assert.Equal(["district", "id", "name"], Names(item.GetProperty("venue")));
         Assert.Equal(venueId, item.GetProperty("venue").GetProperty("id").GetInt32());
+    }
+
+    [Fact]
+    public async Task TheOrganizer_SeesTheirOwnMatch_MarkedAsOrganizer() // Dilim 13, karar 2B
+    {
+        var venueId = await AddVenueAsync(Latitude + 0.01, Longitude);
+        var matchId = await CreateMatchAsync(_playerToken, venueId, DateTimeOffset.UtcNow.AddDays(2));
+
+        var response = await PostAsync(_client, _playerToken, new { latitude = Latitude, longitude = Longitude, radiusKm = 5, pageSize = 50 });
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var item = json.RootElement.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == matchId);
+        Assert.Equal("Organizer", item.GetProperty("myStatus").GetString());
     }
 
     [Fact]

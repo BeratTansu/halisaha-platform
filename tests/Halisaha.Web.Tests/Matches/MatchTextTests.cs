@@ -1,0 +1,81 @@
+using System.Net;
+using Halisaha.Web.Api;
+using Halisaha.Web.Matches;
+using Halisaha.Web.Tests.TestDoubles;
+
+namespace Halisaha.Web.Tests.Matches;
+
+/// <summary>Maç ekranlarının Türkçe metinleri: saat yerel saat diliminde, gün adları kültür verisinden bağımsız.</summary>
+public sealed class MatchTextTests
+{
+    // Cuma 4 Aralık 2026, 15:00 İstanbul.
+    private static readonly FixedClock Clock = new(new DateTimeOffset(2026, 12, 4, 12, 0, 0, TimeSpan.Zero));
+
+    [Theory]
+    [InlineData("2026-12-04T17:00:00+00:00", "Bugün 20:00")]       // API UTC verir, kullanıcı 20:00 görür
+    [InlineData("2026-12-04T20:59:00+00:00", "Bugün 23:59")]
+    [InlineData("2026-12-04T21:30:00+00:00", "Yarın 00:30")]       // UTC'de hâlâ 4 Aralık, İstanbul'da 5 Aralık
+    [InlineData("2026-12-03T18:00:00+00:00", "Dün 21:00")]
+    [InlineData("2026-12-05T21:00:00+00:00", "Paz 6 Ara · 00:00")] // gün adı da yerel tarihten
+    [InlineData("2026-12-12T16:00:00+00:00", "Cmt 12 Ara · 19:00")]
+    [InlineData("2027-01-08T17:00:00+00:00", "8 Oca 2027 · 20:00")]
+    public void When_IsInTheUsersTimeZone(string startsAt, string expected) =>
+        Assert.Equal(expected, MatchText.When(DateTimeOffset.Parse(startsAt, System.Globalization.CultureInfo.InvariantCulture), Clock));
+
+    [Fact]
+    public void When_TodayIsTheUsersToday_NotUtcs()
+    {
+        // 5 Aralık 00:30 İstanbul = 4 Aralık 21:30 UTC. Kullanıcı için "bugün" 5 Aralık.
+        var justAfterMidnight = new FixedClock(new DateTimeOffset(2026, 12, 4, 21, 30, 0, TimeSpan.Zero));
+
+        Assert.Equal("Bugün 20:00", MatchText.When(new DateTimeOffset(2026, 12, 5, 17, 0, 0, TimeSpan.Zero), justAfterMidnight));
+        Assert.Equal("Dün 20:00", MatchText.When(new DateTimeOffset(2026, 12, 4, 17, 0, 0, TimeSpan.Zero), justAfterMidnight));
+    }
+
+    [Fact]
+    public void When_EveryWeekdayHasItsTurkishShortName()
+    {
+        // 7–13 Aralık 2026, Pazartesi'den Pazar'a; hepsi "bugün/yarın/dün" değil.
+        var names = Enumerable.Range(7, 7)
+            .Select(day => MatchText.When(new DateTimeOffset(2026, 12, day, 9, 0, 0, TimeSpan.Zero), Clock).Split(' ')[0]);
+
+        Assert.Equal(["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"], names);
+    }
+
+    [Theory]
+    [InlineData(1.1, "1,1 km")]
+    [InlineData(0.04, "0,0 km")]
+    [InlineData(12, "12,0 km")]
+    public void Distance_UsesTheTurkishDecimalComma(double km, string expected) => Assert.Equal(expected, MatchText.Distance(km));
+
+    [Theory]
+    [InlineData(3, "3 kişi eksik")]
+    [InlineData(1, "1 kişi eksik")]
+    [InlineData(0, "Dolu")]
+    public void Missing(int missing, string expected) => Assert.Equal(expected, MatchText.Missing(missing));
+
+    [Theory]
+    [InlineData(ViewerRelation.Organizer, "Senin maçın")]
+    [InlineData(ViewerRelation.Participant, "Kadrodasın")]
+    [InlineData(ViewerRelation.Invited, "Davet var")]
+    [InlineData(ViewerRelation.Applicant, "Başvurdun")]
+    [InlineData(ViewerRelation.Rejected, null)] // reddedilene rozet yok
+    [InlineData(ViewerRelation.None, null)]
+    [InlineData(null, null)]
+    public void Relation(ViewerRelation? relation, string? expected) => Assert.Equal(expected, MatchText.Relation(relation));
+
+    [Fact]
+    public void EveryState_HasATurkishName() =>
+        Assert.All(Enum.GetValues<MatchState>(), s => Assert.NotEqual(s.ToString(), MatchText.State(s)));
+
+    [Fact]
+    public void Problem_PicksTheTurkishTextByCode_NeverTheServersMessage()
+    {
+        var full = new ApiError(HttpStatusCode.Conflict, "match.full", new Dictionary<string, string[]>());
+        var unknown = new ApiError(HttpStatusCode.Conflict, "something.new", new Dictionary<string, string[]>());
+
+        Assert.Equal("Maç doldu.", MatchText.Problem(false, full));
+        Assert.Equal("Bir şeyler ters gitti. Tekrar dene.", MatchText.Problem(false, unknown));
+        Assert.StartsWith("Sunucuya ulaşılamadı", MatchText.Problem(true, null));
+    }
+}

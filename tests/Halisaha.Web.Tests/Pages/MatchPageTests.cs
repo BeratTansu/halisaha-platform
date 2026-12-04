@@ -1,0 +1,240 @@
+using System.Net;
+using Bunit;
+using Halisaha.Web.Pages;
+using Halisaha.Web.Tests.TestDoubles;
+using Microsoft.JSInterop;
+
+namespace Halisaha.Web.Tests.Pages;
+
+/// <summary>
+/// Maç detayı (Dilim 13): sunucunun verdiği düğmeler, her işten sonra yeniden okuma, ayrılmada onay, davet cevabı,
+/// kadroda "sen", paylaş, bulunamadı ve hata.
+/// </summary>
+public sealed class MatchPageTests : PageTestContext
+{
+    private static readonly Guid MatchId = Guid.Parse("7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f");
+    private static readonly Guid RequestId = Guid.Parse("8d2e3f40-5b6c-4d7e-9f80-1b2c3d4e5f60");
+    private static readonly string Detail = $"GET api/matches/{MatchId}";
+    private static readonly string Roster = $"GET api/matches/{MatchId}/roster";
+
+    public MatchPageTests()
+    {
+        SignIn();
+        Api.On(Roster, HttpStatusCode.OK, RosterJson(meIsMert: false));
+    }
+
+    [Fact]
+    public void ShowsTheMatch_WithTheRoster_AndTheDescriptionAsPlainText()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("None", null, "Apply", description: "<b>Kramponsuz</b> gelmeyin."));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal("Bugün 20:00", page.Find(".match-title").TextContent));
+        Assert.Equal("Karma maç · 14 kişilik · 2 kişi dışarıdan", page.Find(".match-title + p").TextContent);
+        Assert.Equal("Arena Halısaha", page.Find(".card .name").TextContent);
+        Assert.Equal(["Ahmet Y. · Organizatör", "Mert K."], page.FindAll(".roster li > span:first-child").Select(s => s.TextContent));
+        Assert.Equal("+ 2 kişi dışarıdan", page.Find(".roster li.muted").TextContent);
+        var description = page.Find(".description");
+        Assert.Equal("<b>Kramponsuz</b> gelmeyin.", description.TextContent); // etiket metin olarak, çalışmaz
+        Assert.Empty(description.QuerySelectorAll("b"));
+    }
+
+    [Fact]
+    public void MyRow_IsMarked()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Leave"));
+        Api.On(Roster, HttpStatusCode.OK, RosterJson(meIsMert: true));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal("Mert K. (sen)", page.Find(".roster li.me > span").TextContent));
+    }
+
+    [Theory]
+    [InlineData("None", null, "Apply", null, "Başvur", "Başvurun organizatörün listesine düşer.")]
+    [InlineData("Applicant", "req", "Withdraw", "Başvurun organizatörde bekliyor.", "Başvuruyu geri çek", null)]
+    [InlineData("Participant", null, "Leave", "Kadrodasın.", "Maçtan ayrıl", null)]
+    [InlineData("Invited", "req", "AcceptInvitation,DeclineInvitation", "Ahmet Y. seni bu maça çağırdı.", "Daveti kabul et|Daveti reddet", null)]
+    [InlineData("Organizer", null, "", "Senin maçın.", "", null)]
+    [InlineData("Rejected", null, "", "Bu maça başvurun kabul edilmedi.", "", null)]
+    public void TheButtons_AreExactlyTheOnesTheServerGave(
+        string relation, string? request, string actions, string? text, string buttons, string? hint)
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson(relation, request is null ? null : RequestId, actions));
+
+        var page = OpenMatch();
+
+        page.WaitForElement(".viewer");
+        Assert.Equal(text, page.FindAll(".viewer-text").SingleOrDefault()?.TextContent);
+        Assert.Equal(buttons, string.Join("|", page.FindAll(".viewer button[data-action]").Select(b => b.TextContent.Trim())));
+        Assert.Equal(hint, page.FindAll(".viewer .hint").SingleOrDefault()?.TextContent);
+    }
+
+    [Fact]
+    public void AFullMatch_StillTakesApplications_AndSaysTheyWait()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("None", null, "Apply", state: "Full", missing: 0));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal("Maç dolu. Başvurun bekler; yer açılırsa organizatör kabul eder.", page.Find(".viewer .hint").TextContent));
+        Assert.Equal(["Dolu", "Dolu"], page.FindAll(".badges .badge").Select(b => b.TextContent)); // durum + eksik
+    }
+
+    [Fact]
+    public void InvitedToAFullMatch_OnlyDeclineIsOffered_AndItSaysWhy()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Invited", RequestId, "DeclineInvitation", state: "Full", missing: 0));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal("Maç doldu. Yer açılırsa daveti kabul edebilirsin.", page.Find(".viewer .hint").TextContent));
+    }
+
+    [Theory]
+    [InlineData("Apply", null, "POST api/matches/{0}/applications", "Başvurun gönderildi.")]
+    [InlineData("Withdraw", "req", "POST api/matches/{0}/requests/{1}/withdraw", "Başvurun geri çekildi.")]
+    [InlineData("AcceptInvitation", "req", "POST api/matches/{0}/requests/{1}/accept", "Kadroya katıldın.")]
+    [InlineData("DeclineInvitation", "req", "POST api/matches/{0}/requests/{1}/reject", "Daveti reddettin.")]
+    public void PressingAButton_CallsItsEndpoint_ThenReadsTheMatchAgain(string action, string? request, string route, string done)
+    {
+        var endpoint = string.Format(System.Globalization.CultureInfo.InvariantCulture, route, MatchId, RequestId);
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Invited", request is null ? null : RequestId, action));
+        Api.On(endpoint, () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = OpenMatch();
+        page.WaitForElement("button[data-action]");
+
+        page.Find("button[data-action]").Click();
+
+        page.WaitForAssertion(() => Assert.Equal(done, page.Find(".viewer .notice").TextContent));
+        Assert.Contains(endpoint, Api.Routes);
+        Assert.Equal(2, Api.Routes.Count(r => r == Detail)); // durumu sunucu söyler: yeniden okundu
+    }
+
+    [Fact]
+    public void Leaving_AsksFirst_AndNothingHappensOnVazgec()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Leave"));
+        Api.On($"POST api/matches/{MatchId}/leave", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = OpenMatch();
+        page.WaitForElement("button[data-action]");
+
+        page.Find("button[data-action]").Click();
+        Assert.Equal("Maçtan ayrılmak istiyor musun?", page.Find("[role=dialog] h2").TextContent);
+        page.Find("[role=dialog] .secondary").Click();
+
+        Assert.Empty(page.FindAll("[role=dialog]"));
+        Assert.DoesNotContain($"POST api/matches/{MatchId}/leave", Api.Routes);
+
+        page.Find("button[data-action]").Click();
+        page.Find("[role=dialog] .danger").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Maçtan ayrıldın.", page.Find(".viewer .notice").TextContent));
+        Assert.Contains($"POST api/matches/{MatchId}/leave", Api.Routes);
+    }
+
+    [Fact]
+    public void ARejection_ShowsTheTurkishText_AndTheButtonsAreReadAgain()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Invited", RequestId, "AcceptInvitation,DeclineInvitation"));
+        Api.On($"POST api/matches/{MatchId}/requests/{RequestId}/accept", () => FakeApi.Problem(HttpStatusCode.Conflict, "match.full"));
+        var page = OpenMatch();
+        page.WaitForElement("button[data-action]");
+
+        // Bu arada maç doldu: sunucu yeniden okunduğunda yalnızca "reddet" verir.
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Invited", RequestId, "DeclineInvitation", state: "Full", missing: 0));
+        page.Find("button[data-action='AcceptInvitation']").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Maç doldu.", page.Find(".viewer .error-box p").TextContent));
+        Assert.Equal(["Daveti reddet"], page.FindAll("button[data-action]").Select(b => b.TextContent.Trim()));
+    }
+
+    [Fact]
+    public void WhileAnActionIsOnTheWay_TheButtonsAreDisabled() // çift dokunuş iki istek göndermesin
+    {
+        var answer = new TaskCompletionSource<HttpResponseMessage>();
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("None", null, "Apply"));
+        Api.OnAsync($"POST api/matches/{MatchId}/applications", () => answer.Task);
+        var page = OpenMatch();
+        page.WaitForElement("button[data-action]");
+
+        page.Find("button[data-action]").Click();
+
+        page.WaitForAssertion(() => Assert.True(page.Find("button[data-action]").HasAttribute("disabled")));
+        answer.SetResult(new HttpResponseMessage(HttpStatusCode.Created));
+        page.WaitForAssertion(() => Assert.False(page.Find("button[data-action]").HasAttribute("disabled")));
+        Assert.Single(Api.Routes, r => r == $"POST api/matches/{MatchId}/applications");
+    }
+
+    [Fact]
+    public void UnknownMatch_SaysSo_AndOffersTheSearch()
+    {
+        Api.On(Detail, () => FakeApi.Problem(HttpStatusCode.NotFound, "match.not_found"));
+        Api.On(Roster, () => FakeApi.Problem(HttpStatusCode.NotFound, "match.not_found"));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal("Bu maç bulunamadı.", page.Find(".empty-title").TextContent));
+        Assert.Equal("/search", page.Find(".empty-state a").GetAttribute("href"));
+    }
+
+    [Fact]
+    public void AServerError_ShowsTheBox_AndRetryReadsAgain()
+    {
+        Api.On(Detail, () => new HttpResponseMessage(HttpStatusCode.InternalServerError));
+        var page = OpenMatch();
+        page.WaitForElement(".error-box");
+
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("None", null, "Apply"));
+        page.Find(".error-box button").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Bugün 20:00", page.Find(".match-title").TextContent));
+    }
+
+    [Theory]
+    [InlineData("copied", "Link kopyalandı.")]
+    [InlineData("failed", "Paylaşılamadı. Adres çubuğundaki linki kopyalayabilirsin.")]
+    [InlineData("shared", null)] // paylaşım menüsü kendisi söyledi
+    [InlineData("cancelled", null)]
+    public void Share_SendsThePagesOwnAddress(string outcome, string? text)
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("None", null, "Apply"));
+        var share = JSInterop.Setup<string>("halisahaShare.share", _ => true);
+        share.SetResult(outcome);
+        var page = OpenMatch();
+        page.WaitForElement(".match-title");
+
+        page.FindAll("button").Single(b => b.TextContent == "Paylaş").Click();
+
+        Assert.Equal($"http://localhost/matches/{MatchId}", share.Invocations.Single().Arguments[0]);
+        Assert.Equal(text, page.FindAll("#share-status").SingleOrDefault()?.TextContent);
+    }
+
+    /// <summary>Adrese gidip sayfayı çizer; route parametresini bUnit kendisi doldurmaz, Router'ın verdiği gibi verilir.</summary>
+    private IRenderedComponent<MatchPage> OpenMatch()
+    {
+        Navigation.NavigateTo($"/matches/{MatchId}");
+        return Render<MatchPage>(p => p.Add(m => m.MatchId, MatchId));
+    }
+
+    private static string DetailJson(
+        string relation, Guid? requestId, string actions, string state = "Open", int missing = 9, string? description = "Kramponsuz gelmeyin.")
+    {
+        var list = string.Join(",", actions.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(a => $"\"{a}\""));
+        var request = requestId is null ? "null" : $"\"{requestId}\"";
+        var text = description is null ? "null" : System.Text.Json.JsonSerializer.Serialize(description);
+        return $$$"""
+            {"id":"{{{MatchId}}}","type":"Mixed","state":"{{{state}}}","startsAt":"2026-12-04T17:00:00+00:00","capacity":14,
+             "missingPlayers":{{{missing}}},"description":{{{text}}},"organizer":{"displayName":"Ahmet Y."},
+             "venue":{"id":7,"name":"Arena Halısaha","address":"Moda Cd. No: 1","latitude":40.98,"longitude":29.03,"isActive":true,
+                      "district":{"id":439,"name":"Kadıköy"},"province":{"id":34,"name":"İstanbul"}},
+             "viewer":{"relation":"{{{relation}}}","requestId":{{{request}}},"actions":[{{{list}}}]}}
+            """;
+    }
+
+    private static string RosterJson(bool meIsMert) =>
+        "{\"players\":[{\"displayName\":\"Ahmet Y.\",\"position\":\"Midfielder\",\"isOrganizer\":true,\"isMe\":false},"
+        + "{\"displayName\":\"Mert K.\",\"position\":\"Goalkeeper\",\"isOrganizer\":false,\"isMe\":" + (meIsMert ? "true" : "false") + "}],"
+        + "\"externalPlayerCount\":2}";
+}

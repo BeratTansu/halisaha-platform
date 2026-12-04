@@ -58,6 +58,75 @@ public sealed record ApiResult
     public static ApiResult Failed(ApiError error) => new() { Error = error };
 }
 
+/// <summary>
+/// Veri döndüren çağrının sonucu (Dilim 13): değer, API'nin reddi ya da hiç ulaşılamaması. Sayfa üç durumu ayrı çizer:
+/// liste, hata kutusu (kodun Türkçe metni), "bağlantı yok".
+/// </summary>
+public sealed record ApiResult<T>
+    where T : class
+{
+    private ApiResult()
+    {
+    }
+
+    public T? Value { get; private init; }
+
+    public ApiError? Error { get; private init; }
+
+    public bool Unreachable { get; private init; }
+
+    public static ApiResult<T> Ok(T value) => new() { Value = value };
+
+    public static ApiResult<T> NoConnection { get; } = new() { Unreachable = true };
+
+    public static ApiResult<T> Failed(ApiError error) => new() { Error = error };
+}
+
+/// <summary>
+/// Bütün maç çağrılarının ortak kalıbı: isteği gönder; 2xx ise gövdeyi oku, değilse ProblemDetails'i oku; ağ yoksa
+/// "ulaşılamadı". 401 burada özel değil: AuthorizingHandler bir kez yeniledi, yine 401 ise oturum bitti, SessionWatcher
+/// girişe götürür.
+/// </summary>
+public static class ApiCall
+{
+    public static async Task<ApiResult<T>> ReadAsync<T>(Func<CancellationToken, Task<HttpResponseMessage>> send, CancellationToken cancellationToken)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(send);
+        try
+        {
+            using var response = await send(cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return ApiResult<T>.Failed(await ApiError.ReadAsync(response, cancellationToken));
+            }
+
+            var value = await response.Content.ReadFromJsonAsync<T>(ApiJson.Options, cancellationToken)
+                ?? throw new JsonException("The API answered 2xx with an empty body.");
+            return ApiResult<T>.Ok(value);
+        }
+        catch (HttpRequestException)
+        {
+            return ApiResult<T>.NoConnection;
+        }
+    }
+
+    /// <summary>Gövdesiz cevap bekleyen komutlar (204): başvur, geri çek, ayrıl.</summary>
+    public static async Task<ApiResult> SendAsync(Func<CancellationToken, Task<HttpResponseMessage>> send, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(send);
+        try
+        {
+            using var response = await send(cancellationToken);
+            return response.IsSuccessStatusCode ? ApiResult.Success : ApiResult.Failed(await ApiError.ReadAsync(response, cancellationToken));
+        }
+        catch (HttpRequestException)
+        {
+            return ApiResult.NoConnection;
+        }
+    }
+}
+
 /// <summary>API ile aynı JSON kuralları: camelCase alanlar, enum'lar metin ("Forward"), sayı olarak enum kabul edilmez.</summary>
 public static class ApiJson
 {

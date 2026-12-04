@@ -1,0 +1,304 @@
+@page "/matches/{MatchId:guid}"
+@layout AppLayout
+@using Halisaha.Web.Forms
+@implements IDisposable
+@inject MatchClient Matches
+@inject TimeProvider Clock
+@inject IJSRuntime Js
+@inject NavigationManager Navigation
+
+<PageTitle>Maç · Halısaha</PageTitle>
+
+@* Maç detayı (Dilim 13). Düğmeleri sunucu seçer (viewer.actions); sayfa yalnızca çizer ve her işten sonra maçı yeniden
+   okur: doğru olan sunucudaki durum. Paylaşılan link girişsiz açılırsa AppLayout girişe, girişten sonra buraya getirir. *@
+
+<button type="button" class="link-button" onclick="history.back()">‹ Geri</button>
+
+@if (notFound)
+{
+    <EmptyState Title="Bu maç bulunamadı." Text="Silinmiş ya da link hatalı olabilir." ActionText="Maç ara" ActionHref="/search" />
+}
+else if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (match is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else
+{
+    <div class="badges">
+        <StateBadge State="match.State" />
+        @if (match.State is MatchState.Open or MatchState.Full)
+        {
+            <span class="badge @(match.MissingPlayers > 0 ? "badge-green" : "badge-gray")">@MatchText.Missing(match.MissingPlayers)</span>
+        }
+    </div>
+    <h1 class="match-title">@MatchText.When(match.StartsAt, Clock)</h1>
+    <p class="muted">@MatchText.Type(match.Type) maç · @match.Capacity kişilik@(ExternalText)</p>
+
+    <section class="card">
+        <p class="name">@match.Venue.Name</p>
+        <p class="muted">@match.Venue.Address · @match.Venue.District.Name, @match.Venue.Province.Name</p>
+    </section>
+
+    <p>Organizatör: <strong>@match.Organizer.DisplayName</strong></p>
+
+    @if (match.Description is not null)
+    {
+        @* Düz metin: Blazor kaçışlar, MarkupString yok (XSS). Satır sonları CSS ile korunur. *@
+        <p class="description">@match.Description</p>
+    }
+
+    <section class="viewer" aria-live="polite">
+        @if (ViewerText is { } text)
+        {
+            <p class="viewer-text">@text</p>
+        }
+
+        @foreach (var action in match.Viewer.Actions)
+        {
+            <button type="button" class="@ButtonClass(action) wide" data-action="@action" disabled="@busy"
+                    @onclick="() => PressAsync(action)">
+                @ButtonText(action)
+            </button>
+        }
+
+        @if (ActionHint is { } hint)
+        {
+            <p class="hint">@hint</p>
+        }
+
+        @if (actionProblem is not null)
+        {
+            <ErrorBox Message="@actionProblem" />
+        }
+
+        @if (done is not null)
+        {
+            <p class="notice" role="status">@done</p>
+        }
+    </section>
+
+    <section>
+        <h2 class="section-title">Kadro</h2>
+        @if (roster is null)
+        {
+            @if (rosterProblem is not null)
+            {
+                <ErrorBox Message="@rosterProblem" OnRetry="LoadRosterAsync" />
+            }
+            else
+            {
+                <LoadingSkeleton Rows="1" />
+            }
+        }
+        else
+        {
+            <ul class="roster">
+                @foreach (var player in roster.Players)
+                {
+                    <li class="@(player.IsMe ? "me" : null)">
+                        <span>@player.DisplayName@(player.IsMe ? " (sen)" : "")@(player.IsOrganizer ? " · Organizatör" : "")</span>
+                        <span class="muted">@PositionNames.Of(player.Position)</span>
+                    </li>
+                }
+                @if (roster.ExternalPlayerCount > 0)
+                {
+                    <li class="muted">+ @roster.ExternalPlayerCount kişi dışarıdan</li>
+                }
+            </ul>
+        }
+    </section>
+
+    <button type="button" class="secondary wide" @onclick="ShareAsync">Paylaş</button>
+    @if (shareText is not null)
+    {
+        <p class="hint" id="share-status" role="status">@shareText</p>
+    }
+}
+
+@if (confirmingLeave)
+{
+    <div class="sheet-backdrop">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="leave-title">
+            <h2 id="leave-title">Maçtan ayrılmak istiyor musun?</h2>
+            <p>Yerin boşalır. Geri dönmek için yeniden başvurman ve organizatörün kabul etmesi gerekir.</p>
+            <div class="actions">
+                <button type="button" class="secondary" @onclick="() => confirmingLeave = false">Vazgeç</button>
+                <button type="button" class="danger" @onclick="ConfirmLeaveAsync">Ayrıl</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public Guid MatchId { get; set; }
+
+    private readonly CancellationTokenSource disposed = new();
+    private MatchDetail? match;
+    private MatchRoster? roster;
+    private bool notFound;
+    private string? problem;
+    private string? rosterProblem;
+    private string? actionProblem;
+    private string? done;
+    private string? shareText;
+    private bool busy;
+    private bool confirmingLeave;
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        (match, roster, notFound, problem, rosterProblem, actionProblem, done, shareText) = (null, null, false, null, null, null, null, null);
+        await Task.WhenAll(LoadAsync(), LoadRosterAsync());
+    }
+
+    private async Task LoadAsync()
+    {
+        problem = null;
+        var result = await Matches.GetAsync(MatchId, disposed.Token);
+        if (result.Value is { } found)
+        {
+            match = found;
+            return;
+        }
+
+        notFound = result.Error?.Code == "match.not_found";
+        problem = notFound ? null : MatchText.Problem(result);
+    }
+
+    private async Task LoadRosterAsync()
+    {
+        rosterProblem = null;
+        var result = await Matches.GetRosterAsync(MatchId, disposed.Token);
+        roster = result.Value;
+        rosterProblem = result.Value is null && result.Error?.Code != "match.not_found" ? MatchText.Problem(result) : null;
+    }
+
+    private string? ExternalText => roster is { ExternalPlayerCount: > 0 } r
+        ? $" · {r.ExternalPlayerCount} kişi dışarıdan"
+        : null;
+
+    /// <summary>Düğmelerin üstündeki cümle: Mert maçla nasıl bir ilişkide.</summary>
+    private string? ViewerText => match?.Viewer.Relation switch
+    {
+        ViewerRelation.Organizer => "Senin maçın.",
+        ViewerRelation.Participant => "Kadrodasın.",
+        ViewerRelation.Applicant => "Başvurun organizatörde bekliyor.",
+        ViewerRelation.Invited => $"{match.Organizer.DisplayName} seni bu maça çağırdı.",
+        ViewerRelation.Rejected => "Bu maça başvurun kabul edilmedi.",
+        _ => null,
+    };
+
+    /// <summary>Düğmenin altındaki açıklama: basınca ne olacak.</summary>
+    private string? ActionHint => match switch
+    {
+        { Viewer.Actions: var a } when a.Contains(ViewerAction.Apply) && match.State == MatchState.Full =>
+            "Maç dolu. Başvurun bekler; yer açılırsa organizatör kabul eder.",
+        { Viewer.Actions: var a } when a.Contains(ViewerAction.Apply) => "Başvurun organizatörün listesine düşer.",
+        { Viewer.Relation: ViewerRelation.Invited, Viewer.Actions: var a } when !a.Contains(ViewerAction.AcceptInvitation) && a.Count > 0 =>
+            "Maç doldu. Yer açılırsa daveti kabul edebilirsin.",
+        _ => null,
+    };
+
+    private static string ButtonText(ViewerAction action) => action switch
+    {
+        ViewerAction.Apply => "Başvur",
+        ViewerAction.Withdraw => "Başvuruyu geri çek",
+        ViewerAction.Leave => "Maçtan ayrıl",
+        ViewerAction.AcceptInvitation => "Daveti kabul et",
+        ViewerAction.DeclineInvitation => "Daveti reddet",
+        _ => action.ToString(),
+    };
+
+    private static string ButtonClass(ViewerAction action) => action switch
+    {
+        ViewerAction.Apply or ViewerAction.AcceptInvitation => "primary",
+        ViewerAction.Leave => "danger-outline",
+        _ => "secondary",
+    };
+
+    private static string DoneText(ViewerAction action) => action switch
+    {
+        ViewerAction.Apply => "Başvurun gönderildi.",
+        ViewerAction.Withdraw => "Başvurun geri çekildi.",
+        ViewerAction.Leave => "Maçtan ayrıldın.",
+        ViewerAction.AcceptInvitation => "Kadroya katıldın.",
+        ViewerAction.DeclineInvitation => "Daveti reddettin.",
+        _ => "Tamam.",
+    };
+
+    private async Task PressAsync(ViewerAction action)
+    {
+        // Ayrılmak geri alınamaz (geri dönmek organizatörün onayına bağlı): önce sor.
+        if (action == ViewerAction.Leave)
+        {
+            confirmingLeave = true;
+            return;
+        }
+
+        await PerformAsync(action);
+    }
+
+    private async Task ConfirmLeaveAsync()
+    {
+        confirmingLeave = false;
+        await PerformAsync(ViewerAction.Leave);
+    }
+
+    private async Task PerformAsync(ViewerAction action)
+    {
+        if (match is null || busy)
+        {
+            return;
+        }
+
+        busy = true;
+        (actionProblem, done) = (null, null);
+        var result = await Matches.PerformAsync(MatchId, action, match.Viewer.RequestId, disposed.Token);
+        if (result.Succeeded)
+        {
+            done = DoneText(action);
+        }
+        else
+        {
+            actionProblem = MatchText.Problem(result);
+        }
+
+        // Başarıda da redde de durum değişmiş olabilir (ör. 409 match.full): düğmeleri sunucudan yeniden al.
+        if (!result.Unreachable)
+        {
+            await Task.WhenAll(LoadAsync(), LoadRosterAsync());
+        }
+
+        busy = false;
+    }
+
+    private async Task ShareAsync()
+    {
+        string outcome;
+        try
+        {
+            outcome = await Js.InvokeAsync<string>("halisahaShare.share", Navigation.Uri, "Halısaha maçı");
+        }
+        catch (JSException)
+        {
+            outcome = "failed";
+        }
+
+        shareText = outcome switch
+        {
+            "copied" => "Link kopyalandı.",
+            "failed" => "Paylaşılamadı. Adres çubuğundaki linki kopyalayabilirsin.",
+            _ => null,
+        };
+    }
+}

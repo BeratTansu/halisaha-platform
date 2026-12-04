@@ -170,7 +170,7 @@ public sealed class MatchEndpointTests(ApiFixture fixture) : IAsyncLifetime
         var raw = await response.Content.ReadAsStringAsync();
         using var json = JsonDocument.Parse(raw);
         var root = json.RootElement;
-        Assert.Equal(["capacity", "description", "id", "missingPlayers", "organizer", "startsAt", "state", "type", "venue"], Names(root));
+        Assert.Equal(["capacity", "description", "id", "missingPlayers", "organizer", "startsAt", "state", "type", "venue", "viewer"], Names(root));
         Assert.Equal("Mixed", root.GetProperty("type").GetString());
         Assert.Equal("Open", root.GetProperty("state").GetString());
         Assert.Equal(11, root.GetProperty("missingPlayers").GetInt32()); // 14 - (2 dışarıdan + organizatör)
@@ -178,6 +178,13 @@ public sealed class MatchEndpointTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Equal(["displayName"], Names(root.GetProperty("organizer")));
         Assert.Equal(_venueId, root.GetProperty("venue").GetProperty("id").GetInt32());
         Assert.Equal("Kramponsuz gelmeyin.", root.GetProperty("description").GetString());
+
+        // Dilim 13: viewer yalnızca isteyenin durumu. Bu oyuncunun maçla ilişkisi yok: başvurabilir.
+        var viewer = root.GetProperty("viewer");
+        Assert.Equal(["actions", "relation", "requestId"], Names(viewer));
+        Assert.Equal("None", viewer.GetProperty("relation").GetString());
+        Assert.Equal(JsonValueKind.Null, viewer.GetProperty("requestId").ValueKind);
+        Assert.Equal(["Apply"], viewer.GetProperty("actions").EnumerateArray().Select(a => a.GetString()));
 
         // 20:00 İstanbul → cevapta aynı an, UTC: "…T17:00:00+00:00".
         var startsAt = root.GetProperty("startsAt").GetDateTimeOffset();

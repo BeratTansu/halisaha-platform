@@ -1,0 +1,32 @@
+@using Halisaha.Web.Matches
+@inject TimeProvider Clock
+
+@* Maçlarım'ın satırı (Dilim 13, karar 3C): saat, bir cümle (sen açtın, kadrodasın, seni çağırdı…) ve varsa rozet.
+   Satırın tamamı maç detayına giden tek link; cevaplar (kabul, reddet, geri çek) detayda. *@
+<a class="match-row" href="@($"/matches/{Id}")">
+    <span class="match-row-main">
+        <span class="match-row-when">@MatchText.When(StartsAt, Clock)</span>
+        <span class="muted">@Text</span>
+    </span>
+    @if (Badge is not null)
+    {
+        <span class="badge @BadgeClass">@Badge</span>
+    }
+</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid Id { get; set; }
+
+    [Parameter, EditorRequired]
+    public DateTimeOffset StartsAt { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Text { get; set; } = "";
+
+    [Parameter]
+    public string? Badge { get; set; }
+
+    [Parameter]
+    public string BadgeClass { get; set; } = "badge-gray";
+}

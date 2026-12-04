@@ -2,6 +2,7 @@ using FluentValidation;
 using Halisaha.Application.Queries.Matches;
 using Halisaha.Application.Tests.Fakes;
 using Halisaha.Domain.Common;
+using Halisaha.Domain.Enums;
 using MatchType = Halisaha.Domain.Enums.MatchType;
 
 namespace Halisaha.Application.Tests.Queries.Matches;
@@ -145,6 +146,29 @@ public class SearchMatchesHandlerTests
         Assert.Equal((9, 2.3), (item.MissingPlayers, item.DistanceKm));
     }
 
+    [Theory] // Dilim 13, karar 2B: rozet. Reddedilen ve ilişkisiz: rozet yok.
+    [InlineData(true, true, null, false, ViewerRelation.Organizer)]
+    [InlineData(false, true, null, false, ViewerRelation.Participant)]
+    [InlineData(false, false, RequestType.Invitation, false, ViewerRelation.Invited)]
+    [InlineData(false, false, RequestType.Application, true, ViewerRelation.Applicant)]
+    [InlineData(false, false, null, true, null)]
+    [InlineData(false, false, null, false, null)]
+    public async Task Items_CarryMyStatus(bool organizer, bool participant, RequestType? pending, bool rejected, ViewerRelation? expected)
+    {
+        var viewer = new MatchViewerRow(organizer, participant, pending is null ? null : Guid.NewGuid(), pending, rejected);
+        _matches.SearchRows.Add(Row() with { Viewer = viewer });
+
+        Assert.Equal(expected, Assert.Single((await HandleAsync(Query())).Items).MyStatus);
+    }
+
+    [Fact]
+    public async Task TheSearcher_IsTheViewerOfEveryRow()
+    {
+        await HandleAsync(Query());
+
+        Assert.Equal(Mert, _matches.ReceivedCriteria!.ViewerId);
+    }
+
     [Fact]
     public void Query_ToString_DoesNotRevealTheLocation()
     {
@@ -161,5 +185,6 @@ public class SearchMatchesHandlerTests
     private static SearchMatchesQuery Query() => new(Mert, null, null, null, null, null, null);
 
     private static MatchSearchRow Row() =>
-        new(Guid.NewGuid(), MatchType.Mixed, Now.AddDays(1), 10, 0, 1, 7, "Arena", "Kadıköy", null);
+        new(Guid.NewGuid(), MatchType.Mixed, Now.AddDays(1), 10, 0, 1, 7, "Arena", "Kadıköy", null,
+            new MatchViewerRow(false, false, null, null, false));
 }

@@ -1,0 +1,11 @@
+@using Halisaha.Web.Matches
+
+@* Maçın görünen durumu (saklanmaz, API her istekte hesaplar). Açık yeşil, bitmişler gri, iptal kırmızı. *@
+<span class="badge @Css">@MatchText.State(State)</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public MatchState State { get; set; }
+
+    private string Css => MatchText.StateClass(State);
+}

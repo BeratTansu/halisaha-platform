@@ -1,0 +1,14 @@
+namespace Halisaha.Web.Api;
+
+// API'nin enum'larının istemci kopyası (Web, API projelerine referans vermez; sözleşme JSON). Değerler metin olarak
+// gelir ("Mixed"), sayı kabul edilmez: adlar API'deki adlarla aynı kalmalı.
+
+public enum MatchType { Mixed = 1, WithOpponent = 2 }
+
+public enum MatchState { Open = 1, Full = 2, Started = 3, WithoutResult = 4, Completed = 5, Cancelled = 6 }
+
+/// <summary>İsteyenin maçla ilişkisi (Dilim 13). Aramada rozet, detayda düğmelerin başlığı.</summary>
+public enum ViewerRelation { None = 0, Organizer = 1, Participant = 2, Invited = 3, Applicant = 4, Rejected = 5 }
+
+/// <summary>Detayda çizilecek düğmeler: listeyi sunucu verir, istemci kural bilmez.</summary>
+public enum ViewerAction { Apply = 1, Withdraw = 2, Leave = 3, AcceptInvitation = 4, DeclineInvitation = 5 }

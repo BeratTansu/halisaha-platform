@@ -13,6 +13,8 @@ namespace Halisaha.Application.Queries.Matches;
 /// handler'da domain kuralıyla hesaplanır; SQL'de ikinci bir kopyası yazılmaz.
 /// </summary>
 /// <param name="OrganizerDisplayName">"Ahmet Y." (G1): soyadın yalnızca ilk harfi veritabanından çıkar.</param>
+/// <param name="Viewer">İsteyen kullanıcının bu maçla ilgili gerçekleri (Dilim 13), aynı SQL komutunda.</param>
+/// <param name="ViewerHasProfile">Oyuncu profili var mı: yoksa (admin) hiçbir düğme yok.</param>
 public sealed record MatchSnapshot(
     Guid Id,
     MatchType Type,
@@ -23,9 +25,11 @@ public sealed record MatchSnapshot(
     int RosterCount,
     string? Description,
     string OrganizerDisplayName,
-    VenueResult Venue);
+    VenueResult Venue,
+    MatchViewerRow Viewer,
+    bool ViewerHasProfile);
 
-/// <summary>Maç detayı: görünen durum ve eksik oyuncu sayısı hesaplanmış hâli.</summary>
+/// <summary>Maç detayı: görünen durum, eksik oyuncu sayısı ve isteyenin düğmeleri hesaplanmış hâli.</summary>
 public sealed record MatchDetailResult(
     Guid Id,
     MatchType Type,
@@ -35,10 +39,14 @@ public sealed record MatchDetailResult(
     int MissingPlayers,
     string? Description,
     string OrganizerDisplayName,
-    VenueResult Venue);
+    VenueResult Venue,
+    MatchViewer Viewer);
 
-/// <summary>Kullanıcıya özel değil: ActorId taşımaz (L2b), giriş yapmış herkes aynı cevabı görür.</summary>
-public sealed record GetMatchQuery(Guid MatchId);
+/// <summary>
+/// Maçın kendisi herkese aynı; <c>viewer</c> bloğu isteyene özel (Dilim 13): yalnızca kendi durumunu taşır, başkasınınkini
+/// değil. <see cref="ActorId"/> token'dan gelir.
+/// </summary>
+public sealed record GetMatchQuery(Guid MatchId, Guid ActorId);
 
 public sealed class GetMatchHandler(IMatchQueries matches, TimeProvider timeProvider)
 {
@@ -47,20 +55,27 @@ public sealed class GetMatchHandler(IMatchQueries matches, TimeProvider timeProv
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var match = await matches.GetAsync(query.MatchId, cancellationToken) ?? throw MatchQueryErrors.NotFound();
+        if (query.ActorId == Guid.Empty)
+        {
+            throw new ArgumentException("ActorId is required.", nameof(query));
+        }
+
+        var match = await matches.GetAsync(query.MatchId, query.ActorId, cancellationToken) ?? throw MatchQueryErrors.NotFound();
 
         var missingPlayers = Match.CountMissing(match.Capacity, match.ExternalPlayerCount, match.RosterCount);
-        var now = timeProvider.GetUtcNow();
+        var state = MatchStates.Of(match.Status, match.StartsAt, missingPlayers, timeProvider.GetUtcNow());
 
         return new MatchDetailResult(
             match.Id,
             match.Type,
-            MatchStates.Of(match.Status, match.StartsAt, missingPlayers, now),
+            state,
             match.StartsAt,
             match.Capacity,
             missingPlayers,
             match.Description,
             match.OrganizerDisplayName,
-            match.Venue);
+            match.Venue,
+            // Düğmeler de aynı "şu an"ın durumundan: saat 20:00'yi geçince "Başvur" kendiliğinden kalkar.
+            ViewerActions.For(state, match.Viewer.ToFacts(), match.ViewerHasProfile));
     }
 }
