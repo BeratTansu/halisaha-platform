@@ -56,6 +56,11 @@ public sealed record MatchRoster(IReadOnlyList<RosterPlayer> Players, int Extern
 
 public sealed record RosterPlayer(string DisplayName, Position Position, bool IsOrganizer, bool IsMe);
 
+/// <summary>Maç aç formundaki saha: <c>GET /api/venues?districtId=</c> elemanının kullanılan kısmı (yalnızca aktifler gelir).</summary>
+public sealed record VenueOption(int Id, string Name, string Address);
+
+public sealed record MatchCreated(Guid Id);
+
 /// <summary>Maç çağrıları (Dilim 13). Hepsi <see cref="ApiCall"/> kalıbıyla: değer, kodlu red ya da ulaşılamadı.</summary>
 public sealed class MatchClient(HttpClient http)
 {
@@ -104,6 +109,14 @@ public sealed class MatchClient(HttpClient http)
 
         return ApiCall.SendAsync(ct => http.PostAsync(url, content: null, ct), cancellationToken);
     }
+
+    /// <summary>Bir ilçenin aktif sahaları, ada göre (karar 4A).</summary>
+    public Task<ApiResult<List<VenueOption>>> VenuesAsync(int districtId, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<List<VenueOption>>(ct => http.GetAsync($"api/venues?districtId={districtId}", ct), cancellationToken);
+
+    /// <summary><c>POST /api/matches</c>: 201 + yeni maçın Id'si.</summary>
+    public Task<ApiResult<MatchCreated>> CreateAsync(object request, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<MatchCreated>(ct => http.PostAsJsonAsync("api/matches", request, ApiJson.Options, ct), cancellationToken);
 
     private static Guid Required(Guid? requestId) =>
         requestId ?? throw new ArgumentException("This action needs the pending request's id.", nameof(requestId));
