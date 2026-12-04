@@ -651,3 +651,14 @@ textarea {
     font: inherit;
     resize: vertical;
 }
+
+/* Sayfa açılınca Blazor odağı başlığa taşır (FocusOnNavigate): ekran okuyucu yeni sayfayı duyurur. Odak kalır,
+   yalnızca fareyle/dokunarak gelen kullanıcıya görünen çerçeve gizlenir. */
+h1:focus {
+    outline: none;
+}
+
+/* Rozet tek satır: "Cevap ver" dar satırda ikiye bölünmesin. */
+.badge {
+    white-space: nowrap;
+}
