@@ -7,11 +7,5 @@
     [Parameter, EditorRequired]
     public MatchState State { get; set; }
 
-    private string Css => State switch
-    {
-        MatchState.Open => "badge-solid",
-        MatchState.Full => "badge-green",
-        MatchState.Cancelled => "badge-red",
-        _ => "badge-gray",
-    };
+    private string Css => MatchText.StateClass(State);
 }

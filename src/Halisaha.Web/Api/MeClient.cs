@@ -13,6 +13,23 @@ public sealed record MeProfile(
     LocationOption Province,
     string PlayerCode);
 
+/// <summary>Maçlarım satırının türü: açtığım, kadrosunda olduğum, cevap vermeden kaçırdığım davet (yalnızca geçmişte).</summary>
+public enum MyMatchKind { Organizer = 1, Player = 2, MissedInvitation = 3 }
+
+public enum Attendance { NotRecorded = 0, Present = 1, Absent = 2 }
+
+/// <summary>Maçlarım, davetlerim ve başvurularım listelerindeki maç özeti (hepsi aynı şekil).</summary>
+public sealed record MyMatchSummary(
+    Guid Id, DateTimeOffset StartsAt, string VenueName, string DistrictName, string Organizer, MatchState State, int MissingPlayers);
+
+public sealed record MyMatchItem(MyMatchKind Kind, MyMatchSummary Match, Attendance? MyAttendance);
+
+public sealed record MyMatchesPage(IReadOnlyList<MyMatchItem> Items, int Page, int PageSize, bool HasMore);
+
+public sealed record MyInvitation(Guid InvitationId, MyMatchSummary Match, DateTimeOffset InvitedAt);
+
+public sealed record MyApplication(Guid ApplicationId, MyMatchSummary Match, DateTimeOffset AppliedAt);
+
 public sealed class MeClient(HttpClient http)
 {
     /// <summary>Profil; API'ye ulaşılamaz ya da reddederse null (oturum düştüyse SessionWatcher girişe götürür).</summary>
@@ -30,4 +47,17 @@ public sealed class MeClient(HttpClient http)
             return null;
         }
     }
+
+    /// <summary><c>GET /api/me/matches?when=upcoming|past</c>, sayfalı (Dilim 10).</summary>
+    public Task<ApiResult<MyMatchesPage>> MatchesAsync(bool past, int page, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<MyMatchesPage>(
+            ct => http.GetAsync($"api/me/matches?when={(past ? "past" : "upcoming")}&page={page}", ct), cancellationToken);
+
+    /// <summary>Cevabımı bekleyen davetler: bekleyen, maçı başlamamış.</summary>
+    public Task<ApiResult<List<MyInvitation>>> InvitationsAsync(CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<List<MyInvitation>>(ct => http.GetAsync("api/me/invitations", ct), cancellationToken);
+
+    /// <summary>Organizatörün cevabını bekleyen başvurularım.</summary>
+    public Task<ApiResult<List<MyApplication>>> ApplicationsAsync(CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<List<MyApplication>>(ct => http.GetAsync("api/me/applications", ct), cancellationToken);
 }

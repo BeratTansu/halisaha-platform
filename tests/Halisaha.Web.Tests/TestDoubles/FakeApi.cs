@@ -13,6 +13,9 @@ public sealed class FakeApi : HttpMessageHandler
 
     public List<(string Route, string? Body)> Requests { get; } = [];
 
+    /// <summary>Gelen isteklerin sorgusuyla birlikte adresi ("/api/me/matches?when=past&amp;page=1").</summary>
+    public List<string> Urls { get; } = [];
+
     public bool Offline { get; set; }
 
     public static HttpResponseMessage Json(HttpStatusCode status, string json) =>
@@ -49,6 +52,7 @@ public sealed class FakeApi : HttpMessageHandler
         var route = $"{request.Method} {request.RequestUri!.AbsolutePath.TrimStart('/')}";
         var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
         Requests.Add((route, body));
+        Urls.Add(request.RequestUri.PathAndQuery);
 
         if (Offline)
         {

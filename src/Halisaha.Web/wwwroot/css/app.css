@@ -543,3 +543,38 @@ dd {
     margin: 0 0 8px;
     font-size: 1.2rem;
 }
+
+/* Maçlarım (Dilim 13, karar 3C). */
+.list-title {
+    margin: 20px 0 8px;
+    color: var(--muted);
+    font-family: Inter, system-ui, sans-serif;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.match-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.match-row-main {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.match-row-when {
+    font-weight: 600;
+}

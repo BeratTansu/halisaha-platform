@@ -70,6 +70,23 @@ public static class MatchText
         _ => state.ToString(),
     };
 
+    /// <summary>Durum rozetinin rengi: açık yeşil, dolu açık yeşil, iptal kırmızı, bitmişler gri.</summary>
+    public static string StateClass(MatchState state) => state switch
+    {
+        MatchState.Open => "badge-solid",
+        MatchState.Full => "badge-green",
+        MatchState.Cancelled => "badge-red",
+        _ => "badge-gray",
+    };
+
+    /// <summary>Geçmiş maçta kendi yoklamam (G3: yalnızca kendiminki gelir).</summary>
+    public static string Attendance(Attendance? attendance) => attendance switch
+    {
+        Api.Attendance.Present => "Geldin",
+        Api.Attendance.Absent => "Gelmedin",
+        _ => "Yoklama girilmedi",
+    };
+
     /// <summary>Aramadaki rozet (karar 2B); ilişki yoksa ya da reddedildiyse rozet yok.</summary>
     public static string? Relation(ViewerRelation? relation) => relation switch
     {
