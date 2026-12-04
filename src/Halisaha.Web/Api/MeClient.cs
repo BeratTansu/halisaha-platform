@@ -26,7 +26,8 @@ public enum Attendance { NotRecorded = 0, Present = 1, Absent = 2 }
 public sealed record MyMatchSummary(
     Guid Id, DateTimeOffset StartsAt, string VenueName, string DistrictName, string Organizer, MatchState State, int MissingPlayers);
 
-public sealed record MyMatchItem(MyMatchKind Kind, MyMatchSummary Match, Attendance? MyAttendance);
+/// <summary><see cref="PendingApplications"/> (Dilim 14): organizatörsem maçıma gelen, cevabımı bekleyen başvurular.</summary>
+public sealed record MyMatchItem(MyMatchKind Kind, MyMatchSummary Match, Attendance? MyAttendance, int PendingApplications = 0);
 
 public sealed record MyMatchesPage(IReadOnlyList<MyMatchItem> Items, int Page, int PageSize, bool HasMore);
 

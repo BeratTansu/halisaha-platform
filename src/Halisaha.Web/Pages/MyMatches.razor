@@ -7,7 +7,8 @@
 <PageTitle>Maçlarım · Halısaha</PageTitle>
 
 @* Maçlarım (Dilim 13, karar 3C). Üç soru, üç bölüm: kim cevap verecek, sen mi organizatör mü, kesin gidiyor musun.
-   Senin gönderdiğin davetler ve maçına gelen başvurular burada yok: onlar maçın yönetim ekranında (Dilim 14).
+   Dilim 14 (karar 3A): başvurusu bekleyen kendi maçın "senin hamlen" sayılır, üstte durur ve Yönet ekranına götürür;
+   bekleyen başvuru kalmayınca Gidiyorsun'a iner. Gönderdiğin davetler burada yok (hamle davetlide; Yönet ekranında).
    Sekme adreste durur (?when=past): maça bakıp geri gelince aynı sekme. *@
 
 <div class="page-head">
@@ -36,9 +37,16 @@ else if (!Past)
         <EmptyState Title="Yaklaşan maçın yok." Text="Bir maça katıl ya da kendin aç." ActionText="Maç ara" ActionHref="/search" />
     }
 
-    @if (invitations.Count > 0)
+    @if (invitations.Count > 0 || AwaitingMe.Count > 0)
     {
         <h2 class="list-title">Senin cevabını bekliyor</h2>
+        @foreach (var item in AwaitingMe)
+        {
+            <MatchRow Id="item.Match.Id" StartsAt="item.Match.StartsAt" Href="@($"/matches/{item.Match.Id}/manage")"
+                      Text="@($"Senin maçın · {item.Match.VenueName} · {item.PendingApplications} başvuru cevap bekliyor")"
+                      Badge="Yönet" BadgeClass="badge-amber" />
+        }
+
         @foreach (var invitation in invitations)
         {
             <MatchRow Id="invitation.Match.Id" StartsAt="invitation.Match.StartsAt"
@@ -60,10 +68,10 @@ else if (!Past)
         }
     }
 
-    @if (matches.Count > 0)
+    @if (Going.Count > 0)
     {
         <h2 class="list-title">Gidiyorsun</h2>
-        @foreach (var item in matches)
+        @foreach (var item in Going)
         {
             <MatchRow Id="item.Match.Id" StartsAt="item.Match.StartsAt" Text="@UpcomingText(item)"
                       Badge="@(item.Kind == MyMatchKind.Organizer ? "Senin maçın" : null)" BadgeClass="badge-solid" />
@@ -182,6 +190,11 @@ else
     private void Go(string address) => Navigation.NavigateTo(address, replace: true);
 
     private static bool Cancelled(MyMatchSummary match) => match.State == MatchState.Cancelled;
+
+    // Sayıyı sunucu yalnızca organizatör satırında ve cevap verilebilirken (Açık, Dolu) 0'dan büyük verir.
+    private List<MyMatchItem> AwaitingMe => [.. (matches ?? []).Where(m => m.Kind == MyMatchKind.Organizer && m.PendingApplications > 0)];
+
+    private List<MyMatchItem> Going => [.. (matches ?? []).Where(m => !(m.Kind == MyMatchKind.Organizer && m.PendingApplications > 0))];
 
     private static string UpcomingText(MyMatchItem item) => item.Kind == MyMatchKind.Organizer
         ? $"Sen açtın · {item.Match.VenueName} · {MatchText.Missing(item.Match.MissingPlayers)}"

@@ -3,7 +3,7 @@
 
 @* Maçlarım'ın satırı (Dilim 13, karar 3C): saat, bir cümle (sen açtın, kadrodasın, seni çağırdı…) ve varsa rozet.
    Satırın tamamı maç detayına giden tek link; cevaplar (kabul, reddet, geri çek) detayda. *@
-<a class="match-row" href="@($"/matches/{Id}")">
+<a class="match-row" href="@(Href ?? $"/matches/{Id}")">
     <span class="match-row-main">
         <span class="match-row-when">@MatchText.When(StartsAt, Clock)</span>
         <span class="muted">@Text</span>
@@ -29,4 +29,8 @@
 
     [Parameter]
     public string BadgeClass { get; set; } = "badge-gray";
+
+    /// <summary>Başka bir adrese (Dilim 14: başvurusu bekleyen maçın Yönet ekranı); yoksa maç sayfası.</summary>
+    [Parameter]
+    public string? Href { get; set; }
 }
