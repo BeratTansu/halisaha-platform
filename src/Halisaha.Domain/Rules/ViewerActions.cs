@@ -12,7 +12,11 @@ public sealed record PendingRequestFact(Guid Id, RequestType Type);
 /// <param name="ApplicationRejected">
 /// The organizer once rejected this user's application. Only that direction blocks a new application; a declined invitation does not.
 /// </param>
-public sealed record ViewerFacts(bool IsOrganizer, bool IsParticipant, PendingRequestFact? Pending, bool ApplicationRejected);
+/// <param name="IsPresent">
+/// On the roster and marked present (Dilim 14): only then may this user rate. The organizer is marked present by completing.
+/// The search list leaves it false: it only asks for the relation.
+/// </param>
+public sealed record ViewerFacts(bool IsOrganizer, bool IsParticipant, PendingRequestFact? Pending, bool ApplicationRejected, bool IsPresent = false);
 
 /// <summary>The viewer block of the match page: how I stand, which request is mine, what I may press.</summary>
 public sealed record MatchViewer(ViewerRelation Relation, Guid? RequestId, IReadOnlyList<ViewerAction> Actions);
@@ -51,15 +55,41 @@ public static class ViewerActions
 
     /// <param name="state">The state the page shows; only Open and Full are "open and not started".</param>
     /// <param name="hasProfile">Without a player profile (the admin) nobody can apply (business rule 16).</param>
-    public static MatchViewer For(MatchState state, ViewerFacts facts, bool hasProfile)
+    /// <param name="windows">After completion: attendance and rating windows, from the same rule the commands use.</param>
+    public static MatchViewer For(MatchState state, ViewerFacts facts, bool hasProfile, PostMatchWindows windows)
     {
+        ArgumentNullException.ThrowIfNull(facts);
+
         var relation = RelationOf(facts);
         var requestId = relation is ViewerRelation.Invited or ViewerRelation.Applicant ? facts.Pending!.Id : (Guid?)null;
+
+        var actions = new List<ViewerAction>(RequestActions(state, relation, hasProfile));
+
+        // Dilim 14: the organizer's screen is offered while one of its commands can still run there: requests, invitations,
+        // capacity and cancel before the start; complete once started; attendance in its window after completion.
+        if (relation == ViewerRelation.Organizer
+            && (state is MatchState.Open or MatchState.Full or MatchState.Started
+                || (state == MatchState.Completed && windows.AttendanceOpen)))
+        {
+            actions.Add(ViewerAction.Manage);
+        }
+
+        // Rating: someone marked present, in the rating window (RatingPolicy's "who" and "when"; "whom" is the sheet's job).
+        if (state == MatchState.Completed && windows.RatingOpen && facts.IsPresent)
+        {
+            actions.Add(ViewerAction.Rate);
+        }
+
+        return new MatchViewer(relation, requestId, actions);
+    }
+
+    private static IReadOnlyList<ViewerAction> RequestActions(MatchState state, ViewerRelation relation, bool hasProfile)
+    {
         var openAndNotStarted = state is MatchState.Open or MatchState.Full;
 
-        IReadOnlyList<ViewerAction> actions = !openAndNotStarted ? None : relation switch
+        return !openAndNotStarted ? None : relation switch
         {
-            // Managing the match (requests, capacity, cancel) is the organizer screens' job (Dilim 14).
+            // The organizer's buttons live on the organizer's screen (Manage, above).
             ViewerRelation.Organizer => None,
             ViewerRelation.Participant => [ViewerAction.Leave],
             ViewerRelation.Applicant => [ViewerAction.Withdraw],
@@ -70,9 +100,7 @@ public static class ViewerActions
             ViewerRelation.Rejected => None,
             // Applying to a full match is allowed (Dilim 8, decision A): the application waits for a free spot.
             ViewerRelation.None => hasProfile ? [ViewerAction.Apply] : None,
-            _ => throw new ArgumentOutOfRangeException(nameof(facts), relation, "Unknown relation."),
+            _ => throw new ArgumentOutOfRangeException(nameof(relation), relation, "Unknown relation."),
         };
-
-        return new MatchViewer(relation, requestId, actions);
     }
 }

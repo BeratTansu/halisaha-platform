@@ -14,12 +14,13 @@ public class ViewerActionsTests
     private static readonly Guid Mert = TestData.Mert;
     private static readonly Guid RequestId = Guid.Parse("44444444-4444-4444-4444-444444444444");
 
-    public enum Stage { Open, Full, Started, WithoutResult, Cancelled, Completed }
+    // Completed* (Dilim 14): the page shows "Completed" in all three; what differs is which post-match window is still open.
+    public enum Stage { Open, Full, Started, WithoutResult, Cancelled, Completed, CompletedAttendanceClosed, CompletedRatingClosed }
 
     public enum Setup
     {
-        Stranger, Organizer, Participant, PendingApplication, PendingInvitation, RejectedApplication, DeclinedInvitation,
-        WithdrawnApplication,
+        Stranger, Organizer, Participant, PresentParticipant, PendingApplication, PendingInvitation, RejectedApplication,
+        DeclinedInvitation, WithdrawnApplication,
     }
 
     public static TheoryData<Stage, Setup> Every()
@@ -71,6 +72,23 @@ public class ViewerActionsTests
             accepted.Add(ViewerAction.DeclineInvitation);
         }
 
+        // Dilim 14: the organizer's screen is offered exactly when one of its commands would run.
+        if (Accepts(stage, setup, s => s.Match.UpdateCapacity(s.Viewer, s.Match.Capacity, s.Match.ExternalPlayerCount, s.At))
+            || Accepts(stage, setup, s => s.Match.Cancel(s.Viewer, s.At))
+            || Accepts(stage, setup, s => s.Match.Complete(s.Viewer, s.At))
+            || Accepts(stage, setup, s => s.Match.RecordAttendance(s.Viewer, TestData.Emre, Attendance.Present, s.At),
+                s => s.Match.IsParticipant(TestData.Emre)))
+        {
+            accepted.Add(ViewerAction.Manage);
+        }
+
+        // Rating Emre, who is present in every completed stage: RatingPolicy's who and when for this viewer.
+        if (Accepts(stage, setup, s => RatingPolicy.Rate(s.Match, s.Viewer, TestData.Emre, 4, [], s.At),
+                s => s.Match.IsParticipant(TestData.Emre)))
+        {
+            accepted.Add(ViewerAction.Rate);
+        }
+
         Assert.Equal(accepted.Order(), offered.Order());
     }
 
@@ -103,7 +121,7 @@ public class ViewerActionsTests
     [InlineData(RequestType.Application, ViewerRelation.Applicant)]
     public void APendingRequest_BeatsAnOldRejection_AndItsIdIsReturned(RequestType type, ViewerRelation expected)
     {
-        var viewer = ViewerActions.For(MatchState.Open, new ViewerFacts(false, false, new PendingRequestFact(RequestId, type), true), hasProfile: true);
+        var viewer = ViewerActions.For(MatchState.Open, new ViewerFacts(false, false, new PendingRequestFact(RequestId, type), true), hasProfile: true, PostMatchWindows.Closed);
 
         Assert.Equal((expected, RequestId), (viewer.Relation, viewer.RequestId));
     }
@@ -121,13 +139,13 @@ public class ViewerActionsTests
             _ => new ViewerFacts(false, false, null, false),
         };
 
-        Assert.Null(ViewerActions.For(MatchState.Open, facts, hasProfile: true).RequestId);
+        Assert.Null(ViewerActions.For(MatchState.Open, facts, hasProfile: true, PostMatchWindows.Closed).RequestId);
     }
 
     [Fact]
     public void WithoutAPlayerProfile_NothingCanBeDone() // admin: profili yok, başvuramaz (iş kuralı 16)
     {
-        var viewer = ViewerActions.For(MatchState.Open, new ViewerFacts(false, false, null, false), hasProfile: false);
+        var viewer = ViewerActions.For(MatchState.Open, new ViewerFacts(false, false, null, false), hasProfile: false, PostMatchWindows.Closed);
 
         Assert.Equal((ViewerRelation.None, 0), (viewer.Relation, viewer.Actions.Count));
     }
@@ -144,9 +162,10 @@ public class ViewerActionsTests
     {
         var scenario = Build(stage, setup);
         var state = scenario.Match.StateAt(scenario.At);
-        Assert.Equal(stage.ToString(), state.ToString()); // kurulum istenen durumu üretti mi?
+        Assert.StartsWith(state.ToString(), stage.ToString()); // kurulum istenen durumu üretti mi?
 
-        return ViewerActions.For(state, Facts(scenario), hasProfile: true).Actions;
+        var windows = PostMatchWindows.Of(scenario.Match.Status, scenario.Match.CompletedAt, scenario.At);
+        return ViewerActions.For(state, Facts(scenario), hasProfile: true, windows).Actions;
     }
 
     /// <summary>Komut taze bir senaryoda çalıştırılır (komutlar değiştirir); DomainException "kabul etmedi" demektir.</summary>
@@ -177,7 +196,8 @@ public class ViewerActionsTests
             s.Match.IsOrganizer(s.Viewer),
             s.Match.IsParticipant(s.Viewer),
             pending is null ? null : new PendingRequestFact(pending.Id, pending.Type),
-            s.History.Any(r => r.Type == RequestType.Application && r.Status == RequestStatus.Rejected));
+            s.History.Any(r => r.Type == RequestType.Application && r.Status == RequestStatus.Rejected),
+            s.Match.ParticipationOf(s.Viewer)?.Attendance == Attendance.Present);
     }
 
     private static Scenario Build(Stage stage, Setup setup)
@@ -189,7 +209,7 @@ public class ViewerActionsTests
         var viewer = setup == Setup.Organizer ? TestData.Organizer : Mert;
         var history = new List<MatchRequest>();
 
-        if (setup == Setup.Participant)
+        if (setup is Setup.Participant or Setup.PresentParticipant)
         {
             match.AddParticipant(Mert, now);
         }
@@ -229,9 +249,22 @@ public class ViewerActionsTests
             case Stage.Cancelled:
                 match.Cancel(TestData.Organizer, now);
                 break;
-            case Stage.Completed:
+            case Stage.Completed or Stage.CompletedAttendanceClosed or Stage.CompletedRatingClosed:
+                // Emre plays and is marked present, so there is someone to rate and someone to mark.
+                match.AddParticipant(TestData.Emre, now);
                 match.Complete(TestData.Organizer, TestData.CompletedAt);
-                at = TestData.CompletedAt;
+                match.RecordAttendance(TestData.Organizer, TestData.Emre, Attendance.Present, TestData.CompletedAt);
+                if (setup == Setup.PresentParticipant)
+                {
+                    match.RecordAttendance(TestData.Organizer, Mert, Attendance.Present, TestData.CompletedAt);
+                }
+
+                at = stage switch
+                {
+                    Stage.CompletedAttendanceClosed => TestData.CompletedAt + MatchRules.AttendanceWindow + TestData.Tick,
+                    Stage.CompletedRatingClosed => TestData.CompletedAt + MatchRules.RatingWindow + TestData.Tick,
+                    _ => TestData.CompletedAt,
+                };
                 break;
         }
 

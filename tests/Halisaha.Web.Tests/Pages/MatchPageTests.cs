@@ -40,6 +40,21 @@ public sealed class MatchPageTests : PageTestContext
         Assert.Empty(description.QuerySelectorAll("b"));
     }
 
+    [Theory]
+    [InlineData("Organizer", "Manage", "Open")]
+    [InlineData("Participant", "Rate", "Completed")]
+    public void ManageAndRate_FromTheServer_DoNotBreakThePage_AndAreNotDrawnAsCommands(string relation, string action, string state)
+    {
+        // Dilim 14 commit 2: API yeni eylemleri gönderir; istemci enum'u onları tanır (tanımasa sayfa açılmazdı) ama
+        // komut düğmesi çizmez: ikisi de başka bir sayfaya giriş.
+        Api.On(Detail, HttpStatusCode.OK, DetailJson(relation, null, action, state: state));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal("Bugün 20:00", page.Find(".match-title").TextContent));
+        Assert.Empty(page.FindAll("button[data-action]"));
+    }
+
     [Fact]
     public void MyRow_IsMarked()
     {

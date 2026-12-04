@@ -57,7 +57,7 @@ else
             <p class="viewer-text">@text</p>
         }
 
-        @foreach (var action in match.Viewer.Actions)
+        @foreach (var action in match.Viewer.Actions.Where(IsCommand))
         {
             <button type="button" class="@ButtonClass(action) wide" data-action="@action" disabled="@busy"
                     @onclick="() => PressAsync(action)">
@@ -208,6 +208,9 @@ else
             "Maç doldu. Yer açılırsa daveti kabul edebilirsin.",
         _ => null,
     };
+
+    // Manage ve Rate başka sayfaya götürür; komut düğmesi olarak çizilmez (sayfaları gelene kadar hiç çizilmez).
+    private static bool IsCommand(ViewerAction action) => action is not (ViewerAction.Manage or ViewerAction.Rate);
 
     private static string ButtonText(ViewerAction action) => action switch
     {

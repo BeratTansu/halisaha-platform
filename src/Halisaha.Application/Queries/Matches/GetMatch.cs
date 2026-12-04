@@ -27,7 +27,8 @@ public sealed record MatchSnapshot(
     string OrganizerDisplayName,
     VenueResult Venue,
     MatchViewerRow Viewer,
-    bool ViewerHasProfile);
+    bool ViewerHasProfile,
+    DateTimeOffset? CompletedAt = null);
 
 /// <summary>Maç detayı: görünen durum, eksik oyuncu sayısı ve isteyenin düğmeleri hesaplanmış hâli.</summary>
 public sealed record MatchDetailResult(
@@ -63,7 +64,8 @@ public sealed class GetMatchHandler(IMatchQueries matches, TimeProvider timeProv
         var match = await matches.GetAsync(query.MatchId, query.ActorId, cancellationToken) ?? throw MatchQueryErrors.NotFound();
 
         var missingPlayers = Match.CountMissing(match.Capacity, match.ExternalPlayerCount, match.RosterCount);
-        var state = MatchStates.Of(match.Status, match.StartsAt, missingPlayers, timeProvider.GetUtcNow());
+        var now = timeProvider.GetUtcNow();
+        var state = MatchStates.Of(match.Status, match.StartsAt, missingPlayers, now);
 
         return new MatchDetailResult(
             match.Id,
@@ -76,6 +78,7 @@ public sealed class GetMatchHandler(IMatchQueries matches, TimeProvider timeProv
             match.OrganizerDisplayName,
             match.Venue,
             // Düğmeler de aynı "şu an"ın durumundan: saat 20:00'yi geçince "Başvur" kendiliğinden kalkar.
-            ViewerActions.For(state, match.Viewer.ToFacts(), match.ViewerHasProfile));
+            // Maç sonrası pencereler de (Dilim 14): komutların kullandığı kuraldan, aynı "şu an"la.
+            ViewerActions.For(state, match.Viewer.ToFacts(), match.ViewerHasProfile, PostMatchWindows.Of(match.Status, match.CompletedAt, now)));
     }
 }

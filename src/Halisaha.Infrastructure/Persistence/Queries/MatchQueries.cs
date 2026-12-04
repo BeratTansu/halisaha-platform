@@ -50,8 +50,10 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                      .Where(r => r.MatchId == match.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Pending)
                      .Select(r => (RequestType?)r.Type).FirstOrDefault(),
                  context.MatchRequests.Any(r => r.MatchId == match.Id && r.PlayerId == viewerId
-                     && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected)),
-             context.PlayerProfiles.Any(p => p.UserId == viewerId)))
+                     && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected),
+                 match.Participations.Any(p => p.PlayerId == viewerId && p.Attendance == Attendance.Present)),
+             context.PlayerProfiles.Any(p => p.UserId == viewerId),
+             match.CompletedAt))
         .SingleOrDefaultAsync(cancellationToken);
 
     public Task<MatchRosterResult?> GetRosterAsync(Guid matchId, Guid viewerId, DateTimeOffset now, CancellationToken cancellationToken)

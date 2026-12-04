@@ -100,6 +100,41 @@ public class ListMyMatchesHandlerTests
         Assert.Null(_queries.Received);
     }
 
+    // ---- organizatörün bekleyen başvuruları (Dilim 14, Karar 3A) ----
+
+    [Fact]
+    public async Task PendingApplications_ArePassedOn_ForMyOpenAndFullMatches()
+    {
+        _queries.Upcoming.Add(Row(MatchStatus.Open, Now.AddDays(1), isOrganizer: true, pending: 2));
+        _queries.Upcoming.Add(Row(MatchStatus.Open, Now.AddDays(2), isOrganizer: true, roster: 14, pending: 3)); // dolu: yer açılırsa kabul edilebilir
+
+        var result = await Handle(new ListMyMatchesQuery(Mert, null, null, null));
+
+        Assert.Equal([(MatchState.Open, 2), (MatchState.Full, 3)], result.Items.Select(i => (i.State, i.PendingApplications)));
+    }
+
+    [Theory]
+    [InlineData(MatchStatus.Open, -1)] // başladı: bekleyen başvuruya artık cevap verilemez
+    [InlineData(MatchStatus.Cancelled, 1)]
+    public async Task PendingApplications_AreZero_WhenTheyCanNoLongerBeAnswered(MatchStatus status, int days)
+    {
+        _queries.Past.Add(Row(status, Now.AddDays(days), isOrganizer: true, pending: 2));
+
+        var result = await Handle(new ListMyMatchesQuery(Mert, "past", null, null));
+
+        Assert.Equal(0, Assert.Single(result.Items).PendingApplications);
+    }
+
+    [Fact]
+    public async Task PendingApplications_AreZero_ForAPlayersRow_EvenIfTheQueryReportedSome()
+    {
+        _queries.Upcoming.Add(Row(MatchStatus.Open, Now.AddDays(1), isOrganizer: false, pending: 2));
+
+        var result = await Handle(new ListMyMatchesQuery(Mert, null, null, null));
+
+        Assert.Equal(0, Assert.Single(result.Items).PendingApplications);
+    }
+
     [Fact]
     public async Task EmptyActor_IsAProgrammingError()
     {
@@ -110,6 +145,7 @@ public class ListMyMatchesHandlerTests
         new ListMyMatchesHandler(new ListMyMatchesQueryValidator(), _queries, new FixedTimeProvider(Now)).HandleAsync(query, CancellationToken.None);
 
     private static MyMatchRow Row(
-        MatchStatus status, DateTimeOffset startsAt, bool isOrganizer = false, bool missed = false, Attendance? attendance = null, int roster = 5) =>
-        new(Guid.NewGuid(), isOrganizer, missed, status, startsAt, 14, 0, roster, "Arena", "Kadıköy", "Ahmet Y.", attendance);
+        MatchStatus status, DateTimeOffset startsAt, bool isOrganizer = false, bool missed = false, Attendance? attendance = null, int roster = 5,
+        int pending = 0) =>
+        new(Guid.NewGuid(), isOrganizer, missed, status, startsAt, 14, 0, roster, "Arena", "Kadıköy", "Ahmet Y.", attendance, pending);
 }

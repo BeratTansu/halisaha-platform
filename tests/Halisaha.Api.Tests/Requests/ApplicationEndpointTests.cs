@@ -294,7 +294,7 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
 
         Assert.Equal(("Applicant", applicationId, "Withdraw"), await ViewerAsync(mert));
         Assert.Equal(("None", null, "Apply"), await ViewerAsync(selin));       // Mert'in başvurusu Selin'e görünmez
-        Assert.Equal(("Organizer", null, ""), await ViewerAsync(_ahmet)); // yönetim Dilim 14
+        Assert.Equal(("Organizer", null, "Manage"), await ViewerAsync(_ahmet)); // başvurular Yönet ekranında (Dilim 14)
 
         // Düğmenin verdiği requestId gerçekten geri çekmeye yarıyor.
         Assert.Equal(HttpStatusCode.NoContent, (await WithdrawAsync(mert, _matchId, applicationId)).StatusCode);

@@ -57,7 +57,8 @@ public sealed class MyMatchesEndpointTests(ApiFixture fixture) : IAsyncLifetime
         {
             Assert.Equal(["hasMore", "items", "page", "pageSize"], upcoming.RootElement.EnumerateObject().Select(p => p.Name).Order());
             var only = Assert.Single(upcoming.RootElement.GetProperty("items").EnumerateArray());
-            Assert.Equal(["kind", "match", "myAttendance"], only.EnumerateObject().Select(p => p.Name).Order());
+            Assert.Equal(["kind", "match", "myAttendance", "pendingApplications"], only.EnumerateObject().Select(p => p.Name).Order());
+            Assert.Equal(0, only.GetProperty("pendingApplications").GetInt32()); // Mert oyuncu: organizatör değil
             Assert.Equal(["districtName", "id", "missingPlayers", "organizer", "startsAt", "state", "venueName"],
                 only.GetProperty("match").EnumerateObject().Select(p => p.Name).Order());
             Assert.Equal(("Player", match, "Ahmet Y.", "Open", 11, JsonValueKind.Null), Summary(only));
