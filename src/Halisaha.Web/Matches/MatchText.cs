@@ -134,6 +134,7 @@ public static class MatchText
         (_, "rating.window_closed") => "Puan verme süresi (tamamlandıktan sonra 7 gün) geçti.",
         (_, "rating.rater_not_present") => "Puan verebilmek için organizatörün seni “geldi” işaretlemesi gerekir.",
         (_, "rating.ratee_not_present") => "Bu oyuncu maça gelmedi olarak işaretli.",
+        (_, "rating.not_participant") => "Bu maçın kadrosunda değilsin.",
         (_, "match.not_organizer" or "request.not_responder" or "request.not_creator") => "Bunu yalnızca maçın organizatörü yapabilir.",
         _ => "Bir şeyler ters gitti. Tekrar dene.",
     };

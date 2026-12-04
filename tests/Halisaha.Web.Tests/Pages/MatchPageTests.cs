@@ -69,6 +69,32 @@ public sealed class MatchPageTests : PageTestContext
     }
 
     [Fact]
+    public void APresentPlayer_GetsALinkToRate()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Rate", state: "Completed"));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal($"/matches/{MatchId}/rate", page.Find("[data-rate]").GetAttribute("href")));
+        Assert.Empty(page.FindAll("[data-rate-hint]"));
+    }
+
+    [Theory]
+    [InlineData("Participant", true)] // yoklama girilmedi ya da gelmedi ya da süre doldu: cümle üçünü de doğru anlatır
+    [InlineData("Organizer", false)]
+    [InlineData("None", false)]
+    public void WithoutRate_OnlyAPlayerOnTheRoster_IsToldWhy(string relation, bool hint)
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson(relation, null, "", state: "Completed"));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal("Bugün 20:00", page.Find(".match-title").TextContent));
+        Assert.Equal(hint, page.FindAll("[data-rate-hint]").Count == 1);
+        Assert.Empty(page.FindAll("[data-rate]"));
+    }
+
+    [Fact]
     public void MyRow_IsMarked()
     {
         Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Leave"));

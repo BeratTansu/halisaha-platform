@@ -692,3 +692,20 @@ h1:focus {
     gap: 12px;
     margin: 12px 0;
 }
+
+/* Puan ver (Dilim 14) */
+.ratings li {
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.scores {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.score {
+    min-width: 44px;
+    padding: 0;
+}

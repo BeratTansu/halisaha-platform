@@ -83,6 +83,14 @@ public sealed record PlayerLookup(Guid PlayerId, string DisplayName, Position Po
 /// </summary>
 public sealed record AttendanceSheet(DateTimeOffset? EditableUntil, IReadOnlyList<AttendanceRow> Players);
 
+/// <summary>
+/// <c>GET /api/matches/{id}/ratings/mine</c> (Dilim 9): kime verebilirim, kime kaç verdim (yalnızca kendi verdiğim, G4).
+/// Puanlayan "geldi" değilse liste boş ve <see cref="CanRate"/> false.
+/// </summary>
+public sealed record RatingSheet(bool CanRate, DateTimeOffset? RatableUntil, IReadOnlyList<RateablePlayer> Players);
+
+public sealed record RateablePlayer(Guid PlayerId, string DisplayName, Position Position, bool IsOrganizer, int? MyScore);
+
 public sealed record AttendanceRow(Guid PlayerId, string DisplayName, Position Position, bool IsOrganizer, Attendance Attendance);
 
 /// <summary>Maç çağrıları (Dilim 13). Hepsi <see cref="ApiCall"/> kalıbıyla: değer, kodlu red ya da ulaşılamadı.</summary>
@@ -193,6 +201,13 @@ public sealed class MatchClient(HttpClient http)
         ApiCall.SendAsync(ct => http.PutAsJsonAsync(
             $"api/matches/{matchId}/attendance", new { entries = new[] { new { playerId, attendance } } }, ApiJson.Options, ct),
             cancellationToken);
+
+    public Task<ApiResult<RatingSheet>> RatingSheetAsync(Guid matchId, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<RatingSheet>(ct => http.GetAsync($"api/matches/{matchId}/ratings/mine", ct), cancellationToken);
+
+    /// <summary>Puan bir kez verilir, değişmez (Dilim 9): ekran önce sorar.</summary>
+    public Task<ApiResult> RateAsync(Guid matchId, Guid rateeId, int score, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PostAsJsonAsync($"api/matches/{matchId}/ratings", new { rateeId, score }, ApiJson.Options, ct), cancellationToken);
 
     private static Guid Required(Guid? requestId) =>
         requestId ?? throw new ArgumentException("This action needs the pending request's id.", nameof(requestId));

@@ -63,6 +63,17 @@ else
             <a class="button primary wide" data-manage href="@($"/matches/{MatchId}/manage")">Maçı yönet</a>
         }
 
+        @if (match.Viewer.Actions.Contains(ViewerAction.Rate))
+        {
+            <a class="button primary wide" data-rate href="@($"/matches/{MatchId}/rate")">Puan ver</a>
+        }
+        else if (match is { State: MatchState.Completed, Viewer.Relation: ViewerRelation.Participant })
+        {
+            @* Karar 5A: puan yoklamaya bağlı. Neden düğme yok, sayfa bilmez (gelmedi mi, işaretlenmedi mi, süre mi doldu): G3 gereği
+               "gelmedi" kaydı burada yok; cümle üç durumu da doğru anlatır. *@
+            <p class="hint" data-rate-hint>Puan verebilmek için organizatörün seni “geldi” işaretlemesi gerekir. Puanlar maç tamamlandıktan sonra 7 gün verilebilir.</p>
+        }
+
         @foreach (var action in match.Viewer.Actions.Where(IsCommand))
         {
             <button type="button" class="@ButtonClass(action) wide" data-action="@action" disabled="@busy"
@@ -215,7 +226,7 @@ else
         _ => null,
     };
 
-    // Manage ve Rate başka sayfaya götürür: komut düğmesi değil, bağlantı (Manage yukarıda; Rate sayfası gelene kadar çizilmez).
+    // Manage ve Rate başka sayfaya götürür: komut düğmesi değil, bağlantı (yukarıda).
     private static bool IsCommand(ViewerAction action) => action is not (ViewerAction.Manage or ViewerAction.Rate);
 
     private static string ButtonText(ViewerAction action) => action switch
