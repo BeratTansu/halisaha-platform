@@ -733,3 +733,26 @@ h1:focus {
     width: 22px;
     height: 22px;
 }
+
+/* Dilim 14 e2e düzeltmeleri: form'un sütun yönü kod satırını alt alta diziyordu; .wide bağlantıda padding genişliğe ekleniyordu. */
+form.code-row {
+    flex-direction: row;
+}
+
+form.code-row input {
+    flex: 1;
+    min-width: 0;
+    margin-top: 0;
+}
+
+form.code-row button {
+    margin-top: 0;
+}
+
+a.button {
+    box-sizing: border-box;
+}
+
+.roster-end .muted {
+    font-size: 0.85rem;
+}
