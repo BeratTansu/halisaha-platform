@@ -35,6 +35,18 @@ public sealed class ProfilePageTests : PageTestContext
         Assert.Equal(["Forvet", "3 / 5", "Kadıköy, İstanbul"], page.FindAll("dd").Select(d => d.TextContent));
     }
 
+    [Fact]
+    public void FootballCard_LinksToTheEditPage_AndAfterSavingSaysSo()
+    {
+        Api.On("GET api/me", HttpStatusCode.OK, MeJson);
+        Navigation.NavigateTo("/me?saved=profile");
+
+        var page = Render<Profile>();
+
+        page.WaitForAssertion(() => Assert.Equal("/me/edit", page.Find(".football a.edit-profile").GetAttribute("href")));
+        Assert.Equal("Profilin kaydedildi.", page.Find(".notice").TextContent);
+    }
+
     // ---- telefon (Dilim 14, G2) ----
 
     private static string WithPhone(string phone, bool show) =>

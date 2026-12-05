@@ -24,6 +24,11 @@
 }
 else
 {
+    @if (Saved == "profile")
+    {
+        <p class="notice" role="status">Profilin kaydedildi.</p>
+    }
+
     <section class="card">
         <p class="name">@me.FirstName @me.LastName</p>
         <p class="muted">@me.Email</p>
@@ -44,7 +49,11 @@ else
             }
         </section>
 
-        <section class="card">
+        <section class="card football">
+            <div class="settings-row">
+                <h2>Futbol bilgilerim</h2>
+                <a class="edit-profile" href="/me/edit">Düzenle</a>
+            </div>
             <dl>
                 <dt>Pozisyon</dt>
                 <dd>@PositionNames.Of(profile.PreferredPosition)</dd>
@@ -96,6 +105,10 @@ else
 </button>
 
 @code {
+    /// <summary>Düzenleme sayfası kaydedip buraya döner (<c>?saved=profile</c>): kısa bir onay gösterilir.</summary>
+    [SupplyParameterFromQuery]
+    public string? Saved { get; set; }
+
     private Me? me;
     private bool loadFailed;
     private string? copyMessage;

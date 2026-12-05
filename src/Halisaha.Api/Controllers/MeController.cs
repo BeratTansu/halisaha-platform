@@ -48,6 +48,24 @@ public sealed class MeController : ControllerBase
     }
 
     /// <summary>
+    /// Kendi profilin (Dilim 17, K1): ad, soyad, pozisyon, seviye, ilçe; tek istek, tek transaction. 204; istemci sonra
+    /// <c>GET /api/me</c>'yi yeniden okur. 400 <c>validation.failed</c> (boş/uzun ad, eksik alan),
+    /// <c>profile.invalid_skill_level</c>, <c>profile.invalid_position</c>, <c>profile.district_not_found</c>.
+    /// 403 <c>profile.required</c>: oyuncu profili yok (admin). E-posta değişmez (Dilim 22).
+    /// </summary>
+    [HttpPut("profile")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> UpdateProfile(
+        UpdateProfileRequest request, [FromServices] UpdateProfileHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request.ToCommand(User.GetActorId()), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
     /// Gelen davetlerim (Dilim 10): bekleyen, maçı başlamamış davetler, en erken maç üstte. Her birinde maçın görünen
     /// durumu (Open, Full, Cancelled) ve eksik oyuncu sayısı. Cevap: <c>POST /api/matches/{matchId}/requests/{invitationId}/accept|reject</c>.
     /// </summary>

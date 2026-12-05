@@ -69,6 +69,13 @@ public sealed class MeClient(HttpClient http)
     public Task<ApiResult> UpdatePhoneAsync(string? phoneNumber, bool showOnRoster, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PutAsJsonAsync("api/me/phone", new { phoneNumber, showOnRoster }, ApiJson.Options, ct), cancellationToken);
 
+    /// <summary><c>PUT /api/me/profile</c> (Dilim 17): ad, soyad, pozisyon, seviye, ilçe. Sonra <c>GET /api/me</c> yeniden okunur.</summary>
+    public Task<ApiResult> UpdateProfileAsync(ProfileForm form, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        return ApiCall.SendAsync(ct => http.PutAsJsonAsync("api/me/profile", form.ToRequest(), ApiJson.Options, ct), cancellationToken);
+    }
+
     public Task<ApiResult<List<Teammate>>> TeammatesAsync(CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<List<Teammate>>(ct => http.GetAsync("api/me/teammates", ct), cancellationToken);
 

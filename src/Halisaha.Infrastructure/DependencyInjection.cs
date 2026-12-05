@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<ILocationQueries, LocationQueries>();
         services.AddScoped<IUserQueries, UserQueries>();
         services.AddScoped<IContactSettingsStore, ContactSettingsStore>();
+        services.AddScoped<IAccountStore, AccountStore>();
         services.AddScoped<IVenueRepository, VenueRepository>();
         services.AddScoped<IVenueQueries, VenueQueries>();
         services.AddScoped<IMatchQueries, MatchQueries>();

@@ -1,0 +1,228 @@
+@page "/me/edit"
+@layout AppLayout
+@using System.Net
+@using Halisaha.Web.Forms
+@inject MeClient MeApi
+@inject LocationClient Locations
+@inject NavigationManager Navigation
+
+<PageTitle>Profili düzenle · Halısaha</PageTitle>
+
+<BackLink Href="/me" Text="Profile dön" />
+<h1>Profili düzenle</h1>
+
+@if (form is null)
+{
+    @if (loadProblem is not null)
+    {
+        <p class="form-error" role="alert">@loadProblem</p>
+        <button type="button" class="secondary" @onclick="LoadAsync">Tekrar dene</button>
+    }
+    else
+    {
+        <p class="muted">Yükleniyor…</p>
+    }
+}
+else
+{
+    <form class="profile-form" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
+        <div class="name-row">
+            <div>
+                <label for="firstName">Ad</label>
+                <input id="firstName" autocomplete="given-name" maxlength="50" @bind="form.FirstName" aria-invalid="@Invalid(nameof(ProfileForm.FirstName))" />
+                <FieldError Message="@ErrorFor(nameof(ProfileForm.FirstName))" Id="firstName-error" />
+            </div>
+            <div>
+                <label for="lastName">Soyad</label>
+                <input id="lastName" autocomplete="family-name" maxlength="50" @bind="form.LastName" aria-invalid="@Invalid(nameof(ProfileForm.LastName))" />
+                <FieldError Message="@ErrorFor(nameof(ProfileForm.LastName))" Id="lastName-error" />
+            </div>
+        </div>
+
+        <p class="label" id="position-label">Tercih ettiğin pozisyon</p>
+        <div class="segments wrap" role="group" aria-labelledby="position-label" id="position">
+            @foreach (var (value, name) in PositionNames.All)
+            {
+                var on = form.Position == value;
+                <button type="button" class="segment" aria-pressed="@(on ? "true" : "false")" data-position="@value"
+                        @onclick="() => form.Position = value">@name</button>
+            }
+        </div>
+        <FieldError Message="@ErrorFor(nameof(ProfileForm.Position))" Id="position-error" />
+        @if (form.PositionChanged)
+        {
+            <p class="hint position-note" role="status">
+                @PositionNames.Of(form.SavedPosition!.Value) → @PositionNames.Of(form.Position!.Value). Organizatörün elle dizmediği
+                maçlarda sahadaki yerin buna göre değişir; elle dizilmiş maçlarda yerin aynı kalır.
+            </p>
+        }
+
+        <p class="label" id="level-label">Seviye (kendi tahminin)</p>
+        <div class="segments" role="group" aria-labelledby="level-label" id="skillLevel">
+            @for (var level = SignUpForm.MinSkillLevel; level <= SignUpForm.MaxSkillLevel; level++)
+            {
+                var value = level;
+                var on = form.SkillLevel == value;
+                <button type="button" class="segment level" aria-pressed="@(on ? "true" : "false")" data-level="@value"
+                        @onclick="() => form.SkillLevel = value">@value</button>
+            }
+        </div>
+        <FieldError Message="@ErrorFor(nameof(ProfileForm.SkillLevel))" Id="skillLevel-error" />
+
+        <div class="name-row">
+            <div>
+                <label for="province">İl</label>
+                <select id="province" value="@form.ProvinceId" @onchange="ProvinceChangedAsync">
+                    @foreach (var province in provinces)
+                    {
+                        <option value="@province.Id">@province.Name</option>
+                    }
+                </select>
+            </div>
+            <div>
+                <label for="district">İlçe</label>
+                <select id="district" @bind="form.DistrictId" aria-invalid="@Invalid(nameof(ProfileForm.DistrictId))">
+                    <option value="">Seç</option>
+                    @foreach (var district in districts)
+                    {
+                        <option value="@district.Id">@district.Name</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <FieldError Message="@ErrorFor(nameof(ProfileForm.DistrictId))" Id="district-error" />
+
+        <p class="hint">E-posta değişikliği e-posta doğrulamayla birlikte gelecek.</p>
+
+        @if (formError is not null)
+        {
+            <p class="form-error" role="alert">@formError</p>
+        }
+
+        <div class="actions">
+            <a class="button secondary" href="/me">Vazgeç</a>
+            <button type="submit" class="primary" disabled="@busy">@(busy ? "Kaydediliyor…" : "Kaydet")</button>
+        </div>
+    </form>
+}
+
+@code {
+    private ProfileForm? form;
+    private Dictionary<string, string> errors = [];
+    private IReadOnlyList<LocationOption> provinces = [];
+    private IReadOnlyList<LocationOption> districts = [];
+    private string? loadProblem;
+    private string? formError;
+    private bool busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private string? ErrorFor(string field) => errors.GetValueOrDefault(field);
+
+    private string? Invalid(string field) => errors.ContainsKey(field) ? "true" : null;
+
+    private async Task LoadAsync()
+    {
+        loadProblem = null;
+        var me = await MeApi.GetAsync();
+        if (me is null)
+        {
+            loadProblem = "Profil yüklenemedi.";
+            return;
+        }
+
+        if (me.Profile is null)
+        {
+            // Admin: düzenlenecek oyuncu profili yok.
+            loadProblem = "Bu hesabın oyuncu profili yok.";
+            return;
+        }
+
+        provinces = await Locations.ProvincesAsync() ?? [];
+        districts = await Locations.DistrictsAsync(me.Profile.Province.Id) ?? [];
+        if (provinces.Count == 0 || districts.Count == 0)
+        {
+            loadProblem = "İl ve ilçeler yüklenemedi.";
+            return;
+        }
+
+        form = ProfileForm.From(me);
+    }
+
+    private async Task ProvinceChangedAsync(ChangeEventArgs args)
+    {
+        form!.ProvinceId = int.TryParse(args.Value?.ToString(), out var id) ? id : null;
+        form.DistrictId = null;
+        districts = form.ProvinceId is { } provinceId ? await Locations.DistrictsAsync(provinceId) ?? [] : [];
+        if (form.ProvinceId is not null && districts.Count == 0)
+        {
+            formError = "İlçeler yüklenemedi. Bağlantını kontrol edip tekrar dene.";
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (busy || form is null)
+        {
+            return;
+        }
+
+        errors = form.Validate();
+        formError = null;
+        if (errors.Count > 0)
+        {
+            return;
+        }
+
+        busy = true;
+        var result = await MeApi.UpdateProfileAsync(form);
+        busy = false;
+
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo("/me?saved=profile");
+            return;
+        }
+
+        Show(result);
+    }
+
+    private void Show(ApiResult result)
+    {
+        if (result.Unreachable)
+        {
+            formError = "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.";
+            return;
+        }
+
+        var error = result.Error!;
+        switch (error.Code)
+        {
+            case "profile.district_not_found":
+                errors = new() { [nameof(ProfileForm.DistrictId)] = "Bu ilçe artık listede yok. Yeniden seç." };
+                return;
+            case "profile.invalid_skill_level":
+                errors = new() { [nameof(ProfileForm.SkillLevel)] = "Seviyeni seç (1–5)." };
+                return;
+            case "profile.invalid_position":
+                errors = new() { [nameof(ProfileForm.Position)] = "Pozisyonunu seç." };
+                return;
+            case "profile.required":
+                formError = "Bu hesabın oyuncu profili yok.";
+                return;
+        }
+
+        var fieldErrors = new[] { nameof(ProfileForm.FirstName), nameof(ProfileForm.LastName) }
+            .Where(field => error.HasFieldError(char.ToLowerInvariant(field[0]) + field[1..]))
+            .ToDictionary(field => field, _ => "Bu alanı kontrol et.");
+        if (fieldErrors.Count > 0)
+        {
+            errors = fieldErrors;
+            return;
+        }
+
+        formError = error.Status == HttpStatusCode.TooManyRequests
+            ? "Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene."
+            : "Kaydedilemedi. Tekrar dene.";
+    }
+}
