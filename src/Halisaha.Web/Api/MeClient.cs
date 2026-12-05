@@ -38,6 +38,17 @@ public sealed record MyApplication(Guid ApplicationId, MyMatchSummary Match, Dat
 /// <summary>Birlikte "geldi" olduğum oyuncular (Dilim 10), en son oynanan üstte; Yönet ekranında davet için.</summary>
 public sealed record Teammate(Guid PlayerId, string DisplayName, Position Position, int MatchesTogether, DateTimeOffset LastPlayedAt);
 
+/// <summary>Hesap silme önizlemesindeki maç (Dilim 17): ne zaman, nerede, organizatör dışında kadroda kaç kişi.</summary>
+public sealed record DeletionMatch(Guid MatchId, DateTimeOffset StartsAt, string VenueName, int OthersOnRoster);
+
+/// <summary><c>GET /api/me/deletion-preview</c>: silinirse hemen olacaklar ve adsız kalacak geçmiş. Sunucu hesaplar.</summary>
+public sealed record DeletionPreview(
+    IReadOnlyList<DeletionMatch> CancelledMatches,
+    IReadOnlyList<DeletionMatch> LeftMatches,
+    int WithdrawnApplications,
+    int DeclinedInvitations,
+    int PlayedMatches);
+
 public sealed class MeClient(HttpClient http)
 {
     /// <summary>Profil; API'ye ulaşılamaz ya da reddederse null (oturum düştüyse SessionWatcher girişe götürür).</summary>
@@ -82,6 +93,13 @@ public sealed class MeClient(HttpClient http)
     /// </summary>
     public Task<ApiResult> ChangePasswordAsync(string currentPassword, string newPassword, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PostAsJsonAsync("api/auth/password", new { currentPassword, newPassword }, ApiJson.Options, ct), cancellationToken);
+
+    public Task<ApiResult<DeletionPreview>> DeletionPreviewAsync(CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<DeletionPreview>(ct => http.GetAsync("api/me/deletion-preview", ct), cancellationToken);
+
+    /// <summary><c>POST /api/me/deletion</c> (Dilim 17): parolayla hesap silme. Başarıda sunucu oturum çerezini siler.</summary>
+    public Task<ApiResult> DeleteAccountAsync(string password, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PostAsJsonAsync("api/me/deletion", new { password }, ApiJson.Options, ct), cancellationToken);
 
     public Task<ApiResult<List<Teammate>>> TeammatesAsync(CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<List<Teammate>>(ct => http.GetAsync("api/me/teammates", ct), cancellationToken);

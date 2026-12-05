@@ -1,0 +1,185 @@
+@page "/me/delete"
+@layout AppLayout
+@using System.Net
+@inject MeClient MeApi
+@inject AccessTokenStore Tokens
+@inject NavigationManager Navigation
+
+<PageTitle>Hesabı sil · Halısaha</PageTitle>
+
+<BackLink Href="/me" Text="Profile dön" />
+<h1>Hesabı sil</h1>
+
+@if (preview is null)
+{
+    @if (loadProblem is not null)
+    {
+        <p class="form-error" role="alert">@loadProblem</p>
+        <button type="button" class="secondary" @onclick="LoadAsync">Tekrar dene</button>
+    }
+    else
+    {
+        <p class="muted">Yükleniyor…</p>
+    }
+}
+else
+{
+    <p class="lead">Adın, e-postan, telefonun ve parolan silinir. Bu geri alınamaz.</p>
+
+    @* 17-2 B: sunucunun hazırladığı somut liste; istemci hiçbir şeyi hesaplamaz. *@
+    @if (HasImmediateEffects)
+    {
+        <section class="card deletion-now">
+            <h2>Hemen olacaklar</h2>
+            <ul class="deletion-list">
+                @foreach (var match in preview.CancelledMatches)
+                {
+                    <li class="cancelled"><span class="when"><When StartsAt="match.StartsAt" /></span>
+                        <span>@match.VenueName maçın <strong>iptal edilir</strong>. Organizatörüsün; kadroda @Others(match.OthersOnRoster).</span></li>
+                }
+                @foreach (var match in preview.LeftMatches)
+                {
+                    <li class="left"><span class="when"><When StartsAt="match.StartsAt" /></span>
+                        <span>@match.VenueName maçındaki yerin <strong>boşalır</strong>.</span></li>
+                }
+                @if (RequestsLine is { } requests)
+                {
+                    <li class="requests"><span>@requests</span></li>
+                }
+            </ul>
+        </section>
+    }
+
+    <section class="card deletion-stays">
+        <h2>Adın olmadan kalacaklar</h2>
+        <ul>
+            @if (preview.PlayedMatches > 0)
+            {
+                <li>Oynadığın @preview.PlayedMatches maçın kadrosunda “Silinmiş oyuncu” görünür.</li>
+            }
+            <li>Verdiğin puanlar diğer oyuncuların ortalamasında kalır.</li>
+        </ul>
+        <p class="hint">Aynı e-postayla yeniden kayıt olabilirsin; geçmişin yeni hesaba gelmez.</p>
+    </section>
+
+    <form @onsubmit="DeleteAsync" @onsubmit:preventDefault novalidate>
+        <label for="password">Onaylamak için parolan</label>
+        <input id="password" type="password" autocomplete="current-password" @bind="password" aria-invalid="@(passwordError is null ? null : "true")" />
+        <FieldError Message="@passwordError" Id="password-error" />
+
+        @if (formError is not null)
+        {
+            <p class="form-error" role="alert">@formError</p>
+        }
+
+        <button type="submit" class="danger wide" disabled="@busy">@(busy ? "Siliniyor…" : "Hesabımı kalıcı olarak sil")</button>
+        <a class="button secondary wide" href="/me">Vazgeç</a>
+    </form>
+}
+
+@code {
+    private DeletionPreview? preview;
+    private string? loadProblem;
+    private string password = "";
+    private string? passwordError;
+    private string? formError;
+    private bool busy;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private bool HasImmediateEffects =>
+        preview!.CancelledMatches.Count + preview.LeftMatches.Count + preview.WithdrawnApplications + preview.DeclinedInvitations > 0;
+
+    private static string Others(int count) => count == 0 ? "senden başka kimse yok" : $"senden başka {count} kişi var";
+
+    private string? RequestsLine
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (preview!.WithdrawnApplications > 0)
+            {
+                parts.Add($"{preview.WithdrawnApplications} bekleyen başvurun geri çekilir");
+            }
+
+            if (preview.DeclinedInvitations > 0)
+            {
+                parts.Add($"{preview.DeclinedInvitations} davetin reddedilir");
+            }
+
+            return parts.Count == 0 ? null : string.Join(", ", parts) + ".";
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        loadProblem = null;
+        var result = await MeApi.DeletionPreviewAsync();
+        if (result.Value is { } value)
+        {
+            preview = value;
+            return;
+        }
+
+        loadProblem = result.Error?.Code == "profile.required"
+            ? "Bu hesabın oyuncu profili yok; buradan silinemez."
+            : result.Unreachable
+                ? "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene."
+                : "Yüklenemedi. Tekrar dene.";
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (busy)
+        {
+            return;
+        }
+
+        (passwordError, formError) = (null, null);
+        if (password.Length == 0)
+        {
+            passwordError = "Parolanı yaz.";
+            return;
+        }
+
+        busy = true;
+        var result = await MeApi.DeleteAccountAsync(password);
+        busy = false;
+
+        if (result.Succeeded)
+        {
+            // Sunucu bütün oturumları kapattı ve çerezi sildi; bellekteki token da gider.
+            Tokens.Clear();
+            Navigation.NavigateTo("/login?deleted=true", replace: true);
+            return;
+        }
+
+        if (result.Unreachable)
+        {
+            formError = "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene.";
+            return;
+        }
+
+        switch (result.Error!.Code)
+        {
+            case "auth.wrong_password":
+                passwordError = "Parola yanlış.";
+                return;
+            case "auth.locked_out":
+                formError = "Çok fazla yanlış deneme yapıldı. Hesabın birkaç dakika kilitli; sonra tekrar dene.";
+                return;
+        }
+
+        if (result.Error.Status == HttpStatusCode.Conflict)
+        {
+            // Bir maç tam o anda başladı ya da değişti: liste yeniden okunur, kişi güncel hâli görüp tekrar onaylar.
+            formError = "Maçlarından birinin durumu az önce değişti. Listeyi yeniledik; kontrol edip tekrar dene.";
+            await LoadAsync();
+            return;
+        }
+
+        formError = result.Error.Status == HttpStatusCode.TooManyRequests
+            ? "Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene."
+            : "Hesap silinemedi. Tekrar dene.";
+    }
+}

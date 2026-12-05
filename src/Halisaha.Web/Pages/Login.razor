@@ -10,6 +10,14 @@
 <p class="wordmark">Halısaha</p>
 
 <section class="auth-card">
+    @if (Deleted)
+    {
+        <div class="notice" role="status">
+            <strong>Hesabın silindi</strong>
+            <p>Kişisel verilerin silindi. İstersen yeniden kayıt olabilirsin.</p>
+        </div>
+    }
+
     @if (Expired)
     {
         <div class="notice" role="status">
@@ -51,6 +59,10 @@
     /// <summary>Oturum yenileme reddedildiği için buraya gelindi: "Oturumun sona erdi" kutusu.</summary>
     [SupplyParameterFromQuery]
     public bool Expired { get; set; }
+
+    /// <summary>Hesap silme (Dilim 17) buraya getirir: "Hesabın silindi" kutusu.</summary>
+    [SupplyParameterFromQuery]
+    public bool Deleted { get; set; }
 
     private string Destination => Session.ReturnUrl.Sanitize(ReturnUrl);
 

@@ -1293,6 +1293,47 @@ form.code-row input {
     color: var(--danger);
 }
 
+.lead {
+    margin: 0 0 var(--space-4);
+}
+
+.deletion-now {
+    border-color: var(--danger-line);
+}
+
+.deletion-now h2 {
+    color: var(--danger);
+}
+
+.deletion-list {
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.deletion-list li {
+    display: flex;
+    gap: var(--space-3);
+    align-items: baseline;
+}
+
+.deletion-list .when {
+    flex: none;
+    min-width: 5.5rem;
+}
+
+.deletion-stays ul {
+    margin: var(--space-2) 0;
+    padding-left: 1.2rem;
+}
+
+form > .button.wide {
+    margin-top: var(--space-3);
+}
+
 /* ---------- Blazor hata çubuğu ---------- */
 #blazor-error-ui {
     display: none;

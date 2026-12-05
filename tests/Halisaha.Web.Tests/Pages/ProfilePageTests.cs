@@ -59,6 +59,19 @@ public sealed class ProfilePageTests : PageTestContext
         Assert.Contains("Diğer cihazlardaki oturumların kapandı", page.Find(".notice").TextContent);
     }
 
+    [Fact]
+    public void Player_SeesDeleteAccount_AdminDoesNot()
+    {
+        Api.On("GET api/me", HttpStatusCode.OK, MeJson);
+        var player = Render<Profile>();
+        player.WaitForAssertion(() => Assert.Equal("/me/delete", player.Find(".account a.delete-account").GetAttribute("href")));
+
+        Api.On("GET api/me", HttpStatusCode.OK, MeJson[..MeJson.IndexOf("\"profile\"", StringComparison.Ordinal)] + "\"profile\":null}");
+        var admin = Render<Profile>();
+        admin.WaitForAssertion(() => Assert.NotEmpty(admin.FindAll(".account a.change-password")));
+        Assert.Empty(admin.FindAll(".account a.delete-account"));
+    }
+
     // ---- telefon (Dilim 14, G2) ----
 
     private static string WithPhone(string phone, bool show) =>
