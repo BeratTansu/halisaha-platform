@@ -94,6 +94,15 @@ public sealed class MatchComponentTests : BunitContext
         Assert.Empty(Render<ErrorBox>(p => p.Add(e => e.Message, "x")).FindAll("button"));
     }
 
+    [Fact]
+    public void Card_ShowsTheClockOnTheScoreboard_AndHowFullTheMatchIs()
+    {
+        var card = Card(missing: 11, distance: null, status: null);
+
+        Assert.Equal(("Bugün", "20:00"), (card.Find(".when .day").TextContent, card.Find(".when .clock").TextContent));
+        Assert.Equal("width: 21%", card.Find(".fill > span").GetAttribute("style")); // 14 kişilik, 3 dolu
+    }
+
     private IRenderedComponent<MatchCard> Card(int missing, double? distance, ViewerRelation? status) => Render<MatchCard>(p => p
         .Add(c => c.Id, MatchId)
         .Add(c => c.StartsAt, new DateTimeOffset(2026, 12, 4, 17, 0, 0, TimeSpan.Zero))

@@ -295,6 +295,20 @@ public sealed class MatchPageTests : PageTestContext
         Assert.Equal(text, page.FindAll("#share-status").SingleOrDefault()?.TextContent);
     }
 
+    [Theory]
+    [InlineData("Open", 9, "5|9")]
+    [InlineData("Full", 0, "14|0")]
+    [InlineData("Cancelled", 9, null)]
+    public void TheScoreboard_CountsWhoIsInAndWhoIsMissing_WhileTheMatchIsOpen(string state, int missing, string? tally)
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("None", null, "", state: state, missing: missing));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal("20:00", page.Find(".scoreboard .match-title .clock").TextContent));
+        Assert.Equal(tally, page.FindAll(".tally b") is { Count: 2 } b ? $"{b[0].TextContent}|{b[1].TextContent}" : null);
+    }
+
     // ---- Kadro sahada (Dilim 15, Formasyon A) ----
 
     [Fact]

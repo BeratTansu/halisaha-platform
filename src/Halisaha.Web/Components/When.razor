@@ -1,0 +1,15 @@
+@using Halisaha.Web.Matches
+@inject TimeProvider Clock
+
+@* Skor tabelası saati (Dilim 15): gün küçük, saat büyük kehribar. Ayraç gizli metin: "Bugün 20:00", "Pzt 7 Ara · 20:00"
+   bütün okunur (ekran okuyucu, kopyalama). *@
+<span class="day">@parts.Day</span><span class="visually-hidden">@parts.Separator</span><span class="clock">@parts.Time</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public DateTimeOffset StartsAt { get; set; }
+
+    private (string Day, string Separator, string Time) parts;
+
+    protected override void OnParametersSet() => parts = MatchText.WhenParts(StartsAt, Clock);
+}

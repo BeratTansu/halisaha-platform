@@ -14,6 +14,19 @@ public static class MatchText
     private static readonly string[] Months = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
 
     /// <summary>
+    /// <see cref="When"/>'ın parçaları (Dilim 15, skor tabelası saati): ("Bugün", " ", "20:00"), ("Pzt 7 Ara", " · ", "20:00").
+    /// Birleşince <see cref="When"/> ile aynı metin.
+    /// </summary>
+    public static (string Day, string Separator, string Time) WhenParts(DateTimeOffset startsAt, TimeProvider clock)
+    {
+        // Saat hep sonda ve beş karakter ("20:00"); gün ile arasında " · " ya da (Bugün/Yarın/Dün) boşluk.
+        var text = When(startsAt, clock);
+        var day = text[..^5];
+        var separator = day.EndsWith(" · ", StringComparison.Ordinal) ? " · " : " ";
+        return (day[..^separator.Length], separator, text[^5..]);
+    }
+
+    /// <summary>
     /// "Bugün 20:00", "Yarın 21:30", "Dün 19:00", "Cmt 6 Ara · 19:00"; başka yılda "6 Ara 2027 · 19:00". API UTC verir
     /// (Karar 12); gün karşılaştırması da gösterim de kullanıcının saat diliminde yapılır.
     /// </summary>
