@@ -4,6 +4,7 @@
 @inject MeClient MeApi
 @inject AccessTokenStore Tokens
 @inject NavigationManager Navigation
+@inject TimeProvider Clock
 
 <PageTitle>Hesabı sil · Halısaha</PageTitle>
 
@@ -34,12 +35,12 @@ else
             <ul class="deletion-list">
                 @foreach (var match in preview.CancelledMatches)
                 {
-                    <li class="cancelled"><span class="when"><When StartsAt="match.StartsAt" /></span>
+                    <li class="cancelled"><span class="when">@MatchText.When(match.StartsAt, Clock)</span>
                         <span>@match.VenueName maçın <strong>iptal edilir</strong>. Organizatörüsün; kadroda @Others(match.OthersOnRoster).</span></li>
                 }
                 @foreach (var match in preview.LeftMatches)
                 {
-                    <li class="left"><span class="when"><When StartsAt="match.StartsAt" /></span>
+                    <li class="left"><span class="when">@MatchText.When(match.StartsAt, Clock)</span>
                         <span>@match.VenueName maçındaki yerin <strong>boşalır</strong>.</span></li>
                 }
                 @if (RequestsLine is { } requests)

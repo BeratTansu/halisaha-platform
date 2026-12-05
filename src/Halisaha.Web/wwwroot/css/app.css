@@ -1274,6 +1274,13 @@ form.code-row input {
     color: var(--ink);
 }
 
+/* Chromium (Dilim 17): "Düzenle" düz bağlantı 20 px'ti; dokunma alanı 44 px. */
+.edit-profile {
+    min-height: var(--touch);
+    display: inline-flex;
+    align-items: center;
+}
+
 .account-links {
     display: flex;
     flex-direction: column;
@@ -1320,9 +1327,17 @@ form.code-row input {
     align-items: baseline;
 }
 
+/* Chromium (Dilim 17): skor tabelası saati bu listede satırı üçe bölüyordu; düz, kısa kehribar metin. */
+.deletion-list li {
+    flex-direction: column;
+    gap: 2px;
+}
+
 .deletion-list .when {
-    flex: none;
-    min-width: 5.5rem;
+    color: var(--amber);
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 800;
 }
 
 .deletion-stays ul {
