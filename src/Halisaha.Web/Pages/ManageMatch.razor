@@ -53,6 +53,10 @@ else
            kaydırır, ekran okuyucu bölümü okur. Adres değişmez (sayfa yeniden yüklenmez). *@
         <nav class="jump" aria-label="Bölümler">
             <button type="button" data-jump="applications" @onclick="() => applicationsSection.FocusAsync()">Başvurular <span class="badge badge-gray">@Applications.Count</span></button>
+            @if (roster?.Lineup is not null)
+            {
+                <button type="button" data-jump="lineup" @onclick="() => lineupSection.FocusAsync()">Kadro</button>
+            }
             <button type="button" data-jump="invite" @onclick="() => inviteSection.FocusAsync()">Davet et</button>
             <button type="button" data-jump="settings" @onclick="() => settingsSection.FocusAsync()">Ayarlar</button>
         </nav>
@@ -61,6 +65,13 @@ else
             <ManageApplications Applications="Applications" Full="match.State == MatchState.Full" Busy="busy"
                                 OnAccept="AcceptAsync" OnReject="r => rejecting = r" />
         </div>
+
+        @if (roster is { Lineup: not null } shown)
+        {
+            <div class="manage-section" tabindex="-1" @ref="lineupSection">
+                <ManageLineup Roster="shown" Busy="busy" OnSave="SaveLineupAsync" OnReset="ResetLineupAsync" OnRemove="RemoveAsync" />
+            </div>
+        }
 
         <section class="card invite manage-section" tabindex="-1" @ref="inviteSection">
             <h2 class="section-title">Davet et</h2>
@@ -254,6 +265,7 @@ else
     private int generation;
     private ElementReference applicationsSection;
     private ElementReference inviteSection;
+    private ElementReference lineupSection;
     private ElementReference settingsSection;
 
     public void Dispose()
@@ -447,6 +459,17 @@ else
 
     private Task WithdrawAsync(PendingRequest invitation) =>
         RunAsync(ct => Matches.RespondAsync(MatchId, invitation.Id, RequestResponse.Withdraw, ct), $"{invitation.Player.DisplayName} davetini geri aldın.");
+
+    // Kadro düzeni (Dilim 16). Kaydedince ve çıkarınca sayfa yeniden okur; taslak sunucunun yeni sahasından kurulur.
+    private Task SaveLineupAsync(LineupSave save) =>
+        RunAsync(ct => Matches.ArrangeLineupAsync(MatchId, save.FormationA, save.FormationB, save.Placements, ct), "Kadro düzeni kaydedildi.");
+
+    private Task ResetLineupAsync() =>
+        RunAsync(ct => Matches.ResetLineupAsync(MatchId, ct), "Saha yeniden otomatik dizildi.");
+
+    private Task RemoveAsync(RosterPlayer player) => player.PlayerId is { } id
+        ? RunAsync(ct => Matches.RemoveFromRosterAsync(MatchId, id, ct), $"{player.DisplayName} kadrodan çıkarıldı.")
+        : Task.CompletedTask;
 
     private async Task ConfirmRejectAsync()
     {

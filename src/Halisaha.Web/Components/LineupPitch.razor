@@ -1,5 +1,6 @@
 @using System.Globalization
 @using Halisaha.Web.Forms
+@using Halisaha.Web.Matches
 
 @* Kadro sahada (Dilim 15, Formasyon A): dikey, kuş bakışı; Takım A alt yarıda kaleden ileri, Takım B üst yarıda. Rakipli
    maçta üst yarı rakibin, platformda değiller. Dizilişi ve yerleri sunucu verir (roster.lineup); bu bileşen yalnızca çizer:
@@ -9,6 +10,9 @@
 {
     <p class="pitch-team" aria-hidden="true">@TeamName(top.Team) · @top.Formation</p>
 }
+@* Düzenleme (Dilim 16): sahanın üstünde her yer için gerçek bir düğme (SVG'de düğme olmaz; klavye ve ekran okuyucu düğmeyi
+   bilir). Konumu çizimle aynı hesaptan; sürükleme bu düğmelerle (js/lineup-drag.js). *@
+<div class="@(Editable ? "pitch-wrap editing" : "pitch-wrap")" @ref="wrap">
 <svg class="pitch" viewBox="0 0 @W @H" role="img" aria-label="@Summary">
     <defs>
         <radialGradient id="pitch-light" cx="0.8" cy="0" r="1.1">
@@ -31,9 +35,13 @@
     {
         var bottom = team.Team == Team.A;
 
-        foreach (var (slot, x, y, crowded) in Place(team, bottom))
+        foreach (var (slot, at, x, y, crowded) in Place(team, bottom))
         {
             var label = crowded ? null : Label(slot);
+            if (Editable && Selected == new SlotRef(team.Team, at))
+            {
+                <circle class="selected-ring" cx="@F(x)" cy="@F(y)" r="@F(Radius(crowded) + 6)" fill="rgba(255,176,32,0.22)" stroke="#FFB020" stroke-width="3"></circle>
+            }
             if (slot.Player is { } index && index < Players.Count)
             {
                 var player = Players[index];
@@ -79,6 +87,23 @@
         </g>
     }
 </svg>
+@if (Editable)
+{
+    <div class="pitch-hits">
+        @foreach (var team in Lineup.Teams)
+        {
+            foreach (var (slot, position, x, y, _) in Place(team, team.Team == Team.A))
+            {
+                var at = new SlotRef(team.Team, position);
+                var movable = slot.Player is not null;
+                <button type="button" class="hit@(Selected == at ? " selected" : "")" data-slot="@Key(at)" data-movable="@(movable ? "true" : null)"
+                        style="left: @F(x / W * 100)%; top: @F(y / H * 100)%" aria-pressed="@(Selected == at ? "true" : "false")"
+                        aria-label="@HitLabel(team.Team, slot)" disabled="@Disabled" @onclick="() => OnTap.InvokeAsync(at)"></button>
+            }
+        }
+    </div>
+}
+</div>
 @if (Lineup.Teams.FirstOrDefault(t => t.Team == Team.A) is { } bottomTeam)
 {
     <p class="pitch-team" aria-hidden="true">@TeamName(bottomTeam.Team) · @bottomTeam.Formation</p>
@@ -103,6 +128,41 @@
     [Parameter, EditorRequired]
     public IReadOnlyList<RosterPlayer> Players { get; set; } = [];
 
+    /// <summary>Kadro düzeni (Dilim 16): her yer dokunulabilir bir düğme olur.</summary>
+    [Parameter]
+    public bool Editable { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public SlotRef? Selected { get; set; }
+
+    [Parameter]
+    public EventCallback<SlotRef> OnTap { get; set; }
+
+    private ElementReference wrap;
+
+    /// <summary>Sürüklemenin JS'i bu kutuya bağlanır (ManageLineup).</summary>
+    public ElementReference Element => wrap;
+
+    /// <summary>"A:3" → takım ve yer listesindeki sıra (JS'in bıraktığı yer).</summary>
+    public static string Key(SlotRef slot) => $"{slot.Team}:{slot.Index}";
+
+    public static SlotRef? ParseKey(string? key) =>
+        key?.Split(':') is [var team, var index] && Enum.TryParse<Team>(team, out var t) && int.TryParse(index, out var i) ? new SlotRef(t, i) : null;
+
+    private string HitLabel(Team team, LineupSlot slot)
+    {
+        var where = $"{TeamName(team)}, {PositionNames.Of(slot.Line).ToLower(CultureInfo.GetCultureInfo("tr-TR"))}";
+        return slot switch
+        {
+            { Player: { } i } when i < Players.Count => $"{Players[i].DisplayName}, {where}",
+            { External: true } => $"Dışarıdan gelen, {where}",
+            _ => $"Boş yer, {where}",
+        };
+    }
+
     private string Summary
     {
         get
@@ -118,9 +178,10 @@
     private string TeamName(Team team) => Lineup.HasOpponent ? "Bizim takım" : team == Team.A ? "Takım 1" : "Takım 2";
 
     /// <summary>Yerlerin konumu: hat sırası kaleden ileri; üst yarıdaki takım aynalanır.</summary>
-    private static IEnumerable<(LineupSlot Slot, double X, double Y, bool Crowded)> Place(TeamLineup team, bool bottom)
+    private static IEnumerable<(LineupSlot Slot, int Index, double X, double Y, bool Crowded)> Place(TeamLineup team, bool bottom)
     {
-        var lines = team.Slots.GroupBy(s => s.Line).OrderBy(g => g.Key).ToList();
+        // Index: yerin takımın listesindeki sırası (düzenlemede yerin adresi).
+        var lines = team.Slots.Select((s, i) => (Slot: s, Index: i)).GroupBy(s => s.Slot.Line).OrderBy(g => g.Key).ToList();
         var outfield = lines.Where(g => g.Key != Position.Goalkeeper).ToList();
 
         foreach (var line in lines)
@@ -130,7 +191,7 @@
             for (var i = 0; i < slots.Count; i++)
             {
                 var x = (double)W * (i + 1) / (slots.Count + 1);
-                yield return (slots[i], x, bottom ? y : H - y, slots.Count > MaxNamedPerLine);
+                yield return (slots[i].Slot, slots[i].Index, x, bottom ? y : H - y, slots.Count > MaxNamedPerLine);
             }
         }
     }
