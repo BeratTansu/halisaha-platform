@@ -86,6 +86,11 @@ public static class DependencyInjection
         services.AddScoped<IValidator<UpdateMatchCapacityCommand>, UpdateMatchCapacityCommandValidator>();
         services.AddScoped<CreateMatchHandler>();
 
+        // Kadro düzeni (Dilim 16).
+        services.AddScoped<IValidator<ArrangeLineupCommand>, ArrangeLineupCommandValidator>();
+        services.AddScoped<ArrangeLineupHandler>();
+        services.AddScoped<ResetLineupHandler>();
+
         return services;
     }
 }

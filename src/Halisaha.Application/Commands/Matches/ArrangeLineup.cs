@@ -1,0 +1,84 @@
+using FluentValidation;
+using Halisaha.Application.Abstractions.Persistence;
+using Halisaha.Domain.Enums;
+using Halisaha.Domain.Errors;
+using Halisaha.Domain.Rules;
+
+namespace Halisaha.Application.Commands.Matches;
+
+/// <summary>Bir oyuncunun yeri (Dilim 16). Değerler nullable: eksik alan sessizce A takımı ya da kaleci olmasın, 400 olsun.</summary>
+public sealed record LineupPlacementEntry(Guid PlayerId, Team? Team, Position? Line, int? Order);
+
+/// <summary>
+/// Organizatör kadro düzenini bütün hâliyle kaydeder (karar V3: taslak + tek "Kaydet"). Dizilişler "3-2-1" metni;
+/// rakipli maçta yalnızca A. Düzende olmayan kadro oyuncusunun yerini kural seçer (karar V4).
+/// </summary>
+public sealed record ArrangeLineupCommand(
+    Guid ActorId, Guid MatchId, string? FormationA, string? FormationB, IReadOnlyList<LineupPlacementEntry?>? Placements);
+
+/// <summary>Şekil (veritabanına gitmeden): liste var (boş olabilir), kapasiteden uzun değil, her satırda oyuncu, takım, hat, sıra.</summary>
+public sealed class ArrangeLineupCommandValidator : AbstractValidator<ArrangeLineupCommand>
+{
+    public ArrangeLineupCommandValidator()
+    {
+        RuleFor(c => c.Placements).NotNull();
+
+        RuleFor(c => c.Placements!)
+            .Must(placements => placements.Count <= MatchRules.MaxCapacity)
+            .WithMessage($"At most {MatchRules.MaxCapacity} placements.")
+            .When(c => c.Placements is not null);
+
+        RuleForEach(c => c.Placements)
+            .Must(p => p is not null && p.PlayerId != Guid.Empty)
+            .WithMessage("Each placement needs a player.")
+            .Must(p => p is null || (p.Team is { } team && Enum.IsDefined(team)))
+            .WithMessage("Team must be A or B.")
+            .Must(p => p is null || (p.Line is { } line && Enum.IsDefined(line)))
+            .WithMessage("Line must be one of the positions.")
+            .Must(p => p is null || p.Order is >= 0)
+            .WithMessage("Order must be zero or more.");
+    }
+}
+
+/// <summary>
+/// 400 şekil, diziliş metni bozuk ya da domain kuralı (<c>lineup.*</c>); 403 organizatör değil; 404 maç yok; 409 maç açık değil,
+/// başlamış ya da düzende kadroda olmayan biri var (<c>lineup.roster_changed</c>: istemci yeniden okur). Hepsi ya da hiçbiri;
+/// kilit, aynı anda gelen bir kabulün ya da ayrılmanın kadroyu kontrolden sonra değiştirmesini engeller.
+/// </summary>
+public sealed class ArrangeLineupHandler(
+    IValidator<ArrangeLineupCommand> validator,
+    IMatchRepository matches,
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider)
+{
+    public async Task HandleAsync(ArrangeLineupCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        await validator.ValidateAndThrowAsync(command, cancellationToken);
+        var plan = new LineupPlan(
+            ParseOrNull(command.FormationA),
+            ParseOrNull(command.FormationB),
+            [.. command.Placements!.Select(p => new LineupPlacement(p!.PlayerId, p.Team!.Value, p.Line!.Value, p.Order!.Value))]);
+
+        await LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
+            match => match.ArrangeLineup(command.ActorId, plan, timeProvider.GetUtcNow()));
+    }
+
+    private static Formation? ParseOrNull(string? text) =>
+        text is null ? null : Formation.TryParse(text, out var formation) ? formation : throw LineupErrors.InvalidFormation();
+}
+
+/// <summary>"Otomatiğe dön" (Dilim 16): bütün düzen silinir. 403 organizatör değil; 404 maç yok; 409 açık değil ya da başlamış.</summary>
+public sealed record ResetLineupCommand(Guid ActorId, Guid MatchId);
+
+public sealed class ResetLineupHandler(IMatchRepository matches, IUnitOfWork unitOfWork, TimeProvider timeProvider)
+{
+    public Task HandleAsync(ResetLineupCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        return LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
+            match => match.ResetLineup(command.ActorId, timeProvider.GetUtcNow()));
+    }
+}

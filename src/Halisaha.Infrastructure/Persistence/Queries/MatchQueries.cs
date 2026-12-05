@@ -82,10 +82,16 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                          && player.ShowPhoneOnRoster
                          ? player.PhoneNumber
                          : null,
-                     participation.Team)).ToList(),
+                     participation.Team,
+                     participation.Line,
+                     participation.SlotOrder,
+                     // Dilim 16: Id yalnızca organizatöre (düzen ve kadrodan çıkarma onunla); diğerlerine veritabanından çıkmaz.
+                     viewerId == m.OrganizerUserId ? participation.PlayerId : null)).ToList(),
                 m.ExternalPlayerCount,
                 m.Type,
-                m.Capacity))
+                m.Capacity,
+                m.FormationA,
+                m.FormationB))
             .SingleOrDefaultAsync(cancellationToken);
     }
 

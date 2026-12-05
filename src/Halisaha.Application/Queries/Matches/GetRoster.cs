@@ -9,9 +9,13 @@ namespace Halisaha.Application.Queries.Matches;
 /// <summary>
 /// Kadrodaki bir oyuncu, herkesin göreceği hâliyle; <paramref name="IsMe"/> yalnızca isteyen için doğru.
 /// <paramref name="Phone"/> (Dilim 14, G2): yalnızca <see cref="RosterPhones"/>'un üç koşulu tutunca dolu; filtre SQL'de,
-/// koşulu tutmayan numara veritabanından hiç çıkmaz.
+/// koşulu tutmayan numara veritabanından hiç çıkmaz. <paramref name="PlayerId"/> (Dilim 16) yalnızca organizatöre dolu: düzeni
+/// kaydetmek ve kadrodan çıkarmak için; filtre SQL'de. <paramref name="Team"/>, <paramref name="Line"/>, <paramref name="Order"/>:
+/// organizatörün koyduğu yer, yalnızca sahayı kurmak için (cevapta oyuncu başına yok, sahada var).
 /// </summary>
-public sealed record RosterPlayerResult(string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone, Team? Team = null)
+public sealed record RosterPlayerResult(
+    string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone,
+    Team? Team = null, Position? Line = null, int? Order = null, Guid? PlayerId = null)
 {
     // Kişisel veri ToString'de görünmez.
     private bool PrintMembers(System.Text.StringBuilder builder)
@@ -25,7 +29,9 @@ public sealed record RosterPlayerResult(string DisplayName, Position Position, b
 /// Kadro: platform üyeleri ve adı olmayan dışarıdan gelenlerin sayısı. <paramref name="Type"/> ve <paramref name="Capacity"/>
 /// sahaya dizmek için (Dilim 15). <see cref="Lineup"/>'ı sorgu değil handler doldurur: kural domain'de (<see cref="Lineups"/>).
 /// </summary>
-public sealed record MatchRosterResult(IReadOnlyList<RosterPlayerResult> Players, int ExternalPlayerCount, MatchType Type, int Capacity)
+public sealed record MatchRosterResult(
+    IReadOnlyList<RosterPlayerResult> Players, int ExternalPlayerCount, MatchType Type, int Capacity,
+    Formation? FormationA = null, Formation? FormationB = null)
 {
     public Lineup? Lineup { get; init; }
 }
@@ -53,7 +59,10 @@ public sealed class GetRosterHandler(IMatchQueries matches, TimeProvider timePro
             ?? throw MatchQueryErrors.NotFound();
 
         // Saha (Dilim 15): kadro listesinin sırasıyla; yer, listedeki oyuncunun sırasını taşır.
-        var players = roster.Players.Select((p, i) => new LineupPlayer(i, p.Position, p.Team)).ToList();
-        return roster with { Lineup = Lineups.Arrange(roster.Type, roster.Capacity, roster.ExternalPlayerCount, players) };
+        var players = roster.Players.Select((p, i) => new LineupPlayer(i, p.Position, p.Team, p.Line, p.Order)).ToList();
+        return roster with
+        {
+            Lineup = Lineups.Arrange(roster.Type, roster.Capacity, roster.ExternalPlayerCount, players, roster.FormationA, roster.FormationB),
+        };
     }
 }

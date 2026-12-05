@@ -260,7 +260,7 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
         Assert.Equal(["externalPlayerCount", "lineup", "players"], Names(json.RootElement));
         Assert.Equal(2, json.RootElement.GetProperty("externalPlayerCount").GetInt32());
         var players = json.RootElement.GetProperty("players").EnumerateArray().ToList();
-        Assert.Equal(["displayName", "isMe", "isOrganizer", "phone", "position"], Names(players[0]));
+        Assert.Equal(["displayName", "isMe", "isOrganizer", "phone", "playerId", "position"], Names(players[0]));
         Assert.All(players, p => Assert.Equal(JsonValueKind.Null, p.GetProperty("phone").ValueKind)); // G2: Selin kadroda değil
         Assert.Equal(["Ahmet Y.", "Mert K."], players.Select(p => p.GetProperty("displayName").GetString()));
         Assert.All(players, p => Assert.False(p.GetProperty("isMe").GetBoolean())); // Selin kadroda değil
