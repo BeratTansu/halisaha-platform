@@ -13,4 +13,11 @@ public class ApplicationUser : IdentityUser<Guid>
     // G2 (Dilim 14): "telefonumu kadroma göster". Varsayılan kapalı; mevcut kullanıcılar da kapalı başlar (migration).
     // PhoneNumber Identity'nin kendi alanı; ikisi birlikte yazılır (IContactSettingsStore).
     public bool ShowPhoneOnRoster { get; set; }
+
+    /// <summary>
+    /// Başkalarına görünen kısa ad (G1, "Ad S."), veritabanının hesapladığı kolon (Dilim 17). Formül tek yerde
+    /// (<c>ApplicationUserConfiguration</c>): önceden dokuz sorguda ayrı ayrı yazılıydı. Soyadı boşsa yalnızca ad: silinmiş
+    /// hesap "Silinmiş oyuncu" görünür, "Silinmiş oyuncu ." değil. Uygulama yazmaz.
+    /// </summary>
+    public string ShortName { get; private set; } = string.Empty;
 }

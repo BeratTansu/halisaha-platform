@@ -9,4 +9,11 @@ public interface IAccountStore
 {
     /// <summary>Ad ve soyadı tek komutta yazar. Kullanıcı yoksa <c>false</c>.</summary>
     Task<bool> UpdateNameAsync(Guid userId, string firstName, string lastName, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Hesap silme (Dilim 17, K6): kişi verisi temizlenir, satır kalır (Id ve maç geçmişi ona bağlı). Ad "Silinmiş
+    /// oyuncu", e-posta tekil ve teslim edilemez bir adres (aynı e-postayla yeniden kayıt açık), telefon ve parola silinir,
+    /// hesap kalıcı kilitlenir, güvenlik damgası yenilenir. Tek UPDATE komutu. Kullanıcı yoksa <c>false</c>.
+    /// </summary>
+    Task<bool> AnonymizeAsync(Guid userId, CancellationToken cancellationToken);
 }

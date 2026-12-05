@@ -71,6 +71,16 @@ public class DependencyInjectionTests
     }
 
     [Fact]
+    public void AddApplication_RegistersTheAccountDeletionUseCases()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Me.DeleteAccountHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Me.GetDeletionPreviewHandler>());
+    }
+
+    [Fact]
     public void AddApplication_RegistersCreateAdminHandlerWithItsValidator()
     {
         using var provider = BuildProvider();
@@ -152,6 +162,7 @@ public class DependencyInjectionTests
         services.AddScoped<IMyMatchQueries, FakeMyMatchQueries>();
         services.AddScoped<IContactSettingsStore, FakeContactSettingsStore>();
         services.AddScoped<IAccountStore, FakeAccountStore>();
+        services.AddScoped<IAccountDeletionQueries, FakeAccountDeletionQueries>();
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>)); // host'un verdiği loglama
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });

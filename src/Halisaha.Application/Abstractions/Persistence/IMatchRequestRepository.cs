@@ -26,5 +26,11 @@ public interface IMatchRequestRepository
     /// </summary>
     Task<int> CountPendingInvitationsAsync(Guid matchId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Oyuncunun bu maçlardaki bekleyen istekleri, izlenen hâliyle (Dilim 17, hesap silme). Maçlar kilitlendikten sonra
+    /// çağrılır.
+    /// </summary>
+    Task<IReadOnlyList<MatchRequest>> GetPendingOfPlayerAsync(Guid playerId, IReadOnlyCollection<Guid> matchIds, CancellationToken cancellationToken);
+
     void Add(MatchRequest request);
 }

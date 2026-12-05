@@ -17,6 +17,9 @@ public sealed class PlayerCodeMigrationTests(LocationSeedFixture fixture)
 {
     private const string BeforePlayerCode = "20261105090302_InitialCreate";
 
+    // Dilim 17'den önceki son migration: kod o zamana kadar zorunluydu; AddAccountDeletion silinmiş hesapta NULL'a izin verir.
+    private const string BeforeAccountDeletion = "20261205184137_AddLineupLayout";
+
     [Fact]
     public async Task ExistingProfiles_EachGetAValidDistinctCode_AndTheColumnBecomesRequiredAndUnique()
     {
@@ -31,9 +34,9 @@ public sealed class PlayerCodeMigrationTests(LocationSeedFixture fixture)
             await InsertLegacyPlayerAsync(context, userId, districtId);
         }
 
-        await migrator.MigrateAsync();
+        await migrator.MigrateAsync(BeforeAccountDeletion);
 
-        var codes = await context.PlayerProfiles.Select(p => p.Code).ToListAsync();
+        var codes = await context.PlayerProfiles.Select(p => p.Code!).ToListAsync();
         Assert.Equal(userIds.Count, codes.Count);
         Assert.All(codes, code => Assert.True(PlayerCodes.IsValid(code), code));
         Assert.Equal(codes.Count, codes.Distinct().Count());
@@ -44,6 +47,32 @@ public sealed class PlayerCodeMigrationTests(LocationSeedFixture fixture)
         var missing = await Assert.ThrowsAsync<PostgresException>(() =>
             context.Database.ExecuteSqlAsync($"UPDATE \"PlayerProfiles\" SET \"Code\" = NULL WHERE \"UserId\" = {userIds[2]}"));
         Assert.Equal("23502", missing.SqlState); // NOT NULL
+    }
+
+    [Fact]
+    public async Task AfterAccountDeletion_DeletedProfilesHaveNoCode_TheOthersStayUnique()
+    {
+        var options = await fixture.CreateEmptyDatabaseAsync();
+        await using var context = new HalisahaDbContext(options);
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync(BeforePlayerCode);
+        var userIds = Enumerable.Range(0, 3).Select(_ => Guid.NewGuid()).ToList();
+        var districtId = await context.Districts.OrderBy(d => d.Id).Select(d => d.Id).FirstAsync();
+        foreach (var userId in userIds)
+        {
+            await InsertLegacyPlayerAsync(context, userId, districtId);
+        }
+
+        await migrator.MigrateAsync("20261205211306_AddAccountDeletion");
+
+        // İki silinmiş hesap: ikisinin de kodu NULL (benzersiz index NULL'ları birbirine eşit saymaz).
+        foreach (var userId in userIds.Take(2))
+        {
+            Assert.Equal(1, await context.Database.ExecuteSqlAsync($"UPDATE \"PlayerProfiles\" SET \"Code\" = NULL WHERE \"UserId\" = {userId}"));
+        }
+
+        var code = await context.PlayerProfiles.Where(p => p.UserId == userIds[2]).Select(p => p.Code).SingleAsync();
+        Assert.True(PlayerCodes.IsValid(code!));
     }
 
     [Fact]

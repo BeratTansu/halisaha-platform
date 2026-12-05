@@ -60,6 +60,9 @@ public static class DependencyInjection
         services.AddScoped<Commands.Me.UpdateProfileHandler>();
         services.AddScoped<IValidator<Commands.Me.ChangePasswordCommand>, Commands.Me.ChangePasswordCommandValidator>();
         services.AddScoped<Commands.Me.ChangePasswordHandler>();
+        services.AddScoped<Queries.Me.GetDeletionPreviewHandler>();
+        services.AddScoped<IValidator<Commands.Me.DeleteAccountCommand>, Commands.Me.DeleteAccountCommandValidator>();
+        services.AddScoped<Commands.Me.DeleteAccountHandler>();
         services.AddScoped<SearchMatchesHandler>();
         services.AddScoped<ApplyToMatchHandler>();
         services.AddScoped<IValidator<InviteToMatchCommand>, InviteToMatchCommandValidator>();

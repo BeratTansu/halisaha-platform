@@ -21,5 +21,12 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
         builder.HasIndex(u => u.NormalizedEmail)
                .HasDatabaseName("EmailIndex")
                .IsUnique();
+
+        // Dilim 17: "Ad S." tek formül. STORED: her okumada hesaplanmaz, ad değişince PostgreSQL yeniden yazar. left() ve
+        // || IMMUTABLE olduğu için üretilen kolonda kullanılabilir.
+        builder.Property(u => u.ShortName)
+               .HasComputedColumnSql(
+                   "CASE WHEN \"LastName\" = '' THEN \"FirstName\" ELSE \"FirstName\" || ' ' || left(\"LastName\", 1) || '.' END",
+                   stored: true);
     }
 }

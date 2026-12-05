@@ -48,13 +48,13 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
          select new PlayerLookupResult(
              profile.UserId,
              // G1: "Ad S." burada da; kodu bilen tam adı öğrenmez.
-             user.FirstName + " " + user.LastName.Substring(0, 1) + ".",
+             user.ShortName,
              profile.PreferredPosition))
         .SingleOrDefaultAsync(cancellationToken);
 
     // AnyAsync entity yüklemez (SELECT EXISTS).
     public Task<bool> HasPlayerProfileAsync(Guid userId, CancellationToken cancellationToken) =>
-        context.PlayerProfiles.AnyAsync(p => p.UserId == userId, cancellationToken);
+        context.PlayerProfiles.AnyAsync(p => p.UserId == userId && p.DeletedAt == null, cancellationToken);
 
     // Nullable'a projeksiyon: profil yoksa SingleOrDefault 0 değil null döner.
     public Task<int?> GetPreferredDistrictIdAsync(Guid userId, CancellationToken cancellationToken) =>

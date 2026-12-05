@@ -25,11 +25,13 @@ internal sealed class TeammateQueries(HalisahaDbContext context) : ITeammateQuer
                          && match.Status == MatchStatus.Completed
                          && other.PlayerId != playerId
                          && other.Attendance == Attendance.Present
+                         // Dilim 17: silinmiş hesap davet listesinde görünmez, davet edilemez.
+                         && profile.DeletedAt == null
                    group match.StartsAt by new
                    {
                        other.PlayerId,
                        // G1: "Ad S."; soyadın ilk harfi SQL'de kesilir, tam soyadı gruplamaya bile girmez.
-                       DisplayName = user.FirstName + " " + user.LastName.Substring(0, 1) + ".",
+                       DisplayName = user.ShortName,
                        profile.PreferredPosition,
                    }
                    into together
@@ -51,7 +53,9 @@ internal sealed class TeammateQueries(HalisahaDbContext context) : ITeammateQuer
         return (from mine in participations
                 join match in context.Matches on mine.MatchId equals match.Id
                 join other in participations on match.Id equals other.MatchId
+                join profile in context.PlayerProfiles on other.PlayerId equals profile.UserId
                 where mine.PlayerId == playerId
+                      && profile.DeletedAt == null
                       && mine.Attendance == Attendance.Present
                       && match.Status == MatchStatus.Completed
                       && other.PlayerId == otherId

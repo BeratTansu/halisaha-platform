@@ -29,7 +29,7 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
              match.Participations.Count(),
              match.Description,
              // G1: "Ahmet Y." SQL'de kurulur; tam soyadı veritabanından hiç çıkmaz, yanlışlıkla bir cevaba da sızamaz.
-             organizer.FirstName + " " + organizer.LastName.Substring(0, 1) + ".",
+             organizer.ShortName,
              new VenueResult(
                  match.Venue!.Id,
                  match.Venue.Name,
@@ -53,7 +53,7 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                      && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected),
                  match.Participations.Any(p => p.PlayerId == viewerId && p.Attendance == Attendance.Present),
                  context.MatchRequests.Any(r => r.MatchId == match.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Removed)),
-             context.PlayerProfiles.Any(p => p.UserId == viewerId),
+             context.PlayerProfiles.Any(p => p.UserId == viewerId && p.DeletedAt == null),
              match.CompletedAt))
         .SingleOrDefaultAsync(cancellationToken);
 
@@ -72,7 +72,7 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                  orderby participation.PlayerId == m.OrganizerUserId descending, participation.JoinedAt, participation.PlayerId
                  select new RosterPlayerResult(
                      // G1: herkes herkesi "Ad S." görür, kadrodakiler birbirini de. Soyadın ilk harfi SQL'de kesilir.
-                     player.FirstName + " " + player.LastName.Substring(0, 1) + ".",
+                     player.ShortName,
                      profile.PreferredPosition,
                      participation.PlayerId == m.OrganizerUserId,
                      participation.PlayerId == viewerId,
@@ -109,7 +109,7 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                  orderby participation.PlayerId == m.OrganizerUserId descending, participation.JoinedAt, participation.PlayerId
                  select new AttendanceRowResult(
                      participation.PlayerId,
-                     player.FirstName + " " + player.LastName.Substring(0, 1) + ".",
+                     player.ShortName,
                      profile.PreferredPosition,
                      participation.PlayerId == m.OrganizerUserId,
                      participation.Attendance)).ToList()))
@@ -127,7 +127,7 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                  orderby participation.PlayerId == m.OrganizerUserId descending, participation.JoinedAt, participation.PlayerId
                  select new RatingSheetRowResult(
                      participation.PlayerId,
-                     player.FirstName + " " + player.LastName.Substring(0, 1) + ".",
+                     player.ShortName,
                      profile.PreferredPosition,
                      participation.PlayerId == m.OrganizerUserId,
                      participation.Attendance,

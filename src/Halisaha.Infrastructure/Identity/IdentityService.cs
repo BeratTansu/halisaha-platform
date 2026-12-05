@@ -1,5 +1,7 @@
 ﻿using Halisaha.Application.Abstractions.Identity;
+using Halisaha.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace Halisaha.Infrastructure.Identity;
 
@@ -12,7 +14,8 @@ namespace Halisaha.Infrastructure.Identity;
 internal sealed class IdentityService(
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
-    RoleManager<IdentityRole<Guid>> roleManager) : IIdentityService
+    RoleManager<IdentityRole<Guid>> roleManager,
+    HalisahaDbContext context) : IIdentityService
 {
     // Kodlar IdentityErrorDescriber metotlarının adlarıdır; nameof derleme anında doğrular.
     private static readonly HashSet<string> PasswordErrorCodes =
@@ -111,6 +114,10 @@ internal sealed class IdentityService(
 
         // Login'deki VerifyCredentialsAsync ile aynı çağrı: önce kilit, sonra parola; yanlışsa sayaç artar.
         var result = await signInManager.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
+
+        // Sayaç kaydedildi; kullanıcı izlenmeye devam etmesin. Bu doğrulamadan sonra açılan transaction'ın ilk okuması
+        // maç kilidi olabilir (hesap silme) ve kilit protokolü change tracker'ı boş ister.
+        context.Entry(user).State = EntityState.Detached;
         if (result.Succeeded)
         {
             return CredentialVerificationResult.Succeeded(user.Id, roles: []);

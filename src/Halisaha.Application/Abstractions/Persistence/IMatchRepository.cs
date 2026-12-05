@@ -23,6 +23,13 @@ public interface IMatchRepository
     Task<Match?> GetForUpdateAsync(Guid matchId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Birden çok maçı kilitler ve kadrolarıyla yükler (Dilim 17, hesap silme). Kilitler tek komutta, Id sırasıyla
+    /// alınır: aynı maçları başka sırayla kilitleyen iki komut birbirini sonsuza dek beklemez (deadlock). Bulunamayan
+    /// Id'ler listede yoktur. <see cref="GetForUpdateAsync"/> ile aynı kurallar: transaction içinde ve ilk okuma.
+    /// </summary>
+    Task<IReadOnlyList<Match>> GetManyForUpdateAsync(IReadOnlyCollection<Guid> matchIds, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Maçı kadrosuyla, KİLİTSİZ ve izlenmeyen hâliyle yükler; yoksa <c>null</c>. Yalnızca maçı değiştirmeyen ve bayat
     /// okumanın sonradan düzeltildiği komutlar için: puanlama (Karar 10, kilit tablosu). Puan yazılırken yoklama
     /// değişirse puan durur ama istatistik onu güncel yoklamayla filtreler.

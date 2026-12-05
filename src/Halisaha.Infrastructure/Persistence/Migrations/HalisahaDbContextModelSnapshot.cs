@@ -177,10 +177,12 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("Code")
-                        .IsRequired()
                         .HasMaxLength(8)
                         .HasColumnType("character(8)")
                         .IsFixedLength();
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("PreferredDistrictId")
                         .HasColumnType("integer");
@@ -400,6 +402,12 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");
+
+                    b.Property<string>("ShortName")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("CASE WHEN \"LastName\" = '' THEN \"FirstName\" ELSE \"FirstName\" || ' ' || left(\"LastName\", 1) || '.' END", true);
 
                     b.Property<bool>("ShowPhoneOnRoster")
                         .HasColumnType("boolean");

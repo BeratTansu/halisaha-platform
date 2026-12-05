@@ -14,4 +14,13 @@ public sealed class FakeAccountStore(CallLog log, FakeUnitOfWork unitOfWork) : I
         Name = (userId, firstName, lastName);
         return Task.FromResult(UserExists);
     }
+
+    public Guid? Anonymized { get; private set; }
+
+    public Task<bool> AnonymizeAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        log.Record(unitOfWork.InTransaction ? "accounts.anonymize (in transaction)" : "accounts.anonymize (OUTSIDE transaction)");
+        Anonymized = userId;
+        return Task.FromResult(UserExists);
+    }
 }

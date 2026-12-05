@@ -43,6 +43,15 @@ public sealed class FakeRefreshTokenStore(CallLog log, FakeUnitOfWork unitOfWork
         return Task.CompletedTask;
     }
 
+    public Guid? EndedAllFor { get; private set; }
+
+    public Task EndAllSessionsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        log.Record(unitOfWork.InTransaction ? "sessions.end_all (in transaction)" : "sessions.end_all (OUTSIDE transaction)");
+        EndedAllFor = userId;
+        return Task.CompletedTask;
+    }
+
     public Task EndSessionAsync(string token, CancellationToken cancellationToken)
     {
         log.Record(unitOfWork.InTransaction ? "sessions.end (in transaction)" : "sessions.end (OUTSIDE transaction)");

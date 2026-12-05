@@ -35,4 +35,7 @@ public interface IRefreshTokenStore
     /// Tek UPDATE komutu; o anda yenilenmekte olan bir oturum, yenilemenin kilidi bırakılınca iptal edilir.
     /// </summary>
     Task EndOtherSessionsAsync(Guid userId, string? keepToken, CancellationToken cancellationToken);
+
+    /// <summary>Hesap silindi (Dilim 17): kullanıcının bütün açık oturumları kapanır. Tek UPDATE komutu.</summary>
+    Task EndAllSessionsAsync(Guid userId, CancellationToken cancellationToken);
 }

@@ -21,4 +21,34 @@ internal sealed class AccountStore(HalisahaDbContext context) : IAccountStore
 
         return rows == 1;
     }
+
+    public async Task<bool> AnonymizeAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        // Tekil ve teslim edilemez (.invalid, RFC 2606): EmailIndex tekil kalır, aynı gerçek e-posta yeniden kayıt olabilir.
+        var email = $"deleted-{userId:N}@invalid";
+        var rows = await context.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(u => u.FirstName, AnonymousFirstName)
+                    .SetProperty(u => u.LastName, string.Empty)
+                    .SetProperty(u => u.Email, email)
+                    .SetProperty(u => u.NormalizedEmail, email.ToUpperInvariant())
+                    .SetProperty(u => u.EmailConfirmed, false)
+                    .SetProperty(u => u.PhoneNumber, (string?)null)
+                    .SetProperty(u => u.PhoneNumberConfirmed, false)
+                    .SetProperty(u => u.ShowPhoneOnRoster, false)
+                    .SetProperty(u => u.PasswordHash, (string?)null)
+                    .SetProperty(u => u.SecurityStamp, Guid.NewGuid().ToString("N"))
+                    .SetProperty(u => u.ConcurrencyStamp, Guid.NewGuid().ToString())
+                    .SetProperty(u => u.LockoutEnabled, true)
+                    .SetProperty(u => u.LockoutEnd, DateTimeOffset.MaxValue)
+                    .SetProperty(u => u.AccessFailedCount, 0),
+                cancellationToken);
+
+        return rows == 1;
+    }
+
+    /// <summary>Silinmiş hesabın görünen adı: soyadı boş olduğu için kısa ad (ShortName) da bu olur.</summary>
+    public const string AnonymousFirstName = "Silinmiş oyuncu";
 }

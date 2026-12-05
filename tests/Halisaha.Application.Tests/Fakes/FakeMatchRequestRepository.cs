@@ -28,6 +28,13 @@ public sealed class FakeMatchRequestRepository(CallLog log, FakeUnitOfWork unitO
             r.MatchId == matchId && r.Type == Halisaha.Domain.Enums.RequestType.Invitation && r.Status == Halisaha.Domain.Enums.RequestStatus.Pending));
     }
 
+    public Task<IReadOnlyList<MatchRequest>> GetPendingOfPlayerAsync(Guid playerId, IReadOnlyCollection<Guid> matchIds, CancellationToken cancellationToken)
+    {
+        log.Record(Where("requests.pending_of_player"));
+        return Task.FromResult<IReadOnlyList<MatchRequest>>([.. Stored.Where(r =>
+            r.PlayerId == playerId && matchIds.Contains(r.MatchId) && r.Status == Halisaha.Domain.Enums.RequestStatus.Pending)]);
+    }
+
     public void Add(MatchRequest request)
     {
         log.Record(Where("requests.add"));
