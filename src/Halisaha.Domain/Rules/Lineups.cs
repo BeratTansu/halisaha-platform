@@ -18,11 +18,28 @@ public sealed record Formation(int Defenders, int Midfielders, int Forwards)
     };
 
     public override string ToString() => $"{Defenders}-{Midfielders}-{Forwards}";
+
+    /// <summary>"3-2-1" → diziliş (Dilim 16: organizatörün seçimi böyle gelir ve saklanır). Biçim bozuksa false.</summary>
+    public static bool TryParse(string? text, out Formation formation)
+    {
+        formation = new Formation(0, 0, 0);
+        var parts = text?.Split('-');
+        if (parts is not { Length: 3 }
+            || !int.TryParse(parts[0], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var defenders)
+            || !int.TryParse(parts[1], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var midfielders)
+            || !int.TryParse(parts[2], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var forwards))
+        {
+            return false;
+        }
+
+        formation = new Formation(defenders, midfielders, forwards);
+        return true;
+    }
 }
 
 /// <summary>
-/// Diziliş kataloğu (Dilim 15). Halısahada bilinen dizilişler takım büyüklüğüne göre; ilk sıradaki varsayılan. Organizatörün
-/// diziliş seçmesi "Kadro düzeni" diliminde gelir; katalog o zaman da bu.
+/// Diziliş kataloğu (Dilim 15). Halısahada bilinen dizilişler takım büyüklüğüne göre; ilk sıradaki varsayılan. Organizatör
+/// (Dilim 16) yalnızca bu listeden seçer.
 /// </summary>
 public static class Formations
 {
@@ -48,10 +65,16 @@ public static class Formations
             ? known
             : [new Formation((outfield + 2) / 3, (outfield + 1) / 3, outfield / 3)];
     }
+
+    /// <summary>Bu büyüklükteki takım için katalogda mı (organizatörün seçimi ve kapasite değişince saklı seçim).</summary>
+    public static bool Fits(Formation formation, int teamSize) => For(teamSize).Contains(formation);
 }
 
-/// <summary>Yerleştirilecek kadro oyuncusu: kadro listesindeki sırası, tercih ettiği pozisyon, varsa atanmış takımı.</summary>
-public sealed record LineupPlayer(int Index, Position Position, Team? Team);
+/// <summary>
+/// Yerleştirilecek kadro oyuncusu: kadro listesindeki sırası, tercih ettiği pozisyon ve organizatörün (ya da takım dengelemenin)
+/// koyduğu yer: takım; hat ve hattaki sıra (Dilim 16). Hepsi boşsa yerini kural seçer.
+/// </summary>
+public sealed record LineupPlayer(int Index, Position Position, Team? Team, Position? Line = null, int? Order = null);
 
 /// <summary>
 /// Sahada bir yer. <paramref name="PlayerIndex"/> kadro listesindeki oyuncu; <paramref name="IsExternal"/> dışarıdan gelen
@@ -62,24 +85,28 @@ public sealed record LineupSlot(Position Line, int? PlayerIndex, bool IsExternal
     public bool IsEmpty => PlayerIndex is null && !IsExternal;
 }
 
+/// <summary>Bir takımın sahası. <paramref name="Slots"/> kaleden forvete, her hatta soldan sağa; hattaki sırası = yerin "order"ı.</summary>
 public sealed record TeamLineup(Team Team, Formation Formation, IReadOnlyList<LineupSlot> Slots);
 
 /// <summary>
 /// Kadronun sahadaki hâli. Karma maçta iki takım (A altta, B üstte); rakipli maçta yalnızca bizim takım ve
-/// <paramref name="HasOpponent"/>: üst yarı rakibin, platform dışında, kimse dokunamaz.
+/// <paramref name="HasOpponent"/>: üst yarı rakibin, platform dışında, kimse dokunamaz. <paramref name="IsManual"/> (Dilim 16):
+/// organizatör bir şey yerleştirdi ya da diziliş seçti. <paramref name="Formations"/>: bu takım büyüklüğünün kataloğu (seçenekler).
 /// </summary>
-public sealed record Lineup(IReadOnlyList<TeamLineup> Teams, bool HasOpponent);
+public sealed record Lineup(IReadOnlyList<TeamLineup> Teams, bool HasOpponent, bool IsManual, IReadOnlyList<Formation> Formations);
 
 /// <summary>
-/// Kadroyu sahaya dizer (Dilim 15, Berat'ın kararı: "ilk başta API yapsın, sonra organizatör"). Saklanmaz, her okumada
-/// hesaplanır: kadro değişince sahası da değişir. Kural tek yerde: web ve mobil aynı sahayı görür; takım dengeleme (AI) ve
-/// organizatörün elle düzeni geldiğinde yalnızca takım ataması buradan çıkıp <see cref="LineupPlayer.Team"/>'e geçer.
+/// Kadroyu sahaya dizer (Dilim 15; Dilim 16'da organizatörün düzeni). Saha saklanmaz, her okumada hesaplanır; saklanan yalnızca
+/// organizatörün kararları: takım, hat, hattaki sıra ve takımın dizilişi. Kural tek yerde: web ve mobil aynı sahayı görür.
 /// <list type="number">
 /// <item>Takım: atanmış takımı olan orada kalır. Diğerleri kaleciden forvete, her pozisyonda kadro sırasıyla, o pozisyondan
 /// daha az oyuncusu olan takıma; eşitse daha az kişili takıma; o da eşitse A'ya. Dolu takıma oyuncu gitmez.</item>
-/// <item>Diziliş: katalogdaki dizilişlerden kendi pozisyonunda oynayan oyuncu sayısı en çok olan; eşitse katalog sırası.</item>
-/// <item>Yer: önce herkes kendi hattına; hattı dolu olan en yakın boş hatta (eşit uzaklıkta geriye). Dışarıdan gelenler kalan
-/// yerlere orta saha, defans, forvet, kale sırasıyla (kale boş kalırsa "kaleci lazım" görünsün diye en son).</item>
+/// <item>Diziliş: organizatör seçtiyse ve bu büyüklüğün kataloğundaysa o; değilse kendi pozisyonunda oynayan oyuncu sayısı en
+/// çok olan; eşitse katalog sırası.</item>
+/// <item>Yer: önce organizatörün koyduğu yer (hat + sıra; yer hâlâ varsa ve boşsa). Sonra diğerleri kendi hattına
+/// (organizatör hat verdiyse o hat, yoksa tercih ettiği pozisyon); hattı dolu olan en yakın boş hatta (eşit uzaklıkta geriye).
+/// Dışarıdan gelenler kalan yerlere orta saha, defans, forvet, kale sırasıyla (kale boş kalırsa "kaleci lazım" görünsün diye en son).
+/// Böylece yeni gelen oyuncu, organizatörün düzenini bozmadan boş bir yere oturur (karar V2).</item>
 /// </list>
 /// </summary>
 public static class Lineups
@@ -88,17 +115,21 @@ public static class Lineups
 
     private static readonly Position[] ExternalFillOrder = [Position.Midfielder, Position.Defender, Position.Forward, Position.Goalkeeper];
 
-    public static Lineup Arrange(MatchType type, int capacity, int externalPlayerCount, IReadOnlyList<LineupPlayer> players)
+    public static Lineup Arrange(
+        MatchType type, int capacity, int externalPlayerCount, IReadOnlyList<LineupPlayer> players,
+        Formation? formationA = null, Formation? formationB = null)
     {
         ArgumentNullException.ThrowIfNull(players);
 
+        var teamSize = MatchSizes.TeamSizeOf(type, capacity);
+        var isManual = formationA is not null || formationB is not null || players.Any(p => p.Team is not null || p.Line is not null);
+
         if (type == MatchType.WithOpponent)
         {
-            // Rakipli maçta kapasite bizim takımın büyüklüğü; atanmış takım anlamsız, herkes bizim takımda.
-            return new Lineup([Place(Team.A, capacity, players, externalPlayerCount)], HasOpponent: true);
+            // Rakipli maçta herkes bizim takımda; atanmış takım anlamsız.
+            return new Lineup([Place(Team.A, teamSize, players, externalPlayerCount, formationA)], HasOpponent: true, isManual, Formations.For(teamSize));
         }
 
-        var teamSize = capacity / 2;
         var (teamA, teamB) = SplitIntoTeams(teamSize, players);
 
         // Dışarıdan gelenler daha çok boş yeri olan takıma (eşitse A).
@@ -115,7 +146,9 @@ public static class Lineups
             }
         }
 
-        return new Lineup([Place(Team.A, teamSize, teamA, externalsA), Place(Team.B, teamSize, teamB, externalsB)], HasOpponent: false);
+        return new Lineup(
+            [Place(Team.A, teamSize, teamA, externalsA, formationA), Place(Team.B, teamSize, teamB, externalsB, formationB)],
+            HasOpponent: false, isManual, Formations.For(teamSize));
     }
 
     private static (List<LineupPlayer> A, List<LineupPlayer> B) SplitIntoTeams(int teamSize, IReadOnlyList<LineupPlayer> players)
@@ -156,24 +189,35 @@ public static class Lineups
         return b.Count < a.Count ? b : a;
     }
 
-    private static TeamLineup Place(Team team, int teamSize, IReadOnlyList<LineupPlayer> players, int externals)
+    private static TeamLineup Place(Team team, int teamSize, IReadOnlyList<LineupPlayer> players, int externals, Formation? chosen)
     {
         // Kadro kapasiteyi aşamaz; yine de aşarsa saha büyür, oyuncu kaybolmaz.
         var size = Math.Max(teamSize, players.Count + externals);
-        var formation = Best(Formations.For(size), players);
+        var formation = chosen is not null && Formations.Fits(chosen, size) ? chosen : Best(Formations.For(size), players);
 
-        var free = Lines.ToDictionary(line => line, formation.SlotsFor);
-        var placed = Lines.ToDictionary(line => line, _ => new List<LineupSlot>());
-        var misfits = new List<LineupPlayer>();
+        // Her hat soldan sağa yerler; null = boş.
+        var lines = Lines.ToDictionary(line => line, line => new List<LineupSlot?>(new LineupSlot?[formation.SlotsFor(line)]));
+        var waiting = new List<LineupPlayer>();
 
+        // 1. Organizatörün koyduğu yer: hâlâ varsa ve boşsa tam orası.
         foreach (var player in players.OrderBy(p => p.Index))
         {
-            if (free[player.Position] > 0)
+            if (player is { Line: { } line, Order: { } order } && order >= 0 && order < lines[line].Count && lines[line][order] is null)
             {
-                free[player.Position]--;
-                placed[player.Position].Add(new LineupSlot(player.Position, player.Index, IsExternal: false));
+                lines[line][order] = new LineupSlot(line, player.Index, IsExternal: false);
             }
             else
+            {
+                waiting.Add(player);
+            }
+        }
+
+        // 2. Diğerleri kendi hattının ilk boş yerine; hattı doluysa sonra en yakın hatta.
+        var misfits = new List<LineupPlayer>();
+        foreach (var player in waiting)
+        {
+            var wanted = player.Line ?? player.Position;
+            if (!TryTake(lines, wanted, new LineupSlot(wanted, player.Index, IsExternal: false)))
             {
                 misfits.Add(player);
             }
@@ -181,27 +225,39 @@ public static class Lineups
 
         foreach (var player in misfits)
         {
-            var line = Nearest(player.Position, free);
-            free[line]--;
-            placed[line].Add(new LineupSlot(line, player.Index, IsExternal: false));
+            var line = Nearest(player.Line ?? player.Position, lines);
+            Take(lines, line, new LineupSlot(line, player.Index, IsExternal: false));
         }
 
         for (var i = 0; i < externals; i++)
         {
-            var line = ExternalFillOrder.FirstOrDefault(l => free[l] > 0, Position.Midfielder);
-            free[line] = Math.Max(free[line] - 1, 0);
-            placed[line].Add(new LineupSlot(line, PlayerIndex: null, IsExternal: true));
+            var line = ExternalFillOrder.FirstOrDefault(l => lines[l].Contains(null), Position.Midfielder);
+            Take(lines, line, new LineupSlot(line, PlayerIndex: null, IsExternal: true));
         }
 
-        foreach (var line in Lines)
+        return new TeamLineup(team, formation,
+            [.. Lines.SelectMany(line => lines[line].Select(slot => slot ?? new LineupSlot(line, PlayerIndex: null, IsExternal: false)))]);
+    }
+
+    private static bool TryTake(Dictionary<Position, List<LineupSlot?>> lines, Position line, LineupSlot slot)
+    {
+        var free = lines[line].IndexOf(null);
+        if (free < 0)
         {
-            for (var i = 0; i < free[line]; i++)
-            {
-                placed[line].Add(new LineupSlot(line, PlayerIndex: null, IsExternal: false));
-            }
+            return false;
         }
 
-        return new TeamLineup(team, formation, [.. Lines.SelectMany(line => placed[line])]);
+        lines[line][free] = slot;
+        return true;
+    }
+
+    /// <summary>Boş yer yoksa (saha büyüdüyse) hattın sonuna eklenir: kimse sahadan düşmez.</summary>
+    private static void Take(Dictionary<Position, List<LineupSlot?>> lines, Position line, LineupSlot slot)
+    {
+        if (!TryTake(lines, line, slot))
+        {
+            lines[line].Add(slot);
+        }
     }
 
     private static Formation Best(IReadOnlyList<Formation> candidates, IReadOnlyList<LineupPlayer> players)
@@ -221,14 +277,14 @@ public static class Lineups
         return best;
     }
 
-    /// <summary>Hattı dolu oyuncu için en yakın boş hat; eşit uzaklıkta geriye (kaleye doğru). Boş hat yoksa (saha büyüdüyse) kendi hattı.</summary>
-    private static Position Nearest(Position own, Dictionary<Position, int> free)
+    /// <summary>Hattı dolu oyuncu için en yakın boş hat; eşit uzaklıkta geriye (kaleye doğru). Boş hat yoksa kendi hattı.</summary>
+    private static Position Nearest(Position own, Dictionary<Position, List<LineupSlot?>> lines)
     {
         for (var distance = 1; distance < Lines.Length; distance++)
         {
             foreach (var line in new[] { own - distance, own + distance })
             {
-                if (Enum.IsDefined(line) && free[line] > 0)
+                if (Enum.IsDefined(line) && lines[line].Contains(null))
                 {
                     return line;
                 }

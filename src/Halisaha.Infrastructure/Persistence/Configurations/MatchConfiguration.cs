@@ -1,11 +1,22 @@
 ﻿using Halisaha.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Halisaha.Domain.Rules;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Halisaha.Infrastructure.Persistence.Configurations;
 
 public class MatchConfiguration : IEntityTypeConfiguration<Match>
 {
+    private const int MaxFormationLength = 8;
+
+    private static readonly ValueConverter<Formation?, string?> FormationText = new(
+        formation => formation == null ? null : formation.ToString(),
+        text => Parse(text));
+
+    private static Formation? Parse(string? text) =>
+        text == null ? null : Formation.TryParse(text, out var formation) ? formation : throw new InvalidOperationException($"Stored formation '{text}' is not valid.");
+
     public void Configure(EntityTypeBuilder<Match> builder)
     {
         builder.ToTable("Matches");
@@ -21,6 +32,10 @@ public class MatchConfiguration : IEntityTypeConfiguration<Match>
                .WithMany()
                .HasForeignKey(m => m.OrganizerUserId)
                .OnDelete(DeleteBehavior.Restrict);
+
+        // Organizatörün dizilişi (Dilim 16) "3-2-1" metni olarak; boş = kural seçer. Bozuk metin okunamaz: yalnızca domain yazar.
+        builder.Property(m => m.FormationA).HasConversion(FormationText).HasMaxLength(MaxFormationLength);
+        builder.Property(m => m.FormationB).HasConversion(FormationText).HasMaxLength(MaxFormationLength);
 
         builder.HasMany(m => m.Participations)
                .WithOne()

@@ -66,6 +66,14 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<int>("ExternalPlayerCount")
                         .HasColumnType("integer");
 
+                    b.Property<string>("FormationA")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<string>("FormationB")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
                     b.Property<Guid>("OrganizerUserId")
                         .HasColumnType("uuid");
 
@@ -101,11 +109,17 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("JoinedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("Line")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("MatchId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("PlayerId")
                         .HasColumnType("uuid");
+
+                    b.Property<int?>("SlotOrder")
+                        .HasColumnType("integer");
 
                     b.Property<int?>("Team")
                         .HasColumnType("integer");

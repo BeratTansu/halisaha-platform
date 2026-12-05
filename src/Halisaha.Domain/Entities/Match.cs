@@ -25,6 +25,11 @@ public class Match
     public DateTimeOffset? CancelledAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary>Organizatörün seçtiği diziliş (Dilim 16); boşsa kural seçer. Rakipli maçta yalnızca A.</summary>
+    public Formation? FormationA { get; private set; }
+
+    public Formation? FormationB { get; private set; }
+
     private Match() { } // EF Core
 
     /// <summary>Bir takımın kişi sayısı ("7'ye 7"); kapasiteden hesaplanır, saklanmaz (Dilim 16).</summary>
@@ -122,8 +127,127 @@ public class Match
 
         ValidateCapacity(Type, capacity, externalPlayerCount, rosterCount: _participations.Count);
 
+        var teamSizeBefore = TeamSize;
         Capacity = capacity;
         ExternalPlayerCount = externalPlayerCount;
+
+        if (TeamSize != teamSizeBefore)
+        {
+            KeepLineupThatFits();
+        }
+    }
+
+    /// <summary>
+    /// Kadro düzenini kaydeder (Dilim 16). Sıra: Kim (403) → Ne zaman (409) → Ne: rakip yarısı, diziliş, aynı oyuncu iki kez,
+    /// kadroda olmayan (409 <c>lineup.roster_changed</c>), takım dolu, yer yok, aynı yer. Her kontrol ilk değişiklikten önce;
+    /// hata olursa hiçbir şey değişmez. Düzende olmayan kadro oyuncusunun yeri silinir, kural seçer.
+    /// </summary>
+    public void ArrangeLineup(Guid actorId, LineupPlan plan, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        EnsureOrganizer(actorId);
+        EnsureOpenAndNotStarted(now);
+
+        var teams = Type == MatchType.WithOpponent ? new[] { Team.A } : [Team.A, Team.B];
+        if (Type == MatchType.WithOpponent && (plan.FormationB is not null || plan.Placements.Any(p => p.Team != Team.A)))
+        {
+            throw LineupErrors.OpponentHalf();
+        }
+
+        var formations = new Dictionary<Team, Formation>();
+        foreach (var team in teams)
+        {
+            var formation = (team == Team.A ? plan.FormationA : plan.FormationB) ?? throw LineupErrors.FormationRequired();
+            if (!Formations.Fits(formation, TeamSize))
+            {
+                throw LineupErrors.InvalidFormation();
+            }
+
+            formations[team] = formation;
+        }
+
+        if (plan.Placements.Select(p => p.PlayerId).Distinct().Count() != plan.Placements.Count)
+        {
+            throw LineupErrors.DuplicatePlayer();
+        }
+
+        if (plan.Placements.Any(p => !IsParticipant(p.PlayerId)))
+        {
+            throw LineupErrors.RosterChanged();
+        }
+
+        foreach (var team in teams)
+        {
+            var placed = plan.Placements.Where(p => p.Team == team).ToList();
+            if (placed.Count > TeamSize)
+            {
+                throw LineupErrors.TeamFull();
+            }
+
+            if (placed.Any(p => !Enum.IsDefined(p.Line) || p.Order < 0 || p.Order >= formations[team].SlotsFor(p.Line)))
+            {
+                throw LineupErrors.InvalidSlot();
+            }
+
+            if (placed.Select(p => (p.Line, p.Order)).Distinct().Count() != placed.Count)
+            {
+                throw LineupErrors.SlotTaken();
+            }
+        }
+
+        FormationA = formations[Team.A];
+        FormationB = formations.GetValueOrDefault(Team.B);
+        foreach (var participation in _participations)
+        {
+            var placement = plan.Placements.FirstOrDefault(p => p.PlayerId == participation.PlayerId);
+            if (placement is null)
+            {
+                participation.ClearPlace();
+            }
+            else
+            {
+                participation.Place(placement.Team, placement.Line, placement.Order);
+            }
+        }
+    }
+
+    /// <summary>"Otomatiğe dön" (Dilim 16): bütün düzen silinir, sahayı yine kural kurar.</summary>
+    public void ResetLineup(Guid actorId, DateTimeOffset now)
+    {
+        EnsureOrganizer(actorId);
+        EnsureOpenAndNotStarted(now);
+
+        (FormationA, FormationB) = (null, null);
+        foreach (var participation in _participations)
+        {
+            participation.ClearPlace();
+        }
+    }
+
+    /// <summary>
+    /// Takım büyüklüğü değişince (karar V6): yeni kataloğa uymayan diziliş silinir; takımı yeni büyüklüğe sığmayan oyuncuların
+    /// o takımdaki yerleri silinir. Sığanların takımı ve hattı korunur; yeri kalmayan sırayı kural düzeltir.
+    /// </summary>
+    private void KeepLineupThatFits()
+    {
+        if (FormationA is { } a && !Formations.Fits(a, TeamSize))
+        {
+            FormationA = null;
+        }
+
+        if (FormationB is { } b && !Formations.Fits(b, TeamSize))
+        {
+            FormationB = null;
+        }
+
+        foreach (var team in new[] { Team.A, Team.B })
+        {
+            var members = _participations.Where(p => p.Team == team).ToList();
+            if (members.Count > TeamSize)
+            {
+                members.ForEach(p => p.ClearPlace());
+            }
+        }
     }
 
     public void Cancel(Guid actorId, DateTimeOffset now)
