@@ -114,10 +114,14 @@ else
 
         <div class="row">
             <div class="col">
-                <label for="capacity">Kişi sayısı</label>
-                <input id="capacity" type="number" inputmode="numeric" min="2" max="30" @bind="form.Capacity"
-                       aria-invalid="@Invalid(nameof(NewMatchForm.Capacity))" />
-                <FieldError Id="capacity-error" Message="@Error(nameof(NewMatchForm.Capacity))" />
+                <label for="team-size">Kaça kaç?</label>
+                <select id="team-size" @bind="form.TeamSize" aria-invalid="@Invalid(nameof(NewMatchForm.TeamSize))">
+                    @for (var size = NewMatchForm.MinTeamSize; size <= NewMatchForm.MaxTeamSize; size++)
+                    {
+                        <option value="@size">@MatchText.Size(size)</option>
+                    }
+                </select>
+                <FieldError Id="team-size-error" Message="@Error(nameof(NewMatchForm.TeamSize))" />
             </div>
             <div class="col">
                 <label for="external">Senin getirdiğin</label>
@@ -126,6 +130,7 @@ else
                 <FieldError Id="external-error" Message="@Error(nameof(NewMatchForm.ExternalPlayerCount))" />
             </div>
         </div>
+        <p class="hint" data-size-hint>@SizeHint</p>
         <p class="hint">Senin dışında, platformda olmayan kaç kişi geliyor? Sen zaten kadrodasın.</p>
 
         <label for="description">Açıklama (isteğe bağlı)</label>
@@ -139,6 +144,11 @@ else
 }
 
 @code {
+    // Kaç kişi aranacağını söyler (Dilim 16): Berat'ın denemesinde "14" rakipli maçta 14 kişilik tek takım olmuştu.
+    private string SizeHint => form.Type == MatchType.Mixed
+        ? $"İki takım da platformdan: toplam {form.Capacity} kişilik kadro."
+        : $"Rakip takım kendi gelir: platformdan yalnızca senin {form.TeamSize} kişilik takımın dolar.";
+
     private readonly CancellationTokenSource disposed = new();
     private readonly NewMatchForm form = new();
     private Dictionary<string, string> errors = [];

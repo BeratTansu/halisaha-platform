@@ -78,14 +78,14 @@ public class OrganizeMatchHandlerTests
         var exception = await Assert.ThrowsAsync<ValidationException>(() =>
             Capacity().HandleAsync(new UpdateMatchCapacityCommand(Ahmet, _match.Id, null, null), CancellationToken.None));
 
-        Assert.Equal(["Capacity", "ExternalPlayerCount"], exception.Errors.Select(e => e.PropertyName).Order());
+        Assert.Equal(["ExternalPlayerCount", "TeamSize"], exception.Errors.Select(e => e.PropertyName).Order());
         Assert.Empty(_log.Calls);
     }
 
     [Fact]
     public async Task Capacity_ByTheOrganizer_IsUpdated()
     {
-        await Capacity().HandleAsync(new UpdateMatchCapacityCommand(Ahmet, _match.Id, 10, 0), CancellationToken.None);
+        await Capacity().HandleAsync(new UpdateMatchCapacityCommand(Ahmet, _match.Id, 5, 0), CancellationToken.None);
 
         Assert.Equal((10, 0, 8), (_match.Capacity, _match.ExternalPlayerCount, _match.MissingPlayers));
     }
@@ -95,7 +95,7 @@ public class OrganizeMatchHandlerTests
     {
         // Kadroda 2 kişi (Ahmet, Mert). 2 kişilik maç onlara yeter; ama 1 kişi de dışarıdan gelecekse 2 < 2 + 1.
         var exception = await Assert.ThrowsAsync<DomainException>(() =>
-            Capacity().HandleAsync(new UpdateMatchCapacityCommand(Ahmet, _match.Id, 2, 1), CancellationToken.None));
+            Capacity().HandleAsync(new UpdateMatchCapacityCommand(Ahmet, _match.Id, 2, 3), CancellationToken.None));
 
         Assert.Equal("match.capacity_exceeded", exception.Code);
         Assert.Equal(14, _match.Capacity);

@@ -1,6 +1,7 @@
 using System.Text;
 using Halisaha.Application.Queries.Matches;
 using Halisaha.Domain.Enums;
+using Halisaha.Domain.Rules;
 using MatchType = Halisaha.Domain.Enums.MatchType;
 
 namespace Halisaha.Api.Contracts.Matches;
@@ -50,6 +51,7 @@ public sealed record MatchSummaryResponse(
     MatchType Type,
     DateTimeOffset StartsAt,
     int Capacity,
+    int TeamSize,
     int MissingPlayers,
     MatchVenueSummaryResponse Venue,
     double? DistanceKm,
@@ -60,6 +62,7 @@ public sealed record MatchSummaryResponse(
         match.Type,
         match.StartsAt,
         match.Capacity,
+        MatchSizes.TeamSizeOf(match.Type, match.Capacity),
         match.MissingPlayers,
         new MatchVenueSummaryResponse(match.VenueId, match.VenueName, match.DistrictName),
         match.DistanceKm,

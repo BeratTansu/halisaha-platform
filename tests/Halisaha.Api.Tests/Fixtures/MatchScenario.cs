@@ -47,8 +47,8 @@ public sealed class MatchScenario : IAsyncDisposable
         return (json.RootElement.GetProperty("userId").GetGuid(), json.RootElement.GetProperty("accessToken").GetString()!);
     }
 
-    /// <summary>Saate göre bir saat sonra başlayan maç; organizatör kadroda.</summary>
-    public async Task<Guid> CreateMatchAsync(string organizerToken, int capacity = 14, int external = 0)
+    /// <summary>Saate göre bir saat sonra başlayan maç; organizatör kadroda. <paramref name="teamSize"/> "kaça kaç" (7 = 7'ye 7).</summary>
+    public async Task<Guid> CreateMatchAsync(string organizerToken, int teamSize = 7, int external = 0, string type = "Mixed")
     {
         var venueId = await _fixture.QueryAsync(async context =>
         {
@@ -59,7 +59,7 @@ public sealed class MatchScenario : IAsyncDisposable
         });
         var response = await SendAsync("POST", "/api/matches", organizerToken, new
         {
-            venueId, type = "Mixed", startsAt = Clock.GetUtcNow().AddHours(1), capacity, externalPlayerCount = external,
+            venueId, type, startsAt = Clock.GetUtcNow().AddHours(1), teamSize, externalPlayerCount = external,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         using var json = await ReadJsonAsync(response);

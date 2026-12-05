@@ -53,7 +53,7 @@ public sealed class MatchSearchEndpointTests(ApiFixture fixture) : IAsyncLifetim
         Assert.Equal(["hasMore", "items", "page", "pageSize"], Names(root));
         Assert.Equal((1, 20, false), (root.GetProperty("page").GetInt32(), root.GetProperty("pageSize").GetInt32(), root.GetProperty("hasMore").GetBoolean()));
         var item = root.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == matchId);
-        Assert.Equal(["capacity", "distanceKm", "id", "missingPlayers", "myStatus", "startsAt", "type", "venue"], Names(item));
+        Assert.Equal(["capacity", "distanceKm", "id", "missingPlayers", "myStatus", "startsAt", "teamSize", "type", "venue"], Names(item));
         Assert.Equal(JsonValueKind.Null, item.GetProperty("myStatus").ValueKind); // Mert'in bu maçla ilişkisi yok: rozet yok
         Assert.Equal(11, item.GetProperty("missingPlayers").GetInt32()); // 14 - (2 + organizatör)
         Assert.Equal(1.1, item.GetProperty("distanceKm").GetDouble());
@@ -149,7 +149,7 @@ public sealed class MatchSearchEndpointTests(ApiFixture fixture) : IAsyncLifetim
 
     private async Task<Guid> CreateMatchAsync(string token, int venueId, DateTimeOffset startsAt)
     {
-        var response = await PostAsync(_client, token, new { venueId, type = "Mixed", startsAt, capacity = 14, externalPlayerCount = 2 }, "/api/matches");
+        var response = await PostAsync(_client, token, new { venueId, type = "Mixed", startsAt, teamSize = 7, externalPlayerCount = 2 }, "/api/matches");
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return json.RootElement.GetProperty("id").GetGuid();

@@ -22,7 +22,7 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
     public async Task InitializeAsync()
     {
         (_, _ahmet) = await RegisterAsync("Ahmet", "Yılmaz");
-        _matchId = await CreateMatchAsync(_ahmet, capacity: 14, external: 2);
+        _matchId = await CreateMatchAsync(_ahmet, teamSize: 7, external: 2);
     }
 
     public Task DisposeAsync() => Task.CompletedTask;
@@ -90,7 +90,7 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
     [Fact]
     public async Task Apply_ToAFullMatch_Is201()
     {
-        var full = await CreateMatchAsync(_ahmet, capacity: 2, external: 1); // organizatör + 1 dışarıdan = dolu
+        var full = await CreateMatchAsync(_ahmet, teamSize: 2, external: 3); // organizatör + 3 dışarıdan = dolu
         var (_, mert) = await RegisterAsync("Mert", "Kaya");
 
         Assert.Equal(HttpStatusCode.Created, (await ApplyAsync(mert, full)).StatusCode);
@@ -116,7 +116,7 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
         await AssertProblemAsync(await WithdrawAsync(mert, unknown, Guid.NewGuid()), HttpStatusCode.NotFound, "match.not_found");
         await AssertProblemAsync(await SendAsync("POST", $"/api/matches/{unknown}/leave", mert), HttpStatusCode.NotFound, "match.not_found");
         await AssertProblemAsync(await SendAsync("POST", $"/api/matches/{unknown}/cancel", mert), HttpStatusCode.NotFound, "match.not_found");
-        await AssertProblemAsync(await SendAsync("PUT", $"/api/matches/{unknown}/capacity", mert, new { capacity = 10, externalPlayerCount = 0 }),
+        await AssertProblemAsync(await SendAsync("PUT", $"/api/matches/{unknown}/capacity", mert, new { teamSize = 5, externalPlayerCount = 0 }),
             HttpStatusCode.NotFound, "match.not_found");
     }
 
@@ -137,7 +137,7 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
     [Fact]
     public async Task Withdraw_UnderAnotherMatchesUrl_Is404()
     {
-        var other = await CreateMatchAsync(_ahmet, capacity: 14, external: 2);
+        var other = await CreateMatchAsync(_ahmet, teamSize: 7, external: 2);
         var (_, mert) = await RegisterAsync("Mert", "Kaya");
         var requestId = await ApplyAndReadIdAsync(mert, _matchId);
 
@@ -175,7 +175,7 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
     [Fact]
     public async Task TwoAcceptsSentTogetherForTheLastSpot_OneIs204_TheOtherIs409Full_AndTheRosterHoldsTwo()
     {
-        var lastSpot = await CreateMatchAsync(_ahmet, capacity: 2, external: 0); // Ahmet + 1 boş yer
+        var lastSpot = await CreateMatchAsync(_ahmet, teamSize: 2, external: 2); // Ahmet + 2 dışarıdan + 1 boş yer
         var (mertId, mert) = await RegisterAsync("Mert", "Kaya");
         var (emreId, emre) = await RegisterAsync("Emre", "Demir");
         var mertsRequest = await ApplyAndReadIdAsync(mert, lastSpot);
@@ -197,7 +197,7 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
     [Fact]
     public async Task FullMatch_EmreWaits_MertLeaves_AhmetAcceptsEmre() // Dilim 8 kararı A, uçtan uca
     {
-        var match = await CreateMatchAsync(_ahmet, capacity: 2, external: 0); // Ahmet + 1 yer
+        var match = await CreateMatchAsync(_ahmet, teamSize: 2, external: 2); // Ahmet + 2 dışarıdan + 1 yer
         var (mertId, mert) = await RegisterAsync("Mert", "Kaya");
         var (emreId, emre) = await RegisterAsync("Emre", "Demir");
         Assert.Equal(HttpStatusCode.NoContent, (await RespondAsync(_ahmet, match, await ApplyAndReadIdAsync(mert, match), "accept")).StatusCode);
@@ -228,17 +228,19 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
     }
 
     [Fact]
-    public async Task Capacity_MissingField400_BelowRoster409_Valid204()
+    public async Task Capacity_MissingField400_BadTeamSize400_BelowRoster409_Valid204()
     {
         var url = $"/api/matches/{_matchId}/capacity";
 
-        using var missing = await AssertProblemAsync(await SendAsync("PUT", url, _ahmet, new { capacity = 10 }), HttpStatusCode.BadRequest, "validation.failed");
+        using var missing = await AssertProblemAsync(await SendAsync("PUT", url, _ahmet, new { teamSize = 5 }), HttpStatusCode.BadRequest, "validation.failed");
         Assert.Equal(["externalPlayerCount"], Names(missing.RootElement.GetProperty("errors")));
-        await AssertProblemAsync(await SendAsync("PUT", url, _ahmet, new { capacity = 2, externalPlayerCount = 2 }), HttpStatusCode.Conflict, "match.capacity_exceeded");
-        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync("PUT", url, _ahmet, new { capacity = 10, externalPlayerCount = 3 })).StatusCode);
+        await AssertProblemAsync(await SendAsync("PUT", url, _ahmet, new { teamSize = 12, externalPlayerCount = 0 }), HttpStatusCode.BadRequest, "match.invalid_team_size");
+        await AssertProblemAsync(await SendAsync("PUT", url, _ahmet, new { teamSize = 2, externalPlayerCount = 4 }), HttpStatusCode.Conflict, "match.capacity_exceeded");
+        Assert.Equal(HttpStatusCode.NoContent, (await SendAsync("PUT", url, _ahmet, new { teamSize = 5, externalPlayerCount = 3 })).StatusCode);
 
         using var detail = await ReadJsonAsync(await SendAsync("GET", $"/api/matches/{_matchId}", _ahmet));
-        Assert.Equal((10, 6), (detail.RootElement.GetProperty("capacity").GetInt32(), detail.RootElement.GetProperty("missingPlayers").GetInt32()));
+        var root = detail.RootElement;
+        Assert.Equal((10, 5, 6), (root.GetProperty("capacity").GetInt32(), root.GetProperty("teamSize").GetInt32(), root.GetProperty("missingPlayers").GetInt32()));
     }
 
     // ---- kadro ----
@@ -355,7 +357,7 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
     private Task<HttpResponseMessage> WithdrawAsync(string token, Guid matchId, Guid requestId) =>
         SendAsync("POST", $"/api/matches/{matchId}/requests/{requestId}/withdraw", token);
 
-    private async Task<Guid> CreateMatchAsync(string token, int capacity, int external)
+    private async Task<Guid> CreateMatchAsync(string token, int teamSize, int external)
     {
         var venueId = await fixture.QueryAsync(async context =>
         {
@@ -366,7 +368,7 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
         });
         var response = await SendAsync("POST", "/api/matches", token, new
         {
-            venueId, type = "Mixed", startsAt = DateTimeOffset.UtcNow.AddDays(2), capacity, externalPlayerCount = external,
+            venueId, type = "Mixed", startsAt = DateTimeOffset.UtcNow.AddDays(2), teamSize, externalPlayerCount = external,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         using var json = await ReadJsonAsync(response);

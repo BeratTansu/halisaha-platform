@@ -9,6 +9,7 @@ public sealed record MatchSummary(
     MatchType Type,
     DateTimeOffset StartsAt,
     int Capacity,
+    int TeamSize,
     int MissingPlayers,
     MatchVenueSummary Venue,
     double? DistanceKm,
@@ -38,6 +39,7 @@ public sealed record MatchDetail(
     MatchState State,
     DateTimeOffset StartsAt,
     int Capacity,
+    int TeamSize,
     int MissingPlayers,
     string? Description,
     MatchOrganizer Organizer,
@@ -193,8 +195,8 @@ public sealed class MatchClient(HttpClient http)
     public Task<ApiResult> InviteTeammateAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PostAsJsonAsync($"api/matches/{matchId}/invitations", new { playerId }, ApiJson.Options, ct), cancellationToken);
 
-    public Task<ApiResult> UpdateCapacityAsync(Guid matchId, int? capacity, int? externalPlayerCount, CancellationToken cancellationToken = default) =>
-        ApiCall.SendAsync(ct => http.PutAsJsonAsync($"api/matches/{matchId}/capacity", new { capacity, externalPlayerCount }, ApiJson.Options, ct), cancellationToken);
+    public Task<ApiResult> UpdateCapacityAsync(Guid matchId, int? teamSize, int? externalPlayerCount, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PutAsJsonAsync($"api/matches/{matchId}/capacity", new { teamSize, externalPlayerCount }, ApiJson.Options, ct), cancellationToken);
 
     public Task<ApiResult> CancelAsync(Guid matchId, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PostAsync($"api/matches/{matchId}/cancel", content: null, ct), cancellationToken);

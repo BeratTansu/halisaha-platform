@@ -56,20 +56,23 @@ public sealed class CompleteMatchHandler(IMatchRepository matches, IUnitOfWork u
     }
 }
 
-/// <summary>Organizatör kapasiteyi ve dışarıdan gelen sayısını değiştirir. Değerler nullable: eksik alan 0 olmasın, 400 olsun.</summary>
-public sealed record UpdateMatchCapacityCommand(Guid ActorId, Guid MatchId, int? Capacity, int? ExternalPlayerCount);
+/// <summary>
+/// Organizatör "kaça kaç"ı ve dışarıdan gelen sayısını değiştirir (Dilim 16: kapasite yerine takım büyüklüğü). Değerler
+/// nullable: eksik alan 0 olmasın, 400 olsun.
+/// </summary>
+public sealed record UpdateMatchCapacityCommand(Guid ActorId, Guid MatchId, int? TeamSize, int? ExternalPlayerCount);
 
 public sealed class UpdateMatchCapacityCommandValidator : AbstractValidator<UpdateMatchCapacityCommand>
 {
     public UpdateMatchCapacityCommandValidator()
     {
-        RuleFor(c => c.Capacity).NotNull();
+        RuleFor(c => c.TeamSize).NotNull();
         RuleFor(c => c.ExternalPlayerCount).NotNull();
     }
 }
 
 /// <summary>
-/// 400 şekil ya da kapasite kuralı (aralık, karma maçta çift sayı, negatif dışarıdan); 403 organizatör değil; 404 maç
+/// 400 şekil ya da büyüklük kuralı (aralık, karma maçta çift sayı, negatif dışarıdan); 403 organizatör değil; 404 maç
 /// yok; 409 maç açık değil, başlamış ya da yeni kapasite kadroya yetmiyor (<c>match.capacity_exceeded</c>). Kapasite
 /// kadro sayısına bakar: kilit, bu sırada biri kabul edilirse sayının taze okunmasını sağlar.
 /// </summary>
@@ -87,6 +90,6 @@ public sealed class UpdateMatchCapacityHandler(
         await validator.ValidateAndThrowAsync(command, cancellationToken);
 
         await LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
-            match => match.UpdateCapacity(command.ActorId, command.Capacity!.Value, command.ExternalPlayerCount!.Value, timeProvider.GetUtcNow()));
+            match => match.UpdateTeamSize(command.ActorId, command.TeamSize!.Value, command.ExternalPlayerCount!.Value, timeProvider.GetUtcNow()));
     }
 }

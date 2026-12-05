@@ -38,7 +38,7 @@ else
             }
         </div>
         <h1 class="match-title"><When StartsAt="match.StartsAt" /></h1>
-        <p class="muted">@MatchText.Type(match.Type) maç · @match.Capacity kişilik@(ExternalText)</p>
+        <p class="muted">@MatchText.Type(match.Type) maç · @MatchText.Size(match.TeamSize)@(ExternalText)</p>
         @if (match.State is MatchState.Open or MatchState.Full)
         {
             <div class="tally" aria-hidden="true">

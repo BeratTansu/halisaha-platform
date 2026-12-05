@@ -97,7 +97,7 @@ public sealed class MatchCompletionEndpointTests(ApiFixture fixture) : IAsyncLif
         await MatchScenario.AssertProblemAsync(
             await _scene.SendAsync("POST", $"/api/matches/{_matchId}/leave", _mert), HttpStatusCode.Conflict, "match.not_open");
         await MatchScenario.AssertProblemAsync(
-            await _scene.SendAsync("PUT", $"/api/matches/{_matchId}/capacity", _ahmet, new { capacity = 10, externalPlayerCount = 0 }),
+            await _scene.SendAsync("PUT", $"/api/matches/{_matchId}/capacity", _ahmet, new { teamSize = 5, externalPlayerCount = 0 }),
             HttpStatusCode.Conflict, "match.not_open");
     }
 

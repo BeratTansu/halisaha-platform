@@ -142,15 +142,20 @@ else
                 <form @onsubmit="SaveCapacityAsync" @onsubmit:preventDefault novalidate>
                     <div class="row">
                         <div class="col">
-                            <label for="capacity">Kişi sayısı</label>
-                            <input id="capacity" type="number" inputmode="numeric" min="2" max="30" @bind="capacity" />
+                            <label for="team-size">Kaça kaç?</label>
+                            <select id="team-size" @bind="teamSize">
+                                @for (var size = NewMatchForm.MinTeamSize; size <= NewMatchForm.MaxTeamSize; size++)
+                                {
+                                    <option value="@size">@MatchText.Size(size)</option>
+                                }
+                            </select>
                         </div>
                         <div class="col">
                             <label for="external">Senin getirdiğin</label>
                             <input id="external" type="number" inputmode="numeric" min="0" @bind="external" />
                         </div>
                     </div>
-                    <p class="hint">Kadrodakiler (@(roster?.Players.Count ?? 0) kişi) ve getirdiklerin kişi sayısına sığmalı.</p>
+                    <p class="hint">Kadrodakiler (@(roster?.Players.Count ?? 0) kişi) ve getirdiklerin @(match.Type == MatchType.Mixed ? "iki takıma" : "takımına") sığmalı.</p>
                     <div class="actions">
                         <button type="button" class="secondary" @onclick="() => editingCapacity = false">Vazgeç</button>
                         <button type="submit" class="primary" disabled="@busy">Kaydet</button>
@@ -160,7 +165,7 @@ else
             else
             {
                 <div class="settings-row">
-                    <span>@match.Capacity kişilik@(roster is { ExternalPlayerCount: > 0 } r ? $" · {r.ExternalPlayerCount} kişiyi sen getiriyorsun" : "")</span>
+                    <span>@MatchText.Size(match.TeamSize)@(roster is { ExternalPlayerCount: > 0 } r ? $" · {r.ExternalPlayerCount} kişiyi sen getiriyorsun" : "")</span>
                     <button type="button" class="link-button" data-edit-capacity disabled="@busy" @onclick="StartCapacity">Değiştir</button>
                 </div>
             }
@@ -291,19 +296,19 @@ else
     private MatchRoster? roster;
     private AttendanceSheet? attendance;
     private bool editingCapacity;
-    private int? capacity;
+    private int? teamSize;
     private int? external;
 
     /// <summary>Sunucunun verdiği sona göre gösterim; sınırı sunucu uygular (409 <c>attendance.window_closed</c>).</summary>
 
     private void StartCapacity()
     {
-        (capacity, external, editingCapacity) = (match?.Capacity, roster?.ExternalPlayerCount ?? 0, true);
+        (teamSize, external, editingCapacity) = (match?.TeamSize, roster?.ExternalPlayerCount ?? 0, true);
     }
 
     private async Task SaveCapacityAsync()
     {
-        if (await RunAsync(ct => Matches.UpdateCapacityAsync(MatchId, capacity, external, ct), "Kişi sayısı güncellendi."))
+        if (await RunAsync(ct => Matches.UpdateCapacityAsync(MatchId, teamSize, external, ct), "Kişi sayısı güncellendi."))
         {
             editingCapacity = false;
         }

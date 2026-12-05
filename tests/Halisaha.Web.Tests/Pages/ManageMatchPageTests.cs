@@ -268,15 +268,15 @@ public sealed class ManageMatchPageTests : PageTestContext
         Api.On($"PUT api/matches/{MatchId}/capacity", () => new HttpResponseMessage(HttpStatusCode.NoContent));
         var page = OpenManage();
         page.WaitForElement("[data-edit-capacity]");
-        Assert.Equal("14 kişilik · 2 kişiyi sen getiriyorsun", page.Find(".settings-row span").TextContent);
+        Assert.Equal("7'ye 7 · 2 kişiyi sen getiriyorsun", page.Find(".settings-row span").TextContent);
 
         page.Find("[data-edit-capacity]").Click();
-        Assert.Equal(("14", "2"), (page.Find("#capacity").GetAttribute("value"), page.Find("#external").GetAttribute("value")));
-        page.Find("#capacity").Change("16");
+        Assert.Equal(("7", "2"), (page.Find("#team-size").GetAttribute("value"), page.Find("#external").GetAttribute("value")));
+        page.Find("#team-size").Change("8");
         page.Find(".settings form").Submit();
 
         page.WaitForAssertion(() => Assert.Equal("Kişi sayısı güncellendi.", page.Find(".notice").TextContent));
-        Assert.Equal("""{"capacity":16,"externalPlayerCount":2}""", Api.Requests.Single(r => r.Route.StartsWith("PUT", StringComparison.Ordinal)).Body);
+        Assert.Equal("""{"teamSize":8,"externalPlayerCount":2}""", Api.Requests.Single(r => r.Route.StartsWith("PUT", StringComparison.Ordinal)).Body);
         Assert.Empty(page.FindAll(".settings form"));
     }
 
@@ -288,7 +288,7 @@ public sealed class ManageMatchPageTests : PageTestContext
         page.WaitForElement("[data-edit-capacity]");
 
         page.Find("[data-edit-capacity]").Click();
-        page.Find("#capacity").Change("2");
+        page.Find("#team-size").Change("2");
         page.Find(".settings form").Submit();
 
         page.WaitForAssertion(() => Assert.Equal("Kadroda bundan fazla kişi var; kişi sayısı bu kadar küçülemez.", page.Find(".error-box p").TextContent));
@@ -400,7 +400,7 @@ public sealed class ManageMatchPageTests : PageTestContext
     }
 
     internal static string DetailJson(string relation, string state, int missing, string actions = "") => $$$"""
-        {"id":"{{{MatchId}}}","type":"Mixed","state":"{{{state}}}","startsAt":"2026-12-04T17:00:00+00:00","capacity":14,
+        {"id":"{{{MatchId}}}","type":"Mixed","state":"{{{state}}}","startsAt":"2026-12-04T17:00:00+00:00","capacity":14,"teamSize":7,
          "missingPlayers":{{{missing}}},"description":null,"organizer":{"displayName":"Ahmet Y."},
          "venue":{"id":7,"name":"Arena Halısaha","address":"Moda Cd. No: 1","latitude":40.98,"longitude":29.03,"isActive":true,
                   "district":{"id":439,"name":"Kadıköy"},"province":{"id":34,"name":"İstanbul"}},

@@ -27,6 +27,9 @@ public class Match
 
     private Match() { } // EF Core
 
+    /// <summary>Bir takımın kişi sayısı ("7'ye 7"); kapasiteden hesaplanır, saklanmaz (Dilim 16).</summary>
+    public int TeamSize => MatchSizes.TeamSizeOf(Type, Capacity);
+
     public int MissingPlayers => CountMissing(Capacity, ExternalPlayerCount, _participations.Count);
 
     /// <summary>The free-spot formula in one place: the entity and read queries (which don't load the roster) share it.</summary>
@@ -99,6 +102,17 @@ public class Match
     public bool IsAttendanceOpen(DateTimeOffset now) => PostMatchWindows.Of(Status, CompletedAt, now).AttendanceOpen;
 
     public bool IsRatingOpen(DateTimeOffset now) => PostMatchWindows.Of(Status, CompletedAt, now).RatingOpen;
+
+    /// <summary>
+    /// "Kaça kaç?" değişir (Dilim 16). Sıra <see cref="UpdateCapacity"/> ile aynı: Kim → Ne zaman → Ne; büyüklüğün aralığı
+    /// "Ne" kısmında (403 ve 409, 400'den önce gelir).
+    /// </summary>
+    public void UpdateTeamSize(Guid actorId, int teamSize, int externalPlayerCount, DateTimeOffset now)
+    {
+        EnsureOrganizer(actorId);
+        EnsureOpenAndNotStarted(now);
+        UpdateCapacity(actorId, MatchSizes.CapacityOf(Type, teamSize), externalPlayerCount, now);
+    }
 
     public void UpdateCapacity(Guid actorId, int capacity, int externalPlayerCount, DateTimeOffset now)
     {

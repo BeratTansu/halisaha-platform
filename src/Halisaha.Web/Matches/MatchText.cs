@@ -60,6 +60,19 @@ public static class MatchText
     }
 
     /// <summary>"3 kişi eksik"; yer kalmadıysa "Dolu".</summary>
+    /// <summary>"7'ye 7" (Dilim 16). Ek sayının okunuşuna göre: bir/üç/dört/beş/sekiz/on bir → 'e, iki/yedi → 'ye, altı → 'ya, dokuz/on → 'a.</summary>
+    public static string Size(int teamSize)
+    {
+        var suffix = (teamSize % 10) switch
+        {
+            2 or 7 => "'ye",
+            6 => "'ya",
+            9 or 0 => "'a",
+            _ => "'e",
+        };
+        return $"{teamSize}{suffix} {teamSize}";
+    }
+
     public static string Missing(int missingPlayers) => missingPlayers > 0 ? $"{missingPlayers} kişi eksik" : "Dolu";
 
     public static string Type(MatchType type) => type switch

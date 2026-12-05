@@ -102,9 +102,9 @@ public class CreateMatchHandlerTests
         _users.HasPlayerProfile = false; // şekil hatası kimlikten önce gelir
 
         var exception = await Assert.ThrowsAsync<ValidationException>(() => _handler.HandleAsync(
-            Valid() with { Type = null, StartsAt = null, Capacity = null }, CancellationToken.None));
+            Valid() with { Type = null, StartsAt = null, TeamSize = null }, CancellationToken.None));
 
-        Assert.Equal(["Capacity", "StartsAt", "Type"], exception.Errors.Select(e => e.PropertyName).Order());
+        Assert.Equal(["StartsAt", "TeamSize", "Type"], exception.Errors.Select(e => e.PropertyName).Order());
         Assert.Null(_users.ReceivedUserId);
     }
 
@@ -131,7 +131,7 @@ public class CreateMatchHandlerTests
     }
 
     private static CreateMatchCommand Valid() =>
-        new(Mert, 7, MatchType.Mixed, Now.AddDays(2), 14, 2, "Kramponsuz gelmeyin.");
+        new(Mert, 7, MatchType.Mixed, Now.AddDays(2), 7, 2, "Kramponsuz gelmeyin."); // 7'ye 7
 
     private static VenueResult Venue(bool active) =>
         new(7, "Arena", "Moda Cd. 1", 40.98, 29.03, active, new LocationSummary(1, "Kadıköy"), new LocationSummary(34, "İstanbul"));

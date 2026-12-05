@@ -464,24 +464,30 @@ dd {
 
 .code-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
     margin-top: var(--space-3);
 }
 
+/* Dilim 16: kod bölünmez ve düğmenin altına girmez. Satıra sığmazsa düğme alt satıra iner; yazı dar ekranda küçülür. */
 .code-row code {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 auto;
     white-space: nowrap;
     font-family: var(--font-display);
-    font-size: 1.6rem;
+    font-size: clamp(1.2rem, 6vw, 1.6rem);
     font-weight: 900;
     letter-spacing: 0.08em;
     color: var(--amber);
 }
 
+.code-row > button {
+    flex: none;
+}
+
 form.code-row {
     flex-direction: row;
+    flex-wrap: nowrap;
 }
 
 form.code-row input {

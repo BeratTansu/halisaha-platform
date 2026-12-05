@@ -93,4 +93,16 @@ public sealed class MatchTextTests
         Assert.Equal("Bir şeyler ters gitti. Tekrar dene.", MatchText.Problem(false, unknown));
         Assert.StartsWith("Sunucuya ulaşılamadı", MatchText.Problem(true, null));
     }
+
+    [Theory]
+    [InlineData(2, "2'ye 2")]
+    [InlineData(3, "3'e 3")]
+    [InlineData(5, "5'e 5")]
+    [InlineData(6, "6'ya 6")]
+    [InlineData(7, "7'ye 7")]
+    [InlineData(8, "8'e 8")]
+    [InlineData(9, "9'a 9")]
+    [InlineData(10, "10'a 10")]
+    [InlineData(11, "11'e 11")]
+    public void Size_IsSaidTheTurkishWay(int teamSize, string expected) => Assert.Equal(expected, MatchText.Size(teamSize));
 }

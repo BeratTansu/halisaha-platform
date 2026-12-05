@@ -18,7 +18,7 @@ public sealed record CreateMatchCommand(
     int VenueId,
     MatchType? Type,
     DateTimeOffset? StartsAt,
-    int? Capacity,
+    int? TeamSize,
     int ExternalPlayerCount,
     string? Description)
 {
@@ -26,7 +26,7 @@ public sealed record CreateMatchCommand(
     private bool PrintMembers(StringBuilder builder)
     {
         builder.Append($"ActorId = {ActorId}, VenueId = {VenueId}, Type = {Type}, StartsAt = {StartsAt:O}, ");
-        builder.Append($"Capacity = {Capacity}, ExternalPlayerCount = {ExternalPlayerCount}, Description = ***");
+        builder.Append($"TeamSize = {TeamSize}, ExternalPlayerCount = {ExternalPlayerCount}, Description = ***");
         return true;
     }
 }
@@ -43,7 +43,7 @@ public sealed class CreateMatchCommandValidator : AbstractValidator<CreateMatchC
 
         RuleFor(c => c.Type).NotNull().IsInEnum();
         RuleFor(c => c.StartsAt).NotNull();
-        RuleFor(c => c.Capacity).NotNull();
+        RuleFor(c => c.TeamSize).NotNull();
         RuleFor(c => c.Description).MaximumLength(MatchRules.MaxDescriptionLength);
     }
 }
@@ -90,7 +90,8 @@ public sealed class CreateMatchHandler(
             command.VenueId,
             command.Type!.Value,
             command.StartsAt!.Value,
-            command.Capacity!.Value,
+            // "Kaça kaç?" → kapasite (Dilim 16): karmada iki takım, rakiplide yalnızca bizimki platformdan dolar.
+            MatchSizes.CapacityOf(command.Type!.Value, command.TeamSize!.Value),
             command.ExternalPlayerCount,
             command.Description,
             timeProvider.GetUtcNow());

@@ -847,7 +847,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"capacity\": 14,\n  \"externalPlayerCount\": 2,\n  \"description\": \"Kramponsuz gelmeyin.\"\n}",
+              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"teamSize\": 7,\n  \"externalPlayerCount\": 2,\n  \"description\": \"Kramponsuz gelmeyin.\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -897,7 +897,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venueId\": {{venueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"capacity\": 14,\n  \"externalPlayerCount\": 2,\n  \"description\": \"Kramponsuz gelmeyin.\"\n}",
+              "raw": "{\n  \"venueId\": {{venueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"teamSize\": 7,\n  \"externalPlayerCount\": 2,\n  \"description\": \"Kramponsuz gelmeyin.\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -947,7 +947,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"capacity\": 14,\n  \"externalPlayerCount\": 2,\n  \"description\": \"Kramponsuz gelmeyin.\"\n}",
+              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"teamSize\": 7,\n  \"externalPlayerCount\": 2,\n  \"description\": \"Kramponsuz gelmeyin.\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1006,7 +1006,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{farStartsAt}}\",\n  \"capacity\": 14,\n  \"externalPlayerCount\": 2,\n  \"description\": \"Kramponsuz gelmeyin.\"\n}",
+              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{farStartsAt}}\",\n  \"teamSize\": 7,\n  \"externalPlayerCount\": 2,\n  \"description\": \"Kramponsuz gelmeyin.\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1826,7 +1826,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"capacity\": 10\n}",
+              "raw": "{\n  \"teamSize\": 5\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1875,7 +1875,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"capacity\": 10,\n  \"externalPlayerCount\": 0\n}",
+              "raw": "{\n  \"teamSize\": 5,\n  \"externalPlayerCount\": 0\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2056,7 +2056,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"capacity\": 14,\n  \"externalPlayerCount\": 0\n}",
+              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"teamSize\": 7,\n  \"externalPlayerCount\": 0\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2879,7 +2879,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"capacity\": 14,\n  \"externalPlayerCount\": 0\n}",
+              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"teamSize\": 7,\n  \"externalPlayerCount\": 0\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -3507,7 +3507,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"capacity\": 14,\n  \"externalPlayerCount\": 0\n}",
+              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"teamSize\": 7,\n  \"externalPlayerCount\": 0\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4431,7 +4431,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"capacity\": 10,\n  \"externalPlayerCount\": 0,\n  \"description\": null\n}",
+              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"teamSize\": 5,\n  \"externalPlayerCount\": 0,\n  \"description\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5240,7 +5240,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"capacity\": 10,\n  \"externalPlayerCount\": 2,\n  \"description\": null\n}",
+              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"teamSize\": 5,\n  \"externalPlayerCount\": 2,\n  \"description\": null\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5591,7 +5591,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"capacity\": 12,\n  \"externalPlayerCount\": 0\n}",
+              "raw": "{\n  \"teamSize\": 6,\n  \"externalPlayerCount\": 0\n}",
               "options": {
                 "raw": {
                   "language": "json"

@@ -51,7 +51,7 @@ public sealed class MatchEndpointTests(ApiFixture fixture) : IAsyncLifetime
         var stranger = Guid.NewGuid();
         var body = new
         {
-            venueId = _venueId, type = "Mixed", startsAt = DateTimeOffset.UtcNow.AddDays(2), capacity = 14, externalPlayerCount = 2,
+            venueId = _venueId, type = "Mixed", startsAt = DateTimeOffset.UtcNow.AddDays(2), teamSize = 7, externalPlayerCount = 2,
             organizerUserId = stranger, id = Guid.NewGuid(), status = "Cancelled", // yabancı alanlar yok sayılır
         };
 
@@ -102,7 +102,7 @@ public sealed class MatchEndpointTests(ApiFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task MissingStartsAt_Is400_OnThatField()
     {
-        var body = new { venueId = _venueId, type = "Mixed", capacity = 14 };
+        var body = new { venueId = _venueId, type = "Mixed", teamSize = 7 };
 
         using var json = await AssertProblemAsync(await PostAsync(_playerToken, body), HttpStatusCode.BadRequest, "validation.failed");
         Assert.Equal(["startsAt"], Names(json.RootElement.GetProperty("errors")));
@@ -111,7 +111,7 @@ public sealed class MatchEndpointTests(ApiFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task UnknownTypeName_Is400()
     {
-        var body = new { venueId = _venueId, type = "Basketball", startsAt = DateTimeOffset.UtcNow.AddDays(2), capacity = 14 };
+        var body = new { venueId = _venueId, type = "Basketball", startsAt = DateTimeOffset.UtcNow.AddDays(2), teamSize = 7 };
 
         var response = await PostAsync(_playerToken, body);
 
@@ -170,7 +170,7 @@ public sealed class MatchEndpointTests(ApiFixture fixture) : IAsyncLifetime
         var raw = await response.Content.ReadAsStringAsync();
         using var json = JsonDocument.Parse(raw);
         var root = json.RootElement;
-        Assert.Equal(["capacity", "description", "id", "missingPlayers", "organizer", "startsAt", "state", "type", "venue", "viewer"], Names(root));
+        Assert.Equal(["capacity", "description", "id", "missingPlayers", "organizer", "startsAt", "state", "teamSize", "type", "venue", "viewer"], Names(root));
         Assert.Equal("Mixed", root.GetProperty("type").GetString());
         Assert.Equal("Open", root.GetProperty("state").GetString());
         Assert.Equal(11, root.GetProperty("missingPlayers").GetInt32()); // 14 - (2 dışarıdan + organizatör)
@@ -201,12 +201,37 @@ public sealed class MatchEndpointTests(ApiFixture fixture) : IAsyncLifetime
         return _client.SendAsync(request);
     }
 
+    [Theory]
+    [InlineData("Mixed", 14, 11)]       // 7'ye 7, iki takım platformdan: 14 − (sen + 2) = 11 eksik
+    [InlineData("WithOpponent", 7, 4)]  // 7'ye 7, rakip dışarıdan: yalnızca bizim takım, 7 − (sen + 2) = 4 eksik
+    public async Task TeamSize_DecidesTheCapacity_ByMatchType(string type, int capacity, int missing)
+    {
+        var response = await PostAsync(_playerToken, new
+        {
+            venueId = _venueId, type, startsAt = DateTimeOffset.UtcNow.AddDays(2), teamSize = 7, externalPlayerCount = 2,
+        });
+        using var created = await ReadJsonAsync(response);
+
+        var match = await LoadAsync(created.RootElement.GetProperty("id").GetGuid());
+        Assert.Equal((capacity, 7, missing), (match.Capacity, match.TeamSize, match.MissingPlayers));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(12)]
+    public async Task TeamSize_OutOfRange_Is400(int teamSize)
+    {
+        var body = new { venueId = _venueId, type = "WithOpponent", startsAt = DateTimeOffset.UtcNow.AddDays(2), teamSize };
+
+        await AssertProblemAsync(await PostAsync(_playerToken, body), HttpStatusCode.BadRequest, "match.invalid_team_size");
+    }
+
     private object ValidBody(int? venueId = null, DateTimeOffset? startsAt = null) => new
     {
         venueId = venueId ?? _venueId,
         type = "Mixed",
         startsAt = startsAt ?? DateTimeOffset.UtcNow.AddDays(2),
-        capacity = 14,
+        teamSize = 7,
         externalPlayerCount = 2,
         description = "Kramponsuz gelmeyin.",
     };
