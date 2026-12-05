@@ -4,6 +4,11 @@
 @* Kadro sahada (Dilim 15, Formasyon A): dikey, kuş bakışı; Takım A alt yarıda kaleden ileri, Takım B üst yarıda. Rakipli
    maçta üst yarı rakibin, platformda değiller. Dizilişi ve yerleri sunucu verir (roster.lineup); bu bileşen yalnızca çizer:
    yerin x'i hattaki sırasından, y'si hattın sahadaki yerinden. Ekran okuyucu tek cümle okur (aria-label); adlar listede. *@
+@* Takım adları sahanın dışında, üstte ve altta: sahanın içinde ceza sahası çizgileri ve oyuncularla çakışıyordu. *@
+@if (Lineup.Teams.FirstOrDefault(t => t.Team == Team.B) is { } top)
+{
+    <p class="pitch-team" aria-hidden="true">@TeamName(top.Team) · @top.Formation</p>
+}
 <svg class="pitch" viewBox="0 0 @W @H" role="img" aria-label="@Summary">
     <defs>
         <radialGradient id="pitch-light" cx="0.8" cy="0" r="1.1">
@@ -25,7 +30,6 @@
     @foreach (var team in Lineup.Teams)
     {
         var bottom = team.Team == Team.A;
-        <g><text class="pitch-team" x="12" y="@(bottom ? H - 12 : 22)" font-size="12" font-weight="700" fill="#C9D3DF">@TeamName(team.Team) · @team.Formation</text></g>
 
         foreach (var (slot, x, y, crowded) in Place(team, bottom))
         {
@@ -75,13 +79,20 @@
         </g>
     }
 </svg>
+@if (Lineup.Teams.FirstOrDefault(t => t.Team == Team.A) is { } bottomTeam)
+{
+    <p class="pitch-team" aria-hidden="true">@TeamName(bottomTeam.Team) · @bottomTeam.Formation</p>
+}
 
 @code {
     private const int W = 350;
-    private const int H = 480;
+    private const int H = 520;
 
-    /// <summary>Kaleci hattının y'si (alt yarı) ve ileri hatların alt/üst sınırı.</summary>
-    private const double KeeperY = 444, FirstLineY = 380, LastLineY = 262;
+    /// <summary>
+    /// Kaleci hattının y'si (alt yarı) ve ileri hatların alt/üst sınırı. En ileri hat orta çizgiden 40 birim geride: iki
+    /// takımın forvetleri ve adları üst üste binmez (Chromium ekran görüntüsünden).
+    /// </summary>
+    private const double KeeperY = 484, FirstLineY = 420, LastLineY = 300;
 
     /// <summary>Bir hatta bundan fazla yer varsa adlar yazılmaz, daireler küçülür (liste görünümünde hepsi var).</summary>
     private const int MaxNamedPerLine = 5;

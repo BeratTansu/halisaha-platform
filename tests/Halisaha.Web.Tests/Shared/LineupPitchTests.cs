@@ -19,8 +19,8 @@ public sealed class LineupPitchTests : BunitContext
             new TeamLineup(Team.B, "1-0-0", [new LineupSlot(Position.Goalkeeper, 1, false)])));
 
         var tokens = pitch.FindAll(".token circle");
-        Assert.Equal(("444", "36"), (tokens[0].GetAttribute("cy"), tokens[1].GetAttribute("cy")));
-        Assert.Equal(["Takım 1 · 1-0-0", "Takım 2 · 1-0-0"], pitch.FindAll(".pitch-team").Select(t => t.TextContent));
+        Assert.Equal(("484", "36"), (tokens[0].GetAttribute("cy"), tokens[1].GetAttribute("cy")));
+        Assert.Equal(["Takım 2 · 1-0-0", "Takım 1 · 1-0-0"], pitch.FindAll(".pitch-team").Select(t => t.TextContent)); // üstte B, altta A
         Assert.Empty(pitch.FindAll(".opponent"));
     }
 

@@ -471,8 +471,10 @@ dd {
 
 .code-row code {
     flex: 1;
+    min-width: 0;
+    white-space: nowrap;
     font-family: var(--font-display);
-    font-size: 1.9rem;
+    font-size: 1.6rem;
     font-weight: 900;
     letter-spacing: 0.08em;
     color: var(--amber);
@@ -954,6 +956,17 @@ form.code-row input {
     display: block;
     width: 100%;
     height: auto;
+}
+
+.pitch-team {
+    margin: 0 0 6px;
+    color: var(--neutral-text);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.pitch + .pitch-team {
+    margin: 6px 0 0;
 }
 
 .pitch-note {
