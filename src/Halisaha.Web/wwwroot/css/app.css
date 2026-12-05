@@ -1006,8 +1006,8 @@ form.code-row input {
     overflow-x: auto;
 }
 
-.jump a {
-    min-height: 36px;
+.jump button {
+    min-height: var(--touch);
     padding: 0 var(--space-3);
     display: inline-flex;
     align-items: center;
@@ -1023,6 +1023,10 @@ form.code-row input {
 
 .manage-section {
     scroll-margin-top: 64px;
+}
+
+.manage-section:focus {
+    outline: none;
 }
 
 .requests li, .teammates li, .sent li, .attendance-list li, .ratings li {
@@ -1042,10 +1046,7 @@ form.code-row input {
 }
 
 .request-who .muted {
-    font-size: 0.9rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 0.85rem;
 }
 
 .request-actions {

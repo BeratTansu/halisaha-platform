@@ -49,41 +49,20 @@ else
 
     @if (match.State is MatchState.Open or MatchState.Full)
     {
-        <section class="applications">
-            <h2 class="section-title">Cevabını bekleyen başvurular (@Applications.Count)</h2>
-            @if (Applications.Count == 0)
-            {
-                <p class="muted">Bekleyen başvuru yok.</p>
-            }
-            else
-            {
-                @if (match.State == MatchState.Full)
-                {
-                    <p class="hint">Maç dolu: kabul etmek için önce yer açılmalı (biri ayrılır ya da kişi sayısını artırırsın).</p>
-                }
+        @* Karar 3A (Dilim 15): sayfa tek ve her şey görünür; çipler bölüme götürür. Odak bölüme taşınır: tarayıcı oraya
+           kaydırır, ekran okuyucu bölümü okur. Adres değişmez (sayfa yeniden yüklenmez). *@
+        <nav class="jump" aria-label="Bölümler">
+            <button type="button" data-jump="applications" @onclick="() => applicationsSection.FocusAsync()">Başvurular <span class="badge badge-gray">@Applications.Count</span></button>
+            <button type="button" data-jump="invite" @onclick="() => inviteSection.FocusAsync()">Davet et</button>
+            <button type="button" data-jump="settings" @onclick="() => settingsSection.FocusAsync()">Ayarlar</button>
+        </nav>
 
-                <ul class="roster requests">
-                    @foreach (var application in Applications)
-                    {
-                        <li data-request="@application.Id">
-                            <span class="col">
-                                <span class="request-name">@application.Player.DisplayName</span>
-                                <span class="muted">@ApplicantText(application.Player)</span>
-                            </span>
-                            <span class="request-actions">
-                                <button type="button" class="secondary" data-reject disabled="@busy" @onclick="() => rejecting = application">Reddet</button>
-                                <button type="button" class="primary" data-accept disabled="@busy"
-                                        @onclick="() => AcceptAsync(application)">
-                                    Kabul
-                                </button>
-                            </span>
-                        </li>
-                    }
-                </ul>
-            }
-        </section>
+        <div class="manage-section" tabindex="-1" @ref="applicationsSection">
+            <ManageApplications Applications="Applications" Full="match.State == MatchState.Full" Busy="busy"
+                                OnAccept="AcceptAsync" OnReject="r => rejecting = r" />
+        </div>
 
-        <section class="card invite">
+        <section class="card invite manage-section" tabindex="-1" @ref="inviteSection">
             <h2 class="section-title">Davet et</h2>
             <p class="hint">@InviteHint</p>
 
@@ -156,7 +135,7 @@ else
             <p class="hint">Kabul eden kadroya geçer; reddeden bu listeden düşer.</p>
         </section>
 
-        <section class="card settings">
+        <section class="card settings manage-section" tabindex="-1" @ref="settingsSection">
             <h2 class="section-title">Maç ayarları</h2>
             @if (editingCapacity)
             {
@@ -199,48 +178,7 @@ else
     }
     else if (match.State == MatchState.Completed && attendance is not null)
     {
-        <section class="attendance">
-            <h2 class="section-title">Yoklama</h2>
-            @if (AttendanceOpen)
-            {
-                <p class="hint">@MatchText.When(attendance.EditableUntil!.Value, Clock) kadar değiştirebilirsin. “Geldi” işaretlediklerin birbirine puan verebilir.</p>
-            }
-            else
-            {
-                <p class="hint">Yoklama süresi doldu; artık değiştirilemez.</p>
-            }
-
-            <ul class="roster attendance-list">
-                @foreach (var row in attendance.Players)
-                {
-                    <li data-player="@row.PlayerId">
-                        <span class="col">
-                            <span>@row.DisplayName@(row.IsOrganizer ? " (sen)" : "")</span>
-                            <span class="muted">@PositionNames.Of(row.Position)</span>
-                        </span>
-                        @if (row.IsOrganizer)
-                        {
-                            <span class="muted">Geldi</span>
-                        }
-                        else if (AttendanceOpen)
-                        {
-                            <span class="request-actions" role="group" aria-label="@($"{row.DisplayName} geldi mi")">
-                                <button type="button" class="@(row.Attendance == Attendance.Present ? "primary" : "secondary")" data-present
-                                        aria-pressed="@(row.Attendance == Attendance.Present ? "true" : "false")" disabled="@busy"
-                                        @onclick="() => MarkAsync(row, Attendance.Present)">Geldi</button>
-                                <button type="button" class="@(row.Attendance == Attendance.Absent ? "primary" : "secondary")" data-absent
-                                        aria-pressed="@(row.Attendance == Attendance.Absent ? "true" : "false")" disabled="@busy"
-                                        @onclick="() => MarkAsync(row, Attendance.Absent)">Gelmedi</button>
-                            </span>
-                        }
-                        else
-                        {
-                            <span class="muted">@AttendanceText(row.Attendance)</span>
-                        }
-                    </li>
-                }
-            </ul>
-        </section>
+        <ManageAttendance Sheet="attendance" Busy="busy" OnMark="e => MarkAsync(e.Row, e.Value)" />
     }
     else
     {
@@ -309,6 +247,9 @@ else
     private string? findProblem;
     private string? done;
     private int generation;
+    private ElementReference applicationsSection;
+    private ElementReference inviteSection;
+    private ElementReference settingsSection;
 
     public void Dispose()
     {
@@ -354,14 +295,6 @@ else
     private int? external;
 
     /// <summary>Sunucunun verdiği sona göre gösterim; sınırı sunucu uygular (409 <c>attendance.window_closed</c>).</summary>
-    private bool AttendanceOpen => attendance?.EditableUntil is { } until && Clock.GetUtcNow() <= until;
-
-    private static string AttendanceText(Attendance value) => value switch
-    {
-        Attendance.Present => "Geldi",
-        Attendance.Absent => "Gelmedi",
-        _ => "İşaretlenmedi",
-    };
 
     private void StartCapacity()
     {
@@ -389,7 +322,7 @@ else
     }
 
     private Task MarkAsync(AttendanceRow row, Attendance value) =>
-        RunAsync(ct => Matches.RecordAttendanceAsync(MatchId, row.PlayerId, value, ct), $"{row.DisplayName}: {AttendanceText(value).ToLowerInvariant()}.");
+        RunAsync(ct => Matches.RecordAttendanceAsync(MatchId, row.PlayerId, value, ct), $"{row.DisplayName}: {ManageAttendance.Text(value).ToLowerInvariant()}.");
 
     private async Task LoadAsync()
     {
@@ -549,21 +482,5 @@ else
 
         busy = false;
         return result.Succeeded;
-    }
-
-    private static string ApplicantText(Applicant player)
-    {
-        var parts = new List<string> { PositionNames.Of(player.Position), $"Seviye {player.SkillLevel}/5" };
-        if (player.Rating is { } rating)
-        {
-            parts.Add($"Puan {rating.Average.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',')} ({rating.Count})");
-        }
-
-        if (player.Reliability is { } reliability)
-        {
-            parts.Add($"Son {reliability.Total} maçın {reliability.Present} tanesine geldi");
-        }
-
-        return string.Join(" · ", parts);
     }
 }

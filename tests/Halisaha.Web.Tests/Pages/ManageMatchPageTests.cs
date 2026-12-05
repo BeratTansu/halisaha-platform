@@ -55,6 +55,34 @@ public sealed class ManageMatchPageTests : PageTestContext
     }
 
     [Fact]
+    public void TheSectionChips_CountTheApplications_AndMoveFocusToTheirSection()
+    {
+        // Karar 3A (Dilim 15): her şey aynı sayfada; çip bölüme götürür (odak oraya, tarayıcı kaydırır), adres değişmez.
+        JSInterop.SetupVoid("Blazor._internal.domWrapper.focus", _ => true);
+        var page = OpenManage();
+        page.WaitForElement(".jump");
+        var url = Navigation.Uri;
+
+        Assert.Equal(["Başvurular 2", "Davet et", "Ayarlar"], page.FindAll(".jump button").Select(b => b.TextContent));
+        page.Find("[data-jump=settings]").Click();
+
+        Assert.Single(JSInterop.Invocations, i => i.Identifier == "Blazor._internal.domWrapper.focus");
+        Assert.Equal(url, Navigation.Uri);
+        Assert.Equal(["Başvurular 2", "Davet et", "Ayarlar"], page.FindAll(".jump button").Select(b => b.TextContent));
+    }
+
+    [Fact]
+    public void AFullMatch_KeepsTheApplications_AndSaysRoomIsNeededFirst()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Organizer", "Full", missing: 0));
+
+        var page = OpenManage();
+
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".requests [data-accept]").Count));
+        Assert.StartsWith("Maç dolu: kabul etmek için önce yer açılmalı", page.Find(".applications .hint").TextContent);
+    }
+
+    [Fact]
     public void ANonOrganizer_IsToldSo_AndNoListIsAsked()
     {
         Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", "Open", missing: 2));
@@ -328,6 +356,12 @@ public sealed class ManageMatchPageTests : PageTestContext
         page.WaitForAssertion(() => Assert.Equal("Mert K.: gelmedi.", page.Find(".notice").TextContent));
         Assert.Equal($$"""{"entries":[{"playerId":"{{MertId}}","attendance":"Absent"}]}""",
             Api.Requests.Single(r => r.Route.StartsWith("PUT", StringComparison.Ordinal)).Body);
+
+        // "Geldi" de kendi değerini gönderir (Dilim 15: bölüm bileşene taşındı, iki düğme karışmasın).
+        page.Find($"li[data-player='{MertId}'] [data-present]").Click();
+        page.WaitForAssertion(() => Assert.Equal("Mert K.: geldi.", page.Find(".notice").TextContent));
+        Assert.Equal($$"""{"entries":[{"playerId":"{{MertId}}","attendance":"Present"}]}""",
+            Api.Requests.Last(r => r.Route.StartsWith("PUT", StringComparison.Ordinal)).Body);
     }
 
     [Fact]

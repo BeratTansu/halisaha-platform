@@ -1,0 +1,70 @@
+@using System.Globalization
+@using Halisaha.Web.Forms
+
+@* Yönet: cevabını bekleyen başvurular (Dilim 14; Dilim 15'te sayfadan ayrıldı, karar 3A). Satır kısa: ad, altında pozisyon ve
+   seviye; Reddet ve Kabul sağda. Ne olacağına sayfa karar verir: Kabul hemen, Reddet onaylı. *@
+<section class="applications">
+    <h2 class="section-title">Cevabını bekleyen başvurular (@Applications.Count)</h2>
+    @if (Applications.Count == 0)
+    {
+        <p class="muted">Bekleyen başvuru yok.</p>
+    }
+    else
+    {
+        @if (Full)
+        {
+            <p class="hint">Maç dolu: kabul etmek için önce yer açılmalı (biri ayrılır ya da kişi sayısını artırırsın).</p>
+        }
+
+        <ul class="roster requests">
+            @foreach (var application in Applications)
+            {
+                <li data-request="@application.Id">
+                    <span class="col request-who">
+                        <span class="request-name">@application.Player.DisplayName</span>
+                        <span class="muted">@ApplicantText(application.Player)</span>
+                    </span>
+                    <span class="request-actions">
+                        <button type="button" class="secondary" data-reject disabled="@Busy" @onclick="() => OnReject.InvokeAsync(application)">Reddet</button>
+                        <button type="button" class="primary" data-accept disabled="@Busy" @onclick="() => OnAccept.InvokeAsync(application)">Kabul</button>
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<PendingRequest> Applications { get; set; } = [];
+
+    /// <summary>Maç dolu: kabul düğmesi yine görünür (sunucu reddeder, neden yazar), üstte tek cümle.</summary>
+    [Parameter]
+    public bool Full { get; set; }
+
+    [Parameter]
+    public bool Busy { get; set; }
+
+    [Parameter]
+    public EventCallback<PendingRequest> OnAccept { get; set; }
+
+    [Parameter]
+    public EventCallback<PendingRequest> OnReject { get; set; }
+
+    /// <summary>"Orta saha · Seviye 4/5 · Puan 4,2 (6) · Son 5 maçın 4 tanesine geldi": organizatörün kararı için.</summary>
+    internal static string ApplicantText(Applicant player)
+    {
+        var parts = new List<string> { PositionNames.Of(player.Position), $"Seviye {player.SkillLevel}/5" };
+        if (player.Rating is { } rating)
+        {
+            parts.Add($"Puan {rating.Average.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',')} ({rating.Count})");
+        }
+
+        if (player.Reliability is { } reliability)
+        {
+            parts.Add($"Son {reliability.Total} maçın {reliability.Present} tanesine geldi");
+        }
+
+        return string.Join(" · ", parts);
+    }
+}
