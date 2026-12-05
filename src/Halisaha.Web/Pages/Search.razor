@@ -76,7 +76,7 @@ else
     @foreach (var match in items)
     {
         <MatchCard Id="match.Id" StartsAt="match.StartsAt" Venue="@match.Venue.Name" District="@match.Venue.District"
-                   MissingPlayers="match.MissingPlayers" Type="match.Type" Capacity="match.Capacity"
+                   MissingPlayers="match.MissingPlayers" Type="match.Type" Capacity="match.Capacity" TeamSize="match.TeamSize"
                    DistanceKm="match.DistanceKm" MyStatus="match.MyStatus" />
     }
 

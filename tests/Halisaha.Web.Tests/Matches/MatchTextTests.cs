@@ -93,4 +93,28 @@ public sealed class MatchTextTests
         Assert.Equal("Bir şeyler ters gitti. Tekrar dene.", MatchText.Problem(false, unknown));
         Assert.StartsWith("Sunucuya ulaşılamadı", MatchText.Problem(true, null));
     }
+
+    [Theory]
+    [InlineData(2, "2'ye 2")]
+    [InlineData(3, "3'e 3")]
+    [InlineData(5, "5'e 5")]
+    [InlineData(6, "6'ya 6")]
+    [InlineData(7, "7'ye 7")]
+    [InlineData(8, "8'e 8")]
+    [InlineData(9, "9'a 9")]
+    [InlineData(10, "10'a 10")]
+    [InlineData(11, "11'e 11")]
+    public void Size_IsSaidTheTurkishWay(int teamSize, string expected) => Assert.Equal(expected, MatchText.Size(teamSize));
+
+    [Theory]
+    [InlineData("lineup.roster_changed", "Sen düzenlerken kadro değişti. Saha yeniden yüklendi; düzeni bir daha kaydet.")]
+    [InlineData("match.organizer_cannot_be_removed", "Kendini kadrodan çıkaramazsın; maçı iptal edebilirsin.")]
+    [InlineData("match.participant_not_found", "Bu oyuncu artık kadroda değil.")]
+    public void TheOrganizersLineupErrors_AreTurkish(string code, string expected) =>
+        Assert.Equal(expected, MatchText.ManageProblem(false, new ApiError(HttpStatusCode.Conflict, code, new Dictionary<string, string[]>())));
+
+    [Fact]
+    public void ARemovedPlayersApplication_SaysWhy() =>
+        Assert.Equal("Organizatör seni bu maçın kadrosundan çıkardı; yeniden başvuramazsın.",
+            MatchText.Problem(false, new ApiError(HttpStatusCode.Conflict, "request.removed_before", new Dictionary<string, string[]>())));
 }

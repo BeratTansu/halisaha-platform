@@ -66,7 +66,7 @@ public sealed class InvitationEndpointTests(ApiFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task PendingInvitationsCannotOutnumberFreeSpots_WithdrawingOneFreesTheSlot()
     {
-        var matchId = await _scene.CreateMatchAsync(_ahmet.Token, capacity: 4, external: 1); // 2 boş yer
+        var matchId = await _scene.CreateMatchAsync(_ahmet.Token, teamSize: 2, external: 1); // 2 boş yer
         var emre = await _scene.RegisterAsync("Emre", "Koç");
         var can = await _scene.RegisterAsync("Can", "Demir");
 
@@ -83,7 +83,7 @@ public sealed class InvitationEndpointTests(ApiFixture fixture) : IAsyncLifetime
     [Fact]
     public async Task TwoInvitationsForTheLastFreeSpotSentTogether_OneIs201_TheOtherIs409()
     {
-        var matchId = await _scene.CreateMatchAsync(_ahmet.Token, capacity: 4, external: 2); // 1 boş yer
+        var matchId = await _scene.CreateMatchAsync(_ahmet.Token, teamSize: 2, external: 2); // 1 boş yer
         var emre = await _scene.RegisterAsync("Emre", "Koç");
         var (mertCode, emreCode) = (await CodeOfAsync(_mert.Token), await CodeOfAsync(emre.Token));
 

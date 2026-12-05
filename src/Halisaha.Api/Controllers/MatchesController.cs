@@ -188,6 +188,56 @@ public sealed class MatchesController : ControllerBase
     }
 
     /// <summary>
+    /// Kadro düzeni (Dilim 16): organizatör dizilişleri ve oyuncuların yerini bütün hâliyle kaydeder. 204. 400 şekil ya da düzen
+    /// kuralı (<c>lineup.*</c>: diziliş, rakip yarısı, takım dolu, yer yok, aynı yer); 403 organizatör değil; 404 maç yok;
+    /// 409 maç açık değil, başlamış ya da kadro değişmiş (<c>lineup.roster_changed</c>).
+    /// </summary>
+    [HttpPut("{matchId:guid}/lineup")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ArrangeLineup(
+        Guid matchId, ArrangeLineupRequest request, [FromServices] ArrangeLineupHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request.ToCommand(User.GetActorId(), matchId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>"Otomatiğe dön" (Dilim 16): düzen silinir, sahayı kural kurar. 204. 403 organizatör değil; 404; 409 açık değil ya da başlamış.</summary>
+    [HttpDelete("{matchId:guid}/lineup")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ResetLineup(Guid matchId, [FromServices] ResetLineupHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new ResetLineupCommand(User.GetActorId(), matchId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Organizatör bir oyuncuyu kadrodan çıkarır (Dilim 16). <c>playerId</c> kadro cevabında yalnızca organizatöre döner. 204.
+    /// 403 organizatör değil; 404 maç yok ya da oyuncu kadroda değil (<c>match.participant_not_found</c>); 409 maç açık değil,
+    /// başlamış ya da organizatör kendini çıkarıyor. Oyuncu bu maça yeniden başvuramaz; organizatör davet edebilir.
+    /// </summary>
+    [HttpDelete("{matchId:guid}/participants/{playerId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RemoveFromRoster(
+        Guid matchId, Guid playerId, [FromServices] RemoveFromRosterHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new RemoveFromRosterCommand(User.GetActorId(), matchId, playerId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
     /// Tek maç; giriş yapmış herkes görür (maç ilanı herkese açık). İptal edilmiş ya da bitmiş maç da döner. <c>viewer</c>
     /// bloğu isteyenin kendi durumu ve basabileceği düğmeler (Dilim 13). 404 maç yok; Id Guid değilse route eşleşmez, yine 404.
     /// </summary>

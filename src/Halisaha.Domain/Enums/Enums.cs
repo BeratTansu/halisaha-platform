@@ -14,7 +14,11 @@ public enum MatchState { Open = 1, Full = 2, Started = 3, WithoutResult = 4, Com
 
 public enum RequestType { Application = 1, Invitation = 2 }
 
-public enum RequestStatus { Pending = 1, Accepted = 2, Rejected = 3, Withdrawn = 4 }
+/// <summary>
+/// <c>Removed</c> (Dilim 16): kabul edilmiş istek, organizatör oyuncuyu kadrodan çıkarınca. Bu çiftte yeni başvuruyu kapatır;
+/// organizatör yine davet edebilir (karar D2).
+/// </summary>
+public enum RequestStatus { Pending = 1, Accepted = 2, Rejected = 3, Withdrawn = 4, Removed = 5 }
 
 public enum Team { A = 1, B = 2 }
 
@@ -24,7 +28,7 @@ public enum Attendance { NotRecorded = 0, Present = 1, Absent = 2 }
 /// How the signed-in user stands to a match (Dilim 13). Computed from stored facts, never stored. Precedence is fixed in
 /// <c>ViewerActions.RelationOf</c>: the organizer is also on the roster, so Organizer wins over Participant.
 /// </summary>
-public enum ViewerRelation { None = 0, Organizer = 1, Participant = 2, Invited = 3, Applicant = 4, Rejected = 5 }
+public enum ViewerRelation { None = 0, Organizer = 1, Participant = 2, Invited = 3, Applicant = 4, Rejected = 5, Removed = 6 }
 
 /// <summary>
 /// What the signed-in user may do on the match page right now (Dilim 13). The client draws one button per action.

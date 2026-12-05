@@ -60,6 +60,19 @@ public static class MatchText
     }
 
     /// <summary>"3 kişi eksik"; yer kalmadıysa "Dolu".</summary>
+    /// <summary>"7'ye 7" (Dilim 16). Ek sayının okunuşuna göre: bir/üç/dört/beş/sekiz/on bir → 'e, iki/yedi → 'ye, altı → 'ya, dokuz/on → 'a.</summary>
+    public static string Size(int teamSize)
+    {
+        var suffix = (teamSize % 10) switch
+        {
+            2 or 7 => "'ye",
+            6 => "'ya",
+            9 or 0 => "'a",
+            _ => "'e",
+        };
+        return $"{teamSize}{suffix} {teamSize}";
+    }
+
     public static string Missing(int missingPlayers) => missingPlayers > 0 ? $"{missingPlayers} kişi eksik" : "Dolu";
 
     public static string Type(MatchType type) => type switch
@@ -133,6 +146,7 @@ public static class MatchText
         (_, "request.not_found") => "Bu istek bulunamadı.",
         (_, "request.pending_exists") => "Bu maç için bekleyen bir isteğin var.",
         (_, "request.rejected_before") => "Bu maça başvurun daha önce kabul edilmedi.",
+        (_, "request.removed_before") => "Organizatör seni bu maçın kadrosundan çıkardı; yeniden başvuramazsın.",
         (_, "request.not_pending") => "Bu istek artık beklemiyor.",
         (_, "match.player_profile_required") => "Bunun için oyuncu profilin olmalı.",
         (_, "match.search_area_required") => "Aramak için bir ilçe seç.",
@@ -144,6 +158,7 @@ public static class MatchText
         (_, "player.invalid_code") => "Kod HS-XXXX-XXXX biçiminde olmalı.",
         (_, "match.capacity_exceeded") => "Kadroda bundan fazla kişi var; kişi sayısı bu kadar küçülemez.",
         (_, "match.invalid_capacity") => "Kişi sayısı 2 ile 30 arasında olmalı.",
+        (_, "match.invalid_team_size") => "Takım 2 ile 11 kişi arasında olmalı.",
         (_, "match.mixed_capacity_odd") => "Karma maçta kişi sayısı çift olmalı.",
         (_, "match.invalid_external_count") => "Dışarıdan gelen sayısı geçersiz.",
         (_, "match.not_started") => "Maç henüz başlamadı.",
@@ -169,6 +184,14 @@ public static class MatchText
         "request.pending_exists" => "Bu oyuncunun bu maçla bekleyen bir isteği var (başvurusu ya da davetin).",
         "request.rejected_before" => "Bu oyuncunun başvurusunu daha önce reddettin.",
         "match.full" => "Maç dolu. Kabul etmek için önce yer açılmalı.",
+        // Kadro düzeni ve kadrodan çıkarma (Dilim 16).
+        "lineup.roster_changed" => "Sen düzenlerken kadro değişti. Saha yeniden yüklendi; düzeni bir daha kaydet.",
+        "lineup.team_full" => "Bir takıma takım büyüklüğünden fazla oyuncu konamaz.",
+        "lineup.invalid_formation" or "lineup.formation_required" => "Bu diziliş bu takım büyüklüğüne uymuyor.",
+        "lineup.invalid_slot" or "lineup.slot_taken" or "lineup.opponent_half" => "Düzen kaydedilemedi: bir yer geçersiz. Sayfayı yenileyip tekrar dene.",
+        "match.participant_not_found" => "Bu oyuncu artık kadroda değil.",
+        "match.organizer_cannot_be_removed" => "Kendini kadrodan çıkaramazsın; maçı iptal edebilirsin.",
+        "request.removed_before" => "Bu oyuncuyu kadrodan çıkarmıştın; yeniden başvuramaz, sen davet edebilirsin.",
         _ => Problem(unreachable, error),
     };
 

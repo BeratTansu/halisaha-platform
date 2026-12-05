@@ -24,6 +24,10 @@ public static class MatchRules
     public const int MinCapacity = 2;
     public const int MaxCapacity = 30;
 
+    /// <summary>"Kaça kaç?" sınırları (Dilim 16): 2'ye 2'den 11'e 11'e. Kapasite bundan hesaplanır (<c>MatchSizes</c>).</summary>
+    public const int MinTeamSize = 2;
+    public const int MaxTeamSize = 11;
+
     /// <summary>G4: bu kadar puan birikmeden ortalama gösterilmez; tek puanlı ortalama puanı kimin verdiğini ele verir.</summary>
     public const int MinRatingsForAverage = 3;
 

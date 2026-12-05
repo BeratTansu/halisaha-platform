@@ -78,14 +78,14 @@ public class OrganizeMatchHandlerTests
         var exception = await Assert.ThrowsAsync<ValidationException>(() =>
             Capacity().HandleAsync(new UpdateMatchCapacityCommand(Ahmet, _match.Id, null, null), CancellationToken.None));
 
-        Assert.Equal(["Capacity", "ExternalPlayerCount"], exception.Errors.Select(e => e.PropertyName).Order());
+        Assert.Equal(["ExternalPlayerCount", "TeamSize"], exception.Errors.Select(e => e.PropertyName).Order());
         Assert.Empty(_log.Calls);
     }
 
     [Fact]
     public async Task Capacity_ByTheOrganizer_IsUpdated()
     {
-        await Capacity().HandleAsync(new UpdateMatchCapacityCommand(Ahmet, _match.Id, 10, 0), CancellationToken.None);
+        await Capacity().HandleAsync(new UpdateMatchCapacityCommand(Ahmet, _match.Id, 5, 0), CancellationToken.None);
 
         Assert.Equal((10, 0, 8), (_match.Capacity, _match.ExternalPlayerCount, _match.MissingPlayers));
     }
@@ -95,11 +95,52 @@ public class OrganizeMatchHandlerTests
     {
         // Kadroda 2 kişi (Ahmet, Mert). 2 kişilik maç onlara yeter; ama 1 kişi de dışarıdan gelecekse 2 < 2 + 1.
         var exception = await Assert.ThrowsAsync<DomainException>(() =>
-            Capacity().HandleAsync(new UpdateMatchCapacityCommand(Ahmet, _match.Id, 2, 1), CancellationToken.None));
+            Capacity().HandleAsync(new UpdateMatchCapacityCommand(Ahmet, _match.Id, 2, 3), CancellationToken.None));
 
         Assert.Equal("match.capacity_exceeded", exception.Code);
         Assert.Equal(14, _match.Capacity);
     }
+
+    // ---- Kadro düzeni (Dilim 16) ----
+
+    [Fact]
+    public async Task Lineup_IsSavedInsideTheLockedTransaction()
+    {
+        await Lineup().HandleAsync(new ArrangeLineupCommand(Ahmet, _match.Id, "3-2-1", "2-3-1",
+            [new LineupPlacementEntry(Mert, Team.B, Position.Goalkeeper, 0)]), CancellationToken.None);
+
+        Assert.Equal((new Formation(3, 2, 1), new Formation(2, 3, 1)), (_match.FormationA, _match.FormationB));
+        Assert.Equal(Team.B, _match.ParticipationOf(Mert)!.Team);
+        Assert.Equal(["uow.begin", "matches.lock (in transaction)", "uow.commit"], _log.Calls);
+    }
+
+    [Fact]
+    public async Task Lineup_ShapeErrors_Are400_BeforeAnythingIsLocked()
+    {
+        var missing = await Assert.ThrowsAsync<ValidationException>(() =>
+            Lineup().HandleAsync(new ArrangeLineupCommand(Ahmet, _match.Id, "3-2-1", "3-2-1", null), CancellationToken.None));
+        var badRow = await Assert.ThrowsAsync<ValidationException>(() => Lineup().HandleAsync(new ArrangeLineupCommand(Ahmet, _match.Id, "3-2-1", "3-2-1",
+            [new LineupPlacementEntry(Mert, null, Position.Goalkeeper, -1)]), CancellationToken.None));
+        var badText = await Assert.ThrowsAsync<DomainException>(() =>
+            Lineup().HandleAsync(new ArrangeLineupCommand(Ahmet, _match.Id, "3-2", "3-2-1", []), CancellationToken.None));
+
+        Assert.Equal(["Placements"], missing.Errors.Select(e => e.PropertyName));
+        Assert.Equal(["Team must be A or B.", "Order must be zero or more."], badRow.Errors.Select(e => e.ErrorMessage));
+        Assert.Equal("lineup.invalid_formation", badText.Code);
+        Assert.Empty(_log.Calls);
+    }
+
+    [Fact]
+    public async Task Lineup_Reset_ClearsIt()
+    {
+        await Lineup().HandleAsync(new ArrangeLineupCommand(Ahmet, _match.Id, "3-2-1", "2-3-1", []), CancellationToken.None);
+
+        await new ResetLineupHandler(_matches, _unitOfWork, _clock).HandleAsync(new ResetLineupCommand(Ahmet, _match.Id), CancellationToken.None);
+
+        Assert.Null(_match.FormationA);
+    }
+
+    private ArrangeLineupHandler Lineup() => new(new ArrangeLineupCommandValidator(), _matches, _unitOfWork, _clock);
 
     private UpdateMatchCapacityHandler Capacity() =>
         new(new UpdateMatchCapacityCommandValidator(), _matches, _unitOfWork, _clock);

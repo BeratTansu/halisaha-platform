@@ -233,7 +233,7 @@ public sealed class SearchPageTests : PageTestContext
         page.FindAll(".segment").Single(s => s.GetAttribute("aria-pressed") == "true").TextContent.Trim();
 
     private static string Item(string venue, int missing, string? status, double? distance = null) => $$"""
-        {"id":"{{Guid.NewGuid()}}","type":"Mixed","startsAt":"2026-12-04T17:00:00+00:00","capacity":14,"missingPlayers":{{missing}},
+        {"id":"{{Guid.NewGuid()}}","type":"Mixed","startsAt":"2026-12-04T17:00:00+00:00","capacity":14,"teamSize":7,"missingPlayers":{{missing}},
          "venue":{"id":7,"name":"{{venue}}","district":"Kadıköy"},
          "distanceKm":{{(distance is { } d ? d.ToString(System.Globalization.CultureInfo.InvariantCulture) : "null")}},
          "myStatus":{{(status is null ? "null" : $"\"{status}\"")}}}

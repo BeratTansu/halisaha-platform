@@ -175,6 +175,87 @@ public class LineupsTests
         Assert.Equal([GK, DF, DF, DF, MF, MF, FW], team.Slots.Select(s => s.Line));
     }
 
+    // ---- Dilim 16: organizatörün düzeni ----
+
+    [Fact]
+    public void AChosenFormation_IsUsed_EvenWhenAnotherFitsBetter()
+    {
+        // Three midfielders would pick 2-3-1; the organizer chose 3-2-1.
+        var team = Lineups.Arrange(MatchType.WithOpponent, 7, 0,
+            [new LineupPlayer(0, GK, null), new LineupPlayer(1, MF, null), new LineupPlayer(2, MF, null), new LineupPlayer(3, MF, null)],
+            formationA: new Formation(3, 2, 1)).Teams.Single();
+
+        Assert.Equal("3-2-1", team.Formation.ToString());
+    }
+
+    [Fact]
+    public void AChosenFormation_ThatNoLongerFitsTheTeamSize_IsIgnored()
+    {
+        var team = Lineups.Arrange(MatchType.WithOpponent, 5, 0, [new LineupPlayer(0, GK, null)], formationA: new Formation(3, 2, 1)).Teams.Single();
+
+        Assert.Equal("2-1-1", team.Formation.ToString()); // 5'li takımın varsayılanı
+    }
+
+    [Fact]
+    public void APlacedPlayer_SitsExactlyWhereTheOrganizerPutHim()
+    {
+        // Mert is a forward but was put on the right of the defence (third defence slot).
+        var team = Lineups.Arrange(MatchType.WithOpponent, 7, 0,
+            [new LineupPlayer(0, GK, Team.A, GK, 0), new LineupPlayer(1, FW, Team.A, DF, 2)],
+            formationA: new Formation(3, 2, 1)).Teams.Single();
+
+        var defence = team.Slots.Where(s => s.Line == DF).ToList();
+        Assert.Equal([null, null, 1], defence.Select(s => s.PlayerIndex));
+        Assert.True(team.Slots.Single(s => s.Line == FW).IsEmpty); // his own line stays empty
+    }
+
+    [Fact]
+    public void ANewcomer_TakesAFreeSlot_WithoutMovingThePlacedPlayers()
+    {
+        // Ahmet placed on the first midfield slot; Emre (midfielder) joins later with no place: he takes the second.
+        var team = Lineups.Arrange(MatchType.WithOpponent, 7, 0,
+            [new LineupPlayer(0, MF, Team.A, MF, 1), new LineupPlayer(1, MF, null)], formationA: new Formation(3, 2, 1)).Teams.Single();
+
+        Assert.Equal([1, 0], team.Slots.Where(s => s.Line == MF).Select(s => s.PlayerIndex));
+    }
+
+    [Fact]
+    public void APlaceThatNoLongerExists_FallsBackToTheChosenLine()
+    {
+        // Saved on the third defence slot of 3-2-1; the formation became 2-3-1 (two defenders): he stays in defence.
+        var team = Lineups.Arrange(MatchType.WithOpponent, 7, 0,
+            [new LineupPlayer(0, FW, Team.A, DF, 2)], formationA: new Formation(2, 3, 1)).Teams.Single();
+
+        Assert.Equal(DF, team.Slots.Single(s => s.PlayerIndex == 0).Line);
+    }
+
+    [Fact]
+    public void IsManual_OnlyWhenSomethingWasChosen_AndTheCatalogComesAlong()
+    {
+        var auto = Arrange(MatchType.Mixed, 14, 0, GK, DF);
+        var manual = Lineups.Arrange(MatchType.Mixed, 14, 0, [new LineupPlayer(0, GK, Team.B)]);
+
+        Assert.False(auto.IsManual);
+        Assert.True(manual.IsManual);
+        Assert.Equal(["3-2-1", "2-3-1", "2-2-2", "3-1-2"], auto.Formations.Select(f => f.ToString()));
+    }
+
+    [Theory]
+    [InlineData("3-2-1", true)]
+    [InlineData("10-0-0", true)]
+    [InlineData("3-2", false)]
+    [InlineData("3-2-x", false)]
+    [InlineData("-3-2-1", false)]
+    [InlineData(null, false)]
+    public void Formation_IsReadFromItsName(string? text, bool ok)
+    {
+        Assert.Equal(ok, Formation.TryParse(text, out var formation));
+        if (ok)
+        {
+            Assert.Equal(text, formation.ToString());
+        }
+    }
+
     private static Lineup Arrange(MatchType type, int capacity, int externals, params Position[] positions) =>
         Lineups.Arrange(type, capacity, externals, [.. positions.Select((p, i) => new LineupPlayer(i, p, null))]);
 

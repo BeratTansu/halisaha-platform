@@ -24,7 +24,7 @@ public sealed class RosterLineupEndpointTests(ApiFixture fixture) : IAsyncLifeti
         (_, _deniz) = await _scene.RegisterAsync("Deniz", "Ak");
 
         // 6 kişilik karma (3'e 3), Ahmet'in getirdiği bir kişi; senaryodaki herkes forvet.
-        _matchId = await _scene.CreateMatchAsync(_ahmet, capacity: 6, external: 1);
+        _matchId = await _scene.CreateMatchAsync(_ahmet, teamSize: 3, external: 1);
         await _scene.JoinAsync(_matchId, _ahmet, mert);
     }
 

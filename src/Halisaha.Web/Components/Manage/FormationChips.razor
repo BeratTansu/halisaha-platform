@@ -1,0 +1,28 @@
+@using Halisaha.Web.Matches
+@* Bir takımın diziliş seçenekleri (Dilim 16): sunucunun kataloğu, seçili olan dolu kehribar. *@
+<div class="formation-chips" role="group" aria-label="@Label dizilişi">
+    <span class="muted">@Label</span>
+    @foreach (var formation in Draft.Formations)
+    {
+        var on = Draft.FormationOf(Team) == formation;
+        <button type="button" class="chip@(on ? " on" : "")" aria-pressed="@(on ? "true" : "false")" data-formation="@formation"
+                disabled="@Disabled" @onclick="() => OnChange.InvokeAsync((Team, formation))">@formation</button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public Team Team { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public LineupDraft Draft { get; set; } = default!;
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public EventCallback<(Team Team, string Formation)> OnChange { get; set; }
+}

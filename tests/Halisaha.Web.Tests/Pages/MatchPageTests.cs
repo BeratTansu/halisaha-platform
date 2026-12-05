@@ -31,7 +31,7 @@ public sealed class MatchPageTests : PageTestContext
         var page = OpenMatch();
 
         page.WaitForAssertion(() => Assert.Equal("Bugün 20:00", page.Find(".match-title").TextContent));
-        Assert.Equal("Karma maç · 14 kişilik · 2 kişi dışarıdan", page.Find(".match-title + p").TextContent);
+        Assert.Equal("Karma maç · 7'ye 7 · 2 kişi dışarıdan", page.Find(".match-title + p").TextContent);
         Assert.Equal("Arena Halısaha", page.Find(".card .name").TextContent);
         Assert.Equal(["Ahmet Y. · Organizatör", "Mert K."], page.FindAll(".roster li > span:first-child").Select(s => s.TextContent));
         Assert.Equal("+ 2 kişi dışarıdan", page.Find(".roster li.muted").TextContent);
@@ -142,6 +142,7 @@ public sealed class MatchPageTests : PageTestContext
     [InlineData("Invited", "req", "AcceptInvitation,DeclineInvitation", "Ahmet Y. seni bu maça çağırdı.", "Daveti kabul et|Daveti reddet", null)]
     [InlineData("Organizer", null, "", "Senin maçın.", "", null)]
     [InlineData("Rejected", null, "", "Bu maça başvurun kabul edilmedi.", "", null)]
+    [InlineData("Removed", null, "", "Organizatör seni bu maçın kadrosundan çıkardı.", "", null)] // Dilim 16
     public void TheButtons_AreExactlyTheOnesTheServerGave(
         string relation, string? request, string actions, string? text, string buttons, string? hint)
     {
@@ -383,7 +384,7 @@ public sealed class MatchPageTests : PageTestContext
         var request = requestId is null ? "null" : $"\"{requestId}\"";
         var text = description is null ? "null" : System.Text.Json.JsonSerializer.Serialize(description);
         return $$$"""
-            {"id":"{{{MatchId}}}","type":"Mixed","state":"{{{state}}}","startsAt":"2026-12-04T17:00:00+00:00","capacity":14,
+            {"id":"{{{MatchId}}}","type":"Mixed","state":"{{{state}}}","startsAt":"2026-12-04T17:00:00+00:00","capacity":14,"teamSize":7,
              "missingPlayers":{{{missing}}},"description":{{{text}}},"organizer":{"displayName":"Ahmet Y."},
              "venue":{"id":7,"name":"Arena Halısaha","address":"Moda Cd. No: 1","latitude":40.98,"longitude":29.03,"isActive":true,
                       "district":{"id":439,"name":"Kadıköy"},"province":{"id":34,"name":"İstanbul"}},

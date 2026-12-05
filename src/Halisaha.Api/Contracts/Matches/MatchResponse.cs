@@ -1,12 +1,13 @@
 using Halisaha.Api.Contracts.Venues;
 using Halisaha.Application.Queries.Matches;
 using Halisaha.Domain.Enums;
+using Halisaha.Domain.Rules;
 using MatchType = Halisaha.Domain.Enums.MatchType;
 
 namespace Halisaha.Api.Contracts.Matches;
 
 /// <summary>
-/// Maç detayı: <c>{ id, type, state, startsAt, capacity, missingPlayers, description, organizer: { displayName },
+/// Maç detayı: <c>{ id, type, state, startsAt, capacity, teamSize, missingPlayers, description, organizer: { displayName },
 /// venue: { ...saha cevabı }, viewer: { relation, requestId, actions } }</c>. <c>startsAt</c> UTC'dir (<c>+00:00</c>); yerel saate istemci çevirir. <c>state</c>
 /// saklanmaz, istek anında hesaplanır: Open, Full, Started, WithoutResult, Completed, Cancelled.
 /// </summary>
@@ -16,6 +17,7 @@ public sealed record MatchResponse(
     MatchState State,
     DateTimeOffset StartsAt,
     int Capacity,
+    int TeamSize,
     int MissingPlayers,
     string? Description,
     OrganizerResponse Organizer,
@@ -28,6 +30,7 @@ public sealed record MatchResponse(
         match.State,
         match.StartsAt,
         match.Capacity,
+        MatchSizes.TeamSizeOf(match.Type, match.Capacity),
         match.MissingPlayers,
         match.Description,
         new OrganizerResponse(match.OrganizerDisplayName),

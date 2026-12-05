@@ -96,8 +96,23 @@ public sealed class NewMatchPageTests : PageTestContext
         Assert.Equal(7, body.RootElement.GetProperty("venueId").GetInt32());
         Assert.Equal("2026-12-05T20:00:00+03:00", body.RootElement.GetProperty("startsAt").GetString());
         Assert.Equal("WithOpponent", body.RootElement.GetProperty("type").GetString());
-        Assert.Equal((10, 3), (body.RootElement.GetProperty("capacity").GetInt32(), body.RootElement.GetProperty("externalPlayerCount").GetInt32()));
+        Assert.Equal((5, 3), (body.RootElement.GetProperty("teamSize").GetInt32(), body.RootElement.GetProperty("externalPlayerCount").GetInt32()));
         Assert.Equal("Kramponsuz gelmeyin.", body.RootElement.GetProperty("description").GetString());
+    }
+
+    [Fact]
+    public void TeamSize_SaysHowManyThePlatformFills_ForEachType()
+    {
+        var page = Open<NewMatch>("/matches/new");
+        page.WaitForElement(".venue");
+
+        Assert.Equal("7", page.Find("#team-size").GetAttribute("value"));
+        Assert.Equal("7'ye 7", page.Find("#team-size option[value='7']").TextContent);
+        Assert.Equal("İki takım da platformdan: toplam 14 kişilik kadro.", page.Find("[data-size-hint]").TextContent);
+
+        page.FindAll(".types input")[1].Change("on");
+
+        Assert.Equal("Rakip takım kendi gelir: platformdan yalnızca senin 7 kişilik takımın dolar.", page.Find("[data-size-hint]").TextContent);
     }
 
     [Fact]
@@ -174,7 +189,7 @@ public sealed class NewMatchPageTests : PageTestContext
         page.Find("#date").Change("2026-12-05");
         page.Find("#time").Change("20:00");
         page.FindAll(".types input")[1].Change("on");
-        page.Find("#capacity").Change("10");
+        page.Find("#team-size").Change("5");
         page.Find("#external").Change("3");
         page.Find("#description").Input("Kramponsuz gelmeyin.");
         return page;

@@ -19,7 +19,7 @@
         {
             <span class="badge @RelationClass">@relation</span>
         }
-        <span class="muted">@MatchText.Type(Type) · @Capacity kişi</span>
+        <span class="muted">@MatchText.Type(Type) · @MatchText.Size(TeamSize)</span>
     </span>
 </a>
 
@@ -44,6 +44,9 @@
 
     [Parameter]
     public int Capacity { get; set; }
+
+    [Parameter]
+    public int TeamSize { get; set; }
 
     [Parameter]
     public double? DistanceKm { get; set; }

@@ -18,7 +18,7 @@ public sealed class NewMatchFormTests
         VenueId = 7,
         Date = new DateOnly(2026, 12, 4),
         Time = new TimeOnly(20, 0),
-        Capacity = 14,
+        TeamSize = 7,
         ExternalPlayerCount = 2,
     };
 
@@ -40,7 +40,7 @@ public sealed class NewMatchFormTests
         using var json = JsonDocument.Parse(JsonSerializer.Serialize(Valid().ToRequest(FixedClock.Istanbul), ApiJson.Options));
 
         Assert.Equal(
-            ["capacity", "description", "externalPlayerCount", "startsAt", "type", "venueId"],
+            ["description", "externalPlayerCount", "startsAt", "teamSize", "type", "venueId"],
             json.RootElement.EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal("2026-12-04T20:00:00+03:00", json.RootElement.GetProperty("startsAt").GetString());
         Assert.Equal("Mixed", json.RootElement.GetProperty("type").GetString());
@@ -80,18 +80,37 @@ public sealed class NewMatchFormTests
     }
 
     [Theory]
-    [InlineData(MatchType.Mixed, 1, "Kişi sayısı 2 ile 30 arasında olmalı.")]
-    [InlineData(MatchType.Mixed, 31, "Kişi sayısı 2 ile 30 arasında olmalı.")]
-    [InlineData(MatchType.Mixed, 13, "Karma maçta kişi sayısı çift olmalı (iki eşit takım).")]
-    [InlineData(MatchType.WithOpponent, 13, null)] // rakipli maçta tek sayı olur
+    [InlineData(MatchType.Mixed, 1, "Takım 2 ile 11 kişi arasında olmalı.")]
+    [InlineData(MatchType.Mixed, 12, "Takım 2 ile 11 kişi arasında olmalı.")]
+    [InlineData(MatchType.WithOpponent, 12, "Takım 2 ile 11 kişi arasında olmalı.")]
     [InlineData(MatchType.Mixed, 2, null)]
-    [InlineData(MatchType.Mixed, 30, null)]
-    public void Capacity(MatchType type, int capacity, string? text)
+    [InlineData(MatchType.WithOpponent, 11, null)]
+    public void TeamSize(MatchType type, int teamSize, string? text)
     {
         var form = Valid();
-        (form.Type, form.Capacity, form.ExternalPlayerCount) = (type, capacity, 0);
+        (form.Type, form.TeamSize, form.ExternalPlayerCount) = (type, teamSize, 0);
 
-        Assert.Equal(text, form.Validate(Clock).GetValueOrDefault("Capacity"));
+        Assert.Equal(text, form.Validate(Clock).GetValueOrDefault("TeamSize"));
+    }
+
+    [Theory]
+    [InlineData(MatchType.Mixed, 7, 14)]        // iki takım da platformdan
+    [InlineData(MatchType.WithOpponent, 7, 7)]  // rakip dışarıdan: yalnızca bizim takım (Berat'ın 14 → 14 kişilik takım hatası)
+    public void Capacity_IsComputedFromTheTeamSize(MatchType type, int teamSize, int capacity)
+    {
+        var form = Valid();
+        (form.Type, form.TeamSize) = (type, teamSize);
+
+        Assert.Equal(capacity, form.Capacity);
+    }
+
+    [Fact]
+    public void External_InAMatchWithAnOpponent_CountsOnlyOurTeam()
+    {
+        var form = Valid();
+        (form.Type, form.TeamSize, form.ExternalPlayerCount) = (MatchType.WithOpponent, 7, 7); // 7 + sen = 8 > 7
+
+        Assert.Equal("Seninle birlikte kişi sayısını aşıyor.", form.Validate(Clock)["ExternalPlayerCount"]);
     }
 
     [Theory]
@@ -122,7 +141,8 @@ public sealed class NewMatchFormTests
     [InlineData("match.venue_not_found", "VenueId")]
     [InlineData("match.start_in_past", "Time")]
     [InlineData("match.start_too_far", "Date")]
-    [InlineData("match.mixed_capacity_odd", "Capacity")]
+    [InlineData("match.invalid_team_size", "TeamSize")]
+    [InlineData("match.mixed_capacity_odd", "TeamSize")]
     [InlineData("match.capacity_exceeded", "ExternalPlayerCount")]
     [InlineData("match.description_too_long", "Description")]
     [InlineData("match.player_profile_required", "")]
@@ -132,8 +152,8 @@ public sealed class NewMatchFormTests
 
     [Fact]
     public void AValidationFailure_UsesTheFieldTheServerNamed() =>
-        Assert.Equal(["Capacity"], NewMatchForm.ErrorsFrom(new ApiError(HttpStatusCode.BadRequest, "validation.failed",
-            new Dictionary<string, string[]> { ["capacity"] = ["must not be empty"] })).Keys);
+        Assert.Equal(["TeamSize"], NewMatchForm.ErrorsFrom(new ApiError(HttpStatusCode.BadRequest, "validation.failed",
+            new Dictionary<string, string[]> { ["teamSize"] = ["must not be empty"] })).Keys);
 
     [Fact]
     public void Times_AreEveryHalfHour() =>

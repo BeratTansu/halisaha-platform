@@ -464,24 +464,30 @@ dd {
 
 .code-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
     margin-top: var(--space-3);
 }
 
+/* Dilim 16: kod bölünmez ve düğmenin altına girmez. Satıra sığmazsa düğme alt satıra iner; yazı dar ekranda küçülür. */
 .code-row code {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 auto;
     white-space: nowrap;
     font-family: var(--font-display);
-    font-size: 1.6rem;
+    font-size: clamp(1.2rem, 6vw, 1.6rem);
     font-weight: 900;
     letter-spacing: 0.08em;
     color: var(--amber);
 }
 
+.code-row > button {
+    flex: none;
+}
+
 form.code-row {
     flex-direction: row;
+    flex-wrap: nowrap;
 }
 
 form.code-row input {
@@ -965,8 +971,135 @@ form.code-row input {
     font-weight: 700;
 }
 
-.pitch + .pitch-team {
+.pitch-wrap + .pitch-team {
     margin: 6px 0 0;
+}
+
+/* ---------- Kadro düzeni (Dilim 16) ---------- */
+.pitch-wrap {
+    position: relative;
+}
+
+.pitch-hits {
+    position: absolute;
+    inset: 0;
+}
+
+/* Her yer için görünmez ama gerçek bir düğme; görünüm SVG'de. 44 px dokunma alanı, sürüklerken sayfa kaymaz. */
+.pitch-hits .hit {
+    position: absolute;
+    width: var(--touch);
+    height: var(--touch);
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    transform: translate(-50%, -50%);
+    touch-action: none;
+    cursor: pointer;
+}
+
+.pitch-hits .hit:focus-visible {
+    outline: 3px solid var(--amber);
+    outline-offset: 2px;
+}
+
+.pitch-hits .hit.lifted {
+    z-index: 2;
+    background: var(--amber);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    cursor: grabbing;
+}
+
+.pitch-wrap.dragging .hit:not(.lifted) {
+    outline: 2px dashed rgba(255, 176, 32, 0.6);
+}
+
+.formation-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: var(--space-2) 0;
+}
+
+/* Etiket kendi satırında: dört diziliş 390 px'te tek satıra sığsın (Chromium'da ikinci satıra taşıyordu). */
+.formation-chips .muted {
+    flex-basis: 100%;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+/* Düzenlerken takım adı ve dizilişi çiplerde yazıyor; sahanın altındaki/üstündeki tekrar gizli. */
+.lineup-editor .pitch-team {
+    display: none;
+}
+
+.pitch-hits .hit .ghost {
+    display: none;
+}
+
+.pitch-hits .hit.lifted .ghost {
+    display: block;
+    color: var(--amber-ink);
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+
+.formation-chips .chip {
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 1.1rem;
+    font-weight: 800;
+}
+
+.formation-chips .chip.on {
+    border-color: var(--amber);
+    background: var(--amber);
+    color: var(--amber-ink);
+}
+
+.lineup-editor .selection {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: var(--space-3) 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid rgba(255, 176, 32, 0.45);
+    border-radius: var(--radius-control);
+    background: var(--amber-soft);
+    font-size: 0.9rem;
+}
+
+.lineup-editor .selection .col {
+    flex: 1;
+}
+
+.lineup-editor .selection .muted {
+    display: block;
+    font-size: 0.8rem;
+}
+
+.lineup-editor .actions {
+    display: flex;
+    gap: var(--space-3);
+}
+
+.lineup-editor .actions button {
+    flex: 1;
+}
+
+.sheet .consequences {
+    margin: 0 0 var(--space-4);
+    padding-left: 18px;
+    color: var(--neutral-text);
+    line-height: 1.45;
 }
 
 .pitch-note {

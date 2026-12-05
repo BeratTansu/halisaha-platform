@@ -1,5 +1,6 @@
 using System.Net;
 using Bunit;
+using Halisaha.Web.Components.Manage;
 using Halisaha.Web.Pages;
 using Halisaha.Web.Tests.TestDoubles;
 
@@ -268,15 +269,15 @@ public sealed class ManageMatchPageTests : PageTestContext
         Api.On($"PUT api/matches/{MatchId}/capacity", () => new HttpResponseMessage(HttpStatusCode.NoContent));
         var page = OpenManage();
         page.WaitForElement("[data-edit-capacity]");
-        Assert.Equal("14 kişilik · 2 kişiyi sen getiriyorsun", page.Find(".settings-row span").TextContent);
+        Assert.Equal("7'ye 7 · 2 kişiyi sen getiriyorsun", page.Find(".settings-row span").TextContent);
 
         page.Find("[data-edit-capacity]").Click();
-        Assert.Equal(("14", "2"), (page.Find("#capacity").GetAttribute("value"), page.Find("#external").GetAttribute("value")));
-        page.Find("#capacity").Change("16");
+        Assert.Equal(("7", "2"), (page.Find("#team-size").GetAttribute("value"), page.Find("#external").GetAttribute("value")));
+        page.Find("#team-size").Change("8");
         page.Find(".settings form").Submit();
 
         page.WaitForAssertion(() => Assert.Equal("Kişi sayısı güncellendi.", page.Find(".notice").TextContent));
-        Assert.Equal("""{"capacity":16,"externalPlayerCount":2}""", Api.Requests.Single(r => r.Route.StartsWith("PUT", StringComparison.Ordinal)).Body);
+        Assert.Equal("""{"teamSize":8,"externalPlayerCount":2}""", Api.Requests.Single(r => r.Route.StartsWith("PUT", StringComparison.Ordinal)).Body);
         Assert.Empty(page.FindAll(".settings form"));
     }
 
@@ -288,7 +289,7 @@ public sealed class ManageMatchPageTests : PageTestContext
         page.WaitForElement("[data-edit-capacity]");
 
         page.Find("[data-edit-capacity]").Click();
-        page.Find("#capacity").Change("2");
+        page.Find("#team-size").Change("2");
         page.Find(".settings form").Submit();
 
         page.WaitForAssertion(() => Assert.Equal("Kadroda bundan fazla kişi var; kişi sayısı bu kadar küçülemez.", page.Find(".error-box p").TextContent));
@@ -393,6 +394,154 @@ public sealed class ManageMatchPageTests : PageTestContext
           {"playerId":"{{{MertId}}}","displayName":"Mert K.","position":"Goalkeeper","isOrganizer":false,"attendance":"{{{mert}}}"}]}
         """;
 
+    // ---- Kadro düzeni (Dilim 16) ----
+
+    private static readonly Guid AhmetId = Guid.Parse("55555555-aaaa-4aaa-8aaa-555555555555");
+
+    /// <summary>5'e 5 karma: A'da kaleci Ahmet (organizatör) ve orta sahada bir dışarıdan; B'de kaleci Mert.</summary>
+    private static string LineupRosterJson(bool manual = false) => $$$"""
+        {"players":[{"displayName":"Ahmet Y.","position":"Midfielder","isOrganizer":true,"isMe":true,"phone":null,"playerId":"{{{AhmetId}}}"},
+                    {"displayName":"Mert K.","position":"Goalkeeper","isOrganizer":false,"isMe":false,"phone":null,"playerId":"{{{MertId}}}"}],
+         "externalPlayerCount":1,
+         "lineup":{"hasOpponent":false,"isManual":{{{(manual ? "true" : "false")}}},"formations":["2-1-1","1-2-1","1-1-2"],"teams":[
+           {"team":"A","formation":"2-1-1","slots":[{"line":"Goalkeeper","player":0,"external":false},{"line":"Defender","player":null,"external":false},
+             {"line":"Defender","player":null,"external":false},{"line":"Midfielder","player":null,"external":true},{"line":"Forward","player":null,"external":false}]},
+           {"team":"B","formation":"2-1-1","slots":[{"line":"Goalkeeper","player":1,"external":false},{"line":"Defender","player":null,"external":false},
+             {"line":"Defender","player":null,"external":false},{"line":"Midfielder","player":null,"external":false},{"line":"Forward","player":null,"external":false}]}]}}
+        """;
+
+    private IRenderedComponent<ManageMatch> OpenLineup(bool manual = false)
+    {
+        Api.On(Roster, HttpStatusCode.OK, LineupRosterJson(manual));
+        JSInterop.SetupVoid("halisahaLineup.attach", _ => true);
+        JSInterop.SetupVoid("halisahaLineup.detach", _ => true);
+        var page = OpenManage();
+        page.WaitForElement(".lineup-editor .hit");
+        return page;
+    }
+
+    [Fact]
+    public void TheLineupSection_HasAChipAFormationPickerPerTeam_AndAButtonPerPlace()
+    {
+        var page = OpenLineup();
+
+        Assert.Equal(["Başvurular 2", "Kadro", "Davet et", "Ayarlar"], page.FindAll(".jump button").Select(b => b.TextContent));
+        Assert.Equal(["Takım 2", "Takım 1"], page.FindAll(".formation-chips > .muted").Select(l => l.TextContent));
+        Assert.Equal(["2-1-1", "2-1-1"], page.FindAll(".formation-chips .chip.on").Select(c => c.TextContent));
+        Assert.Equal(10, page.FindAll(".lineup-editor .hit").Count);
+        Assert.Equal("Mert K., Takım 2, kaleci", page.Find("[data-slot='B:0']").GetAttribute("aria-label"));
+        Assert.True(page.Find("[data-save]").HasAttribute("disabled")); // değişiklik yok
+        Assert.Empty(page.FindAll("[data-reset]"));                       // elle düzen yok
+        Assert.Single(JSInterop.Invocations, i => i.Identifier == "halisahaLineup.attach");
+    }
+
+    [Fact]
+    public void TapMert_ThenAnEmptyDefence_ThenSave_SendsTheWholeLineup_AndReloads()
+    {
+        Api.On($"PUT api/matches/{MatchId}/lineup", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = OpenLineup();
+
+        page.Find("[data-slot='B:0']").Click();
+        Assert.Contains("Mert K.", page.Find(".selection").TextContent);
+        page.Find("[data-slot='A:2']").Click();
+        page.Find("[data-save]").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Kadro düzeni kaydedildi.", page.Find(".notice").TextContent));
+        using var body = System.Text.Json.JsonDocument.Parse(Api.Requests.Single(r => r.Route == $"PUT api/matches/{MatchId}/lineup").Body!);
+        Assert.Equal(("2-1-1", "2-1-1"), (body.RootElement.GetProperty("formationA").GetString(), body.RootElement.GetProperty("formationB").GetString()));
+        Assert.Equal(
+            [$"{AhmetId} A Goalkeeper 0", $"{MertId} A Defender 1"],
+            body.RootElement.GetProperty("placements").EnumerateArray().Select(p =>
+                $"{p.GetProperty("playerId").GetGuid()} {p.GetProperty("team").GetString()} {p.GetProperty("line").GetString()} {p.GetProperty("order").GetInt32()}"));
+        Assert.Equal(2, Api.Routes.Count(r => r == Roster)); // kaydedince yeniden okundu
+        // Taslak sunucunun (burada değişmemiş) sahasından yeniden kuruldu: Mert yine B'nin kalesinde.
+        page.WaitForAssertion(() => Assert.Equal("Mert K., Takım 2, kaleci", page.Find("[data-slot='B:0']").GetAttribute("aria-label")));
+    }
+
+    [Fact]
+    public void ADrop_FromTheBrowser_MovesLikeATap()
+    {
+        var page = OpenLineup();
+
+        var editor = page.FindComponent<ManageLineup>();
+        editor.InvokeAsync(() => editor.Instance.Drop("B:0", "B:3"));
+
+        page.WaitForAssertion(() => Assert.False(page.Find("[data-save]").HasAttribute("disabled")));
+        Assert.Equal("Mert K., Takım 2, orta saha", page.Find("[data-slot='B:3']").GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void ChoosingAFormation_RedrawsThatTeam()
+    {
+        var page = OpenLineup();
+
+        page.FindAll(".formation-chips")[1].QuerySelector("[data-formation='1-1-2']")!.Click();
+
+        Assert.Equal(["2-1-1", "1-1-2"], page.FindAll(".formation-chips .chip.on").Select(c => c.TextContent));
+        Assert.False(page.Find("[data-save]").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void RemovingMert_AsksFirst_SaysWhatHappens_ThenSendsTheDelete()
+    {
+        Api.On($"DELETE api/matches/{MatchId}/participants/{MertId}", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = OpenLineup();
+
+        page.Find("[data-slot='B:0']").Click();
+        page.Find("[data-remove]").Click();
+
+        Assert.Equal("Mert K. kadrodan çıkarılsın mı?", page.Find("#remove-title").TextContent);
+        Assert.Equal(3, page.FindAll(".consequences li").Count);
+        Assert.DoesNotContain(Api.Routes, r => r.StartsWith("DELETE", StringComparison.Ordinal)); // onaysız gitmez
+
+        page.Find("[data-confirm-remove]").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Mert K. kadrodan çıkarıldı.", page.Find(".notice").TextContent));
+        Assert.Contains($"DELETE api/matches/{MatchId}/participants/{MertId}", Api.Routes);
+    }
+
+    [Fact]
+    public void TheOrganizer_HasNoRemoveButton_AndAnUnsavedDraftIsMentionedBeforeRemoving()
+    {
+        var page = OpenLineup();
+
+        page.Find("[data-slot='A:0']").Click(); // Ahmet, organizatör
+        Assert.Empty(page.FindAll("[data-remove]"));
+        page.Find("[data-slot='A:1']").Click(); // Ahmet defansa: taslak kirli
+
+        page.Find("[data-slot='B:0']").Click();
+        page.Find("[data-remove]").Click();
+
+        Assert.Equal(4, page.FindAll(".consequences li").Count);
+        Assert.Equal("Kaydetmediğin düzen değişiklikleri silinir.", page.FindAll(".consequences li")[3].TextContent);
+    }
+
+    [Fact]
+    public void AManualLineup_CanGoBackToAutomatic()
+    {
+        Api.On($"DELETE api/matches/{MatchId}/lineup", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = OpenLineup(manual: true);
+
+        page.Find("[data-reset]").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Saha yeniden otomatik dizildi.", page.Find(".notice").TextContent));
+        Assert.Contains($"DELETE api/matches/{MatchId}/lineup", Api.Routes);
+    }
+
+    [Fact]
+    public void ARosterThatChangedMeanwhile_SaysSoInTheOrganizersWords()
+    {
+        Api.On($"PUT api/matches/{MatchId}/lineup", () => FakeApi.Problem(HttpStatusCode.Conflict, "lineup.roster_changed"));
+        var page = OpenLineup();
+
+        page.Find("[data-slot='B:0']").Click();
+        page.Find("[data-slot='B:1']").Click();
+        page.Find("[data-save]").Click();
+
+        page.WaitForAssertion(() => Assert.Equal(
+            "Sen düzenlerken kadro değişti. Saha yeniden yüklendi; düzeni bir daha kaydet.", page.Find(".error-box p").TextContent));
+    }
+
     private IRenderedComponent<ManageMatch> OpenManage()
     {
         Navigation.NavigateTo($"/matches/{MatchId}/manage");
@@ -400,7 +549,7 @@ public sealed class ManageMatchPageTests : PageTestContext
     }
 
     internal static string DetailJson(string relation, string state, int missing, string actions = "") => $$$"""
-        {"id":"{{{MatchId}}}","type":"Mixed","state":"{{{state}}}","startsAt":"2026-12-04T17:00:00+00:00","capacity":14,
+        {"id":"{{{MatchId}}}","type":"Mixed","state":"{{{state}}}","startsAt":"2026-12-04T17:00:00+00:00","capacity":14,"teamSize":7,
          "missingPlayers":{{{missing}}},"description":null,"organizer":{"displayName":"Ahmet Y."},
          "venue":{"id":7,"name":"Arena Halısaha","address":"Moda Cd. No: 1","latitude":40.98,"longitude":29.03,"isActive":true,
                   "district":{"id":439,"name":"Kadıköy"},"province":{"id":34,"name":"İstanbul"}},

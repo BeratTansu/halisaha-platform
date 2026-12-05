@@ -6,13 +6,13 @@ namespace Halisaha.Web.Forms;
 /// <summary>
 /// Maç aç formu (Dilim 13, karar 4A: önce ilçe, sonra o ilçenin sahaları). Buradaki kurallar sunucunun KOPYASI ve
 /// yalnızca kolaylık için (Dilim 12 kalıbı): son sözü sunucu söyler, onun reddi de aynı alanın altına düşer.
-/// Sunucudaki karşılıkları: MatchRules (2–30 kişi, 30 gün, 500 karakter), Match.Create (karma maçta çift sayı,
-/// dışarıdan gelen organizatörün yerini almaz).
+/// Sunucudaki karşılıkları: MatchRules (2'ye 2 – 11'e 11, 30 gün, 500 karakter), MatchSizes (kaça kaç → kapasite),
+/// Match.Create (dışarıdan gelen organizatörün yerini almaz).
 /// </summary>
 public sealed class NewMatchForm
 {
-    public const int MinCapacity = 2;
-    public const int MaxCapacity = 30;
+    public const int MinTeamSize = 2;
+    public const int MaxTeamSize = 11;
     public const int MaxDescriptionLength = 500;
     public static readonly TimeSpan MaxScheduleAhead = TimeSpan.FromDays(30);
 
@@ -32,7 +32,11 @@ public sealed class NewMatchForm
 
     public MatchType Type { get; set; } = MatchType.Mixed;
 
-    public int Capacity { get; set; } = 14;
+    /// <summary>"Kaça kaç?" (Dilim 16): 7 = 7'ye 7. Kapasiteyi sunucu hesaplar; burada yalnızca dışarıdan gelen kontrolü için.</summary>
+    public int TeamSize { get; set; } = 7;
+
+    /// <summary>Platformdan dolacak yer: karmada iki takım, rakiplide yalnızca bizimki. Sunucudaki MatchSizes'ın kopyası.</summary>
+    public int Capacity => Type == MatchType.Mixed ? TeamSize * 2 : TeamSize;
 
     /// <summary>"Senin dışında getirdiğin kişi": platformda olmayan arkadaşlar, yalnızca sayıları.</summary>
     public int ExternalPlayerCount { get; set; }
@@ -85,13 +89,9 @@ public sealed class NewMatchForm
             }
         }
 
-        if (Capacity is < MinCapacity or > MaxCapacity)
+        if (TeamSize is < MinTeamSize or > MaxTeamSize)
         {
-            errors[nameof(Capacity)] = $"Kişi sayısı {MinCapacity} ile {MaxCapacity} arasında olmalı.";
-        }
-        else if (Type == MatchType.Mixed && Capacity % 2 != 0)
-        {
-            errors[nameof(Capacity)] = "Karma maçta kişi sayısı çift olmalı (iki eşit takım).";
+            errors[nameof(TeamSize)] = SizeRange;
         }
 
         if (ExternalPlayerCount < 0)
@@ -124,8 +124,7 @@ public sealed class NewMatchForm
             "match.venue_not_found" or "match.venue_inactive" => (nameof(VenueId), "Bu saha artık maç açmaya kapalı. Başka saha seç."),
             "match.start_in_past" => (nameof(Time), "Bu saat geçti. İleri bir saat seç."),
             "match.start_too_far" => (nameof(Date), "En fazla 30 gün sonrası için maç açılabilir."),
-            "match.invalid_capacity" => (nameof(Capacity), $"Kişi sayısı {MinCapacity} ile {MaxCapacity} arasında olmalı."),
-            "match.mixed_capacity_odd" => (nameof(Capacity), "Karma maçta kişi sayısı çift olmalı (iki eşit takım)."),
+            "match.invalid_team_size" or "match.invalid_capacity" or "match.mixed_capacity_odd" => (nameof(TeamSize), SizeRange),
             "match.invalid_external_count" or "match.capacity_exceeded" => (nameof(ExternalPlayerCount), "Seninle birlikte kişi sayısını aşıyor."),
             "match.description_too_long" => (nameof(Description), $"Açıklama en fazla {MaxDescriptionLength} karakter olabilir."),
             "match.player_profile_required" => ("", "Maç açmak için oyuncu profilin olmalı."),
@@ -142,10 +141,12 @@ public sealed class NewMatchForm
         venueId = VenueId,
         type = Type,
         startsAt = StartsAt(zone)?.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture),
-        capacity = Capacity,
+        teamSize = TeamSize,
         externalPlayerCount = ExternalPlayerCount,
         description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
     };
+
+    private static string SizeRange => $"Takım {MinTeamSize} ile {MaxTeamSize} kişi arasında olmalı.";
 
     private static (string Field, string Text) FirstFieldError(ApiError error)
     {
@@ -154,7 +155,7 @@ public sealed class NewMatchForm
             ["venueId"] = nameof(VenueId),
             ["startsAt"] = nameof(Time),
             ["type"] = nameof(Type),
-            ["capacity"] = nameof(Capacity),
+            ["teamSize"] = nameof(TeamSize),
             ["externalPlayerCount"] = nameof(ExternalPlayerCount),
             ["description"] = nameof(Description),
         };

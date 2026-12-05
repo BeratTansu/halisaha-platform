@@ -26,7 +26,7 @@ public sealed class MatchComponentTests : BunitContext
         Assert.Equal("1,1 km", card.Find(".match-card-top .muted").TextContent);
         Assert.Equal("Arena Halısaha · Kadıköy", card.Find(".where").TextContent);
         Assert.Equal(["3 kişi eksik"], card.FindAll(".badge").Select(b => b.TextContent));
-        Assert.Equal("Karma · 14 kişi", card.Find(".badges .muted").TextContent);
+        Assert.Equal("Karma · 7'ye 7", card.Find(".badges .muted").TextContent);
     }
 
     [Fact]
@@ -111,6 +111,7 @@ public sealed class MatchComponentTests : BunitContext
         .Add(c => c.MissingPlayers, missing)
         .Add(c => c.Type, MatchType.Mixed)
         .Add(c => c.Capacity, 14)
+        .Add(c => c.TeamSize, 7)
         .Add(c => c.DistanceKm, distance)
         .Add(c => c.MyStatus, status));
 }

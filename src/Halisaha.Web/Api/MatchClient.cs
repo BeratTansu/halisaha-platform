@@ -9,6 +9,7 @@ public sealed record MatchSummary(
     MatchType Type,
     DateTimeOffset StartsAt,
     int Capacity,
+    int TeamSize,
     int MissingPlayers,
     MatchVenueSummary Venue,
     double? DistanceKm,
@@ -38,6 +39,7 @@ public sealed record MatchDetail(
     MatchState State,
     DateTimeOffset StartsAt,
     int Capacity,
+    int TeamSize,
     int MissingPlayers,
     string? Description,
     MatchOrganizer Organizer,
@@ -57,16 +59,25 @@ public sealed record MatchViewer(ViewerRelation Relation, Guid? RequestId, IRead
 /// </summary>
 public sealed record MatchRoster(IReadOnlyList<RosterPlayer> Players, int ExternalPlayerCount, Lineup? Lineup = null);
 
-/// <summary>Kadronun sahadaki hâli: karma maçta iki takım (A altta, B üstte), rakipli maçta yalnızca A ve üst yarı rakibin.</summary>
-public sealed record Lineup(bool HasOpponent, IReadOnlyList<TeamLineup> Teams);
+/// <summary>
+/// Kadronun sahadaki hâli: karma maçta iki takım (A altta, B üstte), rakipli maçta yalnızca A ve üst yarı rakibin.
+/// <see cref="IsManual"/> (Dilim 16): organizatör düzenledi. <see cref="Formations"/>: bu takım büyüklüğünde seçilebilecek dizilişler.
+/// </summary>
+public sealed record Lineup(bool HasOpponent, IReadOnlyList<TeamLineup> Teams, bool IsManual = false, IReadOnlyList<string>? Formations = null);
 
 public sealed record TeamLineup(Team Team, string Formation, IReadOnlyList<LineupSlot> Slots);
 
 /// <summary>Bir yer: <see cref="Player"/> kadro listesindeki sıra; <see cref="External"/> dışarıdan gelen; ikisi de yoksa boş.</summary>
 public sealed record LineupSlot(Position Line, int? Player, bool External);
 
-/// <summary><see cref="Phone"/> (Dilim 14, G2): yalnızca sunucu izin verince dolu; çoğu zaman null.</summary>
-public sealed record RosterPlayer(string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone = null);
+/// <summary>
+/// <see cref="Phone"/> (Dilim 14, G2): yalnızca sunucu izin verince dolu; çoğu zaman null. <see cref="PlayerId"/> (Dilim 16):
+/// yalnızca organizatöre dolu (düzeni kaydetmek ve kadrodan çıkarmak için).
+/// </summary>
+public sealed record RosterPlayer(string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone = null, Guid? PlayerId = null);
+
+/// <summary>Kaydedilecek düzende bir oyuncunun yeri (Dilim 16): takım, hat, hattaki sıra (soldan, 0'dan).</summary>
+public sealed record LineupPlacement(Guid PlayerId, Team Team, Position Line, int Order);
 
 /// <summary>Maç aç formundaki saha: <c>GET /api/venues?districtId=</c> elemanının kullanılan kısmı (yalnızca aktifler gelir).</summary>
 public sealed record VenueOption(int Id, string Name, string Address);
@@ -193,8 +204,21 @@ public sealed class MatchClient(HttpClient http)
     public Task<ApiResult> InviteTeammateAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PostAsJsonAsync($"api/matches/{matchId}/invitations", new { playerId }, ApiJson.Options, ct), cancellationToken);
 
-    public Task<ApiResult> UpdateCapacityAsync(Guid matchId, int? capacity, int? externalPlayerCount, CancellationToken cancellationToken = default) =>
-        ApiCall.SendAsync(ct => http.PutAsJsonAsync($"api/matches/{matchId}/capacity", new { capacity, externalPlayerCount }, ApiJson.Options, ct), cancellationToken);
+    public Task<ApiResult> UpdateCapacityAsync(Guid matchId, int? teamSize, int? externalPlayerCount, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PutAsJsonAsync($"api/matches/{matchId}/capacity", new { teamSize, externalPlayerCount }, ApiJson.Options, ct), cancellationToken);
+
+    /// <summary>Kadro düzeni (Dilim 16): bütün düzen tek istekte. Rakipli maçta <paramref name="formationB"/> null.</summary>
+    public Task<ApiResult> ArrangeLineupAsync(
+        Guid matchId, string formationA, string? formationB, IReadOnlyList<LineupPlacement> placements, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PutAsJsonAsync(
+            $"api/matches/{matchId}/lineup", new { formationA, formationB, placements }, ApiJson.Options, ct), cancellationToken);
+
+    /// <summary>"Otomatiğe dön": düzen silinir, sahayı sunucunun kuralı kurar.</summary>
+    public Task<ApiResult> ResetLineupAsync(Guid matchId, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.DeleteAsync($"api/matches/{matchId}/lineup", ct), cancellationToken);
+
+    public Task<ApiResult> RemoveFromRosterAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.DeleteAsync($"api/matches/{matchId}/participants/{playerId}", ct), cancellationToken);
 
     public Task<ApiResult> CancelAsync(Guid matchId, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PostAsync($"api/matches/{matchId}/cancel", content: null, ct), cancellationToken);

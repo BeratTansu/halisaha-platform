@@ -1,0 +1,180 @@
+@using System.Globalization
+@using Halisaha.Web.Matches
+@using Halisaha.Web.Forms
+@implements IAsyncDisposable
+@inject IJSRuntime Js
+
+@* Kadro düzeni (Dilim 16, karar 16-1 A): Yönet'te "Kadro" bölümü. Dizilişi çiplerle seç, oyuncuyu sürükle ya da dokun → yere
+   dokun; değişiklikler taslak (LineupDraft), "Kaydet" tek istek. Seçili oyuncu kadrodan çıkarılabilir (onaylı, 16-2 A).
+   Kural sunucuda: kaydedince doğrular ve sahayı yeniden kurar; sayfa her işten sonra yeniden okur. *@
+<section class="card lineup-editor">
+    <h2 class="section-title">Kadro düzeni</h2>
+    @if (draft is { } d)
+    {
+        @if (!d.HasOpponent)
+        {
+            <FormationChips Team="Team.B" Label="Takım 2" Draft="d" Disabled="Busy" OnChange="SetFormation" />
+        }
+
+        <LineupPitch @ref="pitch" Lineup="d.ToLineup()" Players="Roster.Players" Editable="true" Disabled="Busy"
+                     Selected="d.Selected" OnTap="Tap" />
+
+        <FormationChips Team="Team.A" Label="@(d.HasOpponent ? "Bizim takım" : "Takım 1")" Draft="d" Disabled="Busy" OnChange="SetFormation" />
+
+        @if (SelectedPlayer is { } chosen)
+        {
+            <div class="selection" role="status">
+                <span class="col">
+                    <b>@chosen.Player.DisplayName</b> seçili · @PositionNames.Of(chosen.Line) @(d.HasOpponent ? "" : $"· {TeamName(chosen.Team)}")
+                    <span class="muted">Bir yere dokun: boşsa oraya geçer, doluysa yer değiştirirler.</span>
+                </span>
+                @if (!chosen.Player.IsOrganizer && chosen.Player.PlayerId is not null)
+                {
+                    <button type="button" class="danger-outline" data-remove disabled="@Busy" @onclick="() => removing = chosen.Player">Çıkar</button>
+                }
+            </div>
+        }
+        else
+        {
+            <p class="hint">Oyuncuyu sürükle ya da dokunup gideceği yere dokun. @(d.HasOpponent ? "Üst yarı rakibin." : "")</p>
+        }
+
+        <div class="actions">
+            @if (Roster.Lineup?.IsManual == true)
+            {
+                <button type="button" class="secondary" data-reset disabled="@Busy" @onclick="() => OnReset.InvokeAsync()">Otomatiğe dön</button>
+            }
+            <button type="button" class="primary" data-save disabled="@(Busy || !d.Dirty)" @onclick="SaveAsync">Kaydet</button>
+        </div>
+    }
+</section>
+
+@if (removing is { } toRemove)
+{
+    <div class="sheet-backdrop">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="remove-title">
+            <h2 id="remove-title">@toRemove.DisplayName kadrodan çıkarılsın mı?</h2>
+            <ul class="consequences">
+                <li>Yeri boşalır; maç yeniden aramada görünür.</li>
+                <li>Maç sayfasında “Organizatör seni kadrodan çıkardı” görür.</li>
+                <li>Bu maça yeniden başvuramaz; istersen sen davet edebilirsin.</li>
+                @if (draft?.Dirty == true)
+                {
+                    <li>Kaydetmediğin düzen değişiklikleri silinir.</li>
+                }
+            </ul>
+            <div class="actions">
+                <button type="button" class="secondary" @onclick="() => removing = null">Vazgeç</button>
+                <button type="button" class="danger" data-confirm-remove @onclick="ConfirmRemoveAsync">Kadrodan çıkar</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public MatchRoster Roster { get; set; } = default!;
+
+    [Parameter]
+    public bool Busy { get; set; }
+
+    [Parameter]
+    public EventCallback<LineupSave> OnSave { get; set; }
+
+    [Parameter]
+    public EventCallback OnReset { get; set; }
+
+    [Parameter]
+    public EventCallback<RosterPlayer> OnRemove { get; set; }
+
+    private LineupDraft? draft;
+    private MatchRoster? drawnFrom;
+    private LineupPitch? pitch;
+    private RosterPlayer? removing;
+    private DotNetObjectReference<ManageLineup>? self;
+    private bool attached;
+
+    /// <summary>Sunucudan yeni kadro gelince taslak ondan yeniden kurulur (kaydedince, çıkarınca, biri katılınca).</summary>
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(drawnFrom, Roster))
+        {
+            drawnFrom = Roster;
+            draft = Roster.Lineup is { } lineup ? LineupDraft.From(lineup) : null;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!attached && pitch is not null)
+        {
+            attached = true;
+            self = DotNetObjectReference.Create(this);
+            await Js.InvokeVoidAsync("halisahaLineup.attach", pitch.Element, self);
+        }
+    }
+
+    /// <summary>Sürükleyip bırakma (js/lineup-drag.js): dokun-dokun ile aynı taşıma.</summary>
+    [JSInvokable]
+    public void Drop(string from, string to)
+    {
+        if (Busy || draft is null || LineupPitch.ParseKey(from) is not { } a || LineupPitch.ParseKey(to) is not { } b)
+        {
+            return;
+        }
+
+        draft.Move(a, b);
+        StateHasChanged();
+    }
+
+    private void Tap(SlotRef slot) => draft?.Tap(slot);
+
+    private void SetFormation((Team Team, string Formation) choice) => draft?.SetFormation(choice.Team, choice.Formation);
+
+    private async Task SaveAsync()
+    {
+        if (draft is not { Dirty: true } d)
+        {
+            return;
+        }
+
+        var formationB = d.HasOpponent ? null : d.FormationOf(Team.B);
+        await OnSave.InvokeAsync(new LineupSave(d.FormationOf(Team.A), formationB, d.Placements(Roster.Players)));
+    }
+
+    private async Task ConfirmRemoveAsync()
+    {
+        if (removing is not { } player)
+        {
+            return;
+        }
+
+        removing = null;
+        draft?.ClearSelection();
+        await OnRemove.InvokeAsync(player);
+    }
+
+    private (RosterPlayer Player, Team Team, Position Line)? SelectedPlayer =>
+        draft?.Selected is { } at && draft.SlotAt(at) is { Player: { } index } slot && index < Roster.Players.Count
+            ? (Roster.Players[index], at.Team, slot.Line)
+            : null;
+
+    private static string TeamName(Team team) => team == Team.A ? "Takım 1" : "Takım 2";
+
+    public async ValueTask DisposeAsync()
+    {
+        if (attached && pitch is not null)
+        {
+            try
+            {
+                await Js.InvokeVoidAsync("halisahaLineup.detach", pitch.Element);
+            }
+            catch (JSDisconnectedException)
+            {
+                // Sayfa kapanıyor: bağlanacak bir şey kalmadı.
+            }
+        }
+
+        self?.Dispose();
+    }
+}

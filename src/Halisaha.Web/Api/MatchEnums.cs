@@ -8,7 +8,7 @@ public enum MatchType { Mixed = 1, WithOpponent = 2 }
 public enum MatchState { Open = 1, Full = 2, Started = 3, WithoutResult = 4, Completed = 5, Cancelled = 6 }
 
 /// <summary>İsteyenin maçla ilişkisi (Dilim 13). Aramada rozet, detayda düğmelerin başlığı.</summary>
-public enum ViewerRelation { None = 0, Organizer = 1, Participant = 2, Invited = 3, Applicant = 4, Rejected = 5 }
+public enum ViewerRelation { None = 0, Organizer = 1, Participant = 2, Invited = 3, Applicant = 4, Rejected = 5, Removed = 6 }
 
 /// <summary>Detayda çizilecek düğmeler: listeyi sunucu verir, istemci kural bilmez.</summary>
 // Manage ve Rate (Dilim 14) komut değil, başka bir sayfaya giriş: MatchPage onları düğme olarak basmaz (bağlantıları ayrı).
