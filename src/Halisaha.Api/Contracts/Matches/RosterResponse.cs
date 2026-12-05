@@ -1,5 +1,6 @@
 using Halisaha.Application.Queries.Matches;
 using Halisaha.Domain.Enums;
+using Halisaha.Domain.Rules;
 
 namespace Halisaha.Api.Contracts.Matches;
 
@@ -7,13 +8,35 @@ namespace Halisaha.Api.Contracts.Matches;
 /// <c>{ players: [{ displayName, position, isOrganizer, isMe, phone }], externalPlayerCount }</c>. Herkes "Ad S."; Id, seviye,
 /// e-posta yok. <c>phone</c> (Dilim 14, G2) çoğu zaman <c>null</c>: yalnızca isteyen kadrodaysa, sahibi "kadroma göster"i
 /// açtıysa ve maç açık, başlangıcından 3 saat geçmemişse dolu. <c>isMe</c> yalnızca isteyenin kendi satırında doğru (Dilim 13): başkası hakkında bir şey söylemez. Dışarıdan gelenlerin yalnızca sayısı var: platform üyesi değiller, adları da yok.
+/// <c>lineup</c> (Dilim 15): kadronun sahadaki hâli, <see cref="Lineups"/>'ın kuralıyla; yer, <c>players</c> listesindeki sırayı
+/// (<c>player</c>) taşır, yeni kişisel veri yok.
 /// </summary>
-public sealed record RosterResponse(IReadOnlyList<RosterPlayerResponse> Players, int ExternalPlayerCount)
+public sealed record RosterResponse(IReadOnlyList<RosterPlayerResponse> Players, int ExternalPlayerCount, LineupResponse Lineup)
 {
     public static RosterResponse From(MatchRosterResult roster) => new(
         [.. roster.Players.Select(p => new RosterPlayerResponse(p.DisplayName, p.Position, p.IsOrganizer, p.IsMe, p.Phone))],
-        roster.ExternalPlayerCount);
+        roster.ExternalPlayerCount,
+        LineupResponse.From(roster.Lineup ?? throw new InvalidOperationException("The roster handler sets the lineup.")));
 }
+
+/// <summary>
+/// <c>{ hasOpponent, teams: [{ team, formation, slots: [{ line, player, external }] }] }</c>. Karma maçta iki takım (A altta,
+/// B üstte); rakipli maçta yalnızca A ve <c>hasOpponent: true</c> (üst yarı rakibin). <c>slots</c> kaleden forvete; boş yer
+/// <c>player: null, external: false</c>.
+/// </summary>
+public sealed record LineupResponse(bool HasOpponent, IReadOnlyList<TeamLineupResponse> Teams)
+{
+    public static LineupResponse From(Lineup lineup) => new(
+        lineup.HasOpponent,
+        [.. lineup.Teams.Select(t => new TeamLineupResponse(
+            t.Team,
+            t.Formation.ToString(),
+            [.. t.Slots.Select(s => new LineupSlotResponse(s.Line, s.PlayerIndex, s.IsExternal))]))]);
+}
+
+public sealed record TeamLineupResponse(Team Team, string Formation, IReadOnlyList<LineupSlotResponse> Slots);
+
+public sealed record LineupSlotResponse(Position Line, int? Player, bool External);
 
 public sealed record RosterPlayerResponse(string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone)
 {

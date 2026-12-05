@@ -53,7 +53,7 @@ public sealed class MatchesController : ControllerBase
 
     /// <summary>
     /// Kadro; giriş yapmış herkes görür, herkes "Ad S.". İptal edilmiş ya da bitmiş maçınki de. <c>isMe</c> yalnızca isteyenin
-    /// satırında doğru (Dilim 13). 404 maç yok.
+    /// satırında doğru (Dilim 13). <c>lineup</c> sahadaki dizilişi (Dilim 15). 404 maç yok.
     /// </summary>
     [HttpGet("{matchId:guid}/roster")]
     [ProducesResponseType<RosterResponse>(StatusCodes.Status200OK)]
