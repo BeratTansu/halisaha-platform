@@ -40,8 +40,8 @@ public sealed class MatchComponentTests : BunitContext
 
     [Theory]
     [InlineData(ViewerRelation.Organizer, "Senin maçın", "badge-blue")]
-    [InlineData(ViewerRelation.Participant, "Kadrodasın", "badge-solid")]
-    [InlineData(ViewerRelation.Invited, "Davet var", "badge-blue")]
+    [InlineData(ViewerRelation.Participant, "Kadrodasın", "badge-green")]
+    [InlineData(ViewerRelation.Invited, "Davet var", "badge-solid")]
     [InlineData(ViewerRelation.Applicant, "Başvurdun", "badge-amber")]
     public void Card_ShowsMyStatus_AsASecondBadge(ViewerRelation status, string text, string css)
     {

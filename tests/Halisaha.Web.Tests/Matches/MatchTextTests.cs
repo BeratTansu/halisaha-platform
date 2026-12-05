@@ -44,7 +44,8 @@ public sealed class MatchTextTests
 
     [Theory]
     [InlineData(1.1, "1,1 km")]
-    [InlineData(0.04, "0,0 km")]
+    [InlineData(0.04, "100 m'den yakın")]
+    [InlineData(0.1, "0,1 km")]
     [InlineData(12, "12,0 km")]
     public void Distance_UsesTheTurkishDecimalComma(double km, string expected) => Assert.Equal(expected, MatchText.Distance(km));
 

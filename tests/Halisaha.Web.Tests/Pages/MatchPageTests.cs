@@ -163,7 +163,7 @@ public sealed class MatchPageTests : PageTestContext
         var page = OpenMatch();
 
         page.WaitForAssertion(() => Assert.Equal("Maç dolu. Başvurun bekler; yer açılırsa organizatör kabul eder.", page.Find(".viewer .hint").TextContent));
-        Assert.Equal(["Dolu", "Dolu"], page.FindAll(".badges .badge").Select(b => b.TextContent)); // durum + eksik
+        Assert.Equal(["Dolu"], page.FindAll(".badges .badge").Select(b => b.TextContent)); // Dilim 15: durum söylüyor, ikinci "Dolu" yok
     }
 
     [Fact]

@@ -44,7 +44,7 @@ else if (!Past)
         {
             <MatchRow Id="item.Match.Id" StartsAt="item.Match.StartsAt" Href="@($"/matches/{item.Match.Id}/manage")"
                       Text="@($"Senin maçın · {item.Match.VenueName} · {item.PendingApplications} başvuru cevap bekliyor")"
-                      Badge="Yönet" BadgeClass="badge-amber" />
+                      Badge="Yönet" BadgeClass="badge-solid" />
         }
 
         @foreach (var invitation in invitations)
@@ -52,7 +52,7 @@ else if (!Past)
             <MatchRow Id="invitation.Match.Id" StartsAt="invitation.Match.StartsAt"
                       Text="@($"{invitation.Match.Organizer} seni çağırdı · {invitation.Match.VenueName}")"
                       Badge="@(Cancelled(invitation.Match) ? "İptal edildi" : "Cevap ver")"
-                      BadgeClass="@(Cancelled(invitation.Match) ? "badge-red" : "badge-blue")" />
+                      BadgeClass="@(Cancelled(invitation.Match) ? "badge-red" : "badge-solid")" />
         }
     }
 
@@ -74,7 +74,7 @@ else if (!Past)
         @foreach (var item in Going)
         {
             <MatchRow Id="item.Match.Id" StartsAt="item.Match.StartsAt" Text="@UpcomingText(item)"
-                      Badge="@(item.Kind == MyMatchKind.Organizer ? "Senin maçın" : null)" BadgeClass="badge-solid" />
+                      Badge="@(item.Kind == MyMatchKind.Organizer ? "Senin maçın" : null)" BadgeClass="badge-blue" />
         }
     }
 }

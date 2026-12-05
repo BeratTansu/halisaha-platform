@@ -50,10 +50,12 @@
     [Parameter]
     public ViewerRelation? MyStatus { get; set; }
 
+    // Renk = anlam (Dilim 15): cevap vermen gereken davet dolu, beklediğin başvuru çerçeveli, kadrodasın yeşil, kendi maçın bilgi.
     private string RelationClass => MyStatus switch
     {
-        ViewerRelation.Organizer or ViewerRelation.Invited => "badge-blue",
+        ViewerRelation.Invited => "badge-solid",
         ViewerRelation.Applicant => "badge-amber",
-        _ => "badge-solid",
+        ViewerRelation.Participant => "badge-green",
+        _ => "badge-blue",
     };
 }

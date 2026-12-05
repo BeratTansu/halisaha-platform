@@ -1,0 +1,18 @@
+@* Geri bağlantısı (Dilim 15): her sayfada aynı yükseklik ve görünüm. Href verilirse o sayfaya (Yönet, Puan ver: "Maça dön"),
+   verilmezse tarayıcı geçmişinde bir adım (maç sayfası: Ara'dan da Maçlarım'dan da gelinir). *@
+@if (Href is null)
+{
+    <button type="button" class="back" onclick="history.back()"><Icon Name="back" />@Text</button>
+}
+else
+{
+    <a class="back" href="@Href"><Icon Name="back" />@Text</a>
+}
+
+@code {
+    [Parameter]
+    public string? Href { get; set; }
+
+    [Parameter]
+    public string Text { get; set; } = "Geri";
+}

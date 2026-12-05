@@ -12,7 +12,7 @@
 @* Maç detayı (Dilim 13). Düğmeleri sunucu seçer (viewer.actions); sayfa yalnızca çizer ve her işten sonra maçı yeniden
    okur: doğru olan sunucudaki durum. Paylaşılan link girişsiz açılırsa AppLayout girişe, girişten sonra buraya getirir. *@
 
-<button type="button" class="link-button" onclick="history.back()">‹ Geri</button>
+<BackLink />
 
 @if (notFound)
 {
@@ -30,7 +30,8 @@ else
 {
     <div class="badges">
         <StateBadge State="match.State" />
-        @if (match.State is MatchState.Open or MatchState.Full)
+        @* Dolu maçta "Dolu" bir kez: durum rozeti söylüyor (Dilim 15). *@
+        @if (match.State is MatchState.Open)
         {
             <span class="badge @(match.MissingPlayers > 0 ? "badge-green" : "badge-gray")">@MatchText.Missing(match.MissingPlayers)</span>
         }

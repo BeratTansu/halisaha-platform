@@ -56,8 +56,13 @@ public static class MatchText
         _ => type.ToString(),
     };
 
-    /// <summary>"1,1 km": Türkçe ondalık virgül, kültür verisine bakmadan.</summary>
-    public static string Distance(double km) => km.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',') + " km";
+    /// <summary>
+    /// "1,1 km": Türkçe ondalık virgül, kültür verisine bakmadan. 100 metreden yakını "0,0 km" yerine "100 m'den yakın"
+    /// (Dilim 15): yuvarlanınca sıfır görünen mesafe "yanlış hesap" gibi okunuyordu.
+    /// </summary>
+    public static string Distance(double km) => km < 0.1
+        ? "100 m'den yakın"
+        : km.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',') + " km";
 
     public static string State(MatchState state) => state switch
     {
@@ -70,11 +75,13 @@ public static class MatchText
         _ => state.ToString(),
     };
 
-    /// <summary>Durum rozetinin rengi: açık yeşil, dolu açık yeşil, iptal kırmızı, bitmişler gri.</summary>
+    /// <summary>
+    /// Durum rozetinin rengi (Dilim 15, renk = anlam): açık yeşil, iptal kırmızı, dolu ve bitmişler gri. Dolu rengi
+    /// ("badge-solid") yalnızca senin yapacağın işe ayrıldı.
+    /// </summary>
     public static string StateClass(MatchState state) => state switch
     {
-        MatchState.Open => "badge-solid",
-        MatchState.Full => "badge-green",
+        MatchState.Open => "badge-green",
         MatchState.Cancelled => "badge-red",
         _ => "badge-gray",
     };
