@@ -16,7 +16,9 @@ public sealed record PendingRequestFact(Guid Id, RequestType Type);
 /// On the roster and marked present (Dilim 14): only then may this user rate. The organizer is marked present by completing.
 /// The search list leaves it false: it only asks for the relation.
 /// </param>
-public sealed record ViewerFacts(bool IsOrganizer, bool IsParticipant, PendingRequestFact? Pending, bool ApplicationRejected, bool IsPresent = false);
+/// <param name="RemovedFromRoster">The organizer once removed this user from the roster (Dilim 16): no new application.</param>
+public sealed record ViewerFacts(
+    bool IsOrganizer, bool IsParticipant, PendingRequestFact? Pending, bool ApplicationRejected, bool IsPresent = false, bool RemovedFromRoster = false);
 
 /// <summary>The viewer block of the match page: how I stand, which request is mine, what I may press.</summary>
 public sealed record MatchViewer(ViewerRelation Relation, Guid? RequestId, IReadOnlyList<ViewerAction> Actions);
@@ -30,7 +32,10 @@ public static class ViewerActions
 {
     private static readonly ViewerAction[] None = [];
 
-    /// <summary>The relation alone (the search list needs no more): organizer → on the roster → pending invitation → pending application → rejected → none.</summary>
+    /// <summary>
+    /// The relation alone (the search list needs no more): organizer → on the roster → pending invitation → pending application
+    /// → removed from the roster → rejected → none.
+    /// </summary>
     public static ViewerRelation RelationOf(ViewerFacts facts)
     {
         ArgumentNullException.ThrowIfNull(facts);
@@ -49,6 +54,7 @@ public static class ViewerActions
         {
             RequestType.Invitation => ViewerRelation.Invited,
             RequestType.Application => ViewerRelation.Applicant,
+            _ when facts.RemovedFromRoster => ViewerRelation.Removed,
             _ => facts.ApplicationRejected ? ViewerRelation.Rejected : ViewerRelation.None,
         };
     }
@@ -98,6 +104,8 @@ public static class ViewerActions
                 ? [ViewerAction.AcceptInvitation, ViewerAction.DeclineInvitation]
                 : [ViewerAction.DeclineInvitation],
             ViewerRelation.Rejected => None,
+            // Removed from the roster: no new application (request.removed_before); only the organizer's invitation brings him back.
+            ViewerRelation.Removed => None,
             // Applying to a full match is allowed (Dilim 8, decision A): the application waits for a free spot.
             ViewerRelation.None => hasProfile ? [ViewerAction.Apply] : None,
             _ => throw new ArgumentOutOfRangeException(nameof(relation), relation, "Unknown relation."),

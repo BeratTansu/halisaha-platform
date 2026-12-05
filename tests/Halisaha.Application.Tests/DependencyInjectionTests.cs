@@ -100,6 +100,7 @@ public class DependencyInjectionTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<UpdateMatchCapacityHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<ArrangeLineupHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<ResetLineupHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<RemoveFromRosterHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Requests.ListPendingApplicationsHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Requests.ListMyInvitationsHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Requests.ListMyApplicationsHandler>());

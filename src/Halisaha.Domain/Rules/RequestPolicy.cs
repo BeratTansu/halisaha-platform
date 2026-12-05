@@ -123,6 +123,26 @@ public static class RequestPolicy
         request.MarkWithdrawn(now);
     }
 
+    /// <summary>
+    /// The organizer removes a player from the roster (Dilim 16). The match does the checks (who → when → what) and removes the
+    /// participation; the request that put the player on the roster becomes Removed, so he cannot apply again (decision D2).
+    /// </summary>
+    /// <param name="accepted">The accepted request of this pair, if any. Null for a player who joined without one.</param>
+    public static void RemoveFromRoster(Match match, MatchRequest? accepted, Guid actorId, Guid playerId, DateTimeOffset now)
+    {
+        if (accepted is not null)
+        {
+            EnsureSameMatch(match, accepted);
+            if (accepted.PlayerId != playerId || accepted.Status != RequestStatus.Accepted)
+            {
+                throw new InvalidOperationException($"Request {accepted.Id} is not the accepted request of player {playerId}.");
+            }
+        }
+
+        match.RemoveParticipant(actorId, playerId, now);
+        accepted?.MarkRemoved(now);
+    }
+
     /// <summary>The checks Apply and Invite share once Shape and Who have passed.</summary>
     private static MatchRequest Send(
         Match match, Guid playerId, RequestType type,
@@ -142,6 +162,12 @@ public static class RequestPolicy
         if (pairHistory.Any(request => request.Status == RequestStatus.Pending))
         {
             throw RequestErrors.PendingExists();
+        }
+
+        // A player the organizer removed from the roster cannot apply again; the organizer can still invite him (Dilim 16, D2).
+        if (type == RequestType.Application && pairHistory.Any(request => request.Status == RequestStatus.Removed))
+        {
+            throw RequestErrors.RemovedBefore();
         }
 
         // Only a rejection in the same direction blocks: the side that said no can still open the other way.

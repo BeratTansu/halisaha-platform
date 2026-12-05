@@ -97,6 +97,27 @@ public class Match
         _participations.Remove(participation);
     }
 
+    /// <summary>
+    /// Organizatör bir oyuncuyu kadrodan çıkarır (Dilim 16, Karar 19 madde 8). Sıra: Kim (403) → Ne zaman (409, maç açık ve
+    /// başlamamış) → Ne: kendisi (409 <c>match.organizer_cannot_be_removed</c>), kadroda değil (404). İsteğin durumu
+    /// <see cref="RequestPolicy.RemoveFromRoster"/>'da.
+    /// </summary>
+    internal void RemoveParticipant(Guid actorId, Guid playerId, DateTimeOffset now)
+    {
+        EnsureOrganizer(actorId);
+        EnsureOpenAndNotStarted(now);
+
+        if (IsOrganizer(playerId))
+        {
+            throw DomainException.Conflict("match.organizer_cannot_be_removed", "The organizer cannot remove himself; cancel the match instead.");
+        }
+
+        var participation = ParticipationOf(playerId)
+            ?? throw DomainException.NotFound("match.participant_not_found", "The player is not in the roster.");
+
+        _participations.Remove(participation);
+    }
+
     public bool IsWithoutResult(DateTimeOffset now)
     {
         return Status == MatchStatus.Open

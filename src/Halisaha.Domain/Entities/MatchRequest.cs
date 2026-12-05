@@ -17,7 +17,10 @@ public class MatchRequest
     public RequestStatus Status { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
-    /// <summary>When the request left Pending (Accepted, Rejected or Withdrawn). Status tells which.</summary>
+    /// <summary>
+    /// When the request was last closed: left Pending (Accepted, Rejected or Withdrawn), or, for an accepted one, when the
+    /// organizer removed the player from the roster (Removed, Dilim 16). Status tells which.
+    /// </summary>
     public DateTimeOffset? ClosedAt { get; private set; }
 
     private MatchRequest() { } // EF Core
@@ -53,6 +56,18 @@ public class MatchRequest
         EnsurePending();
 
         Status = RequestStatus.Rejected;
+        ClosedAt = now;
+    }
+
+    /// <summary>The player of this accepted request was removed from the roster (Dilim 16). Only an accepted request can be.</summary>
+    internal void MarkRemoved(DateTimeOffset now)
+    {
+        if (Status != RequestStatus.Accepted)
+        {
+            throw new InvalidOperationException($"Request {Id} is {Status}; only an accepted request can be marked removed.");
+        }
+
+        Status = RequestStatus.Removed;
         ClosedAt = now;
     }
 

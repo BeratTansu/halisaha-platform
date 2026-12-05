@@ -20,7 +20,7 @@ public class ViewerActionsTests
     public enum Setup
     {
         Stranger, Organizer, Participant, PresentParticipant, PendingApplication, PendingInvitation, RejectedApplication,
-        DeclinedInvitation, WithdrawnApplication,
+        DeclinedInvitation, WithdrawnApplication, RemovedFromRoster,
     }
 
     public static TheoryData<Stage, Setup> Every()
@@ -143,6 +143,18 @@ public class ViewerActionsTests
     }
 
     [Fact]
+    public void RemovedFromTheRoster_IsItsOwnRelation_WithNoButton_AndAnInvitationStillWins()
+    {
+        var removed = new ViewerFacts(false, false, null, ApplicationRejected: true, RemovedFromRoster: true);
+        var reinvited = removed with { Pending = new PendingRequestFact(RequestId, RequestType.Invitation) };
+
+        var viewer = ViewerActions.For(MatchState.Open, removed, hasProfile: true, PostMatchWindows.Closed);
+
+        Assert.Equal((ViewerRelation.Removed, 0), (viewer.Relation, viewer.Actions.Count));
+        Assert.Equal(ViewerRelation.Invited, ViewerActions.RelationOf(reinvited));
+    }
+
+    [Fact]
     public void WithoutAPlayerProfile_NothingCanBeDone() // admin: profili yok, başvuramaz (iş kuralı 16)
     {
         var viewer = ViewerActions.For(MatchState.Open, new ViewerFacts(false, false, null, false), hasProfile: false, PostMatchWindows.Closed);
@@ -197,7 +209,8 @@ public class ViewerActionsTests
             s.Match.IsParticipant(s.Viewer),
             pending is null ? null : new PendingRequestFact(pending.Id, pending.Type),
             s.History.Any(r => r.Type == RequestType.Application && r.Status == RequestStatus.Rejected),
-            s.Match.ParticipationOf(s.Viewer)?.Attendance == Attendance.Present);
+            s.Match.ParticipationOf(s.Viewer)?.Attendance == Attendance.Present,
+            s.History.Any(r => r.Status == RequestStatus.Removed));
     }
 
     private static Scenario Build(Stage stage, Setup setup)
@@ -234,6 +247,13 @@ public class ViewerActionsTests
                 break;
             case Setup.WithdrawnApplication:
                 history.Add(Closed(new MatchRequest(match.Id, Mert, RequestType.Application, now), r => r.MarkWithdrawn(now)));
+                break;
+            case Setup.RemovedFromRoster: // Dilim 16: kabul edildi, sonra organizatör kadrodan çıkardı
+                history.Add(Closed(new MatchRequest(match.Id, Mert, RequestType.Application, now), r =>
+                {
+                    r.MarkAccepted(now);
+                    r.MarkRemoved(now);
+                }));
                 break;
         }
 

@@ -90,6 +90,7 @@ public static class DependencyInjection
         services.AddScoped<IValidator<ArrangeLineupCommand>, ArrangeLineupCommandValidator>();
         services.AddScoped<ArrangeLineupHandler>();
         services.AddScoped<ResetLineupHandler>();
+        services.AddScoped<RemoveFromRosterHandler>();
 
         return services;
     }

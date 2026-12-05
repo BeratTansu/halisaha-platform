@@ -263,6 +263,8 @@ else
         ViewerRelation.Applicant => "Başvurun organizatörde bekliyor.",
         ViewerRelation.Invited => $"{match.Organizer.DisplayName} seni bu maça çağırdı.",
         ViewerRelation.Rejected => "Bu maça başvurun kabul edilmedi.",
+        // Dilim 16 (karar D1): neden yazılmaz; yeniden başvuru kapalı, organizatör davet edebilir.
+        ViewerRelation.Removed => "Organizatör seni bu maçın kadrosundan çıkardı.",
         _ => null,
     };
 

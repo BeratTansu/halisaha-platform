@@ -220,6 +220,24 @@ public sealed class MatchesController : ControllerBase
     }
 
     /// <summary>
+    /// Organizatör bir oyuncuyu kadrodan çıkarır (Dilim 16). <c>playerId</c> kadro cevabında yalnızca organizatöre döner. 204.
+    /// 403 organizatör değil; 404 maç yok ya da oyuncu kadroda değil (<c>match.participant_not_found</c>); 409 maç açık değil,
+    /// başlamış ya da organizatör kendini çıkarıyor. Oyuncu bu maça yeniden başvuramaz; organizatör davet edebilir.
+    /// </summary>
+    [HttpDelete("{matchId:guid}/participants/{playerId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> RemoveFromRoster(
+        Guid matchId, Guid playerId, [FromServices] RemoveFromRosterHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new RemoveFromRosterCommand(User.GetActorId(), matchId, playerId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
     /// Tek maç; giriş yapmış herkes görür (maç ilanı herkese açık). İptal edilmiş ya da bitmiş maç da döner. <c>viewer</c>
     /// bloğu isteyenin kendi durumu ve basabileceği düğmeler (Dilim 13). 404 maç yok; Id Guid değilse route eşleşmez, yine 404.
     /// </summary>

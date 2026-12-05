@@ -142,6 +142,7 @@ public sealed class MatchPageTests : PageTestContext
     [InlineData("Invited", "req", "AcceptInvitation,DeclineInvitation", "Ahmet Y. seni bu maça çağırdı.", "Daveti kabul et|Daveti reddet", null)]
     [InlineData("Organizer", null, "", "Senin maçın.", "", null)]
     [InlineData("Rejected", null, "", "Bu maça başvurun kabul edilmedi.", "", null)]
+    [InlineData("Removed", null, "", "Organizatör seni bu maçın kadrosundan çıkardı.", "", null)] // Dilim 16
     public void TheButtons_AreExactlyTheOnesTheServerGave(
         string relation, string? request, string actions, string? text, string buttons, string? hint)
     {

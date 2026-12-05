@@ -51,7 +51,8 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                      .Select(r => (RequestType?)r.Type).FirstOrDefault(),
                  context.MatchRequests.Any(r => r.MatchId == match.Id && r.PlayerId == viewerId
                      && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected),
-                 match.Participations.Any(p => p.PlayerId == viewerId && p.Attendance == Attendance.Present)),
+                 match.Participations.Any(p => p.PlayerId == viewerId && p.Attendance == Attendance.Present),
+                 context.MatchRequests.Any(r => r.MatchId == match.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Removed)),
              context.PlayerProfiles.Any(p => p.UserId == viewerId),
              match.CompletedAt))
         .SingleOrDefaultAsync(cancellationToken);
@@ -177,7 +178,10 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                             .Where(r => r.MatchId == m.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Pending)
                             .Select(r => (RequestType?)r.Type).FirstOrDefault(),
                         context.MatchRequests.Any(r => r.MatchId == m.Id && r.PlayerId == viewerId
-                            && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected)))),
+                            && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected),
+                        false, // IsPresent: arama yalnızca ilişkiye bakar
+                        context.MatchRequests.Any(r => r.MatchId == m.Id && r.PlayerId == viewerId
+                            && r.Status == RequestStatus.Removed)))),
             NearPoint near => Nearby(joinable, near, viewerId),
             _ => throw new ArgumentOutOfRangeException(nameof(criteria), criteria.Area, "Unknown search area."),
         };
@@ -228,6 +232,9 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                         .Where(r => r.MatchId == m.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Pending)
                         .Select(r => (RequestType?)r.Type).FirstOrDefault(),
                     context.MatchRequests.Any(r => r.MatchId == m.Id && r.PlayerId == viewerId
-                        && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected)));
+                        && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected),
+                    false, // IsPresent: arama yalnızca ilişkiye bakar
+                    context.MatchRequests.Any(r => r.MatchId == m.Id && r.PlayerId == viewerId
+                        && r.Status == RequestStatus.Removed)));
     }
 }
