@@ -98,7 +98,13 @@
                 var movable = slot.Player is not null;
                 <button type="button" class="hit@(Selected == at ? " selected" : "")" data-slot="@Key(at)" data-movable="@(movable ? "true" : null)"
                         style="left: @F(x / W * 100)%; top: @F(y / H * 100)%" aria-pressed="@(Selected == at ? "true" : "false")"
-                        aria-label="@HitLabel(team.Team, slot)" disabled="@Disabled" @onclick="() => OnTap.InvokeAsync(at)"></button>
+                        aria-label="@HitLabel(team.Team, slot)" disabled="@Disabled" @onclick="() => OnTap.InvokeAsync(at)">
+                    @if (slot.Player is { } i && i < Players.Count)
+                    {
+                        @* Sürüklenirken parmağın altında görünen baş harfler (Chromium denemesi: boş bir daire taşınıyordu). *@
+                        <span class="ghost" aria-hidden="true">@Initials(Players[i].DisplayName)</span>
+                    }
+                </button>
             }
         }
     </div>

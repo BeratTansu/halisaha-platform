@@ -1007,7 +1007,7 @@ form.code-row input {
 
 .pitch-hits .hit.lifted {
     z-index: 2;
-    background: rgba(255, 176, 32, 0.55);
+    background: var(--amber);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
     cursor: grabbing;
 }
@@ -1024,10 +1024,27 @@ form.code-row input {
     margin: var(--space-2) 0;
 }
 
+/* Etiket kendi satırında: dört diziliş 390 px'te tek satıra sığsın (Chromium'da ikinci satıra taşıyordu). */
 .formation-chips .muted {
-    min-width: 72px;
+    flex-basis: 100%;
     font-size: 0.8rem;
     font-weight: 600;
+}
+
+/* Düzenlerken takım adı ve dizilişi çiplerde yazıyor; sahanın altındaki/üstündeki tekrar gizli. */
+.lineup-editor .pitch-team {
+    display: none;
+}
+
+.pitch-hits .hit .ghost {
+    display: none;
+}
+
+.pitch-hits .hit.lifted .ghost {
+    display: block;
+    color: var(--amber-ink);
+    font-size: 0.8rem;
+    font-weight: 800;
 }
 
 .formation-chips .chip {
