@@ -7,6 +7,9 @@ internal enum RefreshTokenRevocation
 {
     Logout = 1,
     Reuse = 2,
+
+    /// <summary>Dilim 17: parola değişti, diğer cihazların oturumları kapandı.</summary>
+    PasswordChanged = 3,
 }
 
 /// <summary>

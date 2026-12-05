@@ -26,6 +26,20 @@ public interface IIdentityService
     Task<CredentialVerificationResult> VerifyCredentialsAsync(string email, string password);
 
     /// <summary>
+    /// Giriş yapmış kullanıcının parolasını doğrular (Dilim 17: parola değiştirme, hesap silme). Login'le aynı kilit ve
+    /// sayaç (L4): yanlış parola sayacı artırır, 5'te kilit; kilitliyse parolaya bakılmaz. Kullanıcı yoksa <c>null</c>.
+    /// Login gibi bir <c>IUnitOfWork</c> transaction'ı içinde ÇAĞRILMAZ: rollback başarısız denemeyi silerdi.
+    /// </summary>
+    Task<CredentialVerificationResult?> VerifyPasswordAsync(Guid userId, string password);
+
+    /// <summary>
+    /// Parolayı değiştirir (Dilim 17); güvenlik damgası (SecurityStamp) yenilenir. Bir <c>IUnitOfWork</c> transaction'ı
+    /// içinde çağrılmalıdır: oturumların iptaliyle birlikte commit ya da rollback olur. Kullanıcı yoksa exception
+    /// (çağıran az önce doğruladı).
+    /// </summary>
+    Task<PasswordChangeResult> ChangePasswordAsync(Guid userId, string currentPassword, string newPassword);
+
+    /// <summary>
     /// Bu rolde en az bir kullanıcı var mı (Dilim 6, ilk admin komutu). Rol hiç oluşturulmamışsa <c>false</c>.
     /// Yalnızca okur; transaction gerektirmez.
     /// </summary>

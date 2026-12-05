@@ -79,6 +79,33 @@ internal sealed class RefreshTokenStore(
         family.Revoke(timeProvider.GetUtcNow(), RefreshTokenRevocation.Logout);
     }
 
+    public async Task EndOtherSessionsAsync(Guid userId, string? keepToken, CancellationToken cancellationToken)
+    {
+        EnsureTransaction(nameof(EndOtherSessionsAsync));
+
+        // Saklanacak aile: token bu kullanıcınınsa. Başkasının çerezi (olmaması gerekir) hiçbir aileyi korumaz.
+        Guid? keep = null;
+        if (!string.IsNullOrEmpty(keepToken))
+        {
+            var hash = RefreshTokenSecret.Hash(keepToken);
+            keep = await context.Set<RefreshToken>()
+                .Where(t => t.TokenHash == hash)
+                .Join(context.Set<RefreshTokenFamily>(), t => t.FamilyId, f => f.Id, (t, f) => f)
+                .Where(f => f.UserId == userId)
+                .Select(f => (Guid?)f.Id)
+                .SingleOrDefaultAsync(cancellationToken);
+        }
+
+        var now = timeProvider.GetUtcNow();
+        await context.Set<RefreshTokenFamily>()
+            .Where(f => f.UserId == userId && f.RevokedAt == null && f.Id != keep)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(f => f.RevokedAt, now)
+                    .SetProperty(f => f.RevocationReason, RefreshTokenRevocation.PasswordChanged),
+                cancellationToken);
+    }
+
     // Token'ın ailesini bulur ve aile satırını kilitler (FOR NO KEY UPDATE; maç kilidiyle aynı tür: yeni token'ın FK
     // kontrolünün aldığı KEY SHARE ile çakışmaz). Token yoksa ya da aile bu arada silindiyse null.
     private async Task<Guid?> LockFamilyAsync(byte[] hash, CancellationToken cancellationToken)

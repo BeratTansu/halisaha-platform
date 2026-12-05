@@ -58,6 +58,8 @@ public static class DependencyInjection
         // Profil ve hesap (Dilim 17).
         services.AddScoped<IValidator<Commands.Me.UpdateProfileCommand>, Commands.Me.UpdateProfileCommandValidator>();
         services.AddScoped<Commands.Me.UpdateProfileHandler>();
+        services.AddScoped<IValidator<Commands.Me.ChangePasswordCommand>, Commands.Me.ChangePasswordCommandValidator>();
+        services.AddScoped<Commands.Me.ChangePasswordHandler>();
         services.AddScoped<SearchMatchesHandler>();
         services.AddScoped<ApplyToMatchHandler>();
         services.AddScoped<IValidator<InviteToMatchCommand>, InviteToMatchCommandValidator>();

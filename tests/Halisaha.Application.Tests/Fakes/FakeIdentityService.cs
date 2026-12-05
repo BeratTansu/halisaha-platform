@@ -39,6 +39,28 @@ public sealed class FakeIdentityService(CallLog log, FakeUnitOfWork unitOfWork) 
         return Task.FromResult(VerificationResult);
     }
 
+    /// <summary>Dilim 17: giriş yapmış kullanıcının parola doğrulaması; null = kullanıcı yok.</summary>
+    public CredentialVerificationResult? PasswordCheck { get; set; } =
+        CredentialVerificationResult.Succeeded(Guid.Parse("8d2f4a6c-1e3b-4c5d-9a7f-0b2c4d6e8f10"), roles: []);
+
+    public PasswordChangeResult PasswordChange { get; set; } = PasswordChangeResult.Success;
+
+    public (Guid UserId, string Current, string New)? ChangedPassword { get; private set; }
+
+    public Task<CredentialVerificationResult?> VerifyPasswordAsync(Guid userId, string password)
+    {
+        log.Record(unitOfWork.InTransaction ? "identity.verify_password (in transaction)" : "identity.verify_password (outside transaction)");
+        ReceivedPassword = password;
+        return Task.FromResult(PasswordCheck);
+    }
+
+    public Task<PasswordChangeResult> ChangePasswordAsync(Guid userId, string currentPassword, string newPassword)
+    {
+        log.Record(unitOfWork.InTransaction ? "identity.change_password (in transaction)" : "identity.change_password (OUTSIDE transaction)");
+        ChangedPassword = (userId, currentPassword, newPassword);
+        return Task.FromResult(PasswordChange);
+    }
+
     public Task<bool> AnyUserInRoleAsync(string role)
     {
         log.Record(unitOfWork.InTransaction ? "identity.any_in_role (in transaction)" : "identity.any_in_role (outside transaction)");

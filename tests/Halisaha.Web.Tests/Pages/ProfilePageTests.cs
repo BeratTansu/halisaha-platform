@@ -47,6 +47,18 @@ public sealed class ProfilePageTests : PageTestContext
         Assert.Equal("Profilin kaydedildi.", page.Find(".notice").TextContent);
     }
 
+    [Fact]
+    public void AccountCard_LinksToChangePassword_AndAfterwardsSaysOtherDevicesAreSignedOut()
+    {
+        Api.On("GET api/me", HttpStatusCode.OK, MeJson);
+        Navigation.NavigateTo("/me?saved=password");
+
+        var page = Render<Profile>();
+
+        page.WaitForAssertion(() => Assert.Equal("/me/password", page.Find(".account a.change-password").GetAttribute("href")));
+        Assert.Contains("Diğer cihazlardaki oturumların kapandı", page.Find(".notice").TextContent);
+    }
+
     // ---- telefon (Dilim 14, G2) ----
 
     private static string WithPhone(string phone, bool show) =>

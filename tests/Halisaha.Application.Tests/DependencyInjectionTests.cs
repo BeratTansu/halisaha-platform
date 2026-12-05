@@ -62,6 +62,15 @@ public class DependencyInjectionTests
     }
 
     [Fact]
+    public void AddApplication_RegistersChangePasswordHandlerWithItsValidator()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Me.ChangePasswordHandler>());
+    }
+
+    [Fact]
     public void AddApplication_RegistersCreateAdminHandlerWithItsValidator()
     {
         using var provider = BuildProvider();

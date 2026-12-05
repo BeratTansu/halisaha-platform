@@ -28,4 +28,11 @@ public interface IRefreshTokenStore
     /// hiçbir şey yapmaz (çıkış her zaman başarılıdır). Unit of work'ün ilk okuması olmalıdır.
     /// </summary>
     Task EndSessionAsync(string token, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Kullanıcının bütün açık oturumlarını iptal eder; <paramref name="keepToken"/> bu kullanıcının bir oturumuna aitse o
+    /// oturum kalır (Dilim 17: parola değişince "bu cihaz açık kalır, diğerleri kapanır"; hesap silinince hiçbiri kalmaz).
+    /// Tek UPDATE komutu; o anda yenilenmekte olan bir oturum, yenilemenin kilidi bırakılınca iptal edilir.
+    /// </summary>
+    Task EndOtherSessionsAsync(Guid userId, string? keepToken, CancellationToken cancellationToken);
 }

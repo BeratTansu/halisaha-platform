@@ -28,6 +28,10 @@ else
     {
         <p class="notice" role="status">Profilin kaydedildi.</p>
     }
+    else if (Saved == "password")
+    {
+        <p class="notice" role="status">Parolan değişti. Diğer cihazlardaki oturumların kapandı.</p>
+    }
 
     <section class="card">
         <p class="name">@me.FirstName @me.LastName</p>
@@ -93,6 +97,17 @@ else
             </form>
         </section>
     }
+}
+
+@if (me is not null)
+{
+    @* Hesap (Dilim 17): parola, hesap silme. Admin'de de parola değiştirilebilir. *@
+    <section class="card account">
+        <h2>Hesap</h2>
+        <nav class="account-links" aria-label="Hesap">
+            <a class="change-password" href="/me/password">Parolayı değiştir<span aria-hidden="true">›</span></a>
+        </nav>
+    </section>
 }
 
 @if (signOutError is not null)

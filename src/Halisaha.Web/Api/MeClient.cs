@@ -76,6 +76,13 @@ public sealed class MeClient(HttpClient http)
         return ApiCall.SendAsync(ct => http.PutAsJsonAsync("api/me/profile", form.ToRequest(), ApiJson.Options, ct), cancellationToken);
     }
 
+    /// <summary>
+    /// <c>POST /api/auth/password</c> (Dilim 17). Adres /api/auth: tarayıcı bu cihazın oturum çerezini gönderir, sunucu bu
+    /// oturumu açık bırakıp diğerlerini kapatır.
+    /// </summary>
+    public Task<ApiResult> ChangePasswordAsync(string currentPassword, string newPassword, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PostAsJsonAsync("api/auth/password", new { currentPassword, newPassword }, ApiJson.Options, ct), cancellationToken);
+
     public Task<ApiResult<List<Teammate>>> TeammatesAsync(CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<List<Teammate>>(ct => http.GetAsync("api/me/teammates", ct), cancellationToken);
 
