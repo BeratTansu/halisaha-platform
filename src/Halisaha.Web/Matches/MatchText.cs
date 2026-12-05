@@ -14,6 +14,19 @@ public static class MatchText
     private static readonly string[] Months = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
 
     /// <summary>
+    /// <see cref="When"/>'ın parçaları (Dilim 15, skor tabelası saati): ("Bugün", " ", "20:00"), ("Pzt 7 Ara", " · ", "20:00").
+    /// Birleşince <see cref="When"/> ile aynı metin.
+    /// </summary>
+    public static (string Day, string Separator, string Time) WhenParts(DateTimeOffset startsAt, TimeProvider clock)
+    {
+        // Saat hep sonda ve beş karakter ("20:00"); gün ile arasında " · " ya da (Bugün/Yarın/Dün) boşluk.
+        var text = When(startsAt, clock);
+        var day = text[..^5];
+        var separator = day.EndsWith(" · ", StringComparison.Ordinal) ? " · " : " ";
+        return (day[..^separator.Length], separator, text[^5..]);
+    }
+
+    /// <summary>
     /// "Bugün 20:00", "Yarın 21:30", "Dün 19:00", "Cmt 6 Ara · 19:00"; başka yılda "6 Ara 2027 · 19:00". API UTC verir
     /// (Karar 12); gün karşılaştırması da gösterim de kullanıcının saat diliminde yapılır.
     /// </summary>
@@ -56,8 +69,13 @@ public static class MatchText
         _ => type.ToString(),
     };
 
-    /// <summary>"1,1 km": Türkçe ondalık virgül, kültür verisine bakmadan.</summary>
-    public static string Distance(double km) => km.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',') + " km";
+    /// <summary>
+    /// "1,1 km": Türkçe ondalık virgül, kültür verisine bakmadan. 100 metreden yakını "0,0 km" yerine "100 m'den yakın"
+    /// (Dilim 15): yuvarlanınca sıfır görünen mesafe "yanlış hesap" gibi okunuyordu.
+    /// </summary>
+    public static string Distance(double km) => km < 0.1
+        ? "100 m'den yakın"
+        : km.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',') + " km";
 
     public static string State(MatchState state) => state switch
     {
@@ -70,11 +88,13 @@ public static class MatchText
         _ => state.ToString(),
     };
 
-    /// <summary>Durum rozetinin rengi: açık yeşil, dolu açık yeşil, iptal kırmızı, bitmişler gri.</summary>
+    /// <summary>
+    /// Durum rozetinin rengi (Dilim 15, renk = anlam): açık yeşil, iptal kırmızı, dolu ve bitmişler gri. Dolu rengi
+    /// ("badge-solid") yalnızca senin yapacağın işe ayrıldı.
+    /// </summary>
     public static string StateClass(MatchState state) => state switch
     {
-        MatchState.Open => "badge-solid",
-        MatchState.Full => "badge-green",
+        MatchState.Open => "badge-green",
         MatchState.Cancelled => "badge-red",
         _ => "badge-gray",
     };

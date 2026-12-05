@@ -43,8 +43,23 @@ public sealed class MatchTextTests
     }
 
     [Theory]
+    [InlineData("2026-12-04T17:00:00+00:00", "Bugün", " ", "20:00")]
+    [InlineData("2026-12-07T17:00:00+00:00", "Pzt 7 Ara", " · ", "20:00")]
+    [InlineData("2027-01-09T17:00:00+00:00", "9 Oca 2027", " · ", "20:00")]
+    public void WhenParts_SplitTheDayFromTheClock_AndJoinBackToWhen(string startsAt, string day, string separator, string time)
+    {
+        var at = DateTimeOffset.Parse(startsAt, System.Globalization.CultureInfo.InvariantCulture);
+
+        var parts = MatchText.WhenParts(at, Clock);
+
+        Assert.Equal((day, separator, time), parts);
+        Assert.Equal(MatchText.When(at, Clock), parts.Day + parts.Separator + parts.Time);
+    }
+
+    [Theory]
     [InlineData(1.1, "1,1 km")]
-    [InlineData(0.04, "0,0 km")]
+    [InlineData(0.04, "100 m'den yakın")]
+    [InlineData(0.1, "0,1 km")]
     [InlineData(12, "12,0 km")]
     public void Distance_UsesTheTurkishDecimalComma(double km, string expected) => Assert.Equal(expected, MatchText.Distance(km));
 

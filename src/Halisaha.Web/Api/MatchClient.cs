@@ -51,8 +51,19 @@ public sealed record MatchVenue(int Id, string Name, string Address, LocationOpt
 /// <summary>İsteyenin ilişkisi ve basabileceği düğmeler; <see cref="RequestId"/> yalnızca bekleyen istek varken.</summary>
 public sealed record MatchViewer(ViewerRelation Relation, Guid? RequestId, IReadOnlyList<ViewerAction> Actions);
 
-/// <summary><c>GET /api/matches/{id}/roster</c>: herkes "Ad S."; <see cref="RosterPlayer.IsMe"/> yalnızca benim satırım.</summary>
-public sealed record MatchRoster(IReadOnlyList<RosterPlayer> Players, int ExternalPlayerCount);
+/// <summary>
+/// <c>GET /api/matches/{id}/roster</c>: herkes "Ad S."; <see cref="RosterPlayer.IsMe"/> yalnızca benim satırım.
+/// <see cref="Lineup"/> (Dilim 15): sahadaki dizilişi sunucu hesaplar; gelmezse sayfa yalnızca listeyi gösterir.
+/// </summary>
+public sealed record MatchRoster(IReadOnlyList<RosterPlayer> Players, int ExternalPlayerCount, Lineup? Lineup = null);
+
+/// <summary>Kadronun sahadaki hâli: karma maçta iki takım (A altta, B üstte), rakipli maçta yalnızca A ve üst yarı rakibin.</summary>
+public sealed record Lineup(bool HasOpponent, IReadOnlyList<TeamLineup> Teams);
+
+public sealed record TeamLineup(Team Team, string Formation, IReadOnlyList<LineupSlot> Slots);
+
+/// <summary>Bir yer: <see cref="Player"/> kadro listesindeki sıra; <see cref="External"/> dışarıdan gelen; ikisi de yoksa boş.</summary>
+public sealed record LineupSlot(Position Line, int? Player, bool External);
 
 /// <summary><see cref="Phone"/> (Dilim 14, G2): yalnızca sunucu izin verince dolu; çoğu zaman null.</summary>
 public sealed record RosterPlayer(string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone = null);

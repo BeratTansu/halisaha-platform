@@ -40,8 +40,8 @@ public sealed class MatchComponentTests : BunitContext
 
     [Theory]
     [InlineData(ViewerRelation.Organizer, "Senin maçın", "badge-blue")]
-    [InlineData(ViewerRelation.Participant, "Kadrodasın", "badge-solid")]
-    [InlineData(ViewerRelation.Invited, "Davet var", "badge-blue")]
+    [InlineData(ViewerRelation.Participant, "Kadrodasın", "badge-green")]
+    [InlineData(ViewerRelation.Invited, "Davet var", "badge-solid")]
     [InlineData(ViewerRelation.Applicant, "Başvurdun", "badge-amber")]
     public void Card_ShowsMyStatus_AsASecondBadge(ViewerRelation status, string text, string css)
     {
@@ -92,6 +92,15 @@ public sealed class MatchComponentTests : BunitContext
 
         Assert.Equal((1, "Maç doldu."), (retried, box.Find("[role=alert] p").TextContent));
         Assert.Empty(Render<ErrorBox>(p => p.Add(e => e.Message, "x")).FindAll("button"));
+    }
+
+    [Fact]
+    public void Card_ShowsTheClockOnTheScoreboard_AndHowFullTheMatchIs()
+    {
+        var card = Card(missing: 11, distance: null, status: null);
+
+        Assert.Equal(("Bugün", "20:00"), (card.Find(".when .day").TextContent, card.Find(".when .clock").TextContent));
+        Assert.Equal("width: 21%", card.Find(".fill > span").GetAttribute("style")); // 14 kişilik, 3 dolu
     }
 
     private IRenderedComponent<MatchCard> Card(int missing, double? distance, ViewerRelation? status) => Render<MatchCard>(p => p

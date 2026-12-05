@@ -134,13 +134,31 @@ public class GetMatchHandlerTests
     [Fact]
     public async Task Roster_IsAskedForTheSignedInUser_AtTheServersNow()
     {
-        _matches.Roster = new MatchRosterResult([], 0);
+        _matches.Roster = new MatchRosterResult([], 0, MatchType.Mixed, 10);
         var now = StartsAt.AddMinutes(-30);
 
         await new GetRosterHandler(_matches, new FixedTimeProvider(now)).HandleAsync(new GetRosterQuery(MatchId, Mert), CancellationToken.None);
 
         // "Şu an" telefon penceresi (G2) için: sunucunun saati sorguya gider.
         Assert.Equal((MatchId, Mert, (DateTimeOffset?)now), (_matches.ReceivedMatchId, _matches.ReceivedViewerId, _matches.ReceivedNow));
+    }
+
+    [Fact]
+    public async Task Roster_ComesWithItsLineup_FromThePlayersInListOrder()
+    {
+        // Dilim 15: sorgu kadroyu getirir, saha handler'da domain kuralıyla eklenir; yer listedeki sırayı taşır.
+        _matches.Roster = new MatchRosterResult(
+            [new RosterPlayerResult("Ahmet Y.", Position.Midfielder, true, false, null), new RosterPlayerResult("Can Ö.", Position.Goalkeeper, false, true, null)],
+            1,
+            MatchType.WithOpponent,
+            5);
+
+        var roster = await new GetRosterHandler(_matches, new FixedTimeProvider(StartsAt)).HandleAsync(new GetRosterQuery(MatchId, Mert), CancellationToken.None);
+
+        var team = Assert.Single(roster.Lineup!.Teams);
+        Assert.True(roster.Lineup.HasOpponent);
+        Assert.Equal([1, 0], team.Slots.Where(s => s.PlayerIndex is not null).Select(s => s.PlayerIndex!.Value));
+        Assert.Single(team.Slots, s => s.IsExternal);
     }
 
     private static readonly Guid Mert = Guid.Parse("5a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");

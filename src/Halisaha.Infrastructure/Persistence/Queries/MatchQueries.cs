@@ -81,8 +81,11 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                          && m.StartsAt > phoneCutoff
                          && player.ShowPhoneOnRoster
                          ? player.PhoneNumber
-                         : null)).ToList(),
-                m.ExternalPlayerCount))
+                         : null,
+                     participation.Team)).ToList(),
+                m.ExternalPlayerCount,
+                m.Type,
+                m.Capacity))
             .SingleOrDefaultAsync(cancellationToken);
     }
 

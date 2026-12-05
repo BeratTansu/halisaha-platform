@@ -61,6 +61,28 @@ public sealed partial class WebHostingTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Equal("text/javascript", response.Content.Headers.ContentType?.MediaType);
     }
 
+    [Fact]
+    public async Task TheFonts_AreServedFromTheAppItself()
+    {
+        // Dilim 15: fontlar kendi sunucumuzdan (Google'a istek yok). index.html'in ön yüklediği ve fonts.css'in istediği her
+        // dosya gerçekten sunuluyor olmalı; yoksa tarayıcı sessizce sistem fontuna düşer.
+        var html = await _client.GetStringAsync("/");
+        var css = await _client.GetStringAsync("/css/fonts.css");
+        var files = System.Text.RegularExpressions.Regex.Matches(html + css, @"fonts/(?<file>[a-z0-9-]+\.woff2)")
+            .Select(m => m.Groups["file"].Value).Distinct().ToList();
+
+        Assert.Contains("css/fonts.css", html);
+        Assert.Equal(10, files.Count);
+        foreach (var file in files)
+        {
+            var response = await _client.GetAsync("/fonts/" + file);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("font/woff2", response.Content.Headers.ContentType?.MediaType);
+        }
+
+        Assert.DoesNotContain("googleapis", html + css);
+    }
+
     [Theory]
     [InlineData("/api/nope")]
     [InlineData("/api")]

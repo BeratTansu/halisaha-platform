@@ -14,5 +14,8 @@ public enum ViewerRelation { None = 0, Organizer = 1, Participant = 2, Invited =
 // Manage ve Rate (Dilim 14) komut değil, başka bir sayfaya giriş: MatchPage onları düğme olarak basmaz (bağlantıları ayrı).
 public enum ViewerAction { Apply = 1, Withdraw = 2, Leave = 3, AcceptInvitation = 4, DeclineInvitation = 5, Manage = 6, Rate = 7 }
 
+/// <summary>Sahadaki takım (Dilim 15): A alt yarı, B üst yarı.</summary>
+public enum Team { A = 1, B = 2 }
+
 // Bekleyen isteğin türü (Dilim 14, Yönet ekranı): başvuru oyuncudan, davet organizatörden.
 public enum RequestType { Application = 1, Invitation = 2 }

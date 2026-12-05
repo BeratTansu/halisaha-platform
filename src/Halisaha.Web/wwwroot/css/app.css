@@ -1,102 +1,281 @@
-/* Prototipin görünümü: kırık beyaz zemin, çim yeşili vurgu, Inter gövde, Space Grotesk başlık. */
+/* Dilim 15 · Yön 3 "Gece maçı" (Berat, 5 Aralık): projektör ışığı altında gece laciverdi, skor tabelası rakamları
+   (Big Shoulders Display), gövde Inter. Bütün renk, yazı, boşluk ve köşe değerleri buradaki değişkenlerden; sayfalarda elle
+   yazılmış renk yok. Kontrast (WCAG AA) ölçüldü: en düşük metin/zemin çifti 4,7:1. */
 :root {
-    --ground: #F6F7F4;
-    --surface: #FFFFFF;
-    --ink: #1B1F1A;
-    --muted: #5B6157;
-    --line: #E2E6DE;
-    --green: #1F7A3F;
-    --green-dark: #165C2F;
-    --danger: #8A2B1F;
-    --danger-ground: #FBE9E4;
+    color-scheme: dark;
+
+    --ground: #0E1A2B;
+    --surface: #15243A;
+    --surface-sunk: #0A1422;
+    --board: #050B14;
+    --line: #26374F;
+    --ink: #F4F6F8;
+    --muted: #A9B6C6;
+
+    --amber: #FFB020;
+    --amber-ink: #1B1300;
+    --amber-soft: #2E2A1C;
+    --turf: #3FB86A;
+    --turf-text: #7CDB9C;
+    --turf-soft: #173A31;
+    --info: #A9CEFF;
+    --info-soft: #1B2F4D;
+    --neutral-soft: #26374F;
+    --neutral-text: #C9D3DF;
+    --danger: #FF8F7D;
+    --danger-soft: #3A1E22;
+    --danger-line: #6B3036;
+
+    --font-body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-display: "Big Shoulders Display", Impact, "Arial Narrow", sans-serif;
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+
+    --radius-control: 12px;
+    --radius-card: 14px;
+    --radius-pill: 999px;
+
+    --touch: 44px;
+    --touch-main: 48px;
 }
 
+/* ---------- Sayfa ---------- */
 html, body {
     margin: 0;
-    background: var(--ground);
+    min-height: 100%;
     color: var(--ink);
-    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.45;
 }
 
-h1, h2 {
-    font-family: "Space Grotesk", Inter, system-ui, sans-serif;
+body {
+    background:
+        radial-gradient(120% 420px at 85% -60px, rgba(255, 236, 190, 0.22), rgba(255, 236, 190, 0) 70%),
+        var(--ground);
+    background-attachment: fixed;
 }
 
 a {
-    color: var(--green);
+    color: var(--amber);
+}
+
+:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+}
+
+/* Sayfa açılınca Blazor odağı başlığa taşır (FocusOnNavigate): ekran okuyucu duyurur, çerçeve yalnızca klavyede görünür. */
+h1:focus {
+    outline: none;
 }
 
 .loading {
-    padding: 24px;
+    padding: var(--space-5);
     color: var(--muted);
 }
 
-#blazor-error-ui {
-    display: none;
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    padding: 12px 16px;
-    background: var(--danger-ground);
-    color: var(--danger);
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
 }
 
-#blazor-error-ui .reload {
-    color: var(--danger);
-    font-weight: 600;
-}
-
-/* Giriş ve kayıt (Dilim 12): mobil öncelikli, tek sütun, büyük dokunma alanları. */
 main {
     max-width: 440px;
     margin: 0 auto;
-    padding: 24px 16px 96px;
+    padding: var(--space-4) 20px 96px;
 }
 
-.auth-card, .hero {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    padding: 24px 20px;
+/* ---------- Yazı: beş basamak ---------- */
+h1 {
+    margin: var(--space-2) 0 var(--space-3);
+    font-family: var(--font-display);
+    font-size: 2.5rem;
+    font-weight: 900;
+    line-height: 0.95;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
 }
 
-.auth-card h1, .hero h1 {
-    margin: 0 0 16px;
-    font-size: 1.6rem;
+h2, .section-title {
+    margin: var(--space-5) 0 var(--space-2);
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1.05;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
 }
 
-.step {
-    margin: 0 0 8px;
+.muted {
+    color: var(--muted);
+}
+
+.hint {
+    margin: var(--space-2) 0 0;
     color: var(--muted);
     font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
 }
 
+.list-title {
+    margin: var(--space-5) 0 var(--space-2);
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.list-note {
+    margin: var(--space-1) 0 var(--space-3);
+    font-size: 0.9rem;
+}
+
+.name {
+    font-weight: 700;
+    font-size: 1.1rem;
+}
+
+/* ---------- Düğmeler: ana 48 px, satır içi 44 px. Üst boşluk düğmede değil, düzende. ---------- */
+button, .button {
+    min-height: var(--touch-main);
+    margin: 0;
+    padding: 0 18px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    cursor: pointer;
+}
+
+.primary {
+    background: var(--amber);
+    color: var(--amber-ink);
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.primary:hover {
+    background: #FFC24D;
+}
+
+.secondary {
+    border-color: var(--line);
+    color: var(--ink);
+}
+
+.secondary:hover {
+    background: var(--surface);
+}
+
+.danger {
+    background: var(--danger);
+    color: #2A0E0A;
+}
+
+.danger-outline {
+    border-color: var(--danger-line);
+    color: var(--danger);
+}
+
+.link-button {
+    min-height: var(--touch);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--amber);
+}
+
+button:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.wide {
+    width: 100%;
+}
+
+.actions {
+    display: flex;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+}
+
+.actions > * {
+    flex: 1;
+}
+
+/* Geri bağlantısı (BackLink): her sayfada aynı yükseklik ve görünüm. */
+.back {
+    min-height: var(--touch);
+    margin: 0 0 0 -6px;
+    padding: 0 6px 0 0;
+    border: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.icon {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+}
+
+/* ---------- Form ---------- */
 form {
     display: flex;
     flex-direction: column;
 }
 
 label {
-    margin: 14px 0 6px;
+    margin: var(--space-4) 0 6px;
     font-weight: 600;
     font-size: 0.95rem;
 }
 
-input, select {
-    min-height: 48px;
-    padding: 0 12px;
+input, select, textarea {
+    min-height: var(--touch-main);
+    padding: 0 var(--space-3);
     border: 1px solid var(--line);
-    border-radius: 10px;
-    background: var(--surface);
+    border-radius: var(--radius-control);
+    background: var(--surface-sunk);
     color: var(--ink);
     font: inherit;
 }
 
-input:focus, select:focus {
-    outline: 2px solid var(--green);
+textarea {
+    padding: 10px var(--space-3);
+    resize: vertical;
+}
+
+input:focus, select:focus, textarea:focus {
+    outline: 2px solid var(--amber);
     outline-offset: 1px;
 }
 
@@ -111,72 +290,117 @@ input:focus, select:focus {
 }
 
 .form-error {
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: var(--danger-ground);
+    padding: 10px var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--danger-soft);
 }
 
-.hint {
-    margin: 6px 0 0;
+form > button, form > .actions {
+    margin-top: var(--space-5);
+}
+
+fieldset {
+    margin: var(--space-4) 0 0;
+    padding: 0;
+    border: 0;
+}
+
+legend {
+    margin-bottom: 6px;
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.row {
+    display: flex;
+    gap: var(--space-3);
+}
+
+.col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.venue {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 var(--space-2);
+    padding: 10px 14px;
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    font-weight: 400;
+}
+
+.venue.chosen {
+    border: 1.5px solid var(--amber);
+}
+
+.venue input, .types input, .check input {
+    min-height: auto;
+    width: 22px;
+    height: 22px;
+    accent-color: var(--amber);
+}
+
+.venue > span {
+    display: flex;
+    flex-direction: column;
+}
+
+.venue-name {
+    font-weight: 600;
+}
+
+.types label, .check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 6px 0;
+    font-weight: 400;
+}
+
+/* ---------- Kart, kutu, bildirim ---------- */
+.card, .auth-card, .hero {
+    margin-bottom: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+}
+
+.auth-card, .hero {
+    padding: var(--space-5) 20px;
+}
+
+.card h2 {
+    margin: 0 0 var(--space-1);
+    font-size: 1.35rem;
+}
+
+.card p {
+    margin: 0;
+}
+
+.step {
+    margin: 0 0 var(--space-2);
     color: var(--muted);
     font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
 }
 
-.notice {
-    margin-bottom: 16px;
-    padding: 12px 14px;
-    border-radius: 12px;
-    background: #EAF3EC;
-    color: var(--green-dark);
-}
-
-.notice p {
-    margin: 4px 0 0;
-}
-
-button, .button {
-    min-height: 48px;
-    margin-top: 20px;
-    padding: 0 18px;
-    border: 0;
-    border-radius: 12px;
-    font: inherit;
-    font-weight: 600;
-    text-align: center;
-    text-decoration: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-}
-
-.primary {
-    background: var(--green);
-    color: #FFFFFF;
-}
-
-.primary:hover {
-    background: var(--green-dark);
-}
-
-.secondary {
-    background: transparent;
-    color: var(--ink);
-    border: 1px solid var(--line);
-}
-
-button:disabled {
-    opacity: 0.6;
-    cursor: default;
-}
-
-.actions {
-    display: flex;
-    gap: 12px;
-}
-
-.actions > * {
-    flex: 1;
+.wordmark {
+    margin: var(--space-2) 0 var(--space-5);
+    font-family: var(--font-display);
+    font-size: 2rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--amber);
 }
 
 .switch {
@@ -185,97 +409,47 @@ button:disabled {
     text-align: center;
 }
 
-/* Uygulama çerçevesi (Dilim 12, karar 2): içerik ve altta sabit üç sekme. */
-.app {
-    padding-bottom: 72px;
+.notice {
+    margin-bottom: var(--space-4);
+    padding: var(--space-3) 14px;
+    border-radius: var(--radius-control);
+    background: var(--turf-soft);
+    color: var(--turf-text);
 }
 
-.tabs {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    display: flex;
-    background: var(--surface);
-    border-top: 1px solid var(--line);
-    padding-bottom: env(safe-area-inset-bottom);
+.notice p {
+    margin: var(--space-1) 0 0;
 }
 
-.tabs a {
-    flex: 1;
-    min-height: 56px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--muted);
-    font-weight: 600;
-    text-decoration: none;
+.error-box {
+    padding: var(--space-3) 14px;
+    border-radius: var(--radius-control);
+    background: var(--danger-soft);
+    color: var(--danger);
 }
 
-.tabs a.active {
-    color: var(--green);
-    box-shadow: inset 0 3px 0 var(--green);
-}
-
-.muted {
-    color: var(--muted);
-}
-
-.page-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-.page-head .button {
-    margin-top: 0;
-}
-
-.card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    padding: 16px;
-    margin-bottom: 12px;
-}
-
-.card h2 {
-    margin: 0 0 4px;
-    font-size: 1.1rem;
-}
-
-.card p {
+.error-box p {
     margin: 0;
 }
 
-.name {
-    font-weight: 700;
-    font-size: 1.15rem;
+.error-box button {
+    margin-top: 10px;
+    border-color: var(--danger-line);
+    color: var(--ink);
 }
 
-.code-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-top: 12px;
-}
-
-.code-row code {
-    flex: 1;
-    font-size: 1.4rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-}
-
-.code-row button {
-    margin-top: 0;
+.description {
+    padding: var(--space-3) 14px;
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
 }
 
 dl {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 8px 16px;
+    gap: var(--space-2) var(--space-4);
     margin: 0;
 }
 
@@ -288,78 +462,73 @@ dd {
     font-weight: 600;
 }
 
+.code-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+}
+
+.code-row code {
+    flex: 1;
+    min-width: 0;
+    white-space: nowrap;
+    font-family: var(--font-display);
+    font-size: 1.6rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: var(--amber);
+}
+
+form.code-row {
+    flex-direction: row;
+}
+
+form.code-row input {
+    flex: 1;
+    min-width: 0;
+}
+
+.found, .settings-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3);
+    margin: var(--space-3) 0;
+}
+
 .sign-out {
     width: 100%;
 }
 
-/* Maç ekranlarının ortak parçaları (Dilim 13). Görsel tasarım Dilim 15'te; burada yapı ve okunabilirlik. */
-.visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-}
-
-.match-card {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 14px 16px;
-    margin-bottom: 12px;
-    border-radius: 16px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    color: var(--ink);
-    text-decoration: none;
-}
-
-.match-card:focus-visible {
-    outline: 2px solid var(--green);
-    outline-offset: 2px;
-}
-
-.match-card-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-}
-
-.when {
-    font-family: "Space Grotesk", Inter, system-ui, sans-serif;
-    font-size: 1.15rem;
-    font-weight: 700;
-}
-
-.where {
-    font-weight: 500;
-}
-
+/* ---------- Rozet: renk = anlam ----------
+   solid: senin yapacağın iş · green: açık, olumlu · amber: başkasını bekliyorsun · blue: bilgi · gray: bitti, nötr · red: iptal */
 .badges {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
     font-size: 0.85rem;
 }
 
 .badge {
     padding: 4px 10px;
-    border-radius: 999px;
+    border-radius: var(--radius-pill);
     font-size: 0.8rem;
-    font-weight: 600;
+    font-weight: 700;
+    white-space: nowrap;
 }
 
-.badge-green { background: #E6F2E9; color: var(--green-dark); }
-.badge-solid { background: var(--green); color: #FFFFFF; }
-.badge-blue { background: #E7F1FB; color: #1D4E89; }
-.badge-amber { background: #FFF1D6; color: #7A4A00; }
-.badge-gray { background: #EEF0EA; color: #3A4037; }
-.badge-red { background: var(--danger-ground); color: var(--danger); }
+.badge-solid { background: var(--amber); color: var(--amber-ink); }
+.badge-green { background: var(--turf-soft); color: var(--turf-text); }
+.badge-amber { border: 1px solid var(--amber); color: var(--amber); padding: 3px 9px; }
+.badge-blue { background: var(--info-soft); color: var(--info); }
+.badge-gray { background: var(--neutral-soft); color: var(--neutral-text); }
+.badge-red { background: var(--danger-soft); color: var(--danger); }
 
+/* ---------- Boş durum, iskelet ---------- */
 .empty-state {
-    padding: 32px 16px;
+    padding: var(--space-6) var(--space-4);
     text-align: center;
 }
 
@@ -373,11 +542,15 @@ dd {
     margin: 0;
 }
 
+.empty-state .button {
+    margin-top: var(--space-4);
+}
+
 .skeleton-row {
     height: 96px;
-    margin-bottom: 12px;
-    border-radius: 16px;
-    background: #E9ECE5;
+    margin-bottom: var(--space-3);
+    border-radius: var(--radius-card);
+    background: var(--surface);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -390,113 +563,299 @@ dd {
     50% { opacity: 0.55; }
 }
 
-.error-box {
-    padding: 12px 14px;
-    border-radius: 12px;
-    background: var(--danger-ground);
-    color: var(--danger);
+/* ---------- Uygulama çerçevesi: altta üç sekme, simgeli ---------- */
+.app {
+    padding-bottom: 72px;
 }
 
-.error-box p {
-    margin: 0;
+.tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    background: #08111D;
+    border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom);
 }
 
-.error-box button {
-    margin-top: 10px;
-    background: var(--surface);
+.tabs a {
+    flex: 1;
+    min-height: 56px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: none;
 }
 
-/* Ara (Dilim 13). */
+.tabs a.active {
+    color: var(--amber);
+    font-weight: 700;
+}
+
+.tabs .icon {
+    width: 22px;
+    height: 22px;
+}
+
+.page-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.page-head .button {
+    min-height: var(--touch);
+    font-size: 1.15rem;
+}
+
+/* ---------- Seçim düğmeleri (Ara, Maçlarım) ---------- */
 .segments {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
 }
 
 .segment {
     flex: 1;
-    margin-top: 0;
-    background: var(--surface);
-    color: var(--ink);
+    min-height: var(--touch);
     border: 1px solid var(--line);
-    font-weight: 500;
-}
-
-.segment[aria-pressed="true"] {
-    background: #E6F2E9;
-    color: var(--green-dark);
-    border: 1.5px solid var(--green);
     font-weight: 600;
 }
 
-.link-button {
-    min-height: 44px;
-    margin-top: 4px;
-    padding: 0;
-    background: none;
-    color: var(--green);
+.segment[aria-pressed="true"] {
+    background: var(--amber);
+    border-color: var(--amber);
+    color: var(--amber-ink);
+    font-weight: 700;
 }
 
 .chooser {
     display: flex;
     flex-direction: column;
-    margin-bottom: 12px;
+    margin: var(--space-3) 0;
 }
 
-.list-note {
-    margin: 4px 0 12px;
+/* ---------- Maç kartı: skor tabelası saati, saha, doluluk (Ara ve Maçlarım aynı aile, karar 4A) ---------- */
+.match-card, .match-row {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+    padding: 14px var(--space-4);
+    margin-bottom: 10px;
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.match-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+}
+
+.match-card-top {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.match-card-top > .muted {
+    margin-left: auto;
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+/* Skor tabelası saati: gün küçük, saat kehribar. Metin "Bugün 20:00" bütün kalır (ekran okuyucu ve testler için). */
+.when, .match-row-when {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.clock {
+    font-family: var(--font-display);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    color: var(--amber);
+}
+
+.when .clock, .match-row-when .clock {
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: var(--board);
+    border: 1px solid var(--line);
+    font-size: 1.9rem;
+}
+
+.when .day, .match-row-when .day {
+    order: 2;
+    color: var(--muted);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.where {
+    font-weight: 600;
+}
+
+.fill {
+    flex: 1;
+    min-width: 60px;
+    height: 8px;
+    border-radius: var(--radius-pill);
+    background: var(--neutral-soft);
+    overflow: hidden;
+}
+
+.fill > span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #2E8A4E, var(--turf));
+}
+
+.match-row-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.match-row > .badge {
+    flex-shrink: 0;
+}
+
+.match-card:hover, .match-row:hover {
+    border-color: #36506F;
+}
+
+/* ---------- Maç sayfası: skor tabelası ---------- */
+.scoreboard {
+    margin: var(--space-2) 0 var(--space-4);
+    padding: 14px var(--space-4) var(--space-4);
+    border-radius: 16px;
+    background: var(--board);
+    border: 1px solid var(--line);
+    text-align: center;
+}
+
+.scoreboard .badges {
+    justify-content: center;
+}
+
+.match-title {
+    margin: var(--space-3) 0 var(--space-2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.match-title .day {
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.match-title .clock {
+    font-size: 5.5rem;
+    line-height: 0.85;
+    letter-spacing: 0.03em;
+}
+
+.match-title + p {
+    margin: 0;
+    color: var(--muted);
     font-size: 0.9rem;
 }
 
-.wide {
-    width: 100%;
+.tally {
+    display: flex;
+    justify-content: space-around;
+    margin-top: var(--space-3);
 }
 
-/* Maç detayı (Dilim 13). */
-.match-title {
-    margin: 8px 0 4px;
-    font-size: 1.8rem;
+.tally span {
+    display: flex;
+    flex-direction: column;
+    font-size: 0.75rem;
+    color: var(--muted);
 }
 
-.description {
-    padding: 12px 14px;
-    border-radius: 12px;
-    background: #EEF0EA;
-    white-space: pre-line;
-    overflow-wrap: anywhere;
+.tally b {
+    font-family: var(--font-display);
+    font-size: 2.4rem;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--ink);
+}
+
+.tally .missing b {
+    color: var(--amber);
+}
+
+.place {
+    margin-bottom: var(--space-3);
+}
+
+.place p {
+    margin: 0;
+}
+
+.place .muted {
+    margin-top: 2px;
+    font-size: 0.9rem;
 }
 
 .viewer {
-    margin: 16px 0;
+    margin: var(--space-4) 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
 }
 
 .viewer-text {
     margin: 0;
-    font-weight: 600;
+    padding: var(--space-3) 14px;
+    border-radius: var(--radius-control);
+    background: var(--amber-soft);
+    color: var(--amber);
+    font-weight: 700;
 }
 
-.viewer button {
-    margin-top: 12px;
-}
-
-.section-title {
-    font-size: 1.05rem;
-    margin: 20px 0 8px;
-}
-
+/* ---------- Kadro: liste (karar 2A) ve saha ---------- */
 .roster {
     list-style: none;
     margin: 0;
     padding: 0;
-    border-radius: 14px;
+    border-radius: var(--radius-card);
     background: var(--surface);
     border: 1px solid var(--line);
+    overflow: hidden;
 }
 
 .roster li {
     display: flex;
     justify-content: space-between;
-    gap: 12px;
-    padding: 12px 14px;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 64px;
+    padding: var(--space-2) 14px;
+    box-sizing: border-box;
     border-bottom: 1px solid var(--line);
 }
 
@@ -505,25 +864,122 @@ dd {
 }
 
 .roster li.me {
-    background: #EAF3EC;
+    background: var(--amber-soft);
+}
+
+.roster li.muted {
+    min-height: 48px;
+}
+
+/* Kadro satırı iki satır: ad ve etiketler üstte, pozisyon ve not altta, sağda 44 px telefon. Hiçbir metin bölünmez. */
+.roster li.roster-player {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    column-gap: var(--space-3);
+    row-gap: 2px;
+}
+
+.roster-player > span:first-child {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
     font-weight: 600;
 }
 
-.danger {
-    background: var(--danger);
-    color: #FFFFFF;
+.roster-player .roster-end {
+    display: contents;
 }
 
-.danger-outline {
-    background: var(--surface);
-    color: var(--danger);
-    border: 1px solid #E2BDB6;
+.roster-meta {
+    grid-column: 1;
+    grid-row: 2;
+    color: var(--muted);
+    font-size: 0.9rem;
 }
 
+.roster-meta .muted {
+    font-size: 0.9rem;
+}
+
+.tag {
+    padding: 1px 8px;
+    border-radius: var(--radius-pill);
+    background: var(--neutral-soft);
+    color: var(--neutral-text);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.tag-me {
+    background: var(--amber);
+    color: var(--amber-ink);
+}
+
+.roster .call {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    width: var(--touch);
+    height: var(--touch);
+    min-height: var(--touch);
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    color: var(--amber);
+}
+
+.roster-view {
+    display: flex;
+    padding: 4px;
+    margin-bottom: var(--space-3);
+    border-radius: var(--radius-control);
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.roster-view button {
+    flex: 1;
+    min-height: 40px;
+    border-radius: 9px;
+    font-size: 0.9rem;
+}
+
+.roster-view button[aria-pressed="true"] {
+    background: var(--amber);
+    color: var(--amber-ink);
+    font-weight: 700;
+}
+
+.pitch {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.pitch-team {
+    margin: 0 0 6px;
+    color: var(--neutral-text);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.pitch + .pitch-team {
+    margin: 6px 0 0;
+}
+
+.pitch-note {
+    margin: var(--space-2) 0 0;
+    color: var(--muted);
+    font-size: 0.8rem;
+}
+
+/* ---------- Alt sayfa (onay) ---------- */
 .sheet-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(27, 31, 26, 0.4);
+    background: rgba(3, 7, 13, 0.7);
     display: flex;
     align-items: flex-end;
     justify-content: center;
@@ -534,143 +990,59 @@ dd {
     width: 100%;
     max-width: 440px;
     box-sizing: border-box;
-    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+    padding: 20px var(--space-4) calc(20px + env(safe-area-inset-bottom));
     border-radius: 16px 16px 0 0;
     background: var(--surface);
+    border-top: 1px solid var(--line);
 }
 
 .sheet h2 {
-    margin: 0 0 8px;
-    font-size: 1.2rem;
+    margin: 0 0 var(--space-2);
+    font-size: 1.5rem;
 }
 
-/* Maçlarım (Dilim 13, karar 3C). */
-.list-title {
-    margin: 20px 0 8px;
-    color: var(--muted);
-    font-family: Inter, system-ui, sans-serif;
-    font-size: 0.8rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
+/* ---------- Yönet (karar 3A): kısa satır, atlama çipleri ---------- */
+.manage-summary {
+    margin-top: calc(-1 * var(--space-2));
 }
 
-.match-row {
+.jump {
+    position: sticky;
+    top: 0;
+    z-index: 2;
     display: flex;
-    justify-content: space-between;
+    gap: var(--space-2);
+    margin: var(--space-3) -20px 0;
+    padding: var(--space-2) 20px;
+    background: var(--ground);
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+}
+
+.jump button {
+    min-height: var(--touch);
+    padding: 0 var(--space-3);
+    display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 12px 14px;
-    margin-bottom: 8px;
-    border-radius: 14px;
-    background: var(--surface);
+    gap: 6px;
     border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
     color: var(--ink);
+    font-size: 0.9rem;
+    font-weight: 600;
     text-decoration: none;
-}
-
-.match-row-main {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.match-row-when {
-    font-weight: 600;
-}
-
-/* Maç aç (Dilim 13, karar 4A). */
-.row {
-    display: flex;
-    gap: 12px;
-}
-
-.col {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-fieldset {
-    margin: 16px 0 0;
-    padding: 0;
-    border: 0;
-}
-
-legend {
-    margin-bottom: 6px;
-    font-weight: 600;
-    font-size: 0.95rem;
-}
-
-.venue {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 0 0 8px;
-    padding: 10px 14px;
-    border-radius: 12px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    font-weight: 400;
-}
-
-.venue.chosen {
-    border: 1.5px solid var(--green);
-}
-
-.venue input, .types input {
-    min-height: auto;
-    width: 20px;
-    height: 20px;
-    accent-color: var(--green);
-}
-
-.venue > span {
-    display: flex;
-    flex-direction: column;
-}
-
-.venue-name {
-    font-weight: 600;
-}
-
-.types label {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin: 6px 0;
-    font-weight: 400;
-}
-
-textarea {
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    font: inherit;
-    resize: vertical;
-}
-
-/* Sayfa açılınca Blazor odağı başlığa taşır (FocusOnNavigate): ekran okuyucu yeni sayfayı duyurur. Odak kalır,
-   yalnızca fareyle/dokunarak gelen kullanıcıya görünen çerçeve gizlenir. */
-h1:focus {
-    outline: none;
-}
-
-/* Rozet tek satır: "Cevap ver" dar satırda ikiye bölünmesin. */
-.badge {
     white-space: nowrap;
 }
 
-/* Yönet ekranı (Dilim 14) */
-.manage-summary {
-    margin-top: -8px;
+.manage-section {
+    scroll-margin-top: 64px;
 }
 
-.requests li,
-.teammates li,
-.sent li {
+.manage-section:focus {
+    outline: none;
+}
+
+.requests li, .teammates li, .sent li, .attendance-list li, .ratings li {
     align-items: center;
 }
 
@@ -678,24 +1050,36 @@ h1:focus {
     font-weight: 600;
 }
 
+.request-who {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.request-who .muted {
+    font-size: 0.85rem;
+}
+
 .request-actions {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     flex-shrink: 0;
 }
 
-.found,
-.settings-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 12px;
-    margin: 12px 0;
+.request-actions button {
+    min-height: var(--touch);
+    padding: 0 14px;
+    font-family: var(--font-body);
+    font-size: 0.95rem;
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: 0;
 }
 
-/* Puan ver (Dilim 14) */
+/* ---------- Puan ver ---------- */
 .ratings li {
-    align-items: center;
     flex-wrap: wrap;
 }
 
@@ -706,53 +1090,33 @@ h1:focus {
 }
 
 .score {
-    min-width: 44px;
+    min-width: var(--touch);
+    min-height: var(--touch);
     padding: 0;
+    border: 1px solid var(--line);
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    font-weight: 800;
 }
 
-/* Kadroda telefon (Dilim 14, G2) */
-.roster-end {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+.score.primary {
+    font-size: 1.3rem;
 }
 
-.call {
-    min-height: 36px;
-    padding: 0 14px;
+/* ---------- Blazor hata çubuğu ---------- */
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    padding: var(--space-3) var(--space-4);
+    background: var(--danger-soft);
+    color: var(--danger);
 }
 
-.check {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    margin-top: 12px;
-}
-
-.check input {
-    width: 22px;
-    height: 22px;
-}
-
-/* Dilim 14 e2e düzeltmeleri: form'un sütun yönü kod satırını alt alta diziyordu; .wide bağlantıda padding genişliğe ekleniyordu. */
-form.code-row {
-    flex-direction: row;
-}
-
-form.code-row input {
-    flex: 1;
-    min-width: 0;
-    margin-top: 0;
-}
-
-form.code-row button {
-    margin-top: 0;
-}
-
-a.button {
-    box-sizing: border-box;
-}
-
-.roster-end .muted {
-    font-size: 0.85rem;
+#blazor-error-ui .reload {
+    color: var(--danger);
+    font-weight: 600;
 }

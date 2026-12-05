@@ -163,7 +163,7 @@ public sealed class MatchPageTests : PageTestContext
         var page = OpenMatch();
 
         page.WaitForAssertion(() => Assert.Equal("Maç dolu. Başvurun bekler; yer açılırsa organizatör kabul eder.", page.Find(".viewer .hint").TextContent));
-        Assert.Equal(["Dolu", "Dolu"], page.FindAll(".badges .badge").Select(b => b.TextContent)); // durum + eksik
+        Assert.Equal(["Dolu"], page.FindAll(".badges .badge").Select(b => b.TextContent)); // Dilim 15: durum söylüyor, ikinci "Dolu" yok
     }
 
     [Fact]
@@ -294,6 +294,80 @@ public sealed class MatchPageTests : PageTestContext
         Assert.Equal($"http://localhost/matches/{MatchId}", share.Invocations.Single().Arguments[0]);
         Assert.Equal(text, page.FindAll("#share-status").SingleOrDefault()?.TextContent);
     }
+
+    [Theory]
+    [InlineData("Open", 9, "5|9")]
+    [InlineData("Full", 0, "14|0")]
+    [InlineData("Cancelled", 9, null)]
+    public void TheScoreboard_CountsWhoIsInAndWhoIsMissing_WhileTheMatchIsOpen(string state, int missing, string? tally)
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("None", null, "", state: state, missing: missing));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal("20:00", page.Find(".scoreboard .match-title .clock").TextContent));
+        Assert.Equal(tally, page.FindAll(".tally b") is { Count: 2 } b ? $"{b[0].TextContent}|{b[1].TextContent}" : null);
+    }
+
+    // ---- Kadro sahada (Dilim 15, Formasyon A) ----
+
+    [Fact]
+    public void WithALineup_ThePitchIsShownFirst_TheListStaysOnThePage_Hidden()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Leave"));
+        Api.On(Roster, HttpStatusCode.OK, LineupRosterJson);
+
+        var page = OpenMatch();
+
+        page.WaitForElement("svg.pitch");
+        Assert.Equal("true", page.Find("[data-view=pitch]").GetAttribute("aria-pressed"));
+        Assert.True(page.Find("ul.roster").HasAttribute("hidden"));
+        Assert.Equal("Kadro sahada: 4 yer, 3 dolu, 1 boş. Takım 1 dizilişi 1-0-0, Takım 2 dizilişi 1-0-0.",
+            page.Find("svg.pitch").GetAttribute("aria-label"));
+        Assert.Equal("MK", page.Find(".token.me text").TextContent); // sarı sensin
+        Assert.Single(page.FindAll(".token.external"));
+        Assert.Single(page.FindAll(".token.empty"));
+    }
+
+    [Fact]
+    public void Liste_ShowsTheListAndHidesThePitch_Saha_BringsItBack()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Leave"));
+        Api.On(Roster, HttpStatusCode.OK, LineupRosterJson);
+        var page = OpenMatch();
+        page.WaitForElement("svg.pitch");
+
+        page.Find("[data-view=list]").Click();
+
+        Assert.Empty(page.FindAll("svg.pitch"));
+        Assert.False(page.Find("ul.roster").HasAttribute("hidden"));
+        Assert.Equal("true", page.Find("[data-view=list]").GetAttribute("aria-pressed"));
+
+        page.Find("[data-view=pitch]").Click();
+        Assert.Single(page.FindAll("svg.pitch"));
+    }
+
+    [Fact]
+    public void WithoutALineup_OnlyTheListIsShown()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Leave"));
+
+        var page = OpenMatch();
+
+        page.WaitForElement("ul.roster");
+        Assert.False(page.Find("ul.roster").HasAttribute("hidden"));
+        Assert.Empty(page.FindAll(".roster-view"));
+    }
+
+    // 4 kişilik karma: A'da kaleci Ahmet ve dışarıdan biri, B'de kaleci Mert (sen) ve bir boş yer.
+    private const string LineupRosterJson = """
+        {"players":[{"displayName":"Ahmet Y.","position":"Goalkeeper","isOrganizer":true,"isMe":false},
+                    {"displayName":"Mert K.","position":"Goalkeeper","isOrganizer":false,"isMe":true}],
+         "externalPlayerCount":1,
+         "lineup":{"hasOpponent":false,"teams":[
+            {"team":"A","formation":"1-0-0","slots":[{"line":"Goalkeeper","player":0,"external":false},{"line":"Defender","player":null,"external":true}]},
+            {"team":"B","formation":"1-0-0","slots":[{"line":"Goalkeeper","player":1,"external":false},{"line":"Defender","player":null,"external":false}]}]}}
+        """;
 
     /// <summary>Adrese gidip sayfayı çizer; route parametresini bUnit kendisi doldurmaz, Router'ın verdiği gibi verilir.</summary>
     private IRenderedComponent<MatchPage> OpenMatch()

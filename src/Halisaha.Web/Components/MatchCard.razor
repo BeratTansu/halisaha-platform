@@ -1,11 +1,10 @@
 @using Halisaha.Web.Matches
-@inject TimeProvider Clock
 
 @* Maç kartı (Dilim 13): arama listesi ve boş durum dışındaki her maç listesi aynı kartı kullanır. Bütün kart tek
    bağlantı: telefonda parmak hedefi büyük, ekran okuyucu tek cümle okur. *@
 <a class="match-card" href="@($"/matches/{Id}")">
     <span class="match-card-top">
-        <span class="when">@MatchText.When(StartsAt, Clock)</span>
+        <span class="when"><When StartsAt="StartsAt" /></span>
         @if (DistanceKm is { } km)
         {
             <span class="muted">@MatchText.Distance(km)</span>
@@ -13,6 +12,8 @@
     </span>
     <span class="where">@Venue · @District</span>
     <span class="badges">
+        @* Doluluk çubuğu (Dilim 15): kaç yerin dolduğu bir bakışta; sayısı yanındaki rozette. *@
+        <span class="fill" aria-hidden="true"><span style="width: @FilledPercent%"></span></span>
         <span class="badge @(MissingPlayers > 0 ? "badge-green" : "badge-gray")">@MatchText.Missing(MissingPlayers)</span>
         @if (MatchText.Relation(MyStatus) is { } relation)
         {
@@ -50,10 +51,14 @@
     [Parameter]
     public ViewerRelation? MyStatus { get; set; }
 
+    private int FilledPercent => Capacity <= 0 ? 0 : Math.Clamp((Capacity - MissingPlayers) * 100 / Capacity, 0, 100);
+
+    // Renk = anlam (Dilim 15): cevap vermen gereken davet dolu, beklediğin başvuru çerçeveli, kadrodasın yeşil, kendi maçın bilgi.
     private string RelationClass => MyStatus switch
     {
-        ViewerRelation.Organizer or ViewerRelation.Invited => "badge-blue",
+        ViewerRelation.Invited => "badge-solid",
         ViewerRelation.Applicant => "badge-amber",
-        _ => "badge-solid",
+        ViewerRelation.Participant => "badge-green",
+        _ => "badge-blue",
     };
 }

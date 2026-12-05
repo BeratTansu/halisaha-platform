@@ -2,6 +2,7 @@ using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Errors;
 using Halisaha.Domain.Enums;
 using Halisaha.Domain.Rules;
+using MatchType = Halisaha.Domain.Enums.MatchType;
 
 namespace Halisaha.Application.Queries.Matches;
 
@@ -10,7 +11,7 @@ namespace Halisaha.Application.Queries.Matches;
 /// <paramref name="Phone"/> (Dilim 14, G2): yalnızca <see cref="RosterPhones"/>'un üç koşulu tutunca dolu; filtre SQL'de,
 /// koşulu tutmayan numara veritabanından hiç çıkmaz.
 /// </summary>
-public sealed record RosterPlayerResult(string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone)
+public sealed record RosterPlayerResult(string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone, Team? Team = null)
 {
     // Kişisel veri ToString'de görünmez.
     private bool PrintMembers(System.Text.StringBuilder builder)
@@ -20,8 +21,14 @@ public sealed record RosterPlayerResult(string DisplayName, Position Position, b
     }
 }
 
-/// <summary>Kadro: platform üyeleri ve adı olmayan dışarıdan gelenlerin sayısı.</summary>
-public sealed record MatchRosterResult(IReadOnlyList<RosterPlayerResult> Players, int ExternalPlayerCount);
+/// <summary>
+/// Kadro: platform üyeleri ve adı olmayan dışarıdan gelenlerin sayısı. <paramref name="Type"/> ve <paramref name="Capacity"/>
+/// sahaya dizmek için (Dilim 15). <see cref="Lineup"/>'ı sorgu değil handler doldurur: kural domain'de (<see cref="Lineups"/>).
+/// </summary>
+public sealed record MatchRosterResult(IReadOnlyList<RosterPlayerResult> Players, int ExternalPlayerCount, MatchType Type, int Capacity)
+{
+    public Lineup? Lineup { get; init; }
+}
 
 /// <summary>
 /// Giriş yapmış herkes aynı kadroyu görür; farklar <c>isMe</c> (Dilim 13): "sen" yazmak için, ve <c>phone</c> (Dilim 14):
@@ -31,7 +38,7 @@ public sealed record GetRosterQuery(Guid MatchId, Guid ActorId);
 
 public sealed class GetRosterHandler(IMatchQueries matches, TimeProvider timeProvider)
 {
-    /// <summary>İptal edilmiş ve bitmiş maçın kadrosu da döner. Yoksa 404 <c>match.not_found</c>.</summary>
+    /// <summary>İptal edilmiş ve bitmiş maçın kadrosu da döner, sahasıyla. Yoksa 404 <c>match.not_found</c>.</summary>
     public async Task<MatchRosterResult> HandleAsync(GetRosterQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -42,7 +49,11 @@ public sealed class GetRosterHandler(IMatchQueries matches, TimeProvider timePro
         }
 
         // "Şu an" telefon penceresi için (G2): sunucunun saati, istemcinin değil.
-        return await matches.GetRosterAsync(query.MatchId, query.ActorId, timeProvider.GetUtcNow(), cancellationToken)
+        var roster = await matches.GetRosterAsync(query.MatchId, query.ActorId, timeProvider.GetUtcNow(), cancellationToken)
             ?? throw MatchQueryErrors.NotFound();
+
+        // Saha (Dilim 15): kadro listesinin sırasıyla; yer, listedeki oyuncunun sırasını taşır.
+        var players = roster.Players.Select((p, i) => new LineupPlayer(i, p.Position, p.Team)).ToList();
+        return roster with { Lineup = Lineups.Arrange(roster.Type, roster.Capacity, roster.ExternalPlayerCount, players) };
     }
 }

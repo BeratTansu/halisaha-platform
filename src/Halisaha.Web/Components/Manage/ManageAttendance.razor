@@ -1,0 +1,68 @@
+@using Halisaha.Web.Forms
+@using Halisaha.Web.Matches
+@inject TimeProvider Clock
+
+@* Yönet: yoklama (Dilim 14; Dilim 15'te sayfadan ayrıldı). Her dokunuş tek oyuncu; organizatör kendini işaretlemez (tamamlarken
+   "geldi" sayılır). Süre doldu mu, sunucunun verdiği EditableUntil'e göre. *@
+<section class="attendance">
+    <h2 class="section-title">Yoklama</h2>
+    @if (Open)
+    {
+        <p class="hint">@MatchText.When(Sheet.EditableUntil!.Value, Clock) kadar değiştirebilirsin. “Geldi” işaretlediklerin birbirine puan verebilir.</p>
+    }
+    else
+    {
+        <p class="hint">Yoklama süresi doldu; artık değiştirilemez.</p>
+    }
+
+    <ul class="roster attendance-list">
+        @foreach (var row in Sheet.Players)
+        {
+            <li data-player="@row.PlayerId">
+                <span class="col request-who">
+                    <span>@row.DisplayName@(row.IsOrganizer ? " (sen)" : "")</span>
+                    <span class="muted">@PositionNames.Of(row.Position)</span>
+                </span>
+                @if (row.IsOrganizer)
+                {
+                    <span class="muted">Geldi</span>
+                }
+                else if (Open)
+                {
+                    <span class="request-actions" role="group" aria-label="@($"{row.DisplayName} geldi mi")">
+                        <button type="button" class="@(row.Attendance == Attendance.Present ? "primary" : "secondary")" data-present
+                                aria-pressed="@(row.Attendance == Attendance.Present ? "true" : "false")" disabled="@Busy"
+                                @onclick="() => OnMark.InvokeAsync((row, Attendance.Present))">Geldi</button>
+                        <button type="button" class="@(row.Attendance == Attendance.Absent ? "primary" : "secondary")" data-absent
+                                aria-pressed="@(row.Attendance == Attendance.Absent ? "true" : "false")" disabled="@Busy"
+                                @onclick="() => OnMark.InvokeAsync((row, Attendance.Absent))">Gelmedi</button>
+                    </span>
+                }
+                else
+                {
+                    <span class="muted">@Text(row.Attendance)</span>
+                }
+            </li>
+        }
+    </ul>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public AttendanceSheet Sheet { get; set; } = default!;
+
+    [Parameter]
+    public bool Busy { get; set; }
+
+    [Parameter]
+    public EventCallback<(AttendanceRow Row, Attendance Value)> OnMark { get; set; }
+
+    private bool Open => Sheet.EditableUntil is { } until && Clock.GetUtcNow() <= until;
+
+    internal static string Text(Attendance value) => value switch
+    {
+        Attendance.Present => "Geldi",
+        Attendance.Absent => "Gelmedi",
+        _ => "İşaretlenmedi",
+    };
+}
