@@ -295,6 +295,66 @@ public sealed class MatchPageTests : PageTestContext
         Assert.Equal(text, page.FindAll("#share-status").SingleOrDefault()?.TextContent);
     }
 
+    // ---- Kadro sahada (Dilim 15, Formasyon A) ----
+
+    [Fact]
+    public void WithALineup_ThePitchIsShownFirst_TheListStaysOnThePage_Hidden()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Leave"));
+        Api.On(Roster, HttpStatusCode.OK, LineupRosterJson);
+
+        var page = OpenMatch();
+
+        page.WaitForElement("svg.pitch");
+        Assert.Equal("true", page.Find("[data-view=pitch]").GetAttribute("aria-pressed"));
+        Assert.True(page.Find("ul.roster").HasAttribute("hidden"));
+        Assert.Equal("Kadro sahada: 4 yer, 3 dolu, 1 boş. Takım 1 dizilişi 1-0-0, Takım 2 dizilişi 1-0-0.",
+            page.Find("svg.pitch").GetAttribute("aria-label"));
+        Assert.Equal("MK", page.Find(".token.me text").TextContent); // sarı sensin
+        Assert.Single(page.FindAll(".token.external"));
+        Assert.Single(page.FindAll(".token.empty"));
+    }
+
+    [Fact]
+    public void Liste_ShowsTheListAndHidesThePitch_Saha_BringsItBack()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Leave"));
+        Api.On(Roster, HttpStatusCode.OK, LineupRosterJson);
+        var page = OpenMatch();
+        page.WaitForElement("svg.pitch");
+
+        page.Find("[data-view=list]").Click();
+
+        Assert.Empty(page.FindAll("svg.pitch"));
+        Assert.False(page.Find("ul.roster").HasAttribute("hidden"));
+        Assert.Equal("true", page.Find("[data-view=list]").GetAttribute("aria-pressed"));
+
+        page.Find("[data-view=pitch]").Click();
+        Assert.Single(page.FindAll("svg.pitch"));
+    }
+
+    [Fact]
+    public void WithoutALineup_OnlyTheListIsShown()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "Leave"));
+
+        var page = OpenMatch();
+
+        page.WaitForElement("ul.roster");
+        Assert.False(page.Find("ul.roster").HasAttribute("hidden"));
+        Assert.Empty(page.FindAll(".roster-view"));
+    }
+
+    // 4 kişilik karma: A'da kaleci Ahmet ve dışarıdan biri, B'de kaleci Mert (sen) ve bir boş yer.
+    private const string LineupRosterJson = """
+        {"players":[{"displayName":"Ahmet Y.","position":"Goalkeeper","isOrganizer":true,"isMe":false},
+                    {"displayName":"Mert K.","position":"Goalkeeper","isOrganizer":false,"isMe":true}],
+         "externalPlayerCount":1,
+         "lineup":{"hasOpponent":false,"teams":[
+            {"team":"A","formation":"1-0-0","slots":[{"line":"Goalkeeper","player":0,"external":false},{"line":"Defender","player":null,"external":true}]},
+            {"team":"B","formation":"1-0-0","slots":[{"line":"Goalkeeper","player":1,"external":false},{"line":"Defender","player":null,"external":false}]}]}}
+        """;
+
     /// <summary>Adrese gidip sayfayı çizer; route parametresini bUnit kendisi doldurmaz, Router'ın verdiği gibi verilir.</summary>
     private IRenderedComponent<MatchPage> OpenMatch()
     {

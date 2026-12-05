@@ -1,0 +1,148 @@
+@using System.Globalization
+@using Halisaha.Web.Forms
+
+@* Kadro sahada (Dilim 15, Formasyon A): dikey, kuş bakışı; Takım A alt yarıda kaleden ileri, Takım B üst yarıda. Rakipli
+   maçta üst yarı rakibin, platformda değiller. Dizilişi ve yerleri sunucu verir (roster.lineup); bu bileşen yalnızca çizer:
+   yerin x'i hattaki sırasından, y'si hattın sahadaki yerinden. Ekran okuyucu tek cümle okur (aria-label); adlar listede. *@
+<svg class="pitch" viewBox="0 0 @W @H" role="img" aria-label="@Summary">
+    <defs>
+        <radialGradient id="pitch-light" cx="0.8" cy="0" r="1.1">
+            <stop offset="0" stop-color="#2D7A4A"></stop>
+            <stop offset="1" stop-color="#123A24"></stop>
+        </radialGradient>
+    </defs>
+    <rect width="@W" height="@H" rx="12" fill="url(#pitch-light)"></rect>
+    <g fill="none" stroke="#DDE7DF" stroke-width="2" opacity="0.7">
+        <rect x="2" y="2" width="@(W - 4)" height="@(H - 4)" rx="10"></rect>
+        <path d="M2 @(H / 2)H@(W - 2)"></path>
+        <circle cx="@(W / 2)" cy="@(H / 2)" r="40"></circle>
+        <rect x="@(W / 2 - 80)" y="2" width="160" height="56"></rect>
+        <rect x="@(W / 2 - 35)" y="2" width="70" height="20"></rect>
+        <rect x="@(W / 2 - 80)" y="@(H - 58)" width="160" height="56"></rect>
+        <rect x="@(W / 2 - 35)" y="@(H - 22)" width="70" height="20"></rect>
+    </g>
+
+    @foreach (var team in Lineup.Teams)
+    {
+        var bottom = team.Team == Team.A;
+        <g><text class="pitch-team" x="12" y="@(bottom ? H - 12 : 22)" font-size="12" font-weight="700" fill="#C9D3DF">@TeamName(team.Team) · @team.Formation</text></g>
+
+        foreach (var (slot, x, y, crowded) in Place(team, bottom))
+        {
+            var label = crowded ? null : Label(slot);
+            if (slot.Player is { } index && index < Players.Count)
+            {
+                var player = Players[index];
+                <g class="token@(player.IsMe ? " me" : "")" data-team="@team.Team">
+                    <circle cx="@F(x)" cy="@F(y)" r="@F(Radius(crowded))" fill="@(player.IsMe ? "#FFB020" : "#F4F6F8")"></circle>
+                    <text x="@F(x)" y="@F(y + 4)" text-anchor="middle" font-size="12" font-weight="700" fill="#0E1A2B">@Initials(player.DisplayName)</text>
+                    @if (label is not null)
+                    {
+                        <g><text x="@F(x)" y="@F(y + 30)" text-anchor="middle" font-size="11" font-weight="@(player.IsMe ? "700" : "600")" fill="#F4F6F8">@label</text></g>
+                    }
+                </g>
+            }
+            else if (slot.External)
+            {
+                <g class="token external" data-team="@team.Team">
+                    <circle cx="@F(x)" cy="@F(y)" r="@F(Radius(crowded))" fill="#6B7A90"></circle>
+                    <text x="@F(x)" y="@F(y + 4)" text-anchor="middle" font-size="12" font-weight="700" fill="#F4F6F8">+1</text>
+                    @if (label is not null)
+                    {
+                        <g><text x="@F(x)" y="@F(y + 30)" text-anchor="middle" font-size="11" font-weight="600" fill="#C9D3DF">dışarıdan</text></g>
+                    }
+                </g>
+            }
+            else
+            {
+                <g class="token empty" data-team="@team.Team">
+                    <circle cx="@F(x)" cy="@F(y)" r="@F(Radius(crowded) - 1)" fill="none" stroke="#FFB020" stroke-width="2" stroke-dasharray="4 4"></circle>
+                    @if (label is not null)
+                    {
+                        <g><text x="@F(x)" y="@F(y + 30)" text-anchor="middle" font-size="11" font-weight="600" fill="#FFB020">boş @Short(slot.Line)</text></g>
+                    }
+                </g>
+            }
+        }
+    }
+
+    @if (Lineup.HasOpponent)
+    {
+        <g class="opponent">
+            <rect x="2" y="2" width="@(W - 4)" height="@(H / 2 - 2)" rx="10" fill="#050B14" opacity="0.6"></rect>
+            <text x="@(W / 2)" y="@(H / 4)" text-anchor="middle" font-size="14" font-weight="700" fill="#C9D3DF">Rakip takım</text>
+            <text x="@(W / 2)" y="@(H / 4 + 20)" text-anchor="middle" font-size="12" fill="#A9B6C6">platformda değiller</text>
+        </g>
+    }
+</svg>
+
+@code {
+    private const int W = 350;
+    private const int H = 480;
+
+    /// <summary>Kaleci hattının y'si (alt yarı) ve ileri hatların alt/üst sınırı.</summary>
+    private const double KeeperY = 444, FirstLineY = 380, LastLineY = 262;
+
+    /// <summary>Bir hatta bundan fazla yer varsa adlar yazılmaz, daireler küçülür (liste görünümünde hepsi var).</summary>
+    private const int MaxNamedPerLine = 5;
+
+    [Parameter, EditorRequired]
+    public Lineup Lineup { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public IReadOnlyList<RosterPlayer> Players { get; set; } = [];
+
+    private string Summary
+    {
+        get
+        {
+            var slots = Lineup.Teams.SelectMany(t => t.Slots).ToList();
+            var empty = slots.Count(s => s.Player is null && !s.External);
+            var teams = string.Join(", ", Lineup.Teams.Select(t => $"{TeamName(t.Team)} dizilişi {t.Formation}"));
+            var opponent = Lineup.HasOpponent ? " Üst yarı rakip takımın." : "";
+            return $"Kadro sahada: {slots.Count} yer, {slots.Count - empty} dolu, {empty} boş. {teams}.{opponent}";
+        }
+    }
+
+    private string TeamName(Team team) => Lineup.HasOpponent ? "Bizim takım" : team == Team.A ? "Takım 1" : "Takım 2";
+
+    /// <summary>Yerlerin konumu: hat sırası kaleden ileri; üst yarıdaki takım aynalanır.</summary>
+    private static IEnumerable<(LineupSlot Slot, double X, double Y, bool Crowded)> Place(TeamLineup team, bool bottom)
+    {
+        var lines = team.Slots.GroupBy(s => s.Line).OrderBy(g => g.Key).ToList();
+        var outfield = lines.Where(g => g.Key != Position.Goalkeeper).ToList();
+
+        foreach (var line in lines)
+        {
+            var y = line.Key == Position.Goalkeeper ? KeeperY : LineY(outfield.FindIndex(g => g.Key == line.Key), outfield.Count);
+            var slots = line.ToList();
+            for (var i = 0; i < slots.Count; i++)
+            {
+                var x = (double)W * (i + 1) / (slots.Count + 1);
+                yield return (slots[i], x, bottom ? y : H - y, slots.Count > MaxNamedPerLine);
+            }
+        }
+    }
+
+    private static double LineY(int index, int count) =>
+        count <= 1 ? (FirstLineY + LastLineY) / 2 : FirstLineY - index * (FirstLineY - LastLineY) / (count - 1);
+
+    private static double Radius(bool crowded) => crowded ? 11 : 17;
+
+    private string? Label(LineupSlot slot) => slot.Player is { } i && i < Players.Count ? Players[i].DisplayName : "";
+
+    /// <summary>"Ahmet Y." → "AY".</summary>
+    public static string Initials(string displayName) =>
+        string.Concat(displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(part => char.ToUpper(part[0], CultureInfo.GetCultureInfo("tr-TR"))));
+
+    private static string Short(Position line) => line switch
+    {
+        Position.Goalkeeper => "KL",
+        Position.Defender => "DF",
+        Position.Midfielder => "OS",
+        _ => "FV",
+    };
+
+    /// <summary>SVG koordinatı: kültürden bağımsız nokta (tr-TR'de 12,5 olmaz).</summary>
+    private static string F(double value) => value.ToString("0.#", CultureInfo.InvariantCulture);
+}
