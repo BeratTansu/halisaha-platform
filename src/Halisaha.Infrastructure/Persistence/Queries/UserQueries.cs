@@ -37,7 +37,9 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
                      profile.SkillLevel,
                      new LocationSummary(profile.PreferredDistrict!.Id, profile.PreferredDistrict.Name),
                      new LocationSummary(profile.PreferredDistrict.Province!.Id, profile.PreferredDistrict.Province.Name),
-                     profile.Code,
+                     // Silinmiş hesabın kodu yok (Dilim 17); profil özeti yine string ister. Silinmiş hesap en çok 15 dk'lık
+                     // token'la buraya gelebilir, boş kod görür.
+                     profile.Code ?? string.Empty,
                      null)))
         .SingleOrDefaultAsync(cancellationToken);
 
