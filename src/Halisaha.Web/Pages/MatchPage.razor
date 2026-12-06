@@ -132,7 +132,7 @@ else
                 </div>
                 @if (showPitch)
                 {
-                    <LineupPitch Lineup="lineup" Players="roster.Players" />
+                    <LineupPitch Lineup="lineup" Players="roster.Players" Guests="roster.GuestList" />
                     <p class="pitch-note">@(lineup.HasOpponent
                         ? "Üst yarı rakip takımın. Herkes seçtiği pozisyonda; sarı sensin."
                         : "Takımlar maç günü kurulur; şimdilik herkes seçtiği pozisyonda. Sarı sensin.")</p>
@@ -163,9 +163,15 @@ else
                         </span>
                     </li>
                 }
-                @if (roster.ExternalPlayerCount > 0)
+                @* Dilim 17: +1'ler adıyla (organizatör verdiyse) ve pozisyonuyla; platform üyesi değiller, telefon ve puan yok. *@
+                @foreach (var guest in roster.GuestList)
                 {
-                    <li class="muted">+ @roster.ExternalPlayerCount kişi dışarıdan</li>
+                    <li class="roster-player guest" data-guest-row>
+                        <span>@guest.Label<span class="tag"><span class="visually-hidden"> · </span>dışarıdan</span></span>
+                        <span class="roster-end">
+                            <span class="roster-meta"><span class="muted">@(guest.Position is { } position ? PositionNames.Of(position) : "Pozisyonu belli değil")</span></span>
+                        </span>
+                    </li>
                 }
             </ul>
             @if (roster.Players.Any(p => p.Phone is not null))

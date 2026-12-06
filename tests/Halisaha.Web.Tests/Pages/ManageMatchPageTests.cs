@@ -272,13 +272,36 @@ public sealed class ManageMatchPageTests : PageTestContext
         Assert.Equal("7'ye 7 · 2 kişiyi sen getiriyorsun", page.Find(".settings-row span").TextContent);
 
         page.Find("[data-edit-capacity]").Click();
-        Assert.Equal(("7", "2"), (page.Find("#team-size").GetAttribute("value"), page.Find("#external").GetAttribute("value")));
+        Assert.Equal(("7", 2), (page.Find("#team-size").GetAttribute("value"), page.FindAll(".guest-row").Count));
         page.Find("#team-size").Change("8");
         page.Find(".settings form").Submit();
 
         page.WaitForAssertion(() => Assert.Equal("Kişi sayısı güncellendi.", page.Find(".notice").TextContent));
-        Assert.Equal("""{"teamSize":8,"externalPlayerCount":2}""", Api.Requests.Single(r => r.Route.StartsWith("PUT", StringComparison.Ordinal)).Body);
+        Assert.Equal("""{"teamSize":8,"guests":[{"id":null,"name":null,"position":null},{"id":null,"name":null,"position":null}]}""",
+            Api.Requests.Single(r => r.Route.StartsWith("PUT", StringComparison.Ordinal)).Body);
         Assert.Empty(page.FindAll(".settings form"));
+    }
+
+    [Fact]
+    public void Guests_KeepTheirIds_AndTheOneTakenOutIsNotSent() // Dilim 17, G6
+    {
+        Api.On($"GET api/matches/{MatchId}/roster", HttpStatusCode.OK, """
+            {"players":[{"displayName":"Ahmet Y.","position":"Midfielder","isOrganizer":true,"isMe":true,"phone":null}],"externalPlayerCount":2,
+             "guests":[{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","displayName":"Eren E.","position":"Goalkeeper"},
+                       {"id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","displayName":null,"position":null}]}
+            """);
+        Api.On($"PUT api/matches/{MatchId}/capacity", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = OpenManage();
+        page.WaitForElement("[data-edit-capacity]");
+        page.Find("[data-edit-capacity]").Click();
+
+        Assert.Equal("Eren E.", page.Find("#guest-0").GetAttribute("value"));
+        page.FindAll("[data-guest-remove]")[1].Click();
+        page.Find(".settings form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal(
+            """{"teamSize":7,"guests":[{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","name":"Eren E.","position":"Goalkeeper"}]}""",
+            Api.Requests.Single(r => r.Route.StartsWith("PUT", StringComparison.Ordinal)).Body));
     }
 
     [Fact]

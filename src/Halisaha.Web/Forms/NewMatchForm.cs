@@ -38,8 +38,35 @@ public sealed class NewMatchForm
     /// <summary>Platformdan dolacak yer: karmada iki takım, rakiplide yalnızca bizimki. Sunucudaki MatchSizes'ın kopyası.</summary>
     public int Capacity => Type == MatchType.Mixed ? TeamSize * 2 : TeamSize;
 
-    /// <summary>"Senin dışında getirdiğin kişi": platformda olmayan arkadaşlar, yalnızca sayıları.</summary>
-    public int ExternalPlayerCount { get; set; }
+    /// <summary>
+    /// "Senin dışında getirdiğin kişiler" (Dilim 17, 17-3 B): her biri bir satır; adı ve pozisyonu isteğe bağlı.
+    /// </summary>
+    public List<GuestRow> Guests { get; } = [];
+
+    /// <summary>Getirdiğin kişi sayısı = satır sayısı. Ayarlamak sondan adsız satır ekler ya da çıkarır.</summary>
+    public int ExternalPlayerCount
+    {
+        get => Guests.Count;
+        set
+        {
+            while (Guests.Count > Math.Max(value, 0))
+            {
+                Guests.RemoveAt(Guests.Count - 1);
+            }
+
+            while (Guests.Count < value)
+            {
+                Guests.Add(new GuestRow());
+            }
+
+            negativeCount = value < 0;
+        }
+    }
+
+    private bool negativeCount;
+
+    /// <summary>En çok kaç kişi getirebilir: kapasite eksi sen.</summary>
+    public int MaxGuests => Math.Max(Capacity - 1, 0);
 
     public string Description { get; set; } = string.Empty;
 
@@ -94,7 +121,7 @@ public sealed class NewMatchForm
             errors[nameof(TeamSize)] = SizeRange;
         }
 
-        if (ExternalPlayerCount < 0)
+        if (negativeCount)
         {
             errors[nameof(ExternalPlayerCount)] = "Sayı eksi olamaz.";
         }
@@ -102,6 +129,11 @@ public sealed class NewMatchForm
         {
             // Organizatör de kadroda: getirdiği kişiler ona yer bırakmalı.
             errors[nameof(ExternalPlayerCount)] = "Seninle birlikte kişi sayısını aşıyor.";
+        }
+
+        if (Guests.Any(g => g.NameError is not null))
+        {
+            errors[nameof(Guests)] = "Getirdiğin kişilerden birinin adını kontrol et.";
         }
 
         if (Description.Trim().Length > MaxDescriptionLength)
@@ -126,6 +158,7 @@ public sealed class NewMatchForm
             "match.start_too_far" => (nameof(Date), "En fazla 30 gün sonrası için maç açılabilir."),
             "match.invalid_team_size" or "match.invalid_capacity" or "match.mixed_capacity_odd" => (nameof(TeamSize), SizeRange),
             "match.invalid_external_count" or "match.capacity_exceeded" => (nameof(ExternalPlayerCount), "Seninle birlikte kişi sayısını aşıyor."),
+            "guest.invalid_name" => (nameof(Guests), "Getirdiğin kişilerden birinin adını kontrol et."),
             "match.description_too_long" => (nameof(Description), $"Açıklama en fazla {MaxDescriptionLength} karakter olabilir."),
             "match.player_profile_required" => ("", "Maç açmak için oyuncu profilin olmalı."),
             "validation.failed" => FirstFieldError(error),
@@ -143,6 +176,7 @@ public sealed class NewMatchForm
         startsAt = StartsAt(zone)?.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture),
         teamSize = TeamSize,
         externalPlayerCount = ExternalPlayerCount,
+        guests = Guests.Select(g => g.ToRequest()).ToList(),
         description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
     };
 

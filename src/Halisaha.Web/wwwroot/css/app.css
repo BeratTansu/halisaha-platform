@@ -1349,6 +1349,80 @@ form > .button.wide {
     margin-top: var(--space-3);
 }
 
+/* ---------- Dışarıdan gelenler (Dilim 17, 17-3 B) ---------- */
+.guest-count {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+}
+
+.label-inline {
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.stepper {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.stepper button {
+    width: var(--touch);
+    min-height: var(--touch);
+    padding: 0;
+    margin: 0;
+    font-size: 1.3rem;
+}
+
+.stepper .count {
+    min-width: 1.5rem;
+    text-align: center;
+    color: var(--amber);
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 800;
+}
+
+.guest-row {
+    margin-top: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.guest-head,
+.guest-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.guest-head label {
+    margin: 0;
+    font-size: 0.85rem;
+}
+
+.guest-preview {
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.guest-preview b {
+    color: var(--ink);
+}
+
+.guest-positions .segment {
+    font-size: 0.85rem;
+}
+
+.guest-foot .hint {
+    margin: 0;
+}
+
 /* ---------- Blazor hata çubuğu ---------- */
 #blazor-error-ui {
     display: none;

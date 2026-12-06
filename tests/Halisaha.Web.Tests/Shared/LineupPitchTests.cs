@@ -25,6 +25,19 @@ public sealed class LineupPitchTests : BunitContext
     }
 
     [Fact]
+    public void ANamedGuest_ShowsInitialsAndName_ANamelessOneShowsPlusOne() // Dilim 17
+    {
+        var pitch = Render<LineupPitch>(p => p
+            .Add(c => c.Lineup, Lineup(true, new TeamLineup(Team.A, "1-0-1",
+                [new LineupSlot(Position.Goalkeeper, null, true, 0), new LineupSlot(Position.Forward, null, true, 1)])))
+            .Add(c => c.Players, [])
+            .Add(c => c.Guests, [new RosterGuest(Guid.NewGuid(), "Eren E.", Position.Goalkeeper), new RosterGuest(Guid.NewGuid(), null, null)]));
+
+        var texts = pitch.FindAll(".token.external text").Select(t => t.TextContent).ToList();
+        Assert.Equal(["EE", "Eren E.", "+1", "dışarıdan"], texts);
+    }
+
+    [Fact]
     public void WithOpponent_TheTopHalfIsTheirs_AndSaysSo()
     {
         var pitch = Render(Lineup(true, new TeamLineup(Team.A, "1-0-1", [new LineupSlot(Position.Goalkeeper, 1, false), new LineupSlot(Position.Forward, 0, false)])));

@@ -1,0 +1,106 @@
+@using Halisaha.Web.Forms
+
+@* Dışarıdan gelenler (Dilim 17, karar 17-3 B): sayaç arttıkça satır açılır; her satırda ad ve pozisyon (ikisi de isteğe
+   bağlı) ve kadroda nasıl görüneceği. Maç aç ve Yönet > Ayarlar aynı bileşeni kullanır. Hangi +1'in çıkacağını organizatör
+   satırdaki "Çıkar" ile seçer (G6); sayaçtaki eksi sonuncuyu çıkarır. *@
+<div class="guest-rows" data-guests>
+    <div class="guest-count">
+        <span id="guest-count-label" class="label-inline">Dışarıdan kaç kişi getiriyorsun?</span>
+        <div class="stepper" role="group" aria-labelledby="guest-count-label">
+            <button type="button" class="secondary" data-guest-minus aria-label="Bir kişi azalt" disabled="@(Disabled || Rows.Count == 0)" @onclick="RemoveLast">−</button>
+            <span class="count" aria-live="polite">@Rows.Count</span>
+            <button type="button" class="secondary" data-guest-plus aria-label="Bir kişi ekle" disabled="@(Disabled || Rows.Count >= Max)" @onclick="Add">+</button>
+        </div>
+    </div>
+
+    @for (var i = 0; i < Rows.Count; i++)
+    {
+        var row = Rows[i];
+        var number = i + 1;
+        var error = row.NameError ?? Errors?.GetValueOrDefault(i);
+        <section class="card guest-row" aria-label="@($"{number}. dışarıdan gelen")" data-guest="@i">
+            <div class="guest-head">
+                <label for="@($"guest-{i}")">+1 · adı (isteğe bağlı)</label>
+                <span class="guest-preview">Kadroda: <b>@row.Preview</b></span>
+            </div>
+            <input id="@($"guest-{i}")" maxlength="40" placeholder="Bilmiyorsan boş bırak" value="@row.Name" disabled="@Disabled"
+                   aria-invalid="@(error is null ? null : "true")" @oninput="e => Rename(row, e.Value?.ToString())" />
+            <FieldError Id="@($"guest-{i}-error")" Message="@error" />
+            <div class="segments guest-positions" role="group" aria-label="@($"{number}. dışarıdan gelenin pozisyonu")">
+                @foreach (var (value, name) in PositionNames.All)
+                {
+                    var on = row.Position == value;
+                    <button type="button" class="segment" aria-pressed="@(on ? "true" : "false")" data-position="@value" disabled="@Disabled"
+                            @onclick="() => Toggle(row, value)">@Short(value)</button>
+                }
+            </div>
+            <div class="guest-foot">
+                <span class="hint">@(row.Position is null ? "Pozisyon seçilmezse sistem boş bir yere koyar." : "")</span>
+                <button type="button" class="link-button" data-guest-remove disabled="@Disabled" @onclick="() => Remove(row)">Çıkar</button>
+            </div>
+        </section>
+    }
+
+    @if (Rows.Count > 0)
+    {
+        <p class="hint">Yalnızca ad ve soyadın baş harfi saklanır ve kadroyu görenlere gösterilir.</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public List<GuestRow> Rows { get; set; } = [];
+
+    /// <summary>Eklenebilecek en çok +1: kapasite eksi kadro (sen dahil).</summary>
+    [Parameter]
+    public int Max { get; set; } = int.MaxValue;
+
+    /// <summary>Sunucunun reddi, satır sırasına göre.</summary>
+    [Parameter]
+    public IReadOnlyDictionary<int, string>? Errors { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter]
+    public EventCallback OnChange { get; set; }
+
+    private Task Add()
+    {
+        Rows.Add(new GuestRow());
+        return OnChange.InvokeAsync();
+    }
+
+    private Task RemoveLast()
+    {
+        Rows.RemoveAt(Rows.Count - 1);
+        return OnChange.InvokeAsync();
+    }
+
+    private Task Remove(GuestRow row)
+    {
+        Rows.Remove(row);
+        return OnChange.InvokeAsync();
+    }
+
+    private Task Rename(GuestRow row, string? name)
+    {
+        row.Name = name ?? string.Empty;
+        return OnChange.InvokeAsync();
+    }
+
+    // Seçili pozisyona yeniden dokunmak seçimi kaldırır: "bilmiyorum" da bir cevap.
+    private Task Toggle(GuestRow row, Position position)
+    {
+        row.Position = row.Position == position ? null : position;
+        return OnChange.InvokeAsync();
+    }
+
+    private static string Short(Position position) => position switch
+    {
+        Position.Goalkeeper => "Kaleci",
+        Position.Defender => "Defans",
+        Position.Midfielder => "Orta",
+        _ => "Forvet",
+    };
+}
