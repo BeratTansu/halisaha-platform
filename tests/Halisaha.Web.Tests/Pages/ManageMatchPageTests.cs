@@ -482,6 +482,34 @@ public sealed class ManageMatchPageTests : PageTestContext
     }
 
     [Fact]
+    public void ThePlusOne_IsMovable_AndItsSpotIsSaved() // Dilim 17, "+1" kararı A
+    {
+        var erenId = Guid.Parse("e1e1e1e1-0000-4000-8000-000000000001");
+        Api.On(Roster, HttpStatusCode.OK, LineupRosterJson()
+            .Replace("\"external\":true}", "\"external\":true,\"guest\":0}", StringComparison.Ordinal)
+            .Replace("\"externalPlayerCount\":1,", $"\"externalPlayerCount\":1,\"guests\":[{{\"id\":\"{erenId}\",\"displayName\":\"Eren E.\",\"position\":null}}],", StringComparison.Ordinal));
+        Api.On($"PUT api/matches/{MatchId}/lineup", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        JSInterop.SetupVoid("halisahaLineup.attach", _ => true);
+        JSInterop.SetupVoid("halisahaLineup.detach", _ => true);
+        var page = OpenManage();
+        page.WaitForElement(".lineup-editor .hit");
+
+        Assert.Equal("true", page.Find("[data-slot='A:3']").GetAttribute("data-movable"));
+        Assert.Equal("Eren E., dışarıdan, Takım 1, orta saha", page.Find("[data-slot='A:3']").GetAttribute("aria-label"));
+        page.Find("[data-slot='A:3']").Click();
+        Assert.Contains("Eren E.", page.Find(".selection").TextContent);
+        Assert.Empty(page.FindAll(".selection [data-remove]")); // +1 kadrodan çıkarılmaz; Ayarlar'dan
+        page.Find("[data-slot='A:4']").Click();
+        page.Find("[data-save]").Click();
+
+        page.WaitForAssertion(() => Assert.Contains($"PUT api/matches/{MatchId}/lineup", Api.Routes));
+        using var body = System.Text.Json.JsonDocument.Parse(Api.Requests.Single(r => r.Route == $"PUT api/matches/{MatchId}/lineup").Body!);
+        var guest = Assert.Single(body.RootElement.GetProperty("guestPlacements").EnumerateArray());
+        Assert.Equal($"{erenId} A Forward 0",
+            $"{guest.GetProperty("guestId").GetGuid()} {guest.GetProperty("team").GetString()} {guest.GetProperty("line").GetString()} {guest.GetProperty("order").GetInt32()}");
+    }
+
+    [Fact]
     public void ADrop_FromTheBrowser_MovesLikeATap()
     {
         var page = OpenLineup();

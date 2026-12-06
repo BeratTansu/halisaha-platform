@@ -462,7 +462,8 @@ else
 
     // Kadro düzeni (Dilim 16). Kaydedince ve çıkarınca sayfa yeniden okur; taslak sunucunun yeni sahasından kurulur.
     private Task SaveLineupAsync(LineupSave save) =>
-        RunAsync(ct => Matches.ArrangeLineupAsync(MatchId, save.FormationA, save.FormationB, save.Placements, ct), "Kadro düzeni kaydedildi.");
+        RunAsync(ct => Matches.ArrangeLineupAsync(MatchId, save.FormationA, save.FormationB, save.Placements, save.GuestPlacements ?? [], ct),
+            "Kadro düzeni kaydedildi.");
 
     private Task ResetLineupAsync() =>
         RunAsync(ct => Matches.ResetLineupAsync(MatchId, ct), "Saha yeniden otomatik dizildi.");

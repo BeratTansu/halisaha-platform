@@ -97,7 +97,7 @@
             foreach (var (slot, position, x, y, _) in Place(team, team.Team == Team.A))
             {
                 var at = new SlotRef(team.Team, position);
-                var movable = slot.Player is not null;
+                var movable = LineupDraft.IsOccupied(slot); // Dilim 17: +1 de taşınır
                 <button type="button" class="hit@(Selected == at ? " selected" : "")" data-slot="@Key(at)" data-movable="@(movable ? "true" : null)"
                         style="left: @F(x / W * 100)%; top: @F(y / H * 100)%" aria-pressed="@(Selected == at ? "true" : "false")"
                         aria-label="@HitLabel(team.Team, slot)" disabled="@Disabled" @onclick="() => OnTap.InvokeAsync(at)">
@@ -105,6 +105,10 @@
                     {
                         @* Sürüklenirken parmağın altında görünen baş harfler (Chromium denemesi: boş bir daire taşınıyordu). *@
                         <span class="ghost" aria-hidden="true">@Initials(Players[i].DisplayName)</span>
+                    }
+                    else if (slot.External)
+                    {
+                        <span class="ghost guest" aria-hidden="true">@(GuestName(slot) is { } name ? Initials(name) : "+1")</span>
                     }
                 </button>
             }

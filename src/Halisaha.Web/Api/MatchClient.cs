@@ -91,6 +91,9 @@ public sealed record RosterPlayer(string DisplayName, Position Position, bool Is
 /// <summary>Kaydedilecek düzende bir oyuncunun yeri (Dilim 16): takım, hat, hattaki sıra (soldan, 0'dan).</summary>
 public sealed record LineupPlacement(Guid PlayerId, Team Team, Position Line, int Order);
 
+/// <summary>Dilim 17: bir +1'in organizatörün koyduğu yeri ("+1" kararı A).</summary>
+public sealed record GuestPlacement(Guid GuestId, Team Team, Position Line, int Order);
+
 /// <summary>Maç aç formundaki saha: <c>GET /api/venues?districtId=</c> elemanının kullanılan kısmı (yalnızca aktifler gelir).</summary>
 public sealed record VenueOption(int Id, string Name, string Address);
 
@@ -228,8 +231,14 @@ public sealed class MatchClient(HttpClient http)
     /// <summary>Kadro düzeni (Dilim 16): bütün düzen tek istekte. Rakipli maçta <paramref name="formationB"/> null.</summary>
     public Task<ApiResult> ArrangeLineupAsync(
         Guid matchId, string formationA, string? formationB, IReadOnlyList<LineupPlacement> placements, CancellationToken cancellationToken = default) =>
+        ArrangeLineupAsync(matchId, formationA, formationB, placements, [], cancellationToken);
+
+    /// <summary>Dilim 17: +1'lerin yerleriyle.</summary>
+    public Task<ApiResult> ArrangeLineupAsync(
+        Guid matchId, string formationA, string? formationB, IReadOnlyList<LineupPlacement> placements,
+        IReadOnlyList<GuestPlacement> guestPlacements, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PutAsJsonAsync(
-            $"api/matches/{matchId}/lineup", new { formationA, formationB, placements }, ApiJson.Options, ct), cancellationToken);
+            $"api/matches/{matchId}/lineup", new { formationA, formationB, placements, guestPlacements }, ApiJson.Options, ct), cancellationToken);
 
     /// <summary>"Otomatiğe dön": düzen silinir, sahayı sunucunun kuralı kurar.</summary>
     public Task<ApiResult> ResetLineupAsync(Guid matchId, CancellationToken cancellationToken = default) =>

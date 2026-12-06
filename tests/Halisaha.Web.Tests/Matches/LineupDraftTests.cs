@@ -51,18 +51,45 @@ public sealed class LineupDraftTests
     }
 
     [Fact]
-    public void AnEmptyPlaceOrAnExternal_IsNotSelected_ASecondTapOnTheSamePlayerLetsGo()
+    public void AnEmptyPlace_IsNotSelected_ASecondTapOnTheSamePlayerLetsGo()
     {
         var draft = Draft();
 
         draft.Tap(new SlotRef(Team.A, 1));
-        draft.Tap(new SlotRef(Team.A, 3));
         Assert.Null(draft.Selected);
 
         draft.Tap(new SlotRef(Team.A, 0));
         draft.Tap(new SlotRef(Team.A, 0));
         Assert.Null(draft.Selected);
         Assert.False(draft.Dirty);
+    }
+
+    [Fact]
+    public void AGuest_IsSelectedAndMoved_LikeAPlayer() // Dilim 17, "+1" kararı A
+    {
+        var draft = Draft();
+
+        draft.Tap(new SlotRef(Team.A, 3)); // +1 orta sahada
+        Assert.Equal(new SlotRef(Team.A, 3), draft.Selected);
+        draft.Tap(new SlotRef(Team.A, 1)); // defansın soluna
+
+        Assert.True(draft.SlotAt(new SlotRef(Team.A, 1)).External);
+        Assert.Equal(Position.Defender, draft.SlotAt(new SlotRef(Team.A, 1)).Line);
+        Assert.False(draft.SlotAt(new SlotRef(Team.A, 3)).External);
+        Assert.True(draft.Dirty);
+    }
+
+    [Fact]
+    public void GuestPlacements_CarryTheGuestsId_AndSkipAGuestWithoutOne()
+    {
+        var eren = Guid.Parse("e1e1e1e1-0000-4000-8000-000000000001");
+        var draft = LineupDraft.From(new Lineup(true,
+            [new TeamLineup(Team.A, "1-1-1", [Slot(Position.Goalkeeper, 0), new LineupSlot(Position.Defender, null, true, 0), new LineupSlot(Position.Midfielder, null, true, 1), Slot(Position.Forward)])]));
+
+        draft.Move(new SlotRef(Team.A, 1), new SlotRef(Team.A, 3)); // Eren forvete
+
+        var placements = draft.GuestPlacements([new RosterGuest(eren, "Eren E.", null), new RosterGuest(Guid.Empty, null, null)]);
+        Assert.Equal([new GuestPlacement(eren, Team.A, Position.Forward, 0)], placements);
     }
 
     [Fact]
