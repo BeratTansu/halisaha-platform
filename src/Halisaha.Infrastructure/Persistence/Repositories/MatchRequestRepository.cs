@@ -22,6 +22,22 @@ internal sealed class MatchRequestRepository(HalisahaDbContext context) : IMatch
         context.MatchRequests.CountAsync(
             r => r.MatchId == matchId && r.Type == RequestType.Invitation && r.Status == RequestStatus.Pending, cancellationToken);
 
+    // İzlenen: hesap silme bunları geri çeker ya da reddeder.
+    public async Task<IReadOnlyList<MatchRequest>> GetPendingOfPlayerAsync(
+        Guid playerId, IReadOnlyCollection<Guid> matchIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(matchIds);
+        if (matchIds.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = matchIds.ToArray();
+        return await context.MatchRequests
+            .Where(r => r.PlayerId == playerId && r.Status == RequestStatus.Pending && ids.Contains(r.MatchId))
+            .ToListAsync(cancellationToken);
+    }
+
     public void Add(MatchRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);

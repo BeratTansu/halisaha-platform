@@ -74,11 +74,9 @@ public sealed class MatchQueriesTests(PostgresFixture fixture) : IAsyncLifetime
         Assert.Contains("\"Venues\"", command);
         Assert.Contains("\"Provinces\"", command);
         Assert.Contains("\"MatchParticipations\"", command); // kadro sayısı alt sorgu, kadro yüklenmiyor
-        // Soyadı yalnızca substring içinde geçer: SQL tam soyadını değil, ilk harfini döndürür.
-        Assert.Contains("substring(", command);
-        Assert.All(
-            command.Split("\"LastName\"").Skip(1),
-            after => Assert.StartsWith(", 1, 1)", after));
+        // Dilim 17: "Ad S." veritabanının hesapladığı ShortName kolonundan gelir; soyadı kolonu sorguya hiç girmez.
+        Assert.Contains("\"ShortName\"", command);
+        Assert.DoesNotContain("\"LastName\"", command);
         Assert.DoesNotContain("\"Email\"", command);
         Assert.DoesNotContain("\"PhoneNumber\"", command);
         Assert.DoesNotContain("\"PasswordHash\"", command);

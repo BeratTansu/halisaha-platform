@@ -63,9 +63,6 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
-                    b.Property<int>("ExternalPlayerCount")
-                        .HasColumnType("integer");
-
                     b.Property<string>("FormationA")
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
@@ -96,6 +93,41 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.HasIndex("VenueId");
 
                     b.ToTable("Matches", (string)null);
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.MatchGuest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DisplayName")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int?>("Line")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("MatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SlotOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Team")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MatchId", "Ordinal")
+                        .IsUnique();
+
+                    b.ToTable("MatchGuests", (string)null);
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.MatchParticipation", b =>
@@ -177,10 +209,12 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("Code")
-                        .IsRequired()
                         .HasMaxLength(8)
                         .HasColumnType("character(8)")
                         .IsFixedLength();
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("PreferredDistrictId")
                         .HasColumnType("integer");
@@ -401,6 +435,12 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");
 
+                    b.Property<string>("ShortName")
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("text")
+                        .HasComputedColumnSql("CASE WHEN \"LastName\" = '' THEN \"FirstName\" ELSE \"FirstName\" || ' ' || left(\"LastName\", 1) || '.' END", true);
+
                     b.Property<bool>("ShowPhoneOnRoster")
                         .HasColumnType("boolean");
 
@@ -582,6 +622,15 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Navigation("Venue");
                 });
 
+            modelBuilder.Entity("Halisaha.Domain.Entities.MatchGuest", b =>
+                {
+                    b.HasOne("Halisaha.Domain.Entities.Match", null)
+                        .WithMany("Guests")
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Halisaha.Domain.Entities.MatchParticipation", b =>
                 {
                     b.HasOne("Halisaha.Domain.Entities.Match", null)
@@ -732,6 +781,8 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("Halisaha.Domain.Entities.Match", b =>
                 {
+                    b.Navigation("Guests");
+
                     b.Navigation("Participations");
                 });
 

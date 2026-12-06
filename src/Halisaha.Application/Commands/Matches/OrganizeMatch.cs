@@ -60,14 +60,23 @@ public sealed class CompleteMatchHandler(IMatchRepository matches, IUnitOfWork u
 /// Organizatör "kaça kaç"ı ve dışarıdan gelen sayısını değiştirir (Dilim 16: kapasite yerine takım büyüklüğü). Değerler
 /// nullable: eksik alan 0 olmasın, 400 olsun.
 /// </summary>
-public sealed record UpdateMatchCapacityCommand(Guid ActorId, Guid MatchId, int? TeamSize, int? ExternalPlayerCount);
+/// <remarks>
+/// Dilim 17: <paramref name="Guests"/> geldiyse +1'ler listeyle değişir (Id'li olan kalır ve adı/pozisyonu güncellenir, Id'siz
+/// olan eklenir, listede olmayan çıkar: hangisinin çıkacağını organizatör seçer, G6). Gelmediyse yalnızca sayı: ilk N kalır.
+/// </remarks>
+public sealed record UpdateMatchCapacityCommand(
+    Guid ActorId, Guid MatchId, int? TeamSize, int? ExternalPlayerCount, IReadOnlyList<GuestInput?>? Guests = null);
 
 public sealed class UpdateMatchCapacityCommandValidator : AbstractValidator<UpdateMatchCapacityCommand>
 {
     public UpdateMatchCapacityCommandValidator()
     {
         RuleFor(c => c.TeamSize).NotNull();
-        RuleFor(c => c.ExternalPlayerCount).NotNull();
+        RuleFor(c => c.ExternalPlayerCount).NotNull().When(c => c.Guests is null);
+        this.ForGuests(c => c.Guests);
+        RuleFor(c => c.ExternalPlayerCount)
+            .Must((c, count) => count is null || c.Guests is null || count == c.Guests.Count)
+            .WithMessage("externalPlayerCount must match the number of guests.");
     }
 }
 
@@ -90,6 +99,17 @@ public sealed class UpdateMatchCapacityHandler(
         await validator.ValidateAndThrowAsync(command, cancellationToken);
 
         await LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
-            match => match.UpdateTeamSize(command.ActorId, command.TeamSize!.Value, command.ExternalPlayerCount!.Value, timeProvider.GetUtcNow()));
+            match =>
+            {
+                if (command.Guests is null)
+                {
+                    match.UpdateTeamSize(command.ActorId, command.TeamSize!.Value, command.ExternalPlayerCount!.Value, timeProvider.GetUtcNow());
+                }
+                else
+                {
+                    match.UpdateTeamSize(command.ActorId, command.TeamSize!.Value,
+                        [.. command.Guests.Select(g => g!.ToEntry())], timeProvider.GetUtcNow());
+                }
+            });
     }
 }

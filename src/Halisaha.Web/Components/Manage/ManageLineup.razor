@@ -16,12 +16,21 @@
             <FormationChips Team="Team.B" Label="Takım 2" Draft="d" Disabled="Busy" OnChange="SetFormation" />
         }
 
-        <LineupPitch @ref="pitch" Lineup="d.ToLineup()" Players="Roster.Players" Editable="true" Disabled="Busy"
+        <LineupPitch @ref="pitch" Lineup="d.ToLineup()" Players="Roster.Players" Guests="Roster.GuestList" Editable="true" Disabled="Busy"
                      Selected="d.Selected" OnTap="Tap" />
 
         <FormationChips Team="Team.A" Label="@(d.HasOpponent ? "Bizim takım" : "Takım 1")" Draft="d" Disabled="Busy" OnChange="SetFormation" />
 
-        @if (SelectedPlayer is { } chosen)
+        @if (SelectedGuest is { } guest)
+        {
+            <div class="selection" role="status">
+                <span class="col">
+                    <b>@guest.Guest.Label</b> (dışarıdan) seçili · @PositionNames.Of(guest.Line) @(d.HasOpponent ? "" : $"· {TeamName(guest.Team)}")
+                    <span class="muted">Bir yere dokun: boşsa oraya geçer, doluysa yer değiştirirler. Adını ve kişi sayısını Ayarlar'dan değiştirirsin.</span>
+                </span>
+            </div>
+        }
+        else if (SelectedPlayer is { } chosen)
         {
             <div class="selection" role="status">
                 <span class="col">
@@ -36,7 +45,7 @@
         }
         else
         {
-            <p class="hint">Oyuncuyu sürükle ya da dokunup gideceği yere dokun. @(d.HasOpponent ? "Üst yarı rakibin." : "")</p>
+            <p class="hint">Oyuncuyu ya da +1'i sürükle, ya da dokunup gideceği yere dokun. @(d.HasOpponent ? "Üst yarı rakibin." : "")</p>
         }
 
         <div class="actions">
@@ -139,7 +148,7 @@
         }
 
         var formationB = d.HasOpponent ? null : d.FormationOf(Team.B);
-        await OnSave.InvokeAsync(new LineupSave(d.FormationOf(Team.A), formationB, d.Placements(Roster.Players)));
+        await OnSave.InvokeAsync(new LineupSave(d.FormationOf(Team.A), formationB, d.Placements(Roster.Players), d.GuestPlacements(Roster.GuestList)));
     }
 
     private async Task ConfirmRemoveAsync()
@@ -157,6 +166,11 @@
     private (RosterPlayer Player, Team Team, Position Line)? SelectedPlayer =>
         draft?.Selected is { } at && draft.SlotAt(at) is { Player: { } index } slot && index < Roster.Players.Count
             ? (Roster.Players[index], at.Team, slot.Line)
+            : null;
+
+    private (RosterGuest Guest, Team Team, Position Line)? SelectedGuest =>
+        draft?.Selected is { } at && draft.SlotAt(at) is { External: true, Guest: { } index } slot && index < Roster.GuestList.Count
+            ? (Roster.GuestList[index], at.Team, slot.Line)
             : null;
 
     private static string TeamName(Team team) => team == Team.A ? "Takım 1" : "Takım 2";

@@ -1,5 +1,7 @@
 ﻿using Halisaha.Application.Abstractions.Identity;
+using Halisaha.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 
 namespace Halisaha.Infrastructure.Identity;
 
@@ -12,7 +14,8 @@ namespace Halisaha.Infrastructure.Identity;
 internal sealed class IdentityService(
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
-    RoleManager<IdentityRole<Guid>> roleManager) : IIdentityService
+    RoleManager<IdentityRole<Guid>> roleManager,
+    HalisahaDbContext context) : IIdentityService
 {
     // Kodlar IdentityErrorDescriber metotlarının adlarıdır; nameof derleme anında doğrular.
     private static readonly HashSet<string> PasswordErrorCodes =
@@ -97,6 +100,73 @@ internal sealed class IdentityService(
         }
 
         return CredentialVerificationResult.InvalidCredentials;
+    }
+
+    public async Task<CredentialVerificationResult?> VerifyPasswordAsync(Guid userId, string password)
+    {
+        ArgumentNullException.ThrowIfNull(password);
+
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return null;
+        }
+
+        // Login'deki VerifyCredentialsAsync ile aynı çağrı: önce kilit, sonra parola; yanlışsa sayaç artar.
+        var result = await signInManager.CheckPasswordSignInAsync(user, password, lockoutOnFailure: true);
+
+        // Sayaç kaydedildi; kullanıcı izlenmeye devam etmesin. Bu doğrulamadan sonra açılan transaction'ın ilk okuması
+        // maç kilidi olabilir (hesap silme) ve kilit protokolü change tracker'ı boş ister.
+        context.Entry(user).State = EntityState.Detached;
+        if (result.Succeeded)
+        {
+            return CredentialVerificationResult.Succeeded(user.Id, roles: []);
+        }
+
+        if (result.IsLockedOut)
+        {
+            return CredentialVerificationResult.LockedOut;
+        }
+
+        if (result.IsNotAllowed || result.RequiresTwoFactor)
+        {
+            throw new InvalidOperationException(
+                $"Unexpected sign-in result for user {user.Id}: {result}. Check the Identity SignIn options.");
+        }
+
+        return CredentialVerificationResult.InvalidCredentials;
+    }
+
+    public async Task<PasswordChangeResult> ChangePasswordAsync(Guid userId, string currentPassword, string newPassword)
+    {
+        ArgumentNullException.ThrowIfNull(currentPassword);
+        ArgumentNullException.ThrowIfNull(newPassword);
+
+        var user = await userManager.FindByIdAsync(userId.ToString())
+            ?? throw new InvalidOperationException($"User {userId} does not exist; its password cannot be changed.");
+
+        // Identity: yeni parolayı doğrular, eskisini doğrular, hash'i ve SecurityStamp'ı yazar (kendi SaveChanges'i;
+        // açık transaction'ın içinde kalır).
+        var result = await userManager.ChangePasswordAsync(user, currentPassword, newPassword);
+        if (result.Succeeded)
+        {
+            return PasswordChangeResult.Success;
+        }
+
+        var codes = result.Errors.Select(e => e.Code).ToList();
+        if (codes.Contains(nameof(IdentityErrorDescriber.PasswordMismatch)))
+        {
+            return PasswordChangeResult.WrongPassword;
+        }
+
+        var unexpected = codes.Where(code => !PasswordErrorCodes.Contains(code)).ToList();
+        if (unexpected.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"Identity returned unexpected errors while changing the password of user {userId}: {string.Join(", ", unexpected)}.");
+        }
+
+        return PasswordChangeResult.Rejected([.. result.Errors.Select(e => e.Description)]);
     }
 
     public async Task<bool> AnyUserInRoleAsync(string role)

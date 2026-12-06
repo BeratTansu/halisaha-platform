@@ -7,6 +7,15 @@ public sealed class FakePlayerProfileRepository(CallLog log, FakeUnitOfWork unit
 {
     public List<PlayerProfile> Added { get; } = [];
 
+    /// <summary>GetAsync'in döndüreceği profiller (Dilim 17).</summary>
+    public Dictionary<Guid, PlayerProfile> Stored { get; } = [];
+
+    public Task<PlayerProfile?> GetAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        log.Record(unitOfWork.InTransaction ? "profiles.get (in transaction)" : "profiles.get (OUTSIDE transaction)");
+        return Task.FromResult(Stored.GetValueOrDefault(userId));
+    }
+
     public void Add(PlayerProfile profile)
     {
         log.Record(unitOfWork.InTransaction ? "profiles.add (in transaction)" : "profiles.add (OUTSIDE transaction)");

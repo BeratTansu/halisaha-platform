@@ -18,7 +18,8 @@
 
 @if (noProfile)
 {
-    <EmptyState Title="Maç açmak için oyuncu profilin olmalı." />
+    @* Profilsiz tek hesap admin'dir (Dilim 17): ne yapacağını söyle. *@
+    <EmptyState Title="Admin hesabının oyuncu profili yok." Text="Maç açmak için oyuncu hesabınla giriş yap." />
 }
 else if (loadProblem is not null)
 {
@@ -112,26 +113,19 @@ else
             <label><input type="radio" name="type" checked="@(form.Type == MatchType.WithOpponent)" @onchange="() => form.Type = MatchType.WithOpponent" /> Rakipli (rakip takım dışarıdan)</label>
         </fieldset>
 
-        <div class="row">
-            <div class="col">
-                <label for="team-size">Kaça kaç?</label>
-                <select id="team-size" @bind="form.TeamSize" aria-invalid="@Invalid(nameof(NewMatchForm.TeamSize))">
-                    @for (var size = NewMatchForm.MinTeamSize; size <= NewMatchForm.MaxTeamSize; size++)
-                    {
-                        <option value="@size">@MatchText.Size(size)</option>
-                    }
-                </select>
-                <FieldError Id="team-size-error" Message="@Error(nameof(NewMatchForm.TeamSize))" />
-            </div>
-            <div class="col">
-                <label for="external">Senin getirdiğin</label>
-                <input id="external" type="number" inputmode="numeric" min="0" @bind="form.ExternalPlayerCount"
-                       aria-invalid="@Invalid(nameof(NewMatchForm.ExternalPlayerCount))" />
-                <FieldError Id="external-error" Message="@Error(nameof(NewMatchForm.ExternalPlayerCount))" />
-            </div>
-        </div>
+        <label for="team-size">Kaça kaç?</label>
+        <select id="team-size" @bind="form.TeamSize" aria-invalid="@Invalid(nameof(NewMatchForm.TeamSize))">
+            @for (var size = NewMatchForm.MinTeamSize; size <= NewMatchForm.MaxTeamSize; size++)
+            {
+                <option value="@size">@MatchText.Size(size)</option>
+            }
+        </select>
+        <FieldError Id="team-size-error" Message="@Error(nameof(NewMatchForm.TeamSize))" />
         <p class="hint" data-size-hint>@SizeHint</p>
-        <p class="hint">Senin dışında, platformda olmayan kaç kişi geliyor? Sen zaten kadrodasın.</p>
+
+        @* Dilim 17 (17-3 B): getirdiğin kişiler satır satır; ad ve pozisyon isteğe bağlı. Sen zaten kadrodasın. *@
+        <GuestRows Rows="form.Guests" Max="form.MaxGuests" />
+        <FieldError Id="external-error" Message="@(Error(nameof(NewMatchForm.ExternalPlayerCount)) ?? Error(nameof(NewMatchForm.Guests)))" />
 
         <label for="description">Açıklama (isteğe bağlı)</label>
         <textarea id="description" rows="3" maxlength="@NewMatchForm.MaxDescriptionLength" @bind="form.Description" @bind:event="oninput"

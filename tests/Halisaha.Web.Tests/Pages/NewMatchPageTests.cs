@@ -141,6 +141,36 @@ public sealed class NewMatchPageTests : PageTestContext
     }
 
     [Fact]
+    public void Guests_AreSentWithTheirNamesAndPositions() // Dilim 17
+    {
+        Api.On("POST api/matches", HttpStatusCode.Created, """{"id":"7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"}""");
+        var page = Fill();
+        page.Find("#guest-0").Input("Eren Erkul");
+        page.FindAll("[data-guest='0'] [data-position='Goalkeeper']")[0].Click();
+
+        page.Find("form").Submit();
+
+        page.WaitForAssertion(() => Assert.Contains("POST api/matches", Api.Routes));
+        using var body = System.Text.Json.JsonDocument.Parse(Api.Requests.Single(r => r.Route == "POST api/matches").Body!);
+        var guests = body.RootElement.GetProperty("guests").EnumerateArray().ToList();
+        Assert.Equal(3, guests.Count);
+        Assert.Equal(("Eren Erkul", "Goalkeeper"), (guests[0].GetProperty("name").GetString(), guests[0].GetProperty("position").GetString()));
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, guests[1].GetProperty("name").ValueKind);
+    }
+
+    [Fact]
+    public void ABadGuestName_StopsTheForm()
+    {
+        var page = Fill();
+        page.Find("#guest-1").Input("Eren 2");
+
+        page.Find("form").Submit();
+
+        Assert.Contains("adını kontrol et", page.Find("#external-error").TextContent);
+        Assert.DoesNotContain("POST api/matches", Api.Routes);
+    }
+
+    [Fact]
     public void Offline_SaysSoAboveTheForm()
     {
         var page = Fill();
@@ -177,7 +207,8 @@ public sealed class NewMatchPageTests : PageTestContext
 
         var page = Open<NewMatch>("/matches/new");
 
-        page.WaitForAssertion(() => Assert.Equal("Maç açmak için oyuncu profilin olmalı.", page.Find(".empty-title").TextContent));
+        page.WaitForAssertion(() => Assert.Equal("Admin hesabının oyuncu profili yok.", page.Find(".empty-title").TextContent));
+        Assert.Equal("Maç açmak için oyuncu hesabınla giriş yap.", page.Find(".empty-state .muted").TextContent);
         Assert.Empty(page.FindAll("form"));
     }
 
@@ -190,7 +221,11 @@ public sealed class NewMatchPageTests : PageTestContext
         page.Find("#time").Change("20:00");
         page.FindAll(".types input")[1].Change("on");
         page.Find("#team-size").Change("5");
-        page.Find("#external").Change("3");
+        for (var i = 0; i < 3; i++)
+        {
+            page.Find("[data-guest-plus]").Click();
+        }
+
         page.Find("#description").Input("Kramponsuz gelmeyin.");
         return page;
     }

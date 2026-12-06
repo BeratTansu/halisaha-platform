@@ -33,11 +33,28 @@ public sealed class MatchPageTests : PageTestContext
         page.WaitForAssertion(() => Assert.Equal("Bugün 20:00", page.Find(".match-title").TextContent));
         Assert.Equal("Karma maç · 7'ye 7 · 2 kişi dışarıdan", page.Find(".match-title + p").TextContent);
         Assert.Equal("Arena Halısaha", page.Find(".card .name").TextContent);
-        Assert.Equal(["Ahmet Y. · Organizatör", "Mert K."], page.FindAll(".roster li > span:first-child").Select(s => s.TextContent));
-        Assert.Equal("+ 2 kişi dışarıdan", page.Find(".roster li.muted").TextContent);
+        // Dilim 17: +1'ler de satır satır; adı yoksa "+1", pozisyonu yoksa öyle yazar.
+        Assert.Equal(["Ahmet Y. · Organizatör", "Mert K.", "+1 · dışarıdan", "+1 · dışarıdan"],
+            page.FindAll(".roster li > span:first-child").Select(s => s.TextContent));
+        Assert.All(page.FindAll(".roster li.guest .muted"), s => Assert.Equal("Pozisyonu belli değil", s.TextContent));
         var description = page.Find(".description");
         Assert.Equal("<b>Kramponsuz</b> gelmeyin.", description.TextContent); // etiket metin olarak, çalışmaz
         Assert.Empty(description.QuerySelectorAll("b"));
+    }
+
+    [Fact]
+    public void Guests_AreListedByName_WithTheirPosition() // Dilim 17
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("None", null, "Apply"));
+        Api.On(Roster, HttpStatusCode.OK, """
+            {"players":[{"displayName":"Ahmet Y.","position":"Midfielder","isOrganizer":true,"isMe":false,"phone":null}],"externalPlayerCount":1,
+             "guests":[{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","displayName":"Eren E.","position":"Goalkeeper"}]}
+            """);
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal("Eren E. · dışarıdan", page.Find(".roster li.guest > span:first-child").TextContent));
+        Assert.Equal("Kaleci", page.Find(".roster li.guest .muted").TextContent);
     }
 
     [Theory]

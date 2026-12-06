@@ -27,7 +27,7 @@ internal sealed class MatchRequestQueries(HalisahaDbContext context) : IMatchReq
                    request.Type,
                    request.PlayerId,
                    // G1: herkes "Ad S." görür, organizatör de. Soyadın ilk harfi SQL'de kesilir.
-                   player.FirstName + " " + player.LastName.Substring(0, 1) + ".",
+                   player.ShortName,
                    profile.PreferredPosition,
                    profile.SkillLevel,
                    request.CreatedAt,
@@ -49,12 +49,12 @@ internal sealed class MatchRequestQueries(HalisahaDbContext context) : IMatchReq
                    match.Status,
                    match.StartsAt,
                    match.Capacity,
-                   match.ExternalPlayerCount,
+                   match.Guests.Count(),
                    match.Participations.Count(),
                    match.Venue!.Name,
                    match.Venue.District!.Name,
                    // G1: organizatör de "Ad S."
-                   organizer.FirstName + " " + organizer.LastName.Substring(0, 1) + ".",
+                   organizer.ShortName,
                    request.CreatedAt))
             .ToListAsync(cancellationToken);
 }

@@ -15,6 +15,7 @@ public class HalisahaDbContext : IdentityDbContext<ApplicationUser, IdentityRole
 
     public DbSet<Match> Matches => Set<Match>();
     public DbSet<MatchRequest> MatchRequests => Set<MatchRequest>();
+    public DbSet<MatchGuest> MatchGuests => Set<MatchGuest>();
     public DbSet<Rating> Ratings => Set<Rating>();
     public DbSet<Venue> Venues => Set<Venue>();
     public DbSet<PlayerProfile> PlayerProfiles => Set<PlayerProfile>();

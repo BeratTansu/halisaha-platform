@@ -35,6 +35,43 @@ public sealed class ProfilePageTests : PageTestContext
         Assert.Equal(["Forvet", "3 / 5", "Kadıköy, İstanbul"], page.FindAll("dd").Select(d => d.TextContent));
     }
 
+    [Fact]
+    public void FootballCard_LinksToTheEditPage_AndAfterSavingSaysSo()
+    {
+        Api.On("GET api/me", HttpStatusCode.OK, MeJson);
+        Navigation.NavigateTo("/me?saved=profile");
+
+        var page = Render<Profile>();
+
+        page.WaitForAssertion(() => Assert.Equal("/me/edit", page.Find(".football a.edit-profile").GetAttribute("href")));
+        Assert.Equal("Profilin kaydedildi.", page.Find(".notice").TextContent);
+    }
+
+    [Fact]
+    public void AccountCard_LinksToChangePassword_AndAfterwardsSaysOtherDevicesAreSignedOut()
+    {
+        Api.On("GET api/me", HttpStatusCode.OK, MeJson);
+        Navigation.NavigateTo("/me?saved=password");
+
+        var page = Render<Profile>();
+
+        page.WaitForAssertion(() => Assert.Equal("/me/password", page.Find(".account a.change-password").GetAttribute("href")));
+        Assert.Contains("Diğer cihazlardaki oturumların kapandı", page.Find(".notice").TextContent);
+    }
+
+    [Fact]
+    public void Player_SeesDeleteAccount_AdminDoesNot()
+    {
+        Api.On("GET api/me", HttpStatusCode.OK, MeJson);
+        var player = Render<Profile>();
+        player.WaitForAssertion(() => Assert.Equal("/me/delete", player.Find(".account a.delete-account").GetAttribute("href")));
+
+        Api.On("GET api/me", HttpStatusCode.OK, MeJson[..MeJson.IndexOf("\"profile\"", StringComparison.Ordinal)] + "\"profile\":null}");
+        var admin = Render<Profile>();
+        admin.WaitForAssertion(() => Assert.NotEmpty(admin.FindAll(".account a.change-password")));
+        Assert.Empty(admin.FindAll(".account a.delete-account"));
+    }
+
     // ---- telefon (Dilim 14, G2) ----
 
     private static string WithPhone(string phone, bool show) =>

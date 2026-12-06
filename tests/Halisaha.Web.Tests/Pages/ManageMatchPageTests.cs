@@ -272,13 +272,36 @@ public sealed class ManageMatchPageTests : PageTestContext
         Assert.Equal("7'ye 7 · 2 kişiyi sen getiriyorsun", page.Find(".settings-row span").TextContent);
 
         page.Find("[data-edit-capacity]").Click();
-        Assert.Equal(("7", "2"), (page.Find("#team-size").GetAttribute("value"), page.Find("#external").GetAttribute("value")));
+        Assert.Equal(("7", 2), (page.Find("#team-size").GetAttribute("value"), page.FindAll(".guest-row").Count));
         page.Find("#team-size").Change("8");
         page.Find(".settings form").Submit();
 
         page.WaitForAssertion(() => Assert.Equal("Kişi sayısı güncellendi.", page.Find(".notice").TextContent));
-        Assert.Equal("""{"teamSize":8,"externalPlayerCount":2}""", Api.Requests.Single(r => r.Route.StartsWith("PUT", StringComparison.Ordinal)).Body);
+        Assert.Equal("""{"teamSize":8,"guests":[{"id":null,"name":null,"position":null},{"id":null,"name":null,"position":null}]}""",
+            Api.Requests.Single(r => r.Route.StartsWith("PUT", StringComparison.Ordinal)).Body);
         Assert.Empty(page.FindAll(".settings form"));
+    }
+
+    [Fact]
+    public void Guests_KeepTheirIds_AndTheOneTakenOutIsNotSent() // Dilim 17, G6
+    {
+        Api.On($"GET api/matches/{MatchId}/roster", HttpStatusCode.OK, """
+            {"players":[{"displayName":"Ahmet Y.","position":"Midfielder","isOrganizer":true,"isMe":true,"phone":null}],"externalPlayerCount":2,
+             "guests":[{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","displayName":"Eren E.","position":"Goalkeeper"},
+                       {"id":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","displayName":null,"position":null}]}
+            """);
+        Api.On($"PUT api/matches/{MatchId}/capacity", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = OpenManage();
+        page.WaitForElement("[data-edit-capacity]");
+        page.Find("[data-edit-capacity]").Click();
+
+        Assert.Equal("Eren E.", page.Find("#guest-0").GetAttribute("value"));
+        page.FindAll("[data-guest-remove]")[1].Click();
+        page.Find(".settings form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal(
+            """{"teamSize":7,"guests":[{"id":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa","name":"Eren E.","position":"Goalkeeper"}]}""",
+            Api.Requests.Single(r => r.Route.StartsWith("PUT", StringComparison.Ordinal)).Body));
     }
 
     [Fact]
@@ -456,6 +479,34 @@ public sealed class ManageMatchPageTests : PageTestContext
         Assert.Equal(2, Api.Routes.Count(r => r == Roster)); // kaydedince yeniden okundu
         // Taslak sunucunun (burada değişmemiş) sahasından yeniden kuruldu: Mert yine B'nin kalesinde.
         page.WaitForAssertion(() => Assert.Equal("Mert K., Takım 2, kaleci", page.Find("[data-slot='B:0']").GetAttribute("aria-label")));
+    }
+
+    [Fact]
+    public void ThePlusOne_IsMovable_AndItsSpotIsSaved() // Dilim 17, "+1" kararı A
+    {
+        var erenId = Guid.Parse("e1e1e1e1-0000-4000-8000-000000000001");
+        Api.On(Roster, HttpStatusCode.OK, LineupRosterJson()
+            .Replace("\"external\":true}", "\"external\":true,\"guest\":0}", StringComparison.Ordinal)
+            .Replace("\"externalPlayerCount\":1,", $"\"externalPlayerCount\":1,\"guests\":[{{\"id\":\"{erenId}\",\"displayName\":\"Eren E.\",\"position\":null}}],", StringComparison.Ordinal));
+        Api.On($"PUT api/matches/{MatchId}/lineup", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        JSInterop.SetupVoid("halisahaLineup.attach", _ => true);
+        JSInterop.SetupVoid("halisahaLineup.detach", _ => true);
+        var page = OpenManage();
+        page.WaitForElement(".lineup-editor .hit");
+
+        Assert.Equal("true", page.Find("[data-slot='A:3']").GetAttribute("data-movable"));
+        Assert.Equal("Eren E., dışarıdan, Takım 1, orta saha", page.Find("[data-slot='A:3']").GetAttribute("aria-label"));
+        page.Find("[data-slot='A:3']").Click();
+        Assert.Contains("Eren E.", page.Find(".selection").TextContent);
+        Assert.Empty(page.FindAll(".selection [data-remove]")); // +1 kadrodan çıkarılmaz; Ayarlar'dan
+        page.Find("[data-slot='A:4']").Click();
+        page.Find("[data-save]").Click();
+
+        page.WaitForAssertion(() => Assert.Contains($"PUT api/matches/{MatchId}/lineup", Api.Routes));
+        using var body = System.Text.Json.JsonDocument.Parse(Api.Requests.Single(r => r.Route == $"PUT api/matches/{MatchId}/lineup").Body!);
+        var guest = Assert.Single(body.RootElement.GetProperty("guestPlacements").EnumerateArray());
+        Assert.Equal($"{erenId} A Forward 0",
+            $"{guest.GetProperty("guestId").GetGuid()} {guest.GetProperty("team").GetString()} {guest.GetProperty("line").GetString()} {guest.GetProperty("order").GetInt32()}");
     }
 
     [Fact]

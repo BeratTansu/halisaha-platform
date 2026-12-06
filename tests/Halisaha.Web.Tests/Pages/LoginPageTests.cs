@@ -120,4 +120,12 @@ public sealed class LoginPageTests : PageTestContext
         page.Find("#password").Change(password);
         page.Find("form").Submit();
     }
+
+    [Fact]
+    public void AfterDeletingTheAccount_SaysItIsDeleted()
+    {
+        var page = Open<Login>("/login?deleted=true");
+
+        Assert.Contains("Hesabın silindi", page.Find(".notice").TextContent);
+    }
 }

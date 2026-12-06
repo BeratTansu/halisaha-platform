@@ -9,6 +9,8 @@ namespace Halisaha.Api.Contracts.Matches;
 /// domain UTC'ye çevirir, cevaplar UTC döner, yerel saate çevirmek istemcinin işi.
 /// <c>teamSize</c> "kaça kaç" (7 = 7'ye 7); kapasiteyi sunucu hesaplar (Dilim 16).
 /// <c>externalPlayerCount</c> isteğe bağlı: "senin dışında kaç kişi getiriyorsun", varsayılan 0.
+/// <c>guests</c> (Dilim 17) isteğe bağlı: <c>[{ name, position }]</c>; geldiyse +1'ler bunlar (ad sunucuda "Eren E." olur),
+/// sayı da geldiyse ikisi aynı olmalı.
 /// </summary>
 public sealed record CreateMatchRequest(
     int VenueId,
@@ -16,16 +18,17 @@ public sealed record CreateMatchRequest(
     DateTimeOffset? StartsAt,
     int? TeamSize,
     int ExternalPlayerCount = 0,
-    string? Description = null)
+    string? Description = null,
+    IReadOnlyList<GuestInput?>? Guests = null)
 {
     public CreateMatchCommand ToCommand(Guid actorId) =>
-        new(actorId, VenueId, Type, StartsAt, TeamSize, ExternalPlayerCount, Description);
+        new(actorId, VenueId, Type, StartsAt, TeamSize, ExternalPlayerCount, Description, Guests);
 
     // Açıklama serbest metin (kişisel veri içerebilir): MVC Trace log'unda görünmesin (LoginRequest kalıbı).
     private bool PrintMembers(System.Text.StringBuilder builder)
     {
         builder.Append($"VenueId = {VenueId}, Type = {Type}, StartsAt = {StartsAt:O}, TeamSize = {TeamSize}, ");
-        builder.Append($"ExternalPlayerCount = {ExternalPlayerCount}, Description = ***");
+        builder.Append($"ExternalPlayerCount = {ExternalPlayerCount}, Description = ***, Guests = {Guests?.Count}");
         return true;
     }
 }

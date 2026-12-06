@@ -4,6 +4,7 @@ using Halisaha.Application.Queries.GetMe;
 using Halisaha.Application.Queries.Venues;
 using Halisaha.Application.Tests.Fakes;
 using Halisaha.Domain.Common;
+using Halisaha.Domain.Enums;
 using Halisaha.Domain.Rules;
 using MatchType = Halisaha.Domain.Enums.MatchType;
 
@@ -47,6 +48,44 @@ public class CreateMatchHandlerTests
         Assert.Equal(Mert, _users.ReceivedUserId);
         Assert.Equal(7, _venues.ReceivedVenueId);
     }
+
+    [Fact]
+    public async Task Guests_AreCreatedFromTheList_NamesShortened() // Dilim 17
+    {
+        var command = Valid() with
+        {
+            ExternalPlayerCount = 0,
+            Guests = [new GuestInput(null, "Eren Erkul", Position.Goalkeeper), new GuestInput(null, null, null)],
+        };
+
+        await _handler.HandleAsync(command, CancellationToken.None);
+
+        var guests = Assert.Single(_matches.Added).Guests.OrderBy(g => g.Ordinal).ToList();
+        Assert.Equal([("Eren E.", (Position?)Position.Goalkeeper), (null, null)], guests.Select(g => (g.DisplayName, g.Position)));
+    }
+
+    [Fact]
+    public async Task CountAndListThatDisagree_Are400_BeforeAnythingElse()
+    {
+        var command = Valid() with { ExternalPlayerCount = 3, Guests = [new GuestInput(null, "Eren", null)] };
+
+        var exception = await Assert.ThrowsAsync<ValidationException>(() => _handler.HandleAsync(command, CancellationToken.None));
+
+        Assert.Equal(nameof(CreateMatchCommand.ExternalPlayerCount), Assert.Single(exception.Errors).PropertyName);
+        Assert.Empty(_log.Calls);
+    }
+
+    [Fact]
+    public async Task AnEmptyGuestEntry_Is400()
+    {
+        var command = Valid() with { ExternalPlayerCount = 0, Guests = [null] };
+
+        await Assert.ThrowsAsync<ValidationException>(() => _handler.HandleAsync(command, CancellationToken.None));
+    }
+
+    [Fact]
+    public void Command_ToString_HidesGuestNames() =>
+        Assert.DoesNotContain("Eren", new GuestInput(null, "Eren Erkul", null).ToString());
 
     [Fact]
     public async Task UserWithoutProfile_Is403_AndNothingIsLookedUpOrWritten()

@@ -9,7 +9,8 @@ public readonly record struct SlotRef(Team Team, int Index);
 /// <summary>
 /// Organizatörün ekranda düzenlediği, henüz kaydedilmemiş saha (Dilim 16, karar V3: taslak + tek "Kaydet"). Sunucunun
 /// sahasından başlar; yalnızca yerleri değiştirir: dokun-dokun ya da sürükle aynı <see cref="Move"/>'u çağırır. Kural burada
-/// değil: kaydedince sunucu doğrular ve sahayı yeniden kurar (dışarıdan gelenleri ve düzende olmayanları o yerleştirir).
+/// değil: kaydedince sunucu doğrular ve sahayı yeniden kurar (düzende olmayanları o yerleştirir). Dilim 17: +1'ler de
+/// oyuncu gibi seçilir ve taşınır ("+1" kararı A).
 /// </summary>
 public sealed class LineupDraft
 {
@@ -51,13 +52,13 @@ public sealed class LineupDraft
 
     /// <summary>
     /// Dokunuş. Seçili yoksa ve yerde oyuncu varsa onu seçer; aynı yere ikinci dokunuş seçimi bırakır; başka yere dokunuş
-    /// seçileni oraya taşır (boşsa geçer, doluysa yer değiştirirler). Dışarıdan gelen seçilmez (adı yok, yeri kural verir).
+    /// seçileni oraya taşır (boşsa geçer, doluysa yer değiştirirler). Boş yer seçilmez.
     /// </summary>
     public void Tap(SlotRef slot)
     {
         if (Selected is not { } selected)
         {
-            Selected = SlotAt(slot).Player is not null ? slot : null;
+            Selected = IsOccupied(SlotAt(slot)) ? slot : null;
             return;
         }
 
@@ -68,10 +69,10 @@ public sealed class LineupDraft
         }
     }
 
-    /// <summary>Oyuncuyu bir yere taşır; oradaki (oyuncu, dışarıdan ya da boş) onun eski yerine geçer.</summary>
+    /// <summary>Oyuncuyu ya da +1'i bir yere taşır; oradaki (oyuncu, +1 ya da boş) onun eski yerine geçer.</summary>
     public void Move(SlotRef from, SlotRef to)
     {
-        if (from == to || SlotAt(from).Player is null)
+        if (from == to || !IsOccupied(SlotAt(from)))
         {
             return;
         }
@@ -83,6 +84,9 @@ public sealed class LineupDraft
     }
 
     public void ClearSelection() => Selected = null;
+
+    /// <summary>Yerde biri var mı: kadro oyuncusu ya da +1.</summary>
+    public static bool IsOccupied(LineupSlot slot) => slot.Player is not null || slot.External;
 
     /// <summary>
     /// Takımın dizilişini değiştirir: yerler yeniden kurulur; herkes önce kendi hattına (soldan), sığmayan en yakın hattın boş
@@ -136,7 +140,7 @@ public sealed class LineupDraft
         (Selected, Dirty) = (null, true);
     }
 
-    /// <summary>Kaydedilecek düzen: sahadaki her oyuncunun takımı, hattı ve hattaki sırası. Dışarıdan gelenler gönderilmez.</summary>
+    /// <summary>Kaydedilecek düzen: sahadaki her oyuncunun takımı, hattı ve hattaki sırası.</summary>
     public IReadOnlyList<LineupPlacement> Placements(IReadOnlyList<RosterPlayer> players)
     {
         ArgumentNullException.ThrowIfNull(players);
@@ -151,6 +155,31 @@ public sealed class LineupDraft
                     if (slot.Player is { } index && index < players.Count && players[index].PlayerId is { } id)
                     {
                         placements.Add(new LineupPlacement(id, team, line, order));
+                    }
+
+                    order++;
+                }
+            }
+        }
+
+        return placements;
+    }
+
+    /// <summary>Dilim 17: sahadaki her +1'in yeri. Id'si bilinmeyen (eski cevap) +1 gönderilmez; yerini sunucu seçer.</summary>
+    public IReadOnlyList<GuestPlacement> GuestPlacements(IReadOnlyList<RosterGuest> guests)
+    {
+        ArgumentNullException.ThrowIfNull(guests);
+        var placements = new List<GuestPlacement>();
+        foreach (var team in Teams)
+        {
+            foreach (var line in Lines)
+            {
+                var order = 0;
+                foreach (var slot in teams[team].Slots.Where(s => s.Line == line))
+                {
+                    if (slot.Guest is { } index && index < guests.Count && guests[index].Id != Guid.Empty)
+                    {
+                        placements.Add(new GuestPlacement(guests[index].Id, team, line, order));
                     }
 
                     order++;
@@ -179,5 +208,6 @@ public sealed class LineupDraft
     }
 }
 
-/// <summary>"Kaydet"in gönderdiği: iki takımın dizilişi (rakipli maçta B yok) ve yerler.</summary>
-public sealed record LineupSave(string FormationA, string? FormationB, IReadOnlyList<LineupPlacement> Placements);
+/// <summary>"Kaydet"in gönderdiği: iki takımın dizilişi (rakipli maçta B yok), oyuncuların ve +1'lerin yerleri.</summary>
+public sealed record LineupSave(
+    string FormationA, string? FormationB, IReadOnlyList<LineupPlacement> Placements, IReadOnlyList<GuestPlacement>? GuestPlacements = null);

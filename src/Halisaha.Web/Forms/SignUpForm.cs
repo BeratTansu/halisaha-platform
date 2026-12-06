@@ -119,7 +119,8 @@ public sealed class SignUpForm
 
     // Identity yalnızca a–z'yi küçük harf, 0–9'u rakam sayar: "ççççöö12" sunucuda küçük harfsiz sayılır.
     // Burada da aynısı; yoksa tarayıcı geçirir, sunucu reddeder.
-    private static bool IsStrongEnough(string password) =>
+    // Parola değiştirme (Dilim 17) aynı kuralı kullanır.
+    internal static bool IsStrongEnough(string password) =>
         password.Length >= MinPasswordLength && password.Any(char.IsAsciiDigit) && password.Any(char.IsAsciiLetterLower);
 
     private static void AddNameError(Dictionary<string, string> errors, string field, string value, string emptyMessage)

@@ -1,6 +1,6 @@
 # Postman collection
 
-`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları) ve hata durumlarını sırayla dener:
+`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme) ve hata durumlarını sırayla dener:
 
 | # | İstek | Beklenen |
 |---|---|---|
@@ -110,6 +110,49 @@
 | 104 | Detay (admin, profili yok) | `relation: None`, `actions: []` |
 | 105 | Maçı iptal et (Ahmet) | 204 |
 | 106 | Detay (Mert) | `state: Cancelled`; Mert kadroda (`Participant`) ama düğme yok |
+| 107 | Ahmet telefonunu kadroda gösterir | 204 |
+| 108 | Mert telefonunu kadroda gösterir | 204 |
+| 109 | Numarasız göster | 400 `validation.failed` (showOnRoster) |
+| 110 | Me (Mert) | numara kırpılmış, showPhoneOnRoster true |
+| 111 | Yönetilecek maç aç (Ahmet) | 201 |
+| 112 | Mert başvurur | 201 |
+| 113 | Maçlarım (Ahmet) | pendingApplications 1 |
+| 114 | Maçlarım (Mert) | oyuncu satırı yok, sayı da yok |
+| 115 | Kadro (Mert, başvuran) | kimsenin numarası yok |
+| 116 | Ahmet Mert'i kabul eder | 204 |
+| 117 | Kadro (Mert) | Ahmet'in numarası ve kendi numarası |
+| 118 | Kadro (admin, kadroda değil) | numara yok |
+| 119 | Kapasiteyi değiştir (Ahmet) | 204 |
+| 120 | Maçı iptal et (Ahmet) | 204 |
+| 121 | Kadro (Mert) | iptal edilmiş maçta numara yok |
+| 122 | Ahmet numarasını siler | 204 |
+| 123 | Maç aç, +1'lerle (Ahmet) | 201 |
+| 124 | Maç aç, sayı listeyle çelişir | 400 `validation.failed` |
+| 125 | Kadro (Ahmet) | +1'ler kısaltılmış adla, kural düzeni |
+| 126 | Kadro düzenle, +1'lerin yeri (Ahmet) | 204 |
+| 127 | Kadro | elle düzen, Eren defansta, adsız +1 B'nin kalesinde |
+| 128 | Kadro düzenle, olmayan +1 | 409 `lineup.roster_changed` |
+| 129 | +1 adı geçersiz (Ayarlar) | 400 `guest.invalid_name` |
+| 130 | Ayarlar: Eren'in adı tam yazılır, adsız +1 çıkar | 204 |
+| 131 | Kadro | tek +1, yeri korunur |
+| 132 | Otomatiğe dön | 204 |
+| 133 | Maçı iptal et (Ahmet) | 204 |
+| 134 | Üçüncü oyuncu kaydı (Selin) | 201 |
+| 135 | Profil, boş ad | 400 `validation.failed` |
+| 136 | Profil güncelle (Selin) | 204 |
+| 137 | Me (Selin) | yeni ad, mevki ve seviye |
+| 138 | Profil (admin, oyuncu profili yok) | 403 `profile.required` |
+| 139 | Parola, mevcut yanlış | 400 `auth.wrong_password` |
+| 140 | Parola, yenisi eskisiyle aynı | 400 `validation.failed` |
+| 141 | Parola değiştir (Selin, bu oturum kalır) | 204 |
+| 142 | Oturumu yenile (Selin) | 200, parolayı değiştiren oturum düşmedi |
+| 143 | Login, yeni parola (Selin) | 200 |
+| 144 | Silme önizlemesi (Selin) | 200, etkilenen bir şey yok |
+| 145 | Hesabı sil, yanlış parola | 400 `auth.wrong_password` |
+| 146 | Hesabı sil (admin, oyuncu profili yok) | 403 `profile.required` |
+| 147 | Hesabı sil (Selin) | 204 |
+| 148 | Oturumu yenile (silinmiş) | 401, bütün oturumlar bitti |
+| 149 | Login (silinmiş hesap) | 401 `auth.invalid_credentials` |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -120,7 +163,9 @@ sonrası olan bir maç aç, başlamasını bekle, sonra `POST …/complete`, `PU
 
 ## Kullanım
 
-1. API'yi çalıştır: `dotnet run --project src/Halisaha.Api --launch-profile http` (adres `http://localhost:5243`).
+1. API'yi çalıştır: `dotnet run --project src/Halisaha.Api --launch-profile https` (adres `https://localhost:7219`, web
+   uygulamasıyla aynı adres; Dilim 17'den beri environment bunu kullanır). Geliştirme sertifikası: `dotnet dev-certs https --trust`.
+   Postman sertifikayı yine tanımazsa Settings → General → **SSL certificate verification** kapalı olsun; Newman'da `--insecure`.
    Saha ve maç istekleri (8–26) için bir admin gerekir. Yoksa bir kez oluştur:
    `dotnet user-secrets set "Admin:Email" "admin@halisaha.local" --project src/Halisaha.Api`,
    `dotnet user-secrets set "Admin:Password" "<parola>" --project src/Halisaha.Api`,
@@ -135,12 +180,16 @@ yaptıysa (8. istekte admin, 27'de Mert) onun çerezini `/api/auth` isteklerine 
 klasöründeki istekler kabı kapatır (`protocolProfileBehavior.disableCookies`) ve kimin çerezinin gittiğini `Cookie`
 başlığıyla açıkça seçer (`refreshCookie`, `oldRefreshCookie`, `mertRefreshCookie`). Kap açık kalsaydı ikinci bir çerez
 eklenir ve API ilkini okurdu: 3 Aralık'ta Newman'la ölçüldü, 80. istek Ahmet yerine Mert'in oturumunu yeniledi.
-Çerez `Secure` olduğu halde http adresiyle çalışır: değeri elle taşıyoruz, tarayıcı kuralı burada devrede değil.
+Aynı kural Selin'in parola ve yenileme isteklerinde de var (141, 142, 148). https'te çerez `Secure` kuralına da uyar; değeri
+yine elle taşıyoruz.
+
+**Yetki klasör düzeyinde.** Her klasör `Bearer {{accessToken}}` (Ahmet) taşır; istek bir şey söylemiyorsa onu miras alır.
+Başka biri adına giden istek (`mertToken`, `adminToken`, `selinToken`) ya da anonim istek (`noauth`) kendi yetkisini taşır.
 
 Komut satırından (Newman):
 
 ```
-npx newman run docs/postman/halisaha.postman_collection.json -e docs/postman/halisaha-local.postman_environment.json --env-var adminEmail=admin@halisaha.local --env-var adminPassword=<parola>
+npx newman run docs/postman/halisaha.postman_collection.json -e docs/postman/halisaha-local.postman_environment.json --env-var adminEmail=admin@halisaha.local --env-var adminPassword=<parola> --insecure
 ```
 
 ## Veri
@@ -159,8 +208,8 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Her register ve login bir oturum (refresh token ailesi) başlatır: bir çalıştırma 4 oturum açar. Ahmet'inki 83'te
   tekrar kullanım yüzünden, Mert'inki 85'te çıkışla iptal edilir. Satırlar kullanıcının bir sonraki girişinde ya da
   kullanıcıyla birlikte (cascade) silinir; Newman kullanıcıları bir daha giriş yapmadığı için birikir, zararsızdır.
-- Yenileme ve çıkış IP başına dakikada 30 istekle sınırlı (ayrı kota). Bir çalıştırma 7 istek harcar (80, 82–87);
-  bir dakikada 4'ten fazla çalıştırırsan 429 `system.rate_limited` alırsın.
+- Yenileme ve çıkış IP başına dakikada 30 istekle sınırlı (ayrı kota). Bir çalıştırma 9 istek harcar (80, 82–87, 142,
+  148); bir dakikada 3'ten fazla çalıştırırsan 429 `system.rate_limited` alırsın.
 - Her çalıştırma "Newman Halısaha" adlı bir saha ekler ve pasife alır (saha silinmez, Karar 5). Development
   veritabanında birikir; listede görünmez çünkü pasif.
 - Her çalıştırma "Newman Maç Sahası" adlı aktif bir saha ve iki gün sonrası için bir maç açar. Maçlar silinmez;
@@ -173,5 +222,11 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Arama istekleri (23–26) `POST`: konum URL'de değil gövdede gider, sunucu ve proxy loglarına yazılmaz.
 - Her çalıştırma ikinci bir oyuncu (`newman+<guid>@test.local`, "Mert Kaya") kaydeder ve 17. istekte açılan maçı
   sonunda iptal eder: iptal edilen maç aramada görünmez.
-- Register ve login IP başına dakikada 20 istekle sınırlı (ortak kota). Bir çalıştırma 6 istek harcar (admin login ve Mert'in kaydı dahil):
-  bir dakika içinde 3'ten fazla çalıştırırsan 429 `system.rate_limited` alırsın; `Retry-After` kadar bekle.
+- Register ve login IP başına dakikada 20 istekle sınırlı (ortak kota; Dilim 17'den beri parola değiştirme ve hesap silme
+  de bu kotada). Bir çalıştırma 15 istek harcar (admin login, Mert'in ve Selin'in kaydı, 134–149'daki parola, giriş ve
+  silme istekleri dahil): **bir dakikada bir çalıştırma.** İkincisi 429 `system.rate_limited` alır; `Retry-After` kadar bekle.
+- Her çalıştırma +1'li bir maç açar (123), kadrosunu düzenler ve sonunda iptal eder (133). +1 adları soyadı kısaltılmış
+  saklanır ("Eren Erdem" → "Eren E."); ad yazıldığı gibi kalır, büyük harfe çevrilmez.
+- Her çalıştırma üçüncü bir oyuncu (Selin) kaydeder ve sonunda **hesabını siler** (147): satır silinmez, anonimleşir
+  ("Silinmiş oyuncu", e-posta `deleted-<id>@invalid`). Bu yüzden yukarıdaki `DELETE … LIKE 'newman+%'` onu bulmaz;
+  zararsızdır, kimseye ait veri taşımaz.

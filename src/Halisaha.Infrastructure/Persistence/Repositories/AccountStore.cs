@@ -1,0 +1,65 @@
+using Halisaha.Application.Abstractions.Persistence;
+using Halisaha.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Halisaha.Infrastructure.Persistence.Repositories;
+
+/// <summary>
+/// Kullanıcı satırına tek UPDATE komutuyla yazar (Dilim 17): kullanıcı yüklenmez, change tracker'a girmez. Açık bir
+/// transaction varsa onun içinde çalışır (EF komutu context'in transaction'ına bağlar).
+/// </summary>
+internal sealed class AccountStore(HalisahaDbContext context) : IAccountStore
+{
+    public async Task<bool> UpdateNameAsync(Guid userId, string firstName, string lastName, CancellationToken cancellationToken)
+    {
+        var rows = await context.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(u => u.FirstName, firstName)
+                    .SetProperty(u => u.LastName, lastName),
+                cancellationToken);
+
+        return rows == 1;
+    }
+
+    public async Task<bool> AnonymizeAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        // Tekil ve teslim edilemez (.invalid, RFC 2606): EmailIndex tekil kalır, aynı gerçek e-posta yeniden kayıt olabilir.
+        var email = $"deleted-{userId:N}@invalid";
+        var rows = await context.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(u => u.FirstName, AnonymousFirstName)
+                    .SetProperty(u => u.LastName, string.Empty)
+                    .SetProperty(u => u.Email, email)
+                    .SetProperty(u => u.NormalizedEmail, email.ToUpperInvariant())
+                    .SetProperty(u => u.EmailConfirmed, false)
+                    .SetProperty(u => u.PhoneNumber, (string?)null)
+                    .SetProperty(u => u.PhoneNumberConfirmed, false)
+                    .SetProperty(u => u.ShowPhoneOnRoster, false)
+                    .SetProperty(u => u.PasswordHash, (string?)null)
+                    .SetProperty(u => u.SecurityStamp, Guid.NewGuid().ToString("N"))
+                    .SetProperty(u => u.ConcurrencyStamp, Guid.NewGuid().ToString())
+                    .SetProperty(u => u.LockoutEnabled, true)
+                    .SetProperty(u => u.LockoutEnd, DateTimeOffset.MaxValue)
+                    .SetProperty(u => u.AccessFailedCount, 0),
+                cancellationToken);
+
+        if (rows != 1)
+        {
+            return false;
+        }
+
+        // G5 (Dilim 17): organizatörün +1'lere yazdığı adlar da gider (onun girdiği üçüncü kişi verisi); +1'ler ve yerleri kalır.
+        await context.MatchGuests
+            .Where(g => context.Matches.Any(m => m.Id == g.MatchId && m.OrganizerUserId == userId))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(g => g.DisplayName, (string?)null), cancellationToken);
+
+        return true;
+    }
+
+    /// <summary>Silinmiş hesabın görünen adı: soyadı boş olduğu için kısa ad (ShortName) da bu olur.</summary>
+    public const string AnonymousFirstName = "Silinmiş oyuncu";
+}

@@ -24,6 +24,15 @@
 }
 else
 {
+    @if (Saved == "profile")
+    {
+        <p class="notice" role="status">Profilin kaydedildi.</p>
+    }
+    else if (Saved == "password")
+    {
+        <p class="notice" role="status">Parolan değişti. Diğer cihazlardaki oturumların kapandı.</p>
+    }
+
     <section class="card">
         <p class="name">@me.FirstName @me.LastName</p>
         <p class="muted">@me.Email</p>
@@ -44,7 +53,11 @@ else
             }
         </section>
 
-        <section class="card">
+        <section class="card football">
+            <div class="settings-row">
+                <h2>Futbol bilgilerim</h2>
+                <a class="edit-profile" href="/me/edit">Düzenle</a>
+            </div>
             <dl>
                 <dt>Pozisyon</dt>
                 <dd>@PositionNames.Of(profile.PreferredPosition)</dd>
@@ -86,6 +99,21 @@ else
     }
 }
 
+@if (me is not null)
+{
+    @* Hesap (Dilim 17): parola, hesap silme. Admin'de de parola değiştirilebilir. *@
+    <section class="card account">
+        <h2>Hesap</h2>
+        <nav class="account-links" aria-label="Hesap">
+            <a class="change-password" href="/me/password">Parolayı değiştir<span aria-hidden="true">›</span></a>
+            @if (me.Profile is not null)
+            {
+                <a class="delete-account danger-link" href="/me/delete">Hesabı sil<span aria-hidden="true">›</span></a>
+            }
+        </nav>
+    </section>
+}
+
 @if (signOutError is not null)
 {
     <p class="form-error" role="alert">@signOutError</p>
@@ -96,6 +124,10 @@ else
 </button>
 
 @code {
+    /// <summary>Düzenleme sayfası kaydedip buraya döner (<c>?saved=profile</c>): kısa bir onay gösterilir.</summary>
+    [SupplyParameterFromQuery]
+    public string? Saved { get; set; }
+
     private Me? me;
     private bool loadFailed;
     private string? copyMessage;

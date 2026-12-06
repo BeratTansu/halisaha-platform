@@ -1236,6 +1236,196 @@ form.code-row input {
     font-size: 1.3rem;
 }
 
+/* ---------- Profil ve hesap (Dilim 17) ---------- */
+.name-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+}
+
+.name-row > div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.label {
+    margin: var(--space-4) 0 6px;
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.segments.wrap {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+
+.segment.level {
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    font-weight: 800;
+}
+
+.position-note {
+    margin-top: var(--space-3);
+    padding: 10px var(--space-3);
+    border: 1px solid var(--amber);
+    border-radius: var(--radius-control);
+    color: var(--ink);
+}
+
+/* Chromium (Dilim 17): "Düzenle" düz bağlantı 20 px'ti; dokunma alanı 44 px. */
+.edit-profile {
+    min-height: var(--touch);
+    display: inline-flex;
+    align-items: center;
+}
+
+.account-links {
+    display: flex;
+    flex-direction: column;
+}
+
+.account-links a {
+    min-height: var(--touch);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.account-links a.danger-link {
+    color: var(--danger);
+}
+
+.lead {
+    margin: 0 0 var(--space-4);
+}
+
+.deletion-now {
+    border-color: var(--danger-line);
+}
+
+.deletion-now h2 {
+    color: var(--danger);
+}
+
+.deletion-list {
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.deletion-list li {
+    display: flex;
+    gap: var(--space-3);
+    align-items: baseline;
+}
+
+/* Chromium (Dilim 17): skor tabelası saati bu listede satırı üçe bölüyordu; düz, kısa kehribar metin. */
+.deletion-list li {
+    flex-direction: column;
+    gap: 2px;
+}
+
+.deletion-list .when {
+    color: var(--amber);
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 800;
+}
+
+.deletion-stays ul {
+    margin: var(--space-2) 0;
+    padding-left: 1.2rem;
+}
+
+form > .button.wide {
+    margin-top: var(--space-3);
+}
+
+/* ---------- Dışarıdan gelenler (Dilim 17, 17-3 B) ---------- */
+.guest-count {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+}
+
+.label-inline {
+    font-weight: 600;
+    font-size: 0.95rem;
+}
+
+.stepper {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.stepper button {
+    width: var(--touch);
+    min-height: var(--touch);
+    padding: 0;
+    margin: 0;
+    font-size: 1.3rem;
+}
+
+.stepper .count {
+    min-width: 1.5rem;
+    text-align: center;
+    color: var(--amber);
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 800;
+}
+
+.guest-row {
+    margin-top: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.guest-head,
+.guest-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.guest-head label {
+    margin: 0;
+    font-size: 0.85rem;
+}
+
+.guest-preview {
+    font-size: 0.85rem;
+    color: var(--muted);
+}
+
+.guest-preview b {
+    color: var(--ink);
+}
+
+.guest-positions .segment {
+    font-size: 0.85rem;
+    /* 390 px'te dört düğme kartın içine sığsın: flex öğesi içeriğinden dar olabilsin (e2e'de 17 px taşıyordu). */
+    min-width: 0;
+    padding-inline: 4px;
+}
+
+.guest-foot .hint {
+    margin: 0;
+}
+
 /* ---------- Blazor hata çubuğu ---------- */
 #blazor-error-ui {
     display: none;

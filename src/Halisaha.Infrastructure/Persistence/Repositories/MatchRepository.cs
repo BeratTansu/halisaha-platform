@@ -18,6 +18,7 @@ internal sealed class MatchRepository(HalisahaDbContext context) : IMatchReposit
         context.Matches
             .AsNoTracking()
             .Include(m => m.Participations)
+            .Include(m => m.Guests)
             .SingleOrDefaultAsync(m => m.Id == matchId, cancellationToken);
 
     public async Task<Match?> GetForUpdateAsync(Guid matchId, CancellationToken cancellationToken)
@@ -52,6 +53,38 @@ internal sealed class MatchRepository(HalisahaDbContext context) : IMatchReposit
         // kalırdı.
         return await context.Matches
             .Include(m => m.Participations)
+            .Include(m => m.Guests)
             .SingleAsync(m => m.Id == matchId, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Match>> GetManyForUpdateAsync(IReadOnlyCollection<Guid> matchIds, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(matchIds);
+        if (context.Database.CurrentTransaction is null || context.ChangeTracker.Entries().Any())
+        {
+            throw new InvalidOperationException(
+                "GetManyForUpdateAsync must be the first read inside an open transaction (see GetForUpdateAsync).");
+        }
+
+        if (matchIds.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = matchIds.Distinct().Order().ToArray();
+
+        // 1. cümle: kilitler, Id sırasıyla (ORDER BY satırlar kilitlenmeden önce uygulanır). Aynı maçları kilitleyen
+        // başka bir komut da tek tek GetForUpdateAsync'le gelir; sıra sabit olunca karşılıklı bekleme oluşmaz.
+        await context.Database
+            .SqlQuery<int>($"SELECT 1 AS \"Value\" FROM \"Matches\" WHERE \"Id\" = ANY({ids}) ORDER BY \"Id\" FOR NO KEY UPDATE")
+            .ToListAsync(cancellationToken);
+
+        // 2. cümle: yükleme kilitten sonra (GetForUpdateAsync'teki gerekçe).
+        return await context.Matches
+            .Include(m => m.Participations)
+            .Include(m => m.Guests)
+            .Where(m => ids.Contains(m.Id))
+            .OrderBy(m => m.Id)
+            .ToListAsync(cancellationToken);
     }
 }

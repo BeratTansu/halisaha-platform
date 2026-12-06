@@ -192,6 +192,9 @@ public static class MatchText
         "match.participant_not_found" => "Bu oyuncu artık kadroda değil.",
         "match.organizer_cannot_be_removed" => "Kendini kadrodan çıkaramazsın; maçı iptal edebilirsin.",
         "request.removed_before" => "Bu oyuncuyu kadrodan çıkarmıştın; yeniden başvuramaz, sen davet edebilirsin.",
+        // Dışarıdan gelenler (Dilim 17).
+        "guest.invalid_name" => "Getirdiğin kişilerden birinin adı geçersiz: 2–30 harf, rakam ve işaret olmaz.",
+        "match.guest_not_found" => "Sen düzenlerken getirdiğin kişiler değişti. Sayfa yeniden yüklendi; bir daha kaydet.",
         _ => Problem(unreachable, error),
     };
 

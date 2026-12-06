@@ -11,8 +11,19 @@ public class PlayerProfile
     public int SkillLevel { get; private set; }
     public int PreferredDistrictId { get; private set; }
 
-    /// <summary>Oyuncu kodu (Dilim 10): saklanan biçim, 8 karakter, öneksiz. Değişmez (yenileme v2).</summary>
-    public string Code { get; private set; } = string.Empty;
+    /// <summary>
+    /// Oyuncu kodu (Dilim 10): saklanan biçim, 8 karakter, öneksiz. Değişmez (yenileme v2). Hesap silinince <c>null</c>
+    /// (Dilim 17): kimse silinmiş oyuncuyu kodla bulamaz, davet edemez.
+    /// </summary>
+    public string? Code { get; private set; }
+
+    /// <summary>
+    /// Hesap silindiği (anonimleştirildiği) an (Dilim 17, K6). Profil satırı kalır: maç geçmişi ona bağlı (Restrict).
+    /// Aynı zamanda KVKK yönetmeliğinin istediği işlem kaydı.
+    /// </summary>
+    public DateTimeOffset? DeletedAt { get; private set; }
+
+    public bool IsDeleted => DeletedAt is not null;
     public District? PreferredDistrict { get; private set; }
 
     private PlayerProfile() { } // EF Core
@@ -39,6 +50,8 @@ public class PlayerProfile
 
     public void Update(Position position, int skillLevel, int districtId)
     {
+        EnsureNotDeleted();
+
         if (!Enum.IsDefined(position))
         {
             throw DomainException.Validation("profile.invalid_position", "Position must be one of the defined values.");
@@ -52,5 +65,24 @@ public class PlayerProfile
         PreferredPosition = position;
         SkillLevel = skillLevel;
         PreferredDistrictId = districtId;
+    }
+
+    /// <summary>
+    /// Hesap silindi (Dilim 17, K6): kod düşer, an kaydedilir. Pozisyon, seviye ve ilçe kalır (FK; kimseye gösterilmez).
+    /// Bir kez olur: ikinci çağrı 409.
+    /// </summary>
+    public void MarkDeleted(DateTimeOffset now)
+    {
+        EnsureNotDeleted();
+        Code = null;
+        DeletedAt = now;
+    }
+
+    private void EnsureNotDeleted()
+    {
+        if (IsDeleted)
+        {
+            throw DomainException.Conflict("profile.deleted", "The account has been deleted.");
+        }
     }
 }

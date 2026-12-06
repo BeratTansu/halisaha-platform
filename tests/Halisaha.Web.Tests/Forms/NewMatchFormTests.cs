@@ -40,7 +40,7 @@ public sealed class NewMatchFormTests
         using var json = JsonDocument.Parse(JsonSerializer.Serialize(Valid().ToRequest(FixedClock.Istanbul), ApiJson.Options));
 
         Assert.Equal(
-            ["description", "externalPlayerCount", "startsAt", "teamSize", "type", "venueId"],
+            ["description", "externalPlayerCount", "guests", "startsAt", "teamSize", "type", "venueId"],
             json.RootElement.EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal("2026-12-04T20:00:00+03:00", json.RootElement.GetProperty("startsAt").GetString());
         Assert.Equal("Mixed", json.RootElement.GetProperty("type").GetString());

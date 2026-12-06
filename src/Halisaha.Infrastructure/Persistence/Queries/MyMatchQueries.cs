@@ -69,12 +69,12 @@ internal sealed class MyMatchQueries(HalisahaDbContext context) : IMyMatchQuerie
                 x.match.Status,
                 x.match.StartsAt,
                 x.match.Capacity,
-                x.match.ExternalPlayerCount,
+                x.match.Guests.Count(),
                 x.match.Participations.Count(),
                 x.match.Venue!.Name,
                 x.match.Venue.District!.Name,
                 // G1: organizatör de "Ad S."
-                x.organizer.FirstName + " " + x.organizer.LastName.Substring(0, 1) + ".",
+                x.organizer.ShortName,
                 x.entry.MyAttendance,
                 // Organizatörsem maçıma gelen bekleyen başvurular (Dilim 14); aynı komutta alt sorgu.
                 x.match.OrganizerUserId == playerId

@@ -5,7 +5,9 @@ using Halisaha.Application.Queries.GetMe;
 using Halisaha.Application.Queries.Me;
 using Halisaha.Application.Queries.Players;
 using Halisaha.Application.Queries.Requests;
+using Halisaha.Api.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Halisaha.Api.Controllers;
 
@@ -44,6 +46,63 @@ public sealed class MeController : ControllerBase
         UpdatePhoneRequest request, [FromServices] UpdatePhoneHandler handler, CancellationToken cancellationToken)
     {
         await handler.HandleAsync(request.ToCommand(User.GetActorId()), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Kendi profilin (Dilim 17, K1): ad, soyad, pozisyon, seviye, ilçe; tek istek, tek transaction. 204; istemci sonra
+    /// <c>GET /api/me</c>'yi yeniden okur. 400 <c>validation.failed</c> (boş/uzun ad, eksik alan),
+    /// <c>profile.invalid_skill_level</c>, <c>profile.invalid_position</c>, <c>profile.district_not_found</c>.
+    /// 403 <c>profile.required</c>: oyuncu profili yok (admin). E-posta değişmez (Dilim 22).
+    /// </summary>
+    [HttpPut("profile")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> UpdateProfile(
+        UpdateProfileRequest request, [FromServices] UpdateProfileHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request.ToCommand(User.GetActorId()), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Hesap silmenin önizlemesi (Dilim 17, 17-2 B): iptal edilecek maçlar (organizatörüsün), ayrılacağın maçlar, geri
+    /// çekilecek başvurular, reddedilecek davetler, oynadığın maç sayısı. Yalnızca okur. 403 <c>profile.required</c>.
+    /// </summary>
+    [HttpGet("deletion-preview")]
+    [ProducesResponseType<DeletionPreviewResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<DeletionPreviewResponse>> DeletionPreview(
+        [FromServices] GetDeletionPreviewHandler handler, CancellationToken cancellationToken)
+    {
+        var preview = await handler.HandleAsync(new GetDeletionPreviewQuery(User.GetActorId()), cancellationToken);
+        return Ok(DeletionPreviewResponse.From(preview));
+    }
+
+    /// <summary>
+    /// Hesabı sil (Dilim 17, K6–K10): anonimleştirme. Parolayla onaylanır. 204 ve oturum çerezi silinir; bütün oturumlar
+    /// kapanır. 400 <c>validation.failed</c> (boş parola), <c>auth.wrong_password</c> (sayacı artırır). 403
+    /// <c>profile.required</c> (admin ya da zaten silinmiş). 409 bir maçın durumu tam o anda değiştiyse (ör. başladı).
+    /// 429 <c>auth.locked_out</c> ya da <c>system.rate_limited</c> (IP limiti login ile ortak).
+    /// </summary>
+    [HttpPost("deletion")]
+    [EnableRateLimiting(AuthRateLimiting.PolicyName)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> Delete(
+        DeleteAccountRequest request, [FromServices] DeleteAccountHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request.ToCommand(User.GetActorId()), cancellationToken);
+
+        // Çerezin yolu /api/auth; silme cevabı her adresten verilebilir (Set-Cookie aynı ad ve yolla).
+        RefreshTokenCookie.Delete(Response);
         return NoContent();
     }
 

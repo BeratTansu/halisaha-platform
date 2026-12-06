@@ -151,21 +151,15 @@ else
             @if (editingCapacity)
             {
                 <form @onsubmit="SaveCapacityAsync" @onsubmit:preventDefault novalidate>
-                    <div class="row">
-                        <div class="col">
-                            <label for="team-size">Kaça kaç?</label>
-                            <select id="team-size" @bind="teamSize">
-                                @for (var size = NewMatchForm.MinTeamSize; size <= NewMatchForm.MaxTeamSize; size++)
-                                {
-                                    <option value="@size">@MatchText.Size(size)</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="col">
-                            <label for="external">Senin getirdiğin</label>
-                            <input id="external" type="number" inputmode="numeric" min="0" @bind="external" />
-                        </div>
-                    </div>
+                    <label for="team-size">Kaça kaç?</label>
+                    <select id="team-size" @bind="teamSize">
+                        @for (var size = NewMatchForm.MinTeamSize; size <= NewMatchForm.MaxTeamSize; size++)
+                        {
+                            <option value="@size">@MatchText.Size(size)</option>
+                        }
+                    </select>
+                    @* Dilim 17: +1'ler satır satır (17-3 B); hangisinin çıkacağını organizatör seçer (G6). *@
+                    <GuestRows Rows="guests" Disabled="busy" />
                     <p class="hint">Kadrodakiler (@(roster?.Players.Count ?? 0) kişi) ve getirdiklerin @(match.Type == MatchType.Mixed ? "iki takıma" : "takımına") sığmalı.</p>
                     <div class="actions">
                         <button type="button" class="secondary" @onclick="() => editingCapacity = false">Vazgeç</button>
@@ -309,18 +303,24 @@ else
     private AttendanceSheet? attendance;
     private bool editingCapacity;
     private int? teamSize;
-    private int? external;
+    private List<GuestRow> guests = [];
 
     /// <summary>Sunucunun verdiği sona göre gösterim; sınırı sunucu uygular (409 <c>attendance.window_closed</c>).</summary>
 
     private void StartCapacity()
     {
-        (teamSize, external, editingCapacity) = (match?.TeamSize, roster?.ExternalPlayerCount ?? 0, true);
+        (teamSize, guests, editingCapacity) = (match?.TeamSize, [.. (roster?.GuestList ?? []).Select(GuestRow.From)], true);
     }
 
     private async Task SaveCapacityAsync()
     {
-        if (await RunAsync(ct => Matches.UpdateCapacityAsync(MatchId, teamSize, external, ct), "Kişi sayısı güncellendi."))
+        if (guests.FirstOrDefault(g => g.NameError is not null) is { } bad)
+        {
+            (done, actionProblem) = (null, $"\"{bad.Name.Trim()}\": {bad.NameError}");
+            return;
+        }
+
+        if (await RunAsync(ct => Matches.UpdateCapacityAsync(MatchId, teamSize, guests, ct), "Kişi sayısı güncellendi."))
         {
             editingCapacity = false;
         }
@@ -462,7 +462,8 @@ else
 
     // Kadro düzeni (Dilim 16). Kaydedince ve çıkarınca sayfa yeniden okur; taslak sunucunun yeni sahasından kurulur.
     private Task SaveLineupAsync(LineupSave save) =>
-        RunAsync(ct => Matches.ArrangeLineupAsync(MatchId, save.FormationA, save.FormationB, save.Placements, ct), "Kadro düzeni kaydedildi.");
+        RunAsync(ct => Matches.ArrangeLineupAsync(MatchId, save.FormationA, save.FormationB, save.Placements, save.GuestPlacements ?? [], ct),
+            "Kadro düzeni kaydedildi.");
 
     private Task ResetLineupAsync() =>
         RunAsync(ct => Matches.ResetLineupAsync(MatchId, ct), "Saha yeniden otomatik dizildi.");

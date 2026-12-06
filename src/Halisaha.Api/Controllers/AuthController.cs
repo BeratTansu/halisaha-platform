@@ -2,6 +2,7 @@
 using Halisaha.Api.Contracts.Auth;
 using Halisaha.Application.Commands.Login;
 using Halisaha.Application.Commands.Logout;
+using Halisaha.Application.Commands.Me;
 using Halisaha.Application.Commands.Refresh;
 using Halisaha.Application.Commands.Register;
 using Microsoft.AspNetCore.Authorization;
@@ -99,6 +100,26 @@ public sealed class AuthController : ControllerBase
         Response.Headers.CacheControl = "no-store";
         RefreshTokenCookie.Append(Response, result.RefreshToken);
         return Ok(AuthResponse.From(result));
+    }
+
+    /// <summary>
+    /// Parola değiştirme (Dilim 17, K5). Giriş ister (fallback policy; anonim değil). Kimlik bu adreste çünkü refresh
+    /// çerezi yalnızca <c>/api/auth</c>'a gider: bu cihazın oturumu açık kalır, diğer cihazlarınkiler kapanır. 204.
+    /// 400 <c>validation.failed</c> (boş alan, yeni = eski, yeni parola politikaya uymuyor: <c>newPassword</c>),
+    /// <c>auth.wrong_password</c> (mevcut parola yanlış; login'in sayacını artırır). 401 token yok. 429
+    /// <c>auth.locked_out</c> ya da <c>system.rate_limited</c> (IP limiti login ile ortak).
+    /// </summary>
+    [HttpPost("password")]
+    [EnableRateLimiting(AuthRateLimiting.PolicyName)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> ChangePassword(
+        ChangePasswordRequest request, [FromServices] ChangePasswordHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request.ToCommand(User.GetActorId(), RefreshTokenCookie.Read(Request)), cancellationToken);
+        return NoContent();
     }
 
     /// <summary>

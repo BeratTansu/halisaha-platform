@@ -32,6 +32,13 @@ public static class AuthErrors
     public static DomainException RefreshInvalid() =>
         DomainException.Unauthenticated("auth.refresh_invalid", "The session has ended. Please sign in again.");
 
+    /// <summary>
+    /// Dilim 17: parola değiştirme ve hesap silmede girilen mevcut parola yanlış. 400, 401 değil: kimlik (token) tamam,
+    /// istemci oturumu kapatmamalı; yanlış olan gövdedeki bir alan. Login'in sayacını artırır (5'te kilit).
+    /// </summary>
+    public static DomainException WrongPassword() =>
+        DomainException.Validation("auth.wrong_password", "The current password is not correct.");
+
     public static DomainException EmailTaken() =>
         DomainException.Conflict("auth.email_taken", "An account with this email address already exists.");
 
