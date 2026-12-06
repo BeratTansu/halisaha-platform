@@ -207,7 +207,8 @@ public sealed class NewMatchPageTests : PageTestContext
 
         var page = Open<NewMatch>("/matches/new");
 
-        page.WaitForAssertion(() => Assert.Equal("Maç açmak için oyuncu profilin olmalı.", page.Find(".empty-title").TextContent));
+        page.WaitForAssertion(() => Assert.Equal("Admin hesabının oyuncu profili yok.", page.Find(".empty-title").TextContent));
+        Assert.Equal("Maç açmak için oyuncu hesabınla giriş yap.", page.Find(".empty-state .muted").TextContent);
         Assert.Empty(page.FindAll("form"));
     }
 

@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Halısaha Platformu API",
-    "description": "Register → Login → Me akışı, auth sözleşmesinin hata durumları, sahalar (Dilim 6), maçlar: açma, detay, arama (Dilim 7) ve başvuru, kabul, kadro, ayrılma, kapasite, iptal (Dilim 8), maç sonrası: tamamlama, yoklama, puan ve özet alanları (Dilim 9; mutlu yol saat gerektirdiği için Api testlerinde). Davet ve listelerim: oyuncu kodu, davet, gelen davetler, başvurularım, maçlarım (Dilim 10). Oturum: yenileme, tekrar kullanımda oturumun düşmesi, çıkış (Dilim 11). İl ve ilçe listeleri, API'nin sunduğu web uygulaması (Dilim 12). Ayrıntı: docs/postman/README.md",
+    "description": "Register → Login → Me akışı, auth sözleşmesinin hata durumları, sahalar (Dilim 6), maçlar: açma, detay, arama (Dilim 7) ve başvuru, kabul, kadro, ayrılma, kapasite, iptal (Dilim 8), maç sonrası: tamamlama, yoklama, puan ve özet alanları (Dilim 9; mutlu yol saat gerektirdiği için Api testlerinde). Davet ve listelerim: oyuncu kodu, davet, gelen davetler, başvurularım, maçlarım (Dilim 10). Oturum: yenileme, tekrar kullanımda oturumun düşmesi, çıkış (Dilim 11). İl ve ilçe listeleri, API'nin sunduğu web uygulaması (Dilim 12). Kadro düzeni ve dışarıdan gelenler (Dilim 16–17). Profil, parola ve hesap silme (Dilim 17). Yetki klasör düzeyinde ({{accessToken}}); başka token kullanan istek kendi yetkisini taşır. Ayrıntı: docs/postman/README.md",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -268,16 +268,6 @@
                 "api",
                 "me"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -368,7 +358,17 @@
             }
           }
         }
-      ]
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      }
     },
     {
       "name": "Venues",
@@ -542,16 +542,6 @@
                 "venues"
               ]
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Newman Halısaha\",\n  \"address\": \"Test Cd. No: 1\",\n  \"latitude\": 37.72,\n  \"longitude\": 30.29,\n  \"districtId\": {{districtId}}\n}",
@@ -596,16 +586,6 @@
                 {
                   "key": "districtId",
                   "value": "{{districtId}}"
-                }
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
                 }
               ]
             }
@@ -680,16 +660,6 @@
                 "venues",
                 "{{venueId}}"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -722,20 +692,20 @@
                 "venues",
                 "2147483647"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         }
-      ]
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      }
     },
     {
       "name": "Matches",
@@ -835,16 +805,6 @@
                 "matches"
               ]
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"teamSize\": 7,\n  \"externalPlayerCount\": 2,\n  \"description\": \"Kramponsuz gelmeyin.\"\n}",
@@ -883,16 +843,6 @@
               "path": [
                 "api",
                 "matches"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             },
             "body": {
@@ -994,16 +944,6 @@
                 "matches"
               ]
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{farStartsAt}}\",\n  \"teamSize\": 7,\n  \"externalPlayerCount\": 2,\n  \"description\": \"Kramponsuz gelmeyin.\"\n}",
@@ -1053,16 +993,6 @@
                 "matches",
                 "{{matchId}}"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -1094,16 +1024,6 @@
                 "api",
                 "matches",
                 "00000000-0000-0000-0000-000000000000"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             }
           }
@@ -1140,16 +1060,6 @@
                 "api",
                 "matches",
                 "search"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             },
             "body": {
@@ -1195,16 +1105,6 @@
                 "search"
               ]
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"pageSize\": 50\n}",
@@ -1245,16 +1145,6 @@
                 "api",
                 "matches",
                 "search"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             },
             "body": {
@@ -1319,7 +1209,17 @@
             }
           }
         }
-      ]
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      }
     },
     {
       "name": "Requests",
@@ -1552,16 +1452,6 @@
                 "{{matchId}}",
                 "requests"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -1638,16 +1528,6 @@
                 "requests",
                 "{{applicationId}}",
                 "accept"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             }
           }
@@ -1729,16 +1609,6 @@
                 "{{matchId}}",
                 "leave"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -1814,16 +1684,6 @@
                 "capacity"
               ]
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"teamSize\": 5\n}",
@@ -1861,16 +1721,6 @@
                 "matches",
                 "{{matchId}}",
                 "capacity"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             },
             "body": {
@@ -1954,16 +1804,6 @@
                 "{{matchId}}",
                 "cancel"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -1997,20 +1837,20 @@
                 "{{matchId}}",
                 "cancel"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         }
-      ]
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      }
     },
     {
       "name": "After match",
@@ -2042,16 +1882,6 @@
               "path": [
                 "api",
                 "matches"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             },
             "body": {
@@ -2137,16 +1967,6 @@
                 "{{playedApplicationId}}",
                 "accept"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -2223,16 +2043,6 @@
                 "{{playedMatchId}}",
                 "complete"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -2265,16 +2075,6 @@
                 "matches",
                 "{{playedMatchId}}",
                 "attendance"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             },
             "body": {
@@ -2317,16 +2117,6 @@
                 "matches",
                 "{{playedMatchId}}",
                 "attendance"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             },
             "body": {
@@ -2373,16 +2163,6 @@
                 "matches",
                 "{{playedMatchId}}",
                 "attendance"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             }
           }
@@ -2602,20 +2382,20 @@
                 "{{playedMatchId}}",
                 "cancel"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         }
-      ]
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      }
     },
     {
       "name": "Invitations and my lists",
@@ -2697,16 +2477,6 @@
                 "by-code",
                 "{{mertCode}}"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -2739,16 +2509,6 @@
                 "players",
                 "by-code",
                 "ABC"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             }
           }
@@ -2783,16 +2543,6 @@
                 "by-code",
                 "HS-2222-2222"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -2825,16 +2575,6 @@
                 "me",
                 "teammates"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -2865,16 +2605,6 @@
               "path": [
                 "api",
                 "matches"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             },
             "body": {
@@ -2919,16 +2649,6 @@
                 "invitations"
               ]
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"playerId\": \"{{mertId}}\"\n}",
@@ -2969,16 +2689,6 @@
                 "matches",
                 "{{inviteMatchId}}",
                 "invitations"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             },
             "body": {
@@ -3023,16 +2733,6 @@
                 "invitations"
               ]
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"playerCode\": \"{{mertCode}}\"\n}",
@@ -3073,16 +2773,6 @@
                 "matches",
                 "{{inviteMatchId}}",
                 "invitations"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             },
             "body": {
@@ -3126,16 +2816,6 @@
                 "matches",
                 "{{inviteMatchId}}",
                 "requests"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             }
           }
@@ -3404,16 +3084,6 @@
                 "me",
                 "matches"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -3451,16 +3121,6 @@
                 {
                   "key": "when",
                   "value": "all"
-                }
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
                 }
               ]
             }
@@ -3546,16 +3206,6 @@
                 "{{mertMatchId}}",
                 "applications"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -3590,16 +3240,6 @@
                 "api",
                 "me",
                 "applications"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             }
           }
@@ -3673,16 +3313,6 @@
                 "me",
                 "applications"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -3718,16 +3348,6 @@
                 "{{myApplicationId}}",
                 "withdraw"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -3758,20 +3378,20 @@
                 "{{inviteMatchId}}",
                 "cancel"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         }
-      ]
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      }
     },
     {
       "name": "Session",
@@ -3861,16 +3481,6 @@
               "path": [
                 "api",
                 "me"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             }
           },
@@ -4139,7 +3749,17 @@
           }
         }
       ],
-      "description": "Oturum istekleri (Dilim 11). Postman ve Newman'ın çerez kabı tek bir tarayıcı gibi davranır: en son kim giriş yaptıysa onun çerezini kendiliğinden ekler. Bu klasördeki istekler kabı kapatır (protocolProfileBehavior.disableCookies) ve kimin çerezinin gittiğini Cookie başlığıyla açıkça seçer."
+      "description": "Oturum istekleri (Dilim 11). Postman ve Newman'ın çerez kabı tek bir tarayıcı gibi davranır: en son kim giriş yaptıysa onun çerezini kendiliğinden ekler. Bu klasördeki istekler kabı kapatır (protocolProfileBehavior.disableCookies) ve kimin çerezinin gittiğini Cookie başlığıyla açıkça seçer.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      }
     },
     {
       "name": "Locations and web app",
@@ -4374,7 +3994,17 @@
             }
           }
         }
-      ]
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      }
     },
     {
       "name": "Match screens",
@@ -4417,16 +4047,6 @@
               "path": [
                 "api",
                 "matches"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             },
             "body": {
@@ -4472,16 +4092,6 @@
                 "api",
                 "matches",
                 "{{screenMatchId}}"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             }
           }
@@ -4705,16 +4315,6 @@
                 "search"
               ]
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"latitude\": 37.72,\n  \"longitude\": 30.29,\n  \"radiusKm\": 5,\n  \"pageSize\": 50\n}",
@@ -4754,16 +4354,6 @@
                 "requests",
                 "{{screenApplicationId}}",
                 "accept"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             }
           }
@@ -4825,7 +4415,7 @@
                   "pm.test('isMe: Mert K. true, Ahmet false', () => {",
                   "    pm.response.to.have.status(200);",
                   "    const players = pm.response.json().players;",
-                  "    pm.expect(Object.keys(players[0]).sort()).to.eql(['displayName', 'isMe', 'isOrganizer', 'phone', 'position']);",
+                  "    pm.expect(Object.keys(players[0]).sort()).to.eql(['displayName', 'isMe', 'isOrganizer', 'phone', 'playerId', 'position']);",
                   "    pm.expect(players.filter(p => p.isMe).map(p => p.displayName)).to.eql(['Mert K.']);",
                   "    pm.expect(players[0].isOrganizer && !players[0].isMe).to.be.true;",
                   "});"
@@ -4933,16 +4523,6 @@
                 "{{screenMatchId}}",
                 "cancel"
               ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
             }
           }
         },
@@ -4993,7 +4573,17 @@
             }
           }
         }
-      ]
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      }
     },
     {
       "name": "Organizer screens",
@@ -5024,16 +4614,6 @@
                 "api",
                 "me",
                 "phone"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             },
             "body": {
@@ -5228,16 +4808,6 @@
                 "matches"
               ]
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"teamSize\": 5,\n  \"externalPlayerCount\": 2,\n  \"description\": null\n}",
@@ -5322,16 +4892,6 @@
                 "api",
                 "me",
                 "matches"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             }
           }
@@ -5449,16 +5009,6 @@
                 "requests",
                 "{{manageApplicationId}}",
                 "accept"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             }
           }
@@ -5579,16 +5129,6 @@
                 "capacity"
               ]
             },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
-              ]
-            },
             "body": {
               "mode": "raw",
               "raw": "{\n  \"teamSize\": 6,\n  \"externalPlayerCount\": 0\n}",
@@ -5626,16 +5166,6 @@
                 "matches",
                 "{{manageMatchId}}",
                 "cancel"
-              ]
-            },
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{accessToken}}",
-                  "type": "string"
-                }
               ]
             }
           }
@@ -5710,19 +5240,1251 @@
                 "phone"
               ]
             },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phoneNumber\": \"\",\n  \"showOnRoster\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Lineup and outside players",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "123. Maç aç, +1'lerle (Ahmet) → 201",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Üç gün sonra 21:00 (+03:00). İki +1: biri adlı ve mevkili, biri adsız.",
+                  "const d = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);",
+                  "pm.collectionVariables.set('lineupStartsAt', `${d.toISOString().slice(0, 10)}T21:00:00+03:00`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.collectionVariables.set('lineupMatchId', pm.response.json().id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{lineupStartsAt}}\",\n  \"teamSize\": 5,\n  \"guests\": [\n    { \"name\": \"Eren Erdem\", \"position\": \"Forward\" },\n    { \"name\": null, \"position\": null }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "124. Maç aç, sayı listeyle çelişir → 400 validation.failed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 validation.failed', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().code).to.eql('validation.failed');",
+                  "    pm.expect(pm.response.json().errors).to.have.property('externalPlayerCount');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{lineupStartsAt}}\",\n  \"teamSize\": 5,\n  \"externalPlayerCount\": 3,\n  \"guests\": [{ \"name\": null, \"position\": null }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "125. Kadro (Ahmet) → +1'ler kısaltılmış adla, kural düzeni",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('erenGuestId', json.guests[0].id);",
+                  "pm.collectionVariables.set('otherGuestId', json.guests[1].id);",
+                  "pm.test('200, iki +1, soyadı kısaltılmış', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(json.externalPlayerCount).to.eql(2);",
+                  "    pm.expect(json.guests.map(g => [g.displayName, g.position])).to.eql([['Eren E.', 'Forward'], [null, null]]);",
+                  "    pm.expect(json.lineup.isManual).to.eql(false);",
+                  "});",
+                  "pm.test('Mevkili +1 forvette (takımı kural seçer), ilk +1 = guest 0', () => {",
+                  "    const slots = pm.response.json().lineup.teams.flatMap(t => t.slots);",
+                  "    pm.expect(slots.find(s => s.guest === 0).line).to.eql('Forward');",
+                  "    pm.expect(slots.find(s => s.guest === 0).external).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{lineupMatchId}}/roster",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{lineupMatchId}}",
+                "roster"
+              ]
+            }
+          }
+        },
+        {
+          "name": "126. Kadro düzenle, +1'lerin yeri (Ahmet) → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{lineupMatchId}}/lineup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{lineupMatchId}}",
+                "lineup"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"formationA\": \"2-1-1\",\n  \"formationB\": \"2-1-1\",\n  \"placements\": [{ \"playerId\": \"{{userId}}\", \"team\": \"A\", \"line\": \"Goalkeeper\", \"order\": 0 }],\n  \"guestPlacements\": [\n    { \"guestId\": \"{{erenGuestId}}\", \"team\": \"A\", \"line\": \"Defender\", \"order\": 0 },\n    { \"guestId\": \"{{otherGuestId}}\", \"team\": \"B\", \"line\": \"Goalkeeper\", \"order\": 0 }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "127. Kadro → elle düzen, Eren defansta, adsız +1 B'nin kalesinde",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('+1\\'ler kaydedilen yerde', () => {",
+                  "    const lineup = pm.response.json().lineup;",
+                  "    pm.expect(lineup.isManual).to.eql(true);",
+                  "    const a = lineup.teams.find(t => t.team === 'A'), b = lineup.teams.find(t => t.team === 'B');",
+                  "    pm.expect(a.slots.find(s => s.line === 'Defender').guest).to.eql(0);",
+                  "    pm.expect(b.slots.find(s => s.line === 'Goalkeeper').guest).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{lineupMatchId}}/roster",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{lineupMatchId}}",
+                "roster"
+              ]
+            }
+          }
+        },
+        {
+          "name": "128. Kadro düzenle, olmayan +1 → 409 lineup.roster_changed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 lineup.roster_changed', () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(pm.response.json().code).to.eql('lineup.roster_changed');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{lineupMatchId}}/lineup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{lineupMatchId}}",
+                "lineup"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"formationA\": \"2-1-1\",\n  \"formationB\": \"2-1-1\",\n  \"placements\": [],\n  \"guestPlacements\": [{ \"guestId\": \"00000000-0000-4000-8000-000000000000\", \"team\": \"A\", \"line\": \"Forward\", \"order\": 0 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "129. +1 adı geçersiz (Ayarlar) → 400 guest.invalid_name",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 guest.invalid_name', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().code).to.eql('guest.invalid_name');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{lineupMatchId}}/capacity",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{lineupMatchId}}",
+                "capacity"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamSize\": 5,\n  \"guests\": [{ \"id\": \"{{erenGuestId}}\", \"name\": \"1234\", \"position\": \"Forward\" }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "130. Ayarlar: Eren'in adı tam yazılır, adsız +1 çıkar → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{lineupMatchId}}/capacity",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{lineupMatchId}}",
+                "capacity"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"teamSize\": 5,\n  \"guests\": [{ \"id\": \"{{erenGuestId}}\", \"name\": \"Eren Erdem\", \"position\": \"Forward\" }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "131. Kadro → tek +1, yeri korunur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Eren kaldı, adı yine kısaltılmış, defanstaki yeri korunmuş', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.guests.map(g => [g.id, g.displayName])).to.eql([[pm.collectionVariables.get('erenGuestId'), 'Eren E.']]);",
+                  "    const a = json.lineup.teams.find(t => t.team === 'A');",
+                  "    pm.expect(a.slots.find(s => s.line === 'Defender').guest).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{lineupMatchId}}/roster",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{lineupMatchId}}",
+                "roster"
+              ]
+            }
+          }
+        },
+        {
+          "name": "132. Otomatiğe dön → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{lineupMatchId}}/lineup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{lineupMatchId}}",
+                "lineup"
+              ]
+            }
+          }
+        },
+        {
+          "name": "133. Maçı iptal et (Ahmet) → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{lineupMatchId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{lineupMatchId}}",
+                "cancel"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Profile and account",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "134. Üçüncü oyuncu kaydı (Selin) → 201",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('selinEmail', `newman+${pm.variables.replaceIn('{{$guid}}')}@test.local`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 + token + refresh çerezi', () => {",
+                  "    pm.response.to.have.status(201);",
+                  "    pm.collectionVariables.set('selinToken', pm.response.json().accessToken);",
+                  "    const refresh = pm.response.headers.all().filter(h => h.key.toLowerCase() === 'set-cookie')",
+                  "        .map(h => h.value).find(v => v.startsWith('__Secure-halisaha_refresh='));",
+                  "    pm.collectionVariables.set('selinRefreshCookie', refresh.split(';')[0].split('=')[1]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{selinEmail}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Selin\",\n  \"lastName\": \"Ak\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Midfielder\",\n  \"skillLevel\": 3,\n  \"preferredDistrictId\": {{districtId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "135. Profil, boş ad → 400 validation.failed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 validation.failed', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().code).to.eql('validation.failed');",
+                  "    pm.expect(pm.response.json().errors).to.have.property('firstName');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "profile"
+              ]
+            },
             "auth": {
               "type": "bearer",
               "bearer": [
                 {
                   "key": "token",
-                  "value": "{{accessToken}}",
+                  "value": "{{selinToken}}",
                   "type": "string"
                 }
               ]
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"phoneNumber\": \"\",\n  \"showOnRoster\": false\n}",
+              "raw": "{\n  \"firstName\": \"\",\n  \"lastName\": \"Aydın\",\n  \"preferredPosition\": \"Defender\",\n  \"skillLevel\": 4,\n  \"preferredDistrictId\": {{districtId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "136. Profil güncelle (Selin) → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "profile"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{selinToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Selin\",\n  \"lastName\": \"Aydın\",\n  \"preferredPosition\": \"Defender\",\n  \"skillLevel\": 4,\n  \"preferredDistrictId\": {{districtId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "137. Me (Selin) → yeni ad, mevki ve seviye",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, güncel bilgiler', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect([json.firstName, json.lastName]).to.eql(['Selin', 'Aydın']);",
+                  "    pm.expect([json.profile.preferredPosition, json.profile.skillLevel]).to.eql(['Defender', 4]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{selinToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "138. Profil (admin, oyuncu profili yok) → 403 profile.required",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 profile.required', () => {",
+                  "    pm.response.to.have.status(403);",
+                  "    pm.expect(pm.response.json().code).to.eql('profile.required');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "profile"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Admin\",\n  \"lastName\": \"Hesap\",\n  \"preferredPosition\": \"Defender\",\n  \"skillLevel\": 4,\n  \"preferredDistrictId\": {{districtId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "139. Parola, mevcut yanlış → 400 auth.wrong_password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 auth.wrong_password', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().code).to.eql('auth.wrong_password');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "password"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{selinToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"yanlis-parola\",\n  \"newPassword\": \"yenisifre42\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "140. Parola, yenisi eskisiyle aynı → 400 validation.failed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 validation.failed', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().code).to.eql('validation.failed');",
+                  "    pm.expect(pm.response.json().errors).to.have.property('newPassword');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "password"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{selinToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{password}}\",\n  \"newPassword\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "141. Parola değiştir (Selin, bu oturum kalır) → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "__Secure-halisaha_refresh={{selinRefreshCookie}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "password"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{selinToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{password}}\",\n  \"newPassword\": \"yenisifre42\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "142. Oturumu yenile (Selin) → 200, parolayı değiştiren oturum düşmedi",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + yeni çerez', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.collectionVariables.set('selinToken', pm.response.json().accessToken);",
+                  "    const refresh = pm.response.headers.all().filter(h => h.key.toLowerCase() === 'set-cookie')",
+                  "        .map(h => h.value).find(v => v.startsWith('__Secure-halisaha_refresh='));",
+                  "    pm.collectionVariables.set('selinRefreshCookie', refresh.split(';')[0].split('=')[1]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "__Secure-halisaha_refresh={{selinRefreshCookie}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "143. Login, yeni parola (Selin) → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{selinEmail}}\",\n  \"password\": \"yenisifre42\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "144. Silme önizlemesi (Selin) → 200, etkilenen bir şey yok",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, boş önizleme', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.eql({ cancelledMatches: [], leftMatches: [], withdrawnApplications: 0, declinedInvitations: 0, playedMatches: 0 });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/deletion-preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "deletion-preview"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{selinToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "145. Hesabı sil, yanlış parola → 400 auth.wrong_password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 auth.wrong_password', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().code).to.eql('auth.wrong_password');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/deletion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "deletion"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{selinToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"yanlis-parola\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "146. Hesabı sil (admin, oyuncu profili yok) → 403 profile.required",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 profile.required', () => {",
+                  "    pm.response.to.have.status(403);",
+                  "    pm.expect(pm.response.json().code).to.eql('profile.required');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/deletion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "deletion"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"parola-gerekmez\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "147. Hesabı sil (Selin) → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/deletion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "deletion"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{selinToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"yenisifre42\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "148. Oturumu yenile (silinmiş) → 401, bütün oturumlar bitti",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Cookie",
+                "value": "__Secure-halisaha_refresh={{selinRefreshCookie}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          }
+        },
+        {
+          "name": "149. Login (silinmiş hesap) → 401 auth.invalid_credentials",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 auth.invalid_credentials', () => {",
+                  "    pm.response.to.have.status(401);",
+                  "    pm.expect(pm.response.json().code).to.eql('auth.invalid_credentials');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{selinEmail}}\",\n  \"password\": \"yenisifre42\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5849,6 +6611,34 @@
     },
     {
       "key": "manageApplicationId",
+      "value": ""
+    },
+    {
+      "key": "lineupStartsAt",
+      "value": ""
+    },
+    {
+      "key": "lineupMatchId",
+      "value": ""
+    },
+    {
+      "key": "erenGuestId",
+      "value": ""
+    },
+    {
+      "key": "otherGuestId",
+      "value": ""
+    },
+    {
+      "key": "selinEmail",
+      "value": ""
+    },
+    {
+      "key": "selinToken",
+      "value": ""
+    },
+    {
+      "key": "selinRefreshCookie",
       "value": ""
     }
   ]

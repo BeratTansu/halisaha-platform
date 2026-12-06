@@ -18,7 +18,8 @@
 
 @if (noProfile)
 {
-    <EmptyState Title="Maç açmak için oyuncu profilin olmalı." />
+    @* Profilsiz tek hesap admin'dir (Dilim 17): ne yapacağını söyle. *@
+    <EmptyState Title="Admin hesabının oyuncu profili yok." Text="Maç açmak için oyuncu hesabınla giriş yap." />
 }
 else if (loadProblem is not null)
 {
