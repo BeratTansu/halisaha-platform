@@ -18,6 +18,7 @@ internal sealed class MatchRepository(HalisahaDbContext context) : IMatchReposit
         context.Matches
             .AsNoTracking()
             .Include(m => m.Participations)
+            .Include(m => m.Guests)
             .SingleOrDefaultAsync(m => m.Id == matchId, cancellationToken);
 
     public async Task<Match?> GetForUpdateAsync(Guid matchId, CancellationToken cancellationToken)
@@ -52,6 +53,7 @@ internal sealed class MatchRepository(HalisahaDbContext context) : IMatchReposit
         // kalırdı.
         return await context.Matches
             .Include(m => m.Participations)
+            .Include(m => m.Guests)
             .SingleAsync(m => m.Id == matchId, cancellationToken);
     }
 
@@ -80,6 +82,7 @@ internal sealed class MatchRepository(HalisahaDbContext context) : IMatchReposit
         // 2. cümle: yükleme kilitten sonra (GetForUpdateAsync'teki gerekçe).
         return await context.Matches
             .Include(m => m.Participations)
+            .Include(m => m.Guests)
             .Where(m => ids.Contains(m.Id))
             .OrderBy(m => m.Id)
             .ToListAsync(cancellationToken);

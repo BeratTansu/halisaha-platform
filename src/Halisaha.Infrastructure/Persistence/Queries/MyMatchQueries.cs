@@ -69,7 +69,7 @@ internal sealed class MyMatchQueries(HalisahaDbContext context) : IMyMatchQuerie
                 x.match.Status,
                 x.match.StartsAt,
                 x.match.Capacity,
-                x.match.ExternalPlayerCount,
+                x.match.Guests.Count(),
                 x.match.Participations.Count(),
                 x.match.Venue!.Name,
                 x.match.Venue.District!.Name,

@@ -125,5 +125,5 @@ public sealed class GraphBuilder(PostgresFixture fixture)
 
     /// <summary>Maç kadrosuyla birlikte yüklenmeli; Include olmadan Participations boş gelir.</summary>
     public static Task<Match> LoadMatchWithRosterAsync(HalisahaDbContext context, Guid matchId) =>
-        context.Matches.Include(m => m.Participations).SingleAsync(m => m.Id == matchId);
+        context.Matches.Include(m => m.Participations).Include(m => m.Guests).SingleAsync(m => m.Id == matchId);
 }

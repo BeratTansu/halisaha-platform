@@ -1,4 +1,5 @@
 using Halisaha.Application.Abstractions.Persistence;
+using Halisaha.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace Halisaha.Infrastructure.Persistence.Repositories;
@@ -46,7 +47,17 @@ internal sealed class AccountStore(HalisahaDbContext context) : IAccountStore
                     .SetProperty(u => u.AccessFailedCount, 0),
                 cancellationToken);
 
-        return rows == 1;
+        if (rows != 1)
+        {
+            return false;
+        }
+
+        // G5 (Dilim 17): organizatörün +1'lere yazdığı adlar da gider (onun girdiği üçüncü kişi verisi); +1'ler ve yerleri kalır.
+        await context.MatchGuests
+            .Where(g => context.Matches.Any(m => m.Id == g.MatchId && m.OrganizerUserId == userId))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(g => g.DisplayName, (string?)null), cancellationToken);
+
+        return true;
     }
 
     /// <summary>Silinmiş hesabın görünen adı: soyadı boş olduğu için kısa ad (ShortName) da bu olur.</summary>

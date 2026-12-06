@@ -257,8 +257,13 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var raw = await response.Content.ReadAsStringAsync();
         using var json = JsonDocument.Parse(raw);
-        Assert.Equal(["externalPlayerCount", "lineup", "players"], Names(json.RootElement));
+        Assert.Equal(["externalPlayerCount", "guests", "lineup", "players"], Names(json.RootElement));
         Assert.Equal(2, json.RootElement.GetProperty("externalPlayerCount").GetInt32());
+        // Dilim 17: adsız +1'ler; alanları yalnızca Id, ad (yok) ve pozisyon (yok).
+        var guests = json.RootElement.GetProperty("guests").EnumerateArray().ToList();
+        Assert.Equal(2, guests.Count);
+        Assert.Equal(["displayName", "id", "position"], Names(guests[0]));
+        Assert.All(guests, g => Assert.Equal(JsonValueKind.Null, g.GetProperty("displayName").ValueKind));
         var players = json.RootElement.GetProperty("players").EnumerateArray().ToList();
         Assert.Equal(["displayName", "isMe", "isOrganizer", "phone", "playerId", "position"], Names(players[0]));
         Assert.All(players, p => Assert.Equal(JsonValueKind.Null, p.GetProperty("phone").ValueKind)); // G2: Selin kadroda değil

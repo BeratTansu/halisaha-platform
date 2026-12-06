@@ -11,6 +11,11 @@ public class Match
     private readonly List<MatchParticipation> _participations = new();
     public IReadOnlyCollection<MatchParticipation> Participations => _participations;
 
+    private readonly List<MatchGuest> _guests = new();
+
+    /// <summary>Dışarıdan gelenler (Dilim 17). Sırası <see cref="MatchGuest.Ordinal"/>.</summary>
+    public IReadOnlyCollection<MatchGuest> Guests => _guests;
+
     public Guid Id { get; private set; }
     public int VenueId { get; private set; }
     public Venue? Venue { get; private set; }
@@ -18,7 +23,8 @@ public class Match
     public MatchType Type { get; private set; }
     public DateTimeOffset StartsAt { get; private set; }
     public int Capacity { get; private set; }
-    public int ExternalPlayerCount { get; private set; }
+    /// <summary>Dışarıdan gelen sayısı: +1 satırlarının sayısı (Dilim 17, G1); ayrıca saklanmaz.</summary>
+    public int ExternalPlayerCount => _guests.Count;
     public MatchStatus Status { get; private set; }
     public string? Description { get; private set; }
     public DateTimeOffset? CompletedAt { get; private set; }
@@ -140,21 +146,95 @@ public class Match
         UpdateCapacity(actorId, MatchSizes.CapacityOf(Type, teamSize), externalPlayerCount, now);
     }
 
-    public void UpdateCapacity(Guid actorId, int capacity, int externalPlayerCount, DateTimeOffset now)
+    /// <summary>Dilim 17: +1'ler listeyle (ad, pozisyon; Id'li olan kalır, olmayan eklenir, listede olmayan çıkar).</summary>
+    public void UpdateTeamSize(Guid actorId, int teamSize, IReadOnlyList<GuestEntry> guests, DateTimeOffset now)
+    {
+        EnsureOrganizer(actorId);
+        EnsureOpenAndNotStarted(now);
+        UpdateCapacity(actorId, MatchSizes.CapacityOf(Type, teamSize), guests, now);
+    }
+
+    /// <summary>Yalnızca sayı (Dilim 16'nın sözleşmesi): ilk N +1 kalır, eksikse adsız +1 eklenir.</summary>
+    public void UpdateCapacity(Guid actorId, int capacity, int externalPlayerCount, DateTimeOffset now) =>
+        UpdateCapacity(actorId, capacity, externalPlayerCount, guests: null, now);
+
+    public void UpdateCapacity(Guid actorId, int capacity, IReadOnlyList<GuestEntry> guests, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(guests);
+        UpdateCapacity(actorId, capacity, guests.Count, guests, now);
+    }
+
+    // Sayı ya da liste: sıra her ikisinde aynı (Kim → Ne zaman → Ne); liste sayı doğrulandıktan sonra kurulur.
+    private void UpdateCapacity(Guid actorId, int capacity, int guestCount, IReadOnlyList<GuestEntry>? guests, DateTimeOffset now)
     {
         EnsureOrganizer(actorId);
 
         EnsureOpenAndNotStarted(now);
 
-        ValidateCapacity(Type, capacity, externalPlayerCount, rosterCount: _participations.Count);
+        ValidateCapacity(Type, capacity, guestCount, rosterCount: _participations.Count);
+        var described = Describe(guests ?? KeepFirst(guestCount), existing: _guests);
 
         var teamSizeBefore = TeamSize;
         Capacity = capacity;
-        ExternalPlayerCount = externalPlayerCount;
+        ReplaceGuests(described);
 
         if (TeamSize != teamSizeBefore)
         {
             KeepLineupThatFits();
+        }
+    }
+
+    private IReadOnlyList<GuestEntry> KeepFirst(int count)
+    {
+        var kept = _guests.OrderBy(g => g.Ordinal).Take(count).Select(g => new GuestEntry(g.Id, g.DisplayName, g.Position));
+        return [.. kept, .. Enumerable.Repeat(GuestEntry.Anonymous, Math.Max(0, count - _guests.Count))];
+    }
+
+    /// <summary>
+    /// +1 listesini doğrular ve adları kısaltır, hiçbir şeyi değiştirmeden (ilk değişiklikten önce bütün kontroller): bilinmeyen
+    /// Id 409 <c>match.guest_not_found</c> (liste bayat, istemci yeniden okur), aynı Id iki kez 400, ad kuralı 400.
+    /// </summary>
+    private static List<(MatchGuest? Existing, string? Name, Position? Position)> Describe(
+        IReadOnlyList<GuestEntry> guests, IReadOnlyCollection<MatchGuest> existing)
+    {
+        var ids = guests.Where(g => g.Id is not null).Select(g => g.Id!.Value).ToList();
+        if (ids.Distinct().Count() != ids.Count)
+        {
+            throw DomainException.Validation("match.duplicate_guest", "The same guest appears twice.");
+        }
+
+        var result = new List<(MatchGuest?, string?, Position?)>();
+        foreach (var entry in guests)
+        {
+            if (entry.Position is { } position && !Enum.IsDefined(position))
+            {
+                throw DomainException.Validation("match.invalid_guest_position", "Guest position must be one of the defined values.");
+            }
+
+            var match = entry.Id is { } id
+                ? existing.FirstOrDefault(g => g.Id == id) ?? throw DomainException.Conflict("match.guest_not_found", "The guest is no longer in the match.")
+                : null;
+            result.Add((match, GuestNames.Shorten(entry.Name), entry.Position));
+        }
+
+        return result;
+    }
+
+    private void ReplaceGuests(IReadOnlyList<(MatchGuest? Existing, string? Name, Position? Position)> described)
+    {
+        var kept = described.Where(d => d.Existing is not null).Select(d => d.Existing!).ToHashSet();
+        _guests.RemoveAll(g => !kept.Contains(g));
+        var next = _guests.Count == 0 ? 1 : _guests.Max(g => g.Ordinal) + 1;
+        foreach (var (existing, name, position) in described)
+        {
+            if (existing is not null)
+            {
+                existing.Describe(name, position);
+            }
+            else
+            {
+                _guests.Add(new MatchGuest(Id, next++, name, position));
+            }
         }
     }
 
@@ -192,14 +272,27 @@ public class Match
             throw LineupErrors.DuplicatePlayer();
         }
 
-        if (plan.Placements.Any(p => !IsParticipant(p.PlayerId)))
+        if (plan.Guests.Select(p => p.GuestId).Distinct().Count() != plan.Guests.Count)
+        {
+            throw LineupErrors.DuplicatePlayer();
+        }
+
+        if (Type == MatchType.WithOpponent && plan.Guests.Any(p => p.Team != Team.A))
+        {
+            throw LineupErrors.OpponentHalf();
+        }
+
+        if (plan.Placements.Any(p => !IsParticipant(p.PlayerId)) || plan.Guests.Any(p => _guests.All(g => g.Id != p.GuestId)))
         {
             throw LineupErrors.RosterChanged();
         }
 
         foreach (var team in teams)
         {
-            var placed = plan.Placements.Where(p => p.Team == team).ToList();
+            // Oyuncular ve +1'ler aynı yerleri paylaşır: takım dolu mu, yer var mı, aynı yer iki kez mi, hepsine birlikte bakılır.
+            var placed = plan.Placements.Where(p => p.Team == team).Select(p => (p.Line, p.Order))
+                .Concat(plan.Guests.Where(p => p.Team == team).Select(p => (p.Line, p.Order)))
+                .ToList();
             if (placed.Count > TeamSize)
             {
                 throw LineupErrors.TeamFull();
@@ -210,7 +303,7 @@ public class Match
                 throw LineupErrors.InvalidSlot();
             }
 
-            if (placed.Select(p => (p.Line, p.Order)).Distinct().Count() != placed.Count)
+            if (placed.Distinct().Count() != placed.Count)
             {
                 throw LineupErrors.SlotTaken();
             }
@@ -230,6 +323,18 @@ public class Match
                 participation.Place(placement.Team, placement.Line, placement.Order);
             }
         }
+
+        foreach (var guest in _guests)
+        {
+            if (plan.Guests.FirstOrDefault(p => p.GuestId == guest.Id) is { } placement)
+            {
+                guest.Place(placement.Team, placement.Line, placement.Order);
+            }
+            else
+            {
+                guest.ClearPlace();
+            }
+        }
     }
 
     /// <summary>"Otomatiğe dön" (Dilim 16): bütün düzen silinir, sahayı yine kural kurar.</summary>
@@ -242,6 +347,11 @@ public class Match
         foreach (var participation in _participations)
         {
             participation.ClearPlace();
+        }
+
+        foreach (var guest in _guests)
+        {
+            guest.ClearPlace();
         }
     }
 
@@ -264,9 +374,11 @@ public class Match
         foreach (var team in new[] { Team.A, Team.B })
         {
             var members = _participations.Where(p => p.Team == team).ToList();
-            if (members.Count > TeamSize)
+            var guests = _guests.Where(g => g.Team == team).ToList();
+            if (members.Count + guests.Count > TeamSize)
             {
                 members.ForEach(p => p.ClearPlace());
+                guests.ForEach(g => g.ClearPlace());
             }
         }
     }
@@ -368,6 +480,35 @@ public class Match
         string? description,
         DateTimeOffset now)
     {
+        return Create(organizerUserId, venueId, type, startsAt, capacity, externalPlayerCount, guests: null, description, now);
+    }
+
+    /// <summary>Dilim 17: +1'ler adı ve pozisyonuyla (ikisi de isteğe bağlı). Yeni maçta Id'li +1 olmaz (409).</summary>
+    public static Match Create(
+        Guid organizerUserId,
+        int venueId,
+        MatchType type,
+        DateTimeOffset startsAt,
+        int capacity,
+        IReadOnlyList<GuestEntry> guests,
+        string? description,
+        DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(guests);
+        return Create(organizerUserId, venueId, type, startsAt, capacity, guests.Count, guests, description, now);
+    }
+
+    private static Match Create(
+        Guid organizerUserId,
+        int venueId,
+        MatchType type,
+        DateTimeOffset startsAt,
+        int capacity,
+        int guestCount,
+        IReadOnlyList<GuestEntry>? guests,
+        string? description,
+        DateTimeOffset now)
+    {
         if (organizerUserId == Guid.Empty)
         {
             throw DomainException.Validation("match.organizer_required", "Organizer is required.");
@@ -384,7 +525,8 @@ public class Match
                 "match.start_too_far", $"Match must start within {MatchRules.MaxScheduleAhead.TotalDays} days.");
         }
 
-        ValidateCapacity(type, capacity, externalPlayerCount, rosterCount: 1);
+        ValidateCapacity(type, capacity, guestCount, rosterCount: 1);
+        var described = Describe(guests ?? [.. Enumerable.Repeat(GuestEntry.Anonymous, guestCount)], existing: []);
 
         // Blank text means "no description". The length rule lives only here (Karar 10); the database column is text.
         description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
@@ -404,13 +546,13 @@ public class Match
             // Npgsql would also refuse to write a timestamptz with a non-zero offset.
             StartsAt = startsAt.ToUniversalTime(),
             Capacity = capacity,
-            ExternalPlayerCount = externalPlayerCount,
             Description = description,
             Status = MatchStatus.Open,
             CreatedAt = now,
         };
 
         match._participations.Add(new MatchParticipation(match.Id, organizerUserId, now));
+        match.ReplaceGuests(described);
 
         return match;
     }

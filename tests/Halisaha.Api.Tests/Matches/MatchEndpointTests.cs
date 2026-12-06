@@ -250,7 +250,7 @@ public sealed class MatchEndpointTests(ApiFixture fixture) : IAsyncLifetime
     });
 
     private Task<Match> LoadAsync(Guid id) => fixture.QueryAsync(context =>
-        context.Matches.AsNoTracking().Include(m => m.Participations).SingleAsync(m => m.Id == id));
+        context.Matches.AsNoTracking().Include(m => m.Participations).Include(m => m.Guests).SingleAsync(m => m.Id == id));
 
     private async Task<(Guid UserId, string Token)> RegisterAsync()
     {

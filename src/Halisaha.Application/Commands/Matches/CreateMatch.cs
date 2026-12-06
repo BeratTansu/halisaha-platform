@@ -20,8 +20,12 @@ public sealed record CreateMatchCommand(
     DateTimeOffset? StartsAt,
     int? TeamSize,
     int ExternalPlayerCount,
-    string? Description)
+    string? Description,
+    IReadOnlyList<GuestInput?>? Guests = null)
 {
+    /// <summary>Dilim 17: +1'ler listeyle (sayı yerine). Liste yoksa <see cref="ExternalPlayerCount"/> kadar adsız +1.</summary>
+    public IReadOnlyList<GuestEntry> GuestEntries => [.. (Guests ?? []).Select(g => g!.ToEntry())];
+
     // Açıklama serbest metin; kişisel veri içerebilir (envanter). ToString'de görünmez.
     private bool PrintMembers(StringBuilder builder)
     {
@@ -45,6 +49,12 @@ public sealed class CreateMatchCommandValidator : AbstractValidator<CreateMatchC
         RuleFor(c => c.StartsAt).NotNull();
         RuleFor(c => c.TeamSize).NotNull();
         RuleFor(c => c.Description).MaximumLength(MatchRules.MaxDescriptionLength);
+
+        // Dilim 17: +1 listesi. Sayı da geldiyse ikisi aynı olmalı (eski ve yeni istemci aynı gövdede çelişmesin).
+        this.ForGuests(c => c.Guests);
+        RuleFor(c => c.ExternalPlayerCount)
+            .Must((c, count) => count == 0 || c.Guests is null || count == c.Guests.Count)
+            .WithMessage("externalPlayerCount must match the number of guests.");
     }
 }
 
@@ -85,16 +95,27 @@ public sealed class CreateMatchHandler(
 
         // 4. Domain kuralları (başlangıç ileride ve en fazla 30 gün, kapasite, karma maçta çift, açıklama) ve
         //    organizatörün otomatik kadroya eklenmesi. "now" tek kaynaktan (Karar 7).
-        var match = Match.Create(
-            command.ActorId,
-            command.VenueId,
-            command.Type!.Value,
-            command.StartsAt!.Value,
-            // "Kaça kaç?" → kapasite (Dilim 16): karmada iki takım, rakiplide yalnızca bizimki platformdan dolar.
-            MatchSizes.CapacityOf(command.Type!.Value, command.TeamSize!.Value),
-            command.ExternalPlayerCount,
-            command.Description,
-            timeProvider.GetUtcNow());
+        var capacity = MatchSizes.CapacityOf(command.Type!.Value, command.TeamSize!.Value);
+        var match = command.Guests is null
+            ? Match.Create(
+                command.ActorId,
+                command.VenueId,
+                command.Type!.Value,
+                command.StartsAt!.Value,
+                // "Kaça kaç?" → kapasite (Dilim 16): karmada iki takım, rakiplide yalnızca bizimki platformdan dolar.
+                capacity,
+                command.ExternalPlayerCount,
+                command.Description,
+                timeProvider.GetUtcNow())
+            : Match.Create(
+                command.ActorId,
+                command.VenueId,
+                command.Type!.Value,
+                command.StartsAt!.Value,
+                capacity,
+                command.GuestEntries,
+                command.Description,
+                timeProvider.GetUtcNow());
 
         // 5. Kayıt. Yeni maçı henüz kimse göremediği için kilit gerekmez (Karar 10'daki kilit, var olan maçı
         //    değiştiren komutlar için).

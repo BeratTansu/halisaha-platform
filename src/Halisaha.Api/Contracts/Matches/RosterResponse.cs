@@ -12,13 +12,23 @@ namespace Halisaha.Api.Contracts.Matches;
 /// (<c>player</c>) taşır, yeni kişisel veri yok. <c>playerId</c> (Dilim 16) yalnızca organizatöre dolu: düzeni kaydetmek ve kadrodan
 /// çıkarmak için; diğerlerine <c>null</c>.
 /// </summary>
-public sealed record RosterResponse(IReadOnlyList<RosterPlayerResponse> Players, int ExternalPlayerCount, LineupResponse Lineup)
+/// <remarks>
+/// Dilim 17: <c>guests: [{ id, displayName, position }]</c>, maçtaki sırasıyla. <c>displayName</c> organizatörün verdiği kısa ad
+/// ("Eren E.") ya da <c>null</c> (kadroda "+1"); <c>position</c> bilinmiyorsa <c>null</c>. Sahadaki +1 yerleri <c>guest</c> ile bu
+/// listedeki sırayı taşır. <c>externalPlayerCount</c> = listenin uzunluğu (eski istemciler için).
+/// </remarks>
+public sealed record RosterResponse(
+    IReadOnlyList<RosterPlayerResponse> Players, int ExternalPlayerCount, LineupResponse Lineup, IReadOnlyList<RosterGuestResponse> Guests)
 {
     public static RosterResponse From(MatchRosterResult roster) => new(
         [.. roster.Players.Select(p => new RosterPlayerResponse(p.DisplayName, p.Position, p.IsOrganizer, p.IsMe, p.Phone, p.PlayerId))],
         roster.ExternalPlayerCount,
-        LineupResponse.From(roster.Lineup ?? throw new InvalidOperationException("The roster handler sets the lineup.")));
+        LineupResponse.From(roster.Lineup ?? throw new InvalidOperationException("The roster handler sets the lineup.")),
+        [.. roster.GuestList.Select(g => new RosterGuestResponse(g.Id, g.DisplayName, g.Position))]);
 }
+
+/// <summary>Kadrodaki +1 (Dilim 17). Kişisel veri olarak yalnızca organizatörün yazdığı kısa ad.</summary>
+public sealed record RosterGuestResponse(Guid Id, string? DisplayName, Position? Position);
 
 /// <summary>
 /// <c>{ hasOpponent, isManual, formations, teams: [{ team, formation, slots: [{ line, player, external }] }] }</c>. Karma maçta iki
@@ -35,12 +45,13 @@ public sealed record LineupResponse(bool HasOpponent, bool IsManual, IReadOnlyLi
         [.. lineup.Teams.Select(t => new TeamLineupResponse(
             t.Team,
             t.Formation.ToString(),
-            [.. t.Slots.Select(s => new LineupSlotResponse(s.Line, s.PlayerIndex, s.IsExternal))]))]);
+            [.. t.Slots.Select(s => new LineupSlotResponse(s.Line, s.PlayerIndex, s.IsExternal, s.GuestIndex))]))]);
 }
 
 public sealed record TeamLineupResponse(Team Team, string Formation, IReadOnlyList<LineupSlotResponse> Slots);
 
-public sealed record LineupSlotResponse(Position Line, int? Player, bool External);
+/// <summary>Bir yer. <c>guest</c> (Dilim 17): +1'in <c>guests</c> listesindeki sırası; <c>external: true</c> ile birlikte.</summary>
+public sealed record LineupSlotResponse(Position Line, int? Player, bool External, int? Guest);
 
 public sealed record RosterPlayerResponse(string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone, Guid? PlayerId)
 {

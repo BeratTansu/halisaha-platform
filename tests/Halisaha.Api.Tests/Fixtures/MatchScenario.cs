@@ -66,6 +66,22 @@ public sealed class MatchScenario : IAsyncDisposable
         return json.RootElement.GetProperty("id").GetGuid();
     }
 
+    /// <summary>Dilim 17: +1'ler listeyle (<c>[{ name, position }]</c>). Cevap olduğu gibi döner (hata testleri için).</summary>
+    public async Task<HttpResponseMessage> PostMatchWithGuestsAsync(string organizerToken, object guests, int teamSize = 7, string type = "Mixed")
+    {
+        var venueId = await _fixture.QueryAsync(async context =>
+        {
+            var venue = new Venue($"Saha {Guid.NewGuid():N}", "Moda Cd. 1", 40.98, 29.03, _fixture.SeededDistrictId);
+            context.Venues.Add(venue);
+            await context.SaveChangesAsync();
+            return venue.Id;
+        });
+        return await SendAsync("POST", "/api/matches", organizerToken, new
+        {
+            venueId, type, startsAt = Clock.GetUtcNow().AddHours(1), teamSize, guests,
+        });
+    }
+
     /// <summary>Oyuncu başvurur, organizatör kabul eder: oyuncu kadroda.</summary>
     public async Task JoinAsync(Guid matchId, string organizerToken, string playerToken)
     {

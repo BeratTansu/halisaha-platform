@@ -77,10 +77,16 @@ public static class Formations
 public sealed record LineupPlayer(int Index, Position Position, Team? Team, Position? Line = null, int? Order = null);
 
 /// <summary>
-/// Sahada bir yer. <paramref name="PlayerIndex"/> kadro listesindeki oyuncu; <paramref name="IsExternal"/> dışarıdan gelen
-/// (adı yok); ikisi de yoksa boş yer.
+/// Yerleştirilecek +1 (Dilim 17): kadrodaki +1 listesindeki sırası, organizatörün söylediği pozisyon (yoksa <c>null</c>) ve
+/// organizatörün koyduğu yer (takım, hat, sıra; yoksa kural seçer).
 /// </summary>
-public sealed record LineupSlot(Position Line, int? PlayerIndex, bool IsExternal)
+public sealed record LineupGuest(int Index, Position? Position, Team? Team = null, Position? Line = null, int? Order = null);
+
+/// <summary>
+/// Sahada bir yer. <paramref name="PlayerIndex"/> kadro listesindeki oyuncu; <paramref name="IsExternal"/> dışarıdan gelen,
+/// <paramref name="GuestIndex"/> onun +1 listesindeki sırası (Dilim 17); ikisi de yoksa boş yer.
+/// </summary>
+public sealed record LineupSlot(Position Line, int? PlayerIndex, bool IsExternal, int? GuestIndex = null)
 {
     public bool IsEmpty => PlayerIndex is null && !IsExternal;
 }
@@ -115,57 +121,85 @@ public static class Lineups
 
     private static readonly Position[] ExternalFillOrder = [Position.Midfielder, Position.Defender, Position.Forward, Position.Goalkeeper];
 
+    /// <summary>Adsız, pozisyonsuz +1'ler (Dilim 15–16'nın sözleşmesi): yalnızca sayı.</summary>
     public static Lineup Arrange(
         MatchType type, int capacity, int externalPlayerCount, IReadOnlyList<LineupPlayer> players,
+        Formation? formationA = null, Formation? formationB = null) =>
+        Arrange(type, capacity, [.. Enumerable.Range(0, externalPlayerCount).Select(i => new LineupGuest(i, null))], players, formationA, formationB);
+
+    /// <summary>
+    /// Dilim 17: +1'ler pozisyonu ve organizatörün koyduğu yerle. Pozisyonu bilinen +1 oyuncu gibi takımına ve hattına
+    /// yerleşir (organizatörün söylediği, sonradan başvuranın tercihinden önce gelir); pozisyonu bilinmeyen kalan yerlere.
+    /// </summary>
+    public static Lineup Arrange(
+        MatchType type, int capacity, IReadOnlyList<LineupGuest> guests, IReadOnlyList<LineupPlayer> players,
         Formation? formationA = null, Formation? formationB = null)
     {
         ArgumentNullException.ThrowIfNull(players);
+        ArgumentNullException.ThrowIfNull(guests);
 
         var teamSize = MatchSizes.TeamSizeOf(type, capacity);
-        var isManual = formationA is not null || formationB is not null || players.Any(p => p.Team is not null || p.Line is not null);
+        var isManual = formationA is not null || formationB is not null
+            || players.Any(p => p.Team is not null || p.Line is not null)
+            || guests.Any(g => g.Team is not null || g.Line is not null);
+
+        // Kadro oyuncuları ve pozisyonu ya da yeri bilinen +1'ler aynı kurala girer; kalan +1'ler en sonda boş yerlere.
+        var occupants = players.Select(p => new Occupant(p.Index, Guest: false, p.Position, p.Team, p.Line, p.Order))
+            .Concat(guests.Where(g => g.Position is not null || g.Team is not null)
+                .Select(g => new Occupant(g.Index, Guest: true, g.Position, g.Team, g.Line, g.Order)))
+            .ToList();
+        var anonymous = guests.Where(g => g.Position is null && g.Team is null).Select(g => g.Index).ToList();
 
         if (type == MatchType.WithOpponent)
         {
             // Rakipli maçta herkes bizim takımda; atanmış takım anlamsız.
-            return new Lineup([Place(Team.A, teamSize, players, externalPlayerCount, formationA)], HasOpponent: true, isManual, Formations.For(teamSize));
+            return new Lineup([Place(Team.A, teamSize, occupants, anonymous, formationA)], HasOpponent: true, isManual, Formations.For(teamSize));
         }
 
-        var (teamA, teamB) = SplitIntoTeams(teamSize, players);
+        var (teamA, teamB) = SplitIntoTeams(teamSize, occupants);
 
-        // Dışarıdan gelenler daha çok boş yeri olan takıma (eşitse A).
-        int externalsA = 0, externalsB = 0;
-        for (var i = 0; i < externalPlayerCount; i++)
+        // Kalan +1'ler daha çok boş yeri olan takıma (eşitse A).
+        var anonymousA = new List<int>();
+        var anonymousB = new List<int>();
+        foreach (var index in anonymous)
         {
-            if (teamSize - teamA.Count - externalsA >= teamSize - teamB.Count - externalsB)
+            if (teamSize - teamA.Count - anonymousA.Count >= teamSize - teamB.Count - anonymousB.Count)
             {
-                externalsA++;
+                anonymousA.Add(index);
             }
             else
             {
-                externalsB++;
+                anonymousB.Add(index);
             }
         }
 
         return new Lineup(
-            [Place(Team.A, teamSize, teamA, externalsA, formationA), Place(Team.B, teamSize, teamB, externalsB, formationB)],
+            [Place(Team.A, teamSize, teamA, anonymousA, formationA), Place(Team.B, teamSize, teamB, anonymousB, formationB)],
             HasOpponent: false, isManual, Formations.For(teamSize));
     }
 
-    private static (List<LineupPlayer> A, List<LineupPlayer> B) SplitIntoTeams(int teamSize, IReadOnlyList<LineupPlayer> players)
+    /// <summary>Sahaya girecek biri: kadro oyuncusu ya da +1 (<paramref name="Guest"/>). Pozisyonu yalnızca +1'de boş olabilir.</summary>
+    private sealed record Occupant(int Index, bool Guest, Position? Position, Team? Team, Position? Line, int? Order)
     {
-        var a = players.Where(p => p.Team == Team.A).ToList();
-        var b = players.Where(p => p.Team == Team.B).ToList();
+        public LineupSlot SlotAt(Position line) =>
+            Guest ? new LineupSlot(line, PlayerIndex: null, IsExternal: true, GuestIndex: Index) : new LineupSlot(line, Index, IsExternal: false);
+    }
 
-        foreach (var player in players.Where(p => p.Team is null).OrderBy(p => p.Position).ThenBy(p => p.Index))
+    private static (List<Occupant> A, List<Occupant> B) SplitIntoTeams(int teamSize, IReadOnlyList<Occupant> occupants)
+    {
+        var a = occupants.Where(p => p.Team == Team.A).ToList();
+        var b = occupants.Where(p => p.Team == Team.B).ToList();
+
+        foreach (var occupant in occupants.Where(p => p.Team is null).OrderBy(p => p.Position).ThenBy(p => p.Guest).ThenBy(p => p.Index))
         {
-            var target = Choose(a, b, player.Position, teamSize);
-            target.Add(player);
+            var target = Choose(a, b, occupant.Position!.Value, teamSize);
+            target.Add(occupant);
         }
 
         return (a, b);
     }
 
-    private static List<LineupPlayer> Choose(List<LineupPlayer> a, List<LineupPlayer> b, Position position, int teamSize)
+    private static List<Occupant> Choose(List<Occupant> a, List<Occupant> b, Position position, int teamSize)
     {
         // Kapasite kadroyu zaten sınırlar; ikisi de doluysa (savunma amaçlı) daha az kişili takım: kimse sahadan düşmez.
         if (a.Count >= teamSize && b.Count < teamSize)
@@ -189,50 +223,52 @@ public static class Lineups
         return b.Count < a.Count ? b : a;
     }
 
-    private static TeamLineup Place(Team team, int teamSize, IReadOnlyList<LineupPlayer> players, int externals, Formation? chosen)
+    private static TeamLineup Place(Team team, int teamSize, IReadOnlyList<Occupant> occupants, IReadOnlyList<int> anonymous, Formation? chosen)
     {
-        // Kadro kapasiteyi aşamaz; yine de aşarsa saha büyür, oyuncu kaybolmaz.
-        var size = Math.Max(teamSize, players.Count + externals);
-        var formation = chosen is not null && Formations.Fits(chosen, size) ? chosen : Best(Formations.For(size), players);
+        // Kadro kapasiteyi aşamaz; yine de aşarsa saha büyür, kimse kaybolmaz.
+        var size = Math.Max(teamSize, occupants.Count + anonymous.Count);
+        var formation = chosen is not null && Formations.Fits(chosen, size) ? chosen : Best(Formations.For(size), occupants);
 
         // Her hat soldan sağa yerler; null = boş.
         var lines = Lines.ToDictionary(line => line, line => new List<LineupSlot?>(new LineupSlot?[formation.SlotsFor(line)]));
-        var waiting = new List<LineupPlayer>();
+        var waiting = new List<Occupant>();
 
-        // 1. Organizatörün koyduğu yer: hâlâ varsa ve boşsa tam orası.
-        foreach (var player in players.OrderBy(p => p.Index))
+        // 1. Organizatörün koyduğu yer: hâlâ varsa ve boşsa tam orası. Önce oyuncular, sonra +1'ler.
+        foreach (var occupant in occupants.OrderBy(p => p.Guest).ThenBy(p => p.Index))
         {
-            if (player is { Line: { } line, Order: { } order } && order >= 0 && order < lines[line].Count && lines[line][order] is null)
+            if (occupant is { Line: { } line, Order: { } order } && order >= 0 && order < lines[line].Count && lines[line][order] is null)
             {
-                lines[line][order] = new LineupSlot(line, player.Index, IsExternal: false);
+                lines[line][order] = occupant.SlotAt(line);
             }
             else
             {
-                waiting.Add(player);
+                waiting.Add(occupant);
             }
         }
 
-        // 2. Diğerleri kendi hattının ilk boş yerine; hattı doluysa sonra en yakın hatta.
-        var misfits = new List<LineupPlayer>();
-        foreach (var player in waiting)
+        // 2. Diğerleri kendi hattının ilk boş yerine; hattı doluysa sonra en yakın hatta. Pozisyonunu organizatörün söylediği
+        //    +1'ler önce: maçı açarken getirdiği kaleci, sonradan başvuran kalecinin tercihinden önce gelir (Dilim 17, G4).
+        var misfits = new List<Occupant>();
+        foreach (var occupant in waiting.OrderByDescending(p => p.Guest).ThenBy(p => p.Index))
         {
-            var wanted = player.Line ?? player.Position;
-            if (!TryTake(lines, wanted, new LineupSlot(wanted, player.Index, IsExternal: false)))
+            var wanted = occupant.Line ?? occupant.Position!.Value;
+            if (!TryTake(lines, wanted, occupant.SlotAt(wanted)))
             {
-                misfits.Add(player);
+                misfits.Add(occupant);
             }
         }
 
-        foreach (var player in misfits)
+        foreach (var occupant in misfits)
         {
-            var line = Nearest(player.Line ?? player.Position, lines);
-            Take(lines, line, new LineupSlot(line, player.Index, IsExternal: false));
+            var line = Nearest(occupant.Line ?? occupant.Position!.Value, lines);
+            Take(lines, line, occupant.SlotAt(line));
         }
 
-        for (var i = 0; i < externals; i++)
+        // 3. Pozisyonu bilinmeyen +1'ler kalan yerlere: orta saha, defans, forvet, kale (kale boş kalırsa "kaleci lazım" görünsün).
+        foreach (var index in anonymous)
         {
             var line = ExternalFillOrder.FirstOrDefault(l => lines[l].Contains(null), Position.Midfielder);
-            Take(lines, line, new LineupSlot(line, PlayerIndex: null, IsExternal: true));
+            Take(lines, line, new LineupSlot(line, PlayerIndex: null, IsExternal: true, GuestIndex: index));
         }
 
         return new TeamLineup(team, formation,
@@ -260,7 +296,7 @@ public static class Lineups
         }
     }
 
-    private static Formation Best(IReadOnlyList<Formation> candidates, IReadOnlyList<LineupPlayer> players)
+    private static Formation Best(IReadOnlyList<Formation> candidates, IReadOnlyList<Occupant> players)
     {
         var best = candidates[0];
         var bestScore = -1;

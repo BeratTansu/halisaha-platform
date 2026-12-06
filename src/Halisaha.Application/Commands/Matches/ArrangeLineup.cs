@@ -13,8 +13,12 @@ public sealed record LineupPlacementEntry(Guid PlayerId, Team? Team, Position? L
 /// Organizatör kadro düzenini bütün hâliyle kaydeder (karar V3: taslak + tek "Kaydet"). Dizilişler "3-2-1" metni;
 /// rakipli maçta yalnızca A. Düzende olmayan kadro oyuncusunun yerini kural seçer (karar V4).
 /// </summary>
+/// <summary>Bir +1'in yeri (Dilim 17, "+1" kararı A): oyuncununki gibi; <paramref name="GuestId"/> kadrodaki +1 listesinden.</summary>
+public sealed record GuestPlacementEntry(Guid GuestId, Team? Team, Position? Line, int? Order);
+
 public sealed record ArrangeLineupCommand(
-    Guid ActorId, Guid MatchId, string? FormationA, string? FormationB, IReadOnlyList<LineupPlacementEntry?>? Placements);
+    Guid ActorId, Guid MatchId, string? FormationA, string? FormationB, IReadOnlyList<LineupPlacementEntry?>? Placements,
+    IReadOnlyList<GuestPlacementEntry?>? GuestPlacements = null);
 
 /// <summary>Şekil (veritabanına gitmeden): liste var (boş olabilir), kapasiteden uzun değil, her satırda oyuncu, takım, hat, sıra.</summary>
 public sealed class ArrangeLineupCommandValidator : AbstractValidator<ArrangeLineupCommand>
@@ -31,6 +35,22 @@ public sealed class ArrangeLineupCommandValidator : AbstractValidator<ArrangeLin
         RuleForEach(c => c.Placements)
             .Must(p => p is not null && p.PlayerId != Guid.Empty)
             .WithMessage("Each placement needs a player.")
+            .Must(p => p is null || (p.Team is { } team && Enum.IsDefined(team)))
+            .WithMessage("Team must be A or B.")
+            .Must(p => p is null || (p.Line is { } line && Enum.IsDefined(line)))
+            .WithMessage("Line must be one of the positions.")
+            .Must(p => p is null || p.Order is >= 0)
+            .WithMessage("Order must be zero or more.");
+
+        // Dilim 17: +1'lerin yerleri; aynı şekil kuralları.
+        RuleFor(c => c.GuestPlacements!)
+            .Must(placements => placements.Count <= MatchRules.MaxCapacity)
+            .WithMessage($"At most {MatchRules.MaxCapacity} guest placements.")
+            .When(c => c.GuestPlacements is not null);
+
+        RuleForEach(c => c.GuestPlacements)
+            .Must(p => p is not null && p.GuestId != Guid.Empty)
+            .WithMessage("Each guest placement needs a guest.")
             .Must(p => p is null || (p.Team is { } team && Enum.IsDefined(team)))
             .WithMessage("Team must be A or B.")
             .Must(p => p is null || (p.Line is { } line && Enum.IsDefined(line)))
@@ -59,7 +79,8 @@ public sealed class ArrangeLineupHandler(
         var plan = new LineupPlan(
             ParseOrNull(command.FormationA),
             ParseOrNull(command.FormationB),
-            [.. command.Placements!.Select(p => new LineupPlacement(p!.PlayerId, p.Team!.Value, p.Line!.Value, p.Order!.Value))]);
+            [.. command.Placements!.Select(p => new LineupPlacement(p!.PlayerId, p.Team!.Value, p.Line!.Value, p.Order!.Value))],
+            [.. (command.GuestPlacements ?? []).Select(p => new GuestPlacement(p!.GuestId, p.Team!.Value, p.Line!.Value, p.Order!.Value))]);
 
         await LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
             match => match.ArrangeLineup(command.ActorId, plan, timeProvider.GetUtcNow()));

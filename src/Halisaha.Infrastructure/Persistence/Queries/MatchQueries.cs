@@ -25,7 +25,7 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
              match.Status,
              match.StartsAt,
              match.Capacity,
-             match.ExternalPlayerCount,
+             match.Guests.Count(),
              match.Participations.Count(),
              match.Description,
              // G1: "Ahmet Y." SQL'de kurulur; tam soyadı veritabanından hiç çıkmaz, yanlışlıkla bir cevaba da sızamaz.
@@ -88,11 +88,15 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                      participation.SlotOrder,
                      // Dilim 16: Id yalnızca organizatöre (düzen ve kadrodan çıkarma onunla); diğerlerine veritabanından çıkmaz.
                      viewerId == m.OrganizerUserId ? participation.PlayerId : null)).ToList(),
-                m.ExternalPlayerCount,
+                m.Guests.Count(),
                 m.Type,
                 m.Capacity,
                 m.FormationA,
-                m.FormationB))
+                m.FormationB,
+                // Dilim 17: +1'ler maçtaki sırasıyla; adları zaten kısa ("Eren E.") saklanıyor.
+                m.Guests.OrderBy(g => g.Ordinal)
+                    .Select(g => new RosterGuestResult(g.Id, g.DisplayName, g.Position, g.Team, g.Line, g.SlotOrder))
+                    .ToList()))
             .SingleOrDefaultAsync(cancellationToken);
     }
 
@@ -155,7 +159,7 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
         var joinable = context.Matches.Where(m =>
             m.Status == MatchStatus.Open
             && m.StartsAt > now
-            && m.Capacity > m.ExternalPlayerCount + m.Participations.Count()
+            && m.Capacity > m.Guests.Count() + m.Participations.Count()
             && m.Venue!.IsActive);
 
         var rows = criteria.Area switch
@@ -164,7 +168,7 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                 .Where(m => m.Venue!.DistrictId == district.DistrictId)
                 .OrderBy(m => m.StartsAt).ThenBy(m => m.Id)
                 .Select(m => new MatchSearchRow(
-                    m.Id, m.Type, m.StartsAt, m.Capacity, m.ExternalPlayerCount, m.Participations.Count(),
+                    m.Id, m.Type, m.StartsAt, m.Capacity, m.Guests.Count(), m.Participations.Count(),
                     m.Venue!.Id, m.Venue.Name, m.Venue.District!.Name, null,
                     // Arayanın gerçekleri (rozet, Dilim 13). Projeksiyon satır içinde kalmalı (aşağıdaki Nearby notu);
                     // konum aramasında aynısı bir kez daha yazılı, iki arama da testli.
@@ -220,7 +224,7 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
             // Projeksiyon satır içinde yazılır: bir yardımcı metoda (Row(m)) verilseydi EF onu SQL'e çeviremez, maçı
             // belleğe çekip metodu C#'ta çalıştırırdı; yüklenmemiş kadronun Count()'u sessizce 0 olurdu.
             select new MatchSearchRow(
-                m.Id, m.Type, m.StartsAt, m.Capacity, m.ExternalPlayerCount, m.Participations.Count(),
+                m.Id, m.Type, m.StartsAt, m.Capacity, m.Guests.Count(), m.Participations.Count(),
                 m.Venue!.Id, m.Venue.Name, m.Venue.District!.Name, distanceKm,
                 new MatchViewerRow(
                     m.OrganizerUserId == viewerId,

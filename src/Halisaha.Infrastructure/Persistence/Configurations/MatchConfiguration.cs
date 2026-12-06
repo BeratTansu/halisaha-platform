@@ -41,5 +41,13 @@ public class MatchConfiguration : IEntityTypeConfiguration<Match>
                .WithOne()
                .HasForeignKey(p => p.MatchId)
                .OnDelete(DeleteBehavior.Cascade);
+
+        // Dilim 17: +1'ler satır satır; sayıları (ExternalPlayerCount) hesaplanır, kolon değil.
+        builder.HasMany(m => m.Guests)
+               .WithOne()
+               .HasForeignKey(g => g.MatchId)
+               .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(m => m.Guests).HasField("_guests");
+        builder.Ignore(m => m.ExternalPlayerCount);
     }
 }

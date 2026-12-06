@@ -31,10 +31,21 @@ public sealed record RosterPlayerResult(
 /// </summary>
 public sealed record MatchRosterResult(
     IReadOnlyList<RosterPlayerResult> Players, int ExternalPlayerCount, MatchType Type, int Capacity,
-    Formation? FormationA = null, Formation? FormationB = null)
+    Formation? FormationA = null, Formation? FormationB = null, IReadOnlyList<RosterGuestResult>? Guests = null)
 {
     public Lineup? Lineup { get; init; }
+
+    /// <summary>+1'ler (Dilim 17); sorgu doldurmadıysa sayı kadar adsız, pozisyonsuz +1.</summary>
+    public IReadOnlyList<RosterGuestResult> GuestList =>
+        Guests ?? [.. Enumerable.Range(0, ExternalPlayerCount).Select(_ => new RosterGuestResult(Guid.Empty, null, null))];
 }
+
+/// <summary>
+/// Kadrodaki bir +1 (Dilim 17): kısa adı ("Eren E.", yoksa <c>null</c>), organizatörün söylediği pozisyon ve sahadaki yeri
+/// (organizatörün kararıysa). Platform üyesi değil: puan, telefon, profil yok.
+/// </summary>
+public sealed record RosterGuestResult(
+    Guid Id, string? DisplayName, Position? Position, Team? Team = null, Position? Line = null, int? Order = null);
 
 /// <summary>
 /// Giriş yapmış herkes aynı kadroyu görür; farklar <c>isMe</c> (Dilim 13): "sen" yazmak için, ve <c>phone</c> (Dilim 14):
@@ -60,9 +71,10 @@ public sealed class GetRosterHandler(IMatchQueries matches, TimeProvider timePro
 
         // Saha (Dilim 15): kadro listesinin sırasıyla; yer, listedeki oyuncunun sırasını taşır.
         var players = roster.Players.Select((p, i) => new LineupPlayer(i, p.Position, p.Team, p.Line, p.Order)).ToList();
+        var guests = roster.GuestList.Select((g, i) => new LineupGuest(i, g.Position, g.Team, g.Line, g.Order)).ToList();
         return roster with
         {
-            Lineup = Lineups.Arrange(roster.Type, roster.Capacity, roster.ExternalPlayerCount, players, roster.FormationA, roster.FormationB),
+            Lineup = Lineups.Arrange(roster.Type, roster.Capacity, guests, players, roster.FormationA, roster.FormationB),
         };
     }
 }
