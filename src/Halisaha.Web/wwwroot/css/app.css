@@ -1417,6 +1417,9 @@ form > .button.wide {
 
 .guest-positions .segment {
     font-size: 0.85rem;
+    /* 390 px'te dört düğme kartın içine sığsın: flex öğesi içeriğinden dar olabilsin (e2e'de 17 px taşıyordu). */
+    min-width: 0;
+    padding-inline: 4px;
 }
 
 .guest-foot .hint {
