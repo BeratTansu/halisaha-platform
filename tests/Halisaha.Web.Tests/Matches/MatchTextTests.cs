@@ -8,6 +8,24 @@ namespace Halisaha.Web.Tests.Matches;
 /// <summary>Maç ekranlarının Türkçe metinleri: saat yerel saat diliminde, gün adları kültür verisinden bağımsız.</summary>
 public sealed class MatchTextTests
 {
+    // ---- Takım dengeleme (Dilim 18) ----
+
+    private static BalancePreview Preview(int keepersA, int keepersB, string formationA = "3-2-1", string formationB = "2-3-1") => new(
+        new MatchRoster([], 0, new Lineup(false, [new TeamLineup(Team.B, formationB, []), new TeamLineup(Team.A, formationA, [])])),
+        DifferencePercent: 3, keepersA, keepersB, Moved: 0);
+
+    [Theory]
+    [InlineData(1, 1, "Güç farkı %3 · Her takımda 1 kaleci · Hatlar 3-2-1 / 2-3-1")]
+    [InlineData(0, 0, "Güç farkı %3 · Kaleci yok · Hatlar 3-2-1 / 2-3-1")]
+    [InlineData(1, 0, "Güç farkı %3 · Kaleciler 1 – 0 · Hatlar 3-2-1 / 2-3-1")]
+    public void BalanceSummary_IsTeamLevel_Team1First(int keepersA, int keepersB, string expected) =>
+        Assert.Equal(expected, MatchText.BalanceSummary(Preview(keepersA, keepersB)));
+
+    [Theory]
+    [InlineData(0, "Kimse takım değiştirmiyor: takımlar zaten dengeli.")]
+    [InlineData(4, "4 kişi takım değiştiriyor.")]
+    public void Moved_SaysHowManyChangeTeams(int moved, string expected) => Assert.Equal(expected, MatchText.Moved(moved));
+
     // Cuma 4 Aralık 2026, 15:00 İstanbul.
     private static readonly FixedClock Clock = new(new DateTimeOffset(2026, 12, 4, 12, 0, 0, TimeSpan.Zero));
 

@@ -1086,6 +1086,77 @@ form.code-row input {
     font-size: 0.8rem;
 }
 
+/* Dilim 18 (18-V A): dengeleme önerisi. Kehribar çerçeve = senin kararını bekliyor (rozet dili). */
+.lineup-editor .balance-strip {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: var(--space-2) 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--amber);
+    border-radius: var(--radius-control);
+    background: var(--amber-soft);
+    font-size: 0.85rem;
+}
+
+.lineup-editor .balance-strip b {
+    color: var(--amber);
+}
+
+.lineup-editor .balance-strip .muted {
+    font-size: 0.8rem;
+}
+
+.lineup-editor .guest-levels {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: var(--space-3) 0;
+    padding: var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface-sunk);
+    font-size: 0.9rem;
+}
+
+.lineup-editor .level-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.lineup-editor .level-name {
+    width: 64px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.8rem;
+}
+
+.lineup-editor .level-chips {
+    display: flex;
+    flex: 1;
+    gap: 4px;
+    min-width: 0;
+}
+
+.lineup-editor .level-chips .chip {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--touch);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--ink);
+    font-weight: 700;
+}
+
+.lineup-editor .level-chips .chip.on {
+    border-color: var(--amber);
+    background: var(--amber);
+    color: var(--amber-ink);
+}
+
 .lineup-editor .actions {
     display: flex;
     gap: var(--space-3);

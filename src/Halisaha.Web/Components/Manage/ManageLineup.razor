@@ -6,17 +6,37 @@
 
 @* Kadro düzeni (Dilim 16, karar 16-1 A): Yönet'te "Kadro" bölümü. Dizilişi çiplerle seç, oyuncuyu sürükle ya da dokun → yere
    dokun; değişiklikler taslak (LineupDraft), "Kaydet" tek istek. Seçili oyuncu kadrodan çıkarılabilir (onaylı, 16-2 A).
-   Kural sunucuda: kaydedince doğrular ve sahayı yeniden kurar; sayfa her işten sonra yeniden okur. *@
+   Kural sunucuda: kaydedince doğrular ve sahayı yeniden kurar; sayfa her işten sonra yeniden okur.
+   Dilim 18 (18-V A): "Takımları dengele" → sunucunun önerisi aynı sahada taslak olarak açılır; üstte açıklama şeridi, altta +1
+   seviyeleri (kaydedilmez), "Uygula" = Kaydet (aynı PUT), "Vazgeç" sunucudaki düzene döner. *@
 <section class="card lineup-editor">
     <h2 class="section-title">Kadro düzeni</h2>
     @if (draft is { } d)
     {
+        @if (preview is { } p)
+        {
+            <div class="balance-strip" role="status" data-balance-strip>
+                <b>Öneri · henüz kaydedilmedi</b>
+                <span>@MatchText.BalanceSummary(p)</span>
+                <span class="muted">@MatchText.Moved(p.Moved)@(overwrites ? " Elle yaptığın düzen bu öneriyle değişecek." : "")</span>
+            </div>
+        }
+        else if (!d.HasOpponent && Balance is not null)
+        {
+            <button type="button" class="secondary wide" data-balance disabled="@(Busy || balancing)" @onclick="() => PreviewAsync()">Takımları dengele</button>
+        }
+
+        @if (balanceProblem is not null)
+        {
+            <p class="form-error" role="alert">@balanceProblem</p>
+        }
+
         @if (!d.HasOpponent)
         {
             <FormationChips Team="Team.B" Label="Takım 2" Draft="d" Disabled="Busy" OnChange="SetFormation" />
         }
 
-        <LineupPitch @ref="pitch" Lineup="d.ToLineup()" Players="Roster.Players" Guests="Roster.GuestList" Editable="true" Disabled="Busy"
+        <LineupPitch @ref="pitch" Lineup="d.ToLineup()" Players="Shown.Players" Guests="Shown.GuestList" Editable="true" Disabled="Busy"
                      Selected="d.Selected" OnTap="Tap" />
 
         <FormationChips Team="Team.A" Label="@(d.HasOpponent ? "Bizim takım" : "Takım 1")" Draft="d" Disabled="Busy" OnChange="SetFormation" />
@@ -48,12 +68,44 @@
             <p class="hint">Oyuncuyu ya da +1'i sürükle, ya da dokunup gideceği yere dokun. @(d.HasOpponent ? "Üst yarı rakibin." : "")</p>
         }
 
+        @if (preview is not null && Shown.GuestList.Any(g => g.Id != Guid.Empty))
+        {
+            <section class="guest-levels" aria-label="Dışarıdan gelenlerin seviyesi">
+                <b>+1'lerin seviyesi <span class="muted">· isteğe bağlı, kaydedilmez</span></b>
+                @foreach (var (plusOne, index) in Shown.GuestList.Select((g, i) => (g, i)).Where(x => x.g.Id != Guid.Empty))
+                {
+                    <div class="level-row">
+                        <span class="level-name">@plusOne.Label</span>
+                        <div class="level-chips" role="group" aria-label="@($"{plusOne.Label} seviyesi")">
+                            @for (var level = 1; level <= 5; level++)
+                            {
+                                var value = level;
+                                var on = guestLevels.TryGetValue(plusOne.Id, out var chosen) && chosen == value;
+                                <button type="button" class="chip@(on ? " on" : "")" aria-pressed="@(on ? "true" : "false")"
+                                        data-guest-level="@($"{index}-{value}")" disabled="@(Busy || balancing)"
+                                        @onclick="() => SetGuestLevelAsync(plusOne.Id, value)">@value</button>
+                            }
+                        </div>
+                    </div>
+                }
+                <span class="hint">Boş bırakılan +1 maçtaki üyelerin ortalaması sayılır. Seviye değişince öneri yeniden hesaplanır.</span>
+            </section>
+        }
+
         <div class="actions">
-            @if (Roster.Lineup?.IsManual == true)
+            @if (preview is not null)
             {
-                <button type="button" class="secondary" data-reset disabled="@Busy" @onclick="() => OnReset.InvokeAsync()">Otomatiğe dön</button>
+                <button type="button" class="secondary" data-balance-cancel disabled="@Busy" @onclick="CancelPreview">Vazgeç</button>
+                <button type="button" class="primary" data-save disabled="@(Busy || balancing)" @onclick="SaveAsync">Uygula</button>
             }
-            <button type="button" class="primary" data-save disabled="@(Busy || !d.Dirty)" @onclick="SaveAsync">Kaydet</button>
+            else
+            {
+                @if (Roster.Lineup?.IsManual == true)
+                {
+                    <button type="button" class="secondary" data-reset disabled="@Busy" @onclick="() => OnReset.InvokeAsync()">Otomatiğe dön</button>
+                }
+                <button type="button" class="primary" data-save disabled="@(Busy || !d.Dirty)" @onclick="SaveAsync">Kaydet</button>
+            }
         </div>
     }
 </section>
@@ -96,6 +148,19 @@
     [Parameter]
     public EventCallback<RosterPlayer> OnRemove { get; set; }
 
+    /// <summary>Dilim 18: dengeleme önerisini isteyen çağrı (sayfa API'ye bağlar); yoksa düğme görünmez.</summary>
+    [Parameter]
+    public Func<IReadOnlyList<GuestLevel>, Task<ApiResult<BalancePreview>>>? Balance { get; set; }
+
+    private BalancePreview? preview;
+    private readonly Dictionary<Guid, int> guestLevels = [];
+    private bool balancing;
+    private bool overwrites;
+    private string? balanceProblem;
+
+    /// <summary>Ekranda çizilen kadro: öneri açıksa önerinin kadrosu (yerler onun sırasını taşır), değilse sunucudaki.</summary>
+    private MatchRoster Shown => preview?.Roster ?? Roster;
+
     private LineupDraft? draft;
     private MatchRoster? drawnFrom;
     private LineupPitch? pitch;
@@ -110,6 +175,8 @@
         {
             drawnFrom = Roster;
             draft = Roster.Lineup is { } lineup ? LineupDraft.From(lineup) : null;
+            (preview, balanceProblem) = (null, null); // uygulandı ya da kadro değişti: öneri eskidi
+            guestLevels.Clear();
         }
     }
 
@@ -138,6 +205,57 @@
 
     private void Tap(SlotRef slot) => draft?.Tap(slot);
 
+    /// <summary>Öneriyi ister; gelince taslak ondan kurulur (değişmiş sayılır). Elle düzen ya da kaydedilmemiş değişiklik varsa uyarır.</summary>
+    private async Task PreviewAsync()
+    {
+        if (Balance is null || balancing)
+        {
+            return;
+        }
+
+        if (preview is null)
+        {
+            overwrites = Roster.Lineup?.IsManual == true || draft?.Dirty == true;
+        }
+
+        balancing = true;
+        balanceProblem = null;
+        var result = await Balance([.. guestLevels.Select(l => new GuestLevel(l.Key, l.Value))]);
+        balancing = false;
+
+        if (result.Value is { Roster.Lineup: { } lineup } value)
+        {
+            preview = value;
+            draft = LineupDraft.From(lineup, dirty: true);
+        }
+        else
+        {
+            balanceProblem = MatchText.ManageProblem(result);
+        }
+    }
+
+    /// <summary>Aynı seviyeye ikinci dokunuş seçimi kaldırır (ortalama sayılır); her değişiklikte öneri yeniden hesaplanır.</summary>
+    private Task SetGuestLevelAsync(Guid guestId, int level)
+    {
+        if (guestLevels.TryGetValue(guestId, out var current) && current == level)
+        {
+            guestLevels.Remove(guestId);
+        }
+        else
+        {
+            guestLevels[guestId] = level;
+        }
+
+        return PreviewAsync();
+    }
+
+    private void CancelPreview()
+    {
+        (preview, balanceProblem) = (null, null);
+        guestLevels.Clear();
+        draft = Roster.Lineup is { } lineup ? LineupDraft.From(lineup) : null;
+    }
+
     private void SetFormation((Team Team, string Formation) choice) => draft?.SetFormation(choice.Team, choice.Formation);
 
     private async Task SaveAsync()
@@ -148,7 +266,7 @@
         }
 
         var formationB = d.HasOpponent ? null : d.FormationOf(Team.B);
-        await OnSave.InvokeAsync(new LineupSave(d.FormationOf(Team.A), formationB, d.Placements(Roster.Players), d.GuestPlacements(Roster.GuestList)));
+        await OnSave.InvokeAsync(new LineupSave(d.FormationOf(Team.A), formationB, d.Placements(Shown.Players), d.GuestPlacements(Shown.GuestList)));
     }
 
     private async Task ConfirmRemoveAsync()
@@ -164,13 +282,13 @@
     }
 
     private (RosterPlayer Player, Team Team, Position Line)? SelectedPlayer =>
-        draft?.Selected is { } at && draft.SlotAt(at) is { Player: { } index } slot && index < Roster.Players.Count
-            ? (Roster.Players[index], at.Team, slot.Line)
+        draft?.Selected is { } at && draft.SlotAt(at) is { Player: { } index } slot && index < Shown.Players.Count
+            ? (Shown.Players[index], at.Team, slot.Line)
             : null;
 
     private (RosterGuest Guest, Team Team, Position Line)? SelectedGuest =>
-        draft?.Selected is { } at && draft.SlotAt(at) is { External: true, Guest: { } index } slot && index < Roster.GuestList.Count
-            ? (Roster.GuestList[index], at.Team, slot.Line)
+        draft?.Selected is { } at && draft.SlotAt(at) is { External: true, Guest: { } index } slot && index < Shown.GuestList.Count
+            ? (Shown.GuestList[index], at.Team, slot.Line)
             : null;
 
     private static string TeamName(Team team) => team == Team.A ? "Takım 1" : "Takım 2";

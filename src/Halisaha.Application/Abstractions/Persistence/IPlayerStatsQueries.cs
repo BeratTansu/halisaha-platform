@@ -2,8 +2,11 @@ using Halisaha.Domain.Enums;
 
 namespace Halisaha.Application.Abstractions.Persistence;
 
-/// <summary>Bir oyuncunun ham sayımları; özetini <c>PlayerStats.Summarize</c> çıkarır.</summary>
-public sealed record PlayerStatsSnapshot(int RatingCount, double? RatingAverage, IReadOnlyList<Attendance> RecentAttendance);
+/// <summary>
+/// Bir oyuncunun ham sayımları; özetini <c>PlayerStats.Summarize</c> çıkarır. <paramref name="SkillLevel"/> (Dilim 18): profildeki
+/// seviyesi, takım dengelemedeki gücü için (<c>PlayerStrength</c>); aynı satırdan okunur, ayrı sorgu gerekmez.
+/// </summary>
+public sealed record PlayerStatsSnapshot(int RatingCount, double? RatingAverage, IReadOnlyList<Attendance> RecentAttendance, int? SkillLevel = null);
 
 /// <summary>Oyun puanı ve güvenilirlik sayımları (Dilim 9). Saklanmaz, her okumada ham kayıtlardan (Karar 4).</summary>
 public interface IPlayerStatsQueries

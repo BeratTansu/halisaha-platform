@@ -136,23 +136,25 @@
 | 130 | Ayarlar: Eren'in adı tam yazılır, adsız +1 çıkar | 204 |
 | 131 | Kadro | tek +1, yeri korunur |
 | 132 | Otomatiğe dön | 204 |
-| 133 | Maçı iptal et (Ahmet) | 204 |
-| 134 | Üçüncü oyuncu kaydı (Selin) | 201 |
-| 135 | Profil, boş ad | 400 `validation.failed` |
-| 136 | Profil güncelle (Selin) | 204 |
-| 137 | Me (Selin) | yeni ad, mevki ve seviye |
-| 138 | Profil (admin, oyuncu profili yok) | 403 `profile.required` |
-| 139 | Parola, mevcut yanlış | 400 `auth.wrong_password` |
-| 140 | Parola, yenisi eskisiyle aynı | 400 `validation.failed` |
-| 141 | Parola değiştir (Selin, bu oturum kalır) | 204 |
-| 142 | Oturumu yenile (Selin) | 200, parolayı değiştiren oturum düşmedi |
-| 143 | Login, yeni parola (Selin) | 200 |
-| 144 | Silme önizlemesi (Selin) | 200, etkilenen bir şey yok |
-| 145 | Hesabı sil, yanlış parola | 400 `auth.wrong_password` |
-| 146 | Hesabı sil (admin, oyuncu profili yok) | 403 `profile.required` |
-| 147 | Hesabı sil (Selin) | 204 |
-| 148 | Oturumu yenile (silinmiş) | 401, bütün oturumlar bitti |
-| 149 | Login (silinmiş hesap) | 401 `auth.invalid_credentials` |
+| 133 | Takımları dengele, +1 seviyesi 9 (Dilim 18) | 400 `validation.failed` |
+| 134 | Takımları dengele, kadroda yalnızca Ahmet | 409 `lineup.balance_too_few` |
+| 135 | Maçı iptal et (Ahmet) | 204 |
+| 136 | Üçüncü oyuncu kaydı (Selin) | 201 |
+| 137 | Profil, boş ad | 400 `validation.failed` |
+| 138 | Profil güncelle (Selin) | 204 |
+| 139 | Me (Selin) | yeni ad, mevki ve seviye |
+| 140 | Profil (admin, oyuncu profili yok) | 403 `profile.required` |
+| 141 | Parola, mevcut yanlış | 400 `auth.wrong_password` |
+| 142 | Parola, yenisi eskisiyle aynı | 400 `validation.failed` |
+| 143 | Parola değiştir (Selin, bu oturum kalır) | 204 |
+| 144 | Oturumu yenile (Selin) | 200, parolayı değiştiren oturum düşmedi |
+| 145 | Login, yeni parola (Selin) | 200 |
+| 146 | Silme önizlemesi (Selin) | 200, etkilenen bir şey yok |
+| 147 | Hesabı sil, yanlış parola | 400 `auth.wrong_password` |
+| 148 | Hesabı sil (admin, oyuncu profili yok) | 403 `profile.required` |
+| 149 | Hesabı sil (Selin) | 204 |
+| 150 | Oturumu yenile (silinmiş) | 401, bütün oturumlar bitti |
+| 151 | Login (silinmiş hesap) | 401 `auth.invalid_credentials` |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -223,10 +225,10 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Her çalıştırma ikinci bir oyuncu (`newman+<guid>@test.local`, "Mert Kaya") kaydeder ve 17. istekte açılan maçı
   sonunda iptal eder: iptal edilen maç aramada görünmez.
 - Register ve login IP başına dakikada 20 istekle sınırlı (ortak kota; Dilim 17'den beri parola değiştirme ve hesap silme
-  de bu kotada). Bir çalıştırma 15 istek harcar (admin login, Mert'in ve Selin'in kaydı, 134–149'daki parola, giriş ve
+  de bu kotada). Bir çalıştırma 15 istek harcar (admin login, Mert'in ve Selin'in kaydı, 136–151'deki parola, giriş ve
   silme istekleri dahil): **bir dakikada bir çalıştırma.** İkincisi 429 `system.rate_limited` alır; `Retry-After` kadar bekle.
-- Her çalıştırma +1'li bir maç açar (123), kadrosunu düzenler ve sonunda iptal eder (133). +1 adları soyadı kısaltılmış
+- Her çalıştırma +1'li bir maç açar (123), kadrosunu düzenler ve dengelemeyi dener (133–134) ve sonunda iptal eder (135). +1 adları soyadı kısaltılmış
   saklanır ("Eren Erdem" → "Eren E."); ad yazıldığı gibi kalır, büyük harfe çevrilmez.
-- Her çalıştırma üçüncü bir oyuncu (Selin) kaydeder ve sonunda **hesabını siler** (147): satır silinmez, anonimleşir
+- Her çalıştırma üçüncü bir oyuncu (Selin) kaydeder ve sonunda **hesabını siler** (149): satır silinmez, anonimleşir
   ("Silinmiş oyuncu", e-posta `deleted-<id>@invalid`). Bu yüzden yukarıdaki `DELETE … LIKE 'newman+%'` onu bulmaz;
   zararsızdır, kimseye ait veri taşımaz.

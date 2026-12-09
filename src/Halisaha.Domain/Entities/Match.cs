@@ -337,6 +337,26 @@ public class Match
         }
     }
 
+    /// <summary>
+    /// Takım dengeleme yapılabilir mi (Dilim 18, karar 18-8). Sıra: Kim (403) → Ne zaman (409) → Ne: yalnızca karma maçta (iş kuralı)
+    /// ve en az iki üyeyle (409). Dengeleme maçı değiştirmez: önerinin kaydı <see cref="ArrangeLineup"/> ile olur, aynı kurallarla.
+    /// </summary>
+    public void EnsureCanBalance(Guid actorId, DateTimeOffset now)
+    {
+        EnsureOrganizer(actorId);
+        EnsureOpenAndNotStarted(now);
+
+        if (Type != MatchType.Mixed)
+        {
+            throw LineupErrors.BalanceMixedOnly();
+        }
+
+        if (_participations.Count < 2)
+        {
+            throw LineupErrors.BalanceTooFew();
+        }
+    }
+
     /// <summary>"Otomatiğe dön" (Dilim 16): bütün düzen silinir, sahayı yine kural kurar.</summary>
     public void ResetLineup(Guid actorId, DateTimeOffset now)
     {

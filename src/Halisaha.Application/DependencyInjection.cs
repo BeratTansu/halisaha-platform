@@ -52,6 +52,9 @@ public static class DependencyInjection
         services.AddScoped<GetVenueHandler>();
         services.AddScoped<GetMatchHandler>();
         services.AddScoped<GetRosterHandler>();
+        // Takım dengeleme önizlemesi (Dilim 18).
+        services.AddScoped<IValidator<PreviewTeamBalanceQuery>, PreviewTeamBalanceQueryValidator>();
+        services.AddScoped<PreviewTeamBalanceHandler>();
         // Telefon (Dilim 14, G2).
         services.AddScoped<IValidator<Commands.Me.UpdatePhoneCommand>, Commands.Me.UpdatePhoneCommandValidator>();
         services.AddScoped<Commands.Me.UpdatePhoneHandler>();

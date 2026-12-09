@@ -18,17 +18,21 @@ public sealed class LineupDraft
 
     private readonly Dictionary<Team, (string Formation, List<LineupSlot> Slots)> teams;
 
-    private LineupDraft(Lineup lineup)
+    private LineupDraft(Lineup lineup, bool dirty)
     {
+        Dirty = dirty;
         HasOpponent = lineup.HasOpponent;
         Formations = lineup.Formations ?? [];
         teams = lineup.Teams.ToDictionary(t => t.Team, t => (t.Formation, t.Slots.ToList()));
     }
 
-    public static LineupDraft From(Lineup lineup)
+    /// <param name="dirty">
+    /// Dilim 18: dengeleme önerisinden kurulan taslak baştan "değişmiş"tir: sunucudaki düzenden farklıdır, "Uygula" kaydeder.
+    /// </param>
+    public static LineupDraft From(Lineup lineup, bool dirty = false)
     {
         ArgumentNullException.ThrowIfNull(lineup);
-        return new LineupDraft(lineup);
+        return new LineupDraft(lineup, dirty);
     }
 
     public bool HasOpponent { get; }

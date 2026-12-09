@@ -4,6 +4,7 @@ using Halisaha.Domain.Enums;
 using Halisaha.Domain.Rules;
 using Halisaha.Infrastructure.Tests.Fixtures;
 using Halisaha.Infrastructure.Tests.TestData;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MatchType = Halisaha.Domain.Enums.MatchType;
@@ -46,6 +47,21 @@ public sealed class PlayerStatsQueriesTests(PostgresFixture fixture) : IAsyncLif
         Assert.Equal((3, (double?)4.0), (before.RatingCount, before.RatingAverage));
         Assert.Equal((2, (double?)4.5), (after.RatingCount, after.RatingAverage));
         Assert.Equal(3, await CountRatingsAsync(match)); // puan silinmedi, yalnızca sayılmıyor
+    }
+
+    [Fact]
+    public async Task SkillLevel_ComesFromTheProfile_InTheSameRow()
+    {
+        // Dilim 18: takım dengeleme seviyeyi puanlarla aynı satırdan okur.
+        var mert = await Player();
+        await using (var context = fixture.CreateContext())
+        {
+            var profile = await context.PlayerProfiles.SingleAsync(p => p.UserId == mert);
+            profile.Update(profile.PreferredPosition, 5, profile.PreferredDistrictId);
+            await context.SaveChangesAsync();
+        }
+
+        Assert.Equal(5, (await GetAsync(mert))[mert].SkillLevel);
     }
 
     [Fact]

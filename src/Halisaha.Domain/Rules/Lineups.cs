@@ -249,10 +249,15 @@ public static class Lineups
         // 2. Diğerleri kendi hattının ilk boş yerine; hattı doluysa sonra en yakın hatta. Pozisyonunu organizatörün söylediği
         //    +1'ler önce: maçı açarken getirdiği kaleci, sonradan başvuran kalecinin tercihinden önce gelir (Dilim 17, G4).
         var misfits = new List<Occupant>();
+        var positionless = new List<Occupant>();
         foreach (var occupant in waiting.OrderByDescending(p => p.Guest).ThenBy(p => p.Index))
         {
-            var wanted = occupant.Line ?? occupant.Position!.Value;
-            if (!TryTake(lines, wanted, occupant.SlotAt(wanted)))
+            // Dilim 18: takımı verilmiş ama pozisyonu bilinmeyen +1 (dengeleme önerisi): takımında, pozisyonsuz +1'lerin sırasıyla.
+            if ((occupant.Line ?? occupant.Position) is not { } wanted)
+            {
+                positionless.Add(occupant);
+            }
+            else if (!TryTake(lines, wanted, occupant.SlotAt(wanted)))
             {
                 misfits.Add(occupant);
             }
@@ -261,6 +266,12 @@ public static class Lineups
         foreach (var occupant in misfits)
         {
             var line = Nearest(occupant.Line ?? occupant.Position!.Value, lines);
+            Take(lines, line, occupant.SlotAt(line));
+        }
+
+        foreach (var occupant in positionless)
+        {
+            var line = ExternalFillOrder.FirstOrDefault(l => lines[l].Contains(null), Position.Midfielder);
             Take(lines, line, occupant.SlotAt(line));
         }
 

@@ -5675,7 +5675,93 @@
           }
         },
         {
-          "name": "133. Maçı iptal et (Ahmet) → 204",
+          "name": "133. Takımları dengele, +1 seviyesi 9 → 400 (Dilim 18)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 validation.failed: seviye 1–5', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().code).to.eql('validation.failed');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{lineupMatchId}}/lineup/balance-preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{lineupMatchId}}",
+                "lineup",
+                "balance-preview"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"guestLevels\": [{ \"guestId\": \"{{erenGuestId}}\", \"level\": 9 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "134. Takımları dengele, kadroda yalnızca Ahmet → 409 lineup.balance_too_few",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409: bölünecek iki üye yok', () => {",
+                  "    pm.response.to.have.status(409);",
+                  "    pm.expect(pm.response.json().code).to.eql('lineup.balance_too_few');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{lineupMatchId}}/lineup/balance-preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{lineupMatchId}}",
+                "lineup",
+                "balance-preview"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"guestLevels\": [{ \"guestId\": \"{{erenGuestId}}\", \"level\": 4 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "135. Maçı iptal et (Ahmet) → 204",
           "event": [
             {
               "listen": "test",
@@ -5720,7 +5806,7 @@
       },
       "item": [
         {
-          "name": "134. Üçüncü oyuncu kaydı (Selin) → 201",
+          "name": "136. Üçüncü oyuncu kaydı (Selin) → 201",
           "event": [
             {
               "listen": "prerequest",
@@ -5776,7 +5862,7 @@
           }
         },
         {
-          "name": "135. Profil, boş ad → 400 validation.failed",
+          "name": "137. Profil, boş ad → 400 validation.failed",
           "event": [
             {
               "listen": "test",
@@ -5828,7 +5914,7 @@
           }
         },
         {
-          "name": "136. Profil güncelle (Selin) → 204",
+          "name": "138. Profil güncelle (Selin) → 204",
           "event": [
             {
               "listen": "test",
@@ -5876,7 +5962,7 @@
           }
         },
         {
-          "name": "137. Me (Selin) → yeni ad, mevki ve seviye",
+          "name": "139. Me (Selin) → yeni ad, mevki ve seviye",
           "event": [
             {
               "listen": "test",
@@ -5918,7 +6004,7 @@
           }
         },
         {
-          "name": "138. Profil (admin, oyuncu profili yok) → 403 profile.required",
+          "name": "140. Profil (admin, oyuncu profili yok) → 403 profile.required",
           "event": [
             {
               "listen": "test",
@@ -5969,7 +6055,7 @@
           }
         },
         {
-          "name": "139. Parola, mevcut yanlış → 400 auth.wrong_password",
+          "name": "141. Parola, mevcut yanlış → 400 auth.wrong_password",
           "event": [
             {
               "listen": "test",
@@ -6020,7 +6106,7 @@
           }
         },
         {
-          "name": "140. Parola, yenisi eskisiyle aynı → 400 validation.failed",
+          "name": "142. Parola, yenisi eskisiyle aynı → 400 validation.failed",
           "event": [
             {
               "listen": "test",
@@ -6072,7 +6158,7 @@
           }
         },
         {
-          "name": "141. Parola değiştir (Selin, bu oturum kalır) → 204",
+          "name": "143. Parola değiştir (Selin, bu oturum kalır) → 204",
           "event": [
             {
               "listen": "test",
@@ -6129,7 +6215,7 @@
           }
         },
         {
-          "name": "142. Oturumu yenile (Selin) → 200, parolayı değiştiren oturum düşmedi",
+          "name": "144. Oturumu yenile (Selin) → 200, parolayı değiştiren oturum düşmedi",
           "event": [
             {
               "listen": "test",
@@ -6176,7 +6262,7 @@
           }
         },
         {
-          "name": "143. Login, yeni parola (Selin) → 200",
+          "name": "145. Login, yeni parola (Selin) → 200",
           "event": [
             {
               "listen": "test",
@@ -6217,7 +6303,7 @@
           }
         },
         {
-          "name": "144. Silme önizlemesi (Selin) → 200, etkilenen bir şey yok",
+          "name": "146. Silme önizlemesi (Selin) → 200, etkilenen bir şey yok",
           "event": [
             {
               "listen": "test",
@@ -6259,7 +6345,7 @@
           }
         },
         {
-          "name": "145. Hesabı sil, yanlış parola → 400 auth.wrong_password",
+          "name": "147. Hesabı sil, yanlış parola → 400 auth.wrong_password",
           "event": [
             {
               "listen": "test",
@@ -6310,7 +6396,7 @@
           }
         },
         {
-          "name": "146. Hesabı sil (admin, oyuncu profili yok) → 403 profile.required",
+          "name": "148. Hesabı sil (admin, oyuncu profili yok) → 403 profile.required",
           "event": [
             {
               "listen": "test",
@@ -6361,7 +6447,7 @@
           }
         },
         {
-          "name": "147. Hesabı sil (Selin) → 204",
+          "name": "149. Hesabı sil (Selin) → 204",
           "event": [
             {
               "listen": "test",
@@ -6409,7 +6495,7 @@
           }
         },
         {
-          "name": "148. Oturumu yenile (silinmiş) → 401, bütün oturumlar bitti",
+          "name": "150. Oturumu yenile (silinmiş) → 401, bütün oturumlar bitti",
           "event": [
             {
               "listen": "test",
@@ -6450,7 +6536,7 @@
           }
         },
         {
-          "name": "149. Login (silinmiş hesap) → 401 auth.invalid_credentials",
+          "name": "151. Login (silinmiş hesap) → 401 auth.invalid_credentials",
           "event": [
             {
               "listen": "test",

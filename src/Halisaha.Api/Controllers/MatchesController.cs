@@ -206,6 +206,24 @@ public sealed class MatchesController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>
+    /// Takımları dengele (Dilim 18): öneri, HİÇBİR ŞEY YAZILMAZ. 200 + önerilen kadro ve takım düzeyinde açıklama; "Uygula" mevcut
+    /// <c>PUT …/lineup</c>'tır. 400 şekil (+1 seviyesi 1–5, aynı +1 iki kez); 403 organizatör değil; 404 maç yok; 409 maç açık
+    /// değil, başlamış, rakipli (<c>lineup.balance_mixed_only</c>), iki üyeden az (<c>lineup.balance_too_few</c>) ya da seviyesi
+    /// verilen +1 maçta yok (<c>lineup.roster_changed</c>). Gövde POST, çünkü +1 seviyeleri isteğe bağlı bir liste.
+    /// </summary>
+    [HttpPost("{matchId:guid}/lineup/balance-preview")]
+    [ProducesResponseType<BalancePreviewResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<BalancePreviewResponse>> PreviewBalance(
+        Guid matchId, BalancePreviewRequest? request, [FromServices] PreviewTeamBalanceHandler handler, CancellationToken cancellationToken) =>
+        BalancePreviewResponse.From(await handler.HandleAsync(
+            (request ?? new BalancePreviewRequest(null)).ToQuery(User.GetActorId(), matchId), cancellationToken));
+
     /// <summary>"Otomatiğe dön" (Dilim 16): düzen silinir, sahayı kural kurar. 204. 403 organizatör değil; 404; 409 açık değil ya da başlamış.</summary>
     [HttpDelete("{matchId:guid}/lineup")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
