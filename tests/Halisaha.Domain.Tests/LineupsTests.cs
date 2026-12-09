@@ -256,6 +256,18 @@ public class LineupsTests
         }
     }
 
+    [Fact]
+    public void AGuestWithATeamButNoPosition_StaysOnThatTeam_InTheGuestFillOrder()
+    {
+        // Dilim 18: dengeleme önerisi +1'e yalnızca takım verir; pozisyonu bilinmiyorsa takımındaki ilk boş orta saha yerine.
+        var lineup = Lineups.Arrange(MatchType.Mixed, 14, [new LineupGuest(0, null, Team.B)], [new LineupPlayer(0, Position.Midfielder, Team.A)]);
+
+        var b = lineup.Teams.Single(t => t.Team == Team.B);
+        var slot = Assert.Single(b.Slots, s => s.GuestIndex == 0);
+        Assert.Equal(Position.Midfielder, slot.Line);
+        Assert.DoesNotContain(lineup.Teams.Single(t => t.Team == Team.A).Slots, s => s.GuestIndex == 0);
+    }
+
     private static Lineup Arrange(MatchType type, int capacity, int externals, params Position[] positions) =>
         Lineups.Arrange(type, capacity, externals, [.. positions.Select((p, i) => new LineupPlayer(i, p, null))]);
 

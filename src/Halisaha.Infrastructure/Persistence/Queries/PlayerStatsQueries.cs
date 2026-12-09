@@ -35,6 +35,7 @@ internal sealed class PlayerStatsQueries(HalisahaDbContext context) : IPlayerSta
             .Select(profile => new
             {
                 profile.UserId,
+                profile.SkillLevel,
                 RatingCount = counted.Count(r => r.RateeId == profile.UserId),
                 RatingAverage = counted.Where(r => r.RateeId == profile.UserId).Average(r => (double?)r.Score),
                 Recent = (from participation in participations
@@ -50,6 +51,6 @@ internal sealed class PlayerStatsQueries(HalisahaDbContext context) : IPlayerSta
             })
             .ToListAsync(cancellationToken);
 
-        return rows.ToDictionary(r => r.UserId, r => new PlayerStatsSnapshot(r.RatingCount, r.RatingAverage, r.Recent));
+        return rows.ToDictionary(r => r.UserId, r => new PlayerStatsSnapshot(r.RatingCount, r.RatingAverage, r.Recent, r.SkillLevel));
     }
 }
