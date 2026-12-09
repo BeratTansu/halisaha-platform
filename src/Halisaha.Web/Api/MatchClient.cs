@@ -94,6 +94,15 @@ public sealed record LineupPlacement(Guid PlayerId, Team Team, Position Line, in
 /// <summary>Dilim 17: bir +1'in organizatörün koyduğu yeri ("+1" kararı A).</summary>
 public sealed record GuestPlacement(Guid GuestId, Team Team, Position Line, int Order);
 
+/// <summary>Dilim 18: organizatörün bir +1 için tahmini (1–5); yalnızca dengeleme isteğinde gider, kaydedilmez.</summary>
+public sealed record GuestLevel(Guid GuestId, int Level);
+
+/// <summary>
+/// Dilim 18: dengeleme önerisi. <see cref="Roster"/> önerinin kadrosu, <c>Lineup</c>'ı önerilen saha (yerler bu kadronun sırasını
+/// taşır). Açıklama takım düzeyinde: güç farkı yüzdesi, takım başına kaleci, takım değiştiren kişi sayısı.
+/// </summary>
+public sealed record BalancePreview(MatchRoster Roster, int DifferencePercent, int GoalkeepersA, int GoalkeepersB, int Moved);
+
 /// <summary>Maç aç formundaki saha: <c>GET /api/venues?districtId=</c> elemanının kullanılan kısmı (yalnızca aktifler gelir).</summary>
 public sealed record VenueOption(int Id, string Name, string Address);
 
@@ -239,6 +248,14 @@ public sealed class MatchClient(HttpClient http)
         IReadOnlyList<GuestPlacement> guestPlacements, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PutAsJsonAsync(
             $"api/matches/{matchId}/lineup", new { formationA, formationB, placements, guestPlacements }, ApiJson.Options, ct), cancellationToken);
+
+    /// <summary>
+    /// "Takımları dengele" (Dilim 18): öneri, sunucu hiçbir şey yazmaz. "Uygula" <see cref="ArrangeLineupAsync(Guid, string, string?, IReadOnlyList{LineupPlacement}, IReadOnlyList{GuestPlacement}, CancellationToken)"/>.
+    /// </summary>
+    public Task<ApiResult<BalancePreview>> PreviewBalanceAsync(
+        Guid matchId, IReadOnlyList<GuestLevel> guestLevels, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<BalancePreview>(ct => http.PostAsJsonAsync(
+            $"api/matches/{matchId}/lineup/balance-preview", new { guestLevels }, ApiJson.Options, ct), cancellationToken);
 
     /// <summary>"Otomatiğe dön": düzen silinir, sahayı sunucunun kuralı kurar.</summary>
     public Task<ApiResult> ResetLineupAsync(Guid matchId, CancellationToken cancellationToken = default) =>

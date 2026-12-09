@@ -192,11 +192,35 @@ public static class MatchText
         "match.participant_not_found" => "Bu oyuncu artık kadroda değil.",
         "match.organizer_cannot_be_removed" => "Kendini kadrodan çıkaramazsın; maçı iptal edebilirsin.",
         "request.removed_before" => "Bu oyuncuyu kadrodan çıkarmıştın; yeniden başvuramaz, sen davet edebilirsin.",
+        // Takım dengeleme (Dilim 18).
+        "lineup.balance_mixed_only" => "Takım dengeleme yalnızca karma maçta yapılır.",
+        "lineup.balance_too_few" => "Dengelemek için kadroda en az iki oyuncu olmalı.",
         // Dışarıdan gelenler (Dilim 17).
         "guest.invalid_name" => "Getirdiğin kişilerden birinin adı geçersiz: 2–30 harf, rakam ve işaret olmaz.",
         "match.guest_not_found" => "Sen düzenlerken getirdiğin kişiler değişti. Sayfa yeniden yüklendi; bir daha kaydet.",
         _ => Problem(unreachable, error),
     };
+
+    /// <summary>
+    /// Dengeleme önerisinin açıklaması (Dilim 18, karar 18-6): takım düzeyinde, oyuncu başına güç yok. Takım 1 (A) önce.
+    /// "Güç farkı %3 · Her takımda 1 kaleci · Hatlar 2-3-1 / 2-3-1".
+    /// </summary>
+    public static string BalanceSummary(BalancePreview preview)
+    {
+        ArgumentNullException.ThrowIfNull(preview);
+        var keepers = preview.GoalkeepersA == preview.GoalkeepersB
+            ? preview.GoalkeepersA == 0 ? "Kaleci yok" : $"Her takımda {preview.GoalkeepersA} kaleci"
+            : $"Kaleciler {preview.GoalkeepersA} – {preview.GoalkeepersB}";
+        var teams = preview.Roster.Lineup?.Teams ?? [];
+        var lines = teams.Count == 2
+            ? $" · Hatlar {teams.First(t => t.Team == Team.A).Formation} / {teams.First(t => t.Team == Team.B).Formation}"
+            : "";
+        return $"Güç farkı %{preview.DifferencePercent} · {keepers}{lines}";
+    }
+
+    /// <summary>Kaç kişi takım değiştiriyor (Dilim 18): sıfırsa takımlar zaten dengeli.</summary>
+    public static string Moved(int moved) =>
+        moved == 0 ? "Kimse takım değiştirmiyor: takımlar zaten dengeli." : $"{moved} kişi takım değiştiriyor.";
 
     public static string ManageProblem(ApiResult result)
     {

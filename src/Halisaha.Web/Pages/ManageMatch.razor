@@ -69,7 +69,8 @@ else
         @if (roster is { Lineup: not null } shown)
         {
             <div class="manage-section" tabindex="-1" @ref="lineupSection">
-                <ManageLineup Roster="shown" Busy="busy" OnSave="SaveLineupAsync" OnReset="ResetLineupAsync" OnRemove="RemoveAsync" />
+                <ManageLineup Roster="shown" Busy="busy" OnSave="SaveLineupAsync" OnReset="ResetLineupAsync" OnRemove="RemoveAsync"
+                              Balance="levels => Matches.PreviewBalanceAsync(MatchId, levels, disposed.Token)" />
             </div>
         }
 

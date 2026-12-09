@@ -417,6 +417,143 @@ public sealed class ManageMatchPageTests : PageTestContext
           {"playerId":"{{{MertId}}}","displayName":"Mert K.","position":"Goalkeeper","isOrganizer":false,"attendance":"{{{mert}}}"}]}
         """;
 
+    // ---- Takım dengeleme (Dilim 18, 18-V A) ----
+
+    private static readonly string BalanceRoute = $"POST api/matches/{MatchId}/lineup/balance-preview";
+
+    /// <summary>
+    /// Önerinin sahası: Ahmet B'nin kalesine, Mert A'nın kalesine geçer (2 kişi takım değiştirir). Önerinin kadrosu başka sırada
+    /// (Mert önce): yerler onun sırasını taşır, "Uygula" eski kadronun sırasını kullanırsa yanlış kişiyi yerleştirir.
+    /// </summary>
+    private static string PreviewJson(string? guestsField = null) => $$$"""
+        {"roster":{"players":[{"displayName":"Mert K.","position":"Goalkeeper","isOrganizer":false,"isMe":false,"phone":null,"playerId":"{{{MertId}}}"},
+                    {"displayName":"Ahmet Y.","position":"Midfielder","isOrganizer":true,"isMe":true,"phone":null,"playerId":"{{{AhmetId}}}"}],
+         "externalPlayerCount":1,{{{guestsField ?? ""}}}
+         "lineup":{"hasOpponent":false,"isManual":true,"formations":["2-1-1","1-2-1","1-1-2"],"teams":[
+           {"team":"A","formation":"2-1-1","slots":[{"line":"Goalkeeper","player":0,"external":false},{"line":"Defender","player":null,"external":false},
+             {"line":"Defender","player":null,"external":false},{"line":"Midfielder","player":null,"external":true,"guest":0},{"line":"Forward","player":null,"external":false}]},
+           {"team":"B","formation":"1-2-1","slots":[{"line":"Goalkeeper","player":1,"external":false},{"line":"Defender","player":null,"external":false},
+             {"line":"Midfielder","player":null,"external":false},{"line":"Midfielder","player":null,"external":false},{"line":"Forward","player":null,"external":false}]}]}},
+         "differencePercent":4,"goalkeepersA":1,"goalkeepersB":1,"moved":2}
+        """;
+
+    [Fact]
+    public void Balance_ShowsTheProposalOnThePitch_WithTheStrip_AndApplySendsItWithTheExistingPut()
+    {
+        Api.On(BalanceRoute, HttpStatusCode.OK, PreviewJson());
+        Api.On($"PUT api/matches/{MatchId}/lineup", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = OpenLineup();
+
+        page.Find("[data-balance]").Click();
+
+        page.WaitForElement("[data-balance-strip]");
+        Assert.Contains("Öneri · henüz kaydedilmedi", page.Find("[data-balance-strip]").TextContent);
+        Assert.Contains("Güç farkı %4 · Her takımda 1 kaleci · Hatlar 2-1-1 / 1-2-1", page.Find("[data-balance-strip]").TextContent);
+        Assert.Contains("2 kişi takım değiştiriyor.", page.Find("[data-balance-strip]").TextContent);
+        Assert.DoesNotContain("Elle yaptığın düzen", page.Find("[data-balance-strip]").TextContent); // düzen otomatikti
+        Assert.Equal("Mert K., Takım 1, kaleci", page.Find("[data-slot='A:0']").GetAttribute("aria-label"));
+        Assert.Empty(page.FindAll("[data-balance]"));
+        Assert.Empty(page.FindAll("[data-reset]"));
+        using (var sent = System.Text.Json.JsonDocument.Parse(Api.Requests.Single(r => r.Route == BalanceRoute).Body!))
+        {
+            Assert.Equal(0, sent.RootElement.GetProperty("guestLevels").GetArrayLength());
+        }
+
+        Assert.Equal("Uygula", page.Find("[data-save]").TextContent);
+        Assert.False(page.Find("[data-save]").HasAttribute("disabled"));
+        page.Find("[data-save]").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Kadro düzeni kaydedildi.", page.Find(".notice").TextContent));
+        using var body = System.Text.Json.JsonDocument.Parse(Api.Requests.Single(r => r.Route == $"PUT api/matches/{MatchId}/lineup").Body!);
+        Assert.Equal(("2-1-1", "1-2-1"), (body.RootElement.GetProperty("formationA").GetString(), body.RootElement.GetProperty("formationB").GetString()));
+        Assert.Equal(
+            [$"{MertId} A Goalkeeper 0", $"{AhmetId} B Goalkeeper 0"],
+            body.RootElement.GetProperty("placements").EnumerateArray().Select(p =>
+                $"{p.GetProperty("playerId").GetGuid()} {p.GetProperty("team").GetString()} {p.GetProperty("line").GetString()} {p.GetProperty("order").GetInt32()}"));
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll("[data-balance-strip]"))); // yeniden okununca öneri kapandı
+    }
+
+    [Fact]
+    public void Cancel_GoesBackToTheServersLineup_WithoutSendingAnything()
+    {
+        Api.On(BalanceRoute, HttpStatusCode.OK, PreviewJson());
+        var page = OpenLineup();
+        page.Find("[data-balance]").Click();
+        page.WaitForElement("[data-balance-strip]");
+
+        page.Find("[data-balance-cancel]").Click();
+
+        Assert.Empty(page.FindAll("[data-balance-strip]"));
+        Assert.Equal("Mert K., Takım 2, kaleci", page.Find("[data-slot='B:0']").GetAttribute("aria-label"));
+        Assert.True(page.Find("[data-save]").HasAttribute("disabled"));
+        Assert.DoesNotContain(Api.Routes, r => r.StartsWith("PUT", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AManualLineup_IsWarnedAboutInTheStrip()
+    {
+        Api.On(BalanceRoute, HttpStatusCode.OK, PreviewJson());
+        var page = OpenLineup(manual: true);
+
+        page.Find("[data-balance]").Click();
+
+        page.WaitForAssertion(() => Assert.Contains("Elle yaptığın düzen bu öneriyle değişecek.", page.Find("[data-balance-strip]").TextContent));
+    }
+
+    [Fact]
+    public void AGuestLevel_RecalculatesWithTheLevel_AndTappingItAgainClearsIt()
+    {
+        var erenId = Guid.Parse("e1e1e1e1-0000-4000-8000-000000000001");
+        var guests = $"\"guests\":[{{\"id\":\"{erenId}\",\"displayName\":\"Eren E.\",\"position\":null}}],";
+        Api.On(BalanceRoute, HttpStatusCode.OK, PreviewJson(guests));
+        var page = OpenLineup();
+        page.Find("[data-balance]").Click();
+        page.WaitForElement(".guest-levels");
+        Assert.Equal("Eren E. seviyesi", page.Find(".level-chips").GetAttribute("aria-label"));
+
+        page.Find("[data-guest-level='0-4']").Click();
+
+        page.WaitForAssertion(() => Assert.Equal(2, Api.Routes.Count(r => r == BalanceRoute)));
+        using (var second = System.Text.Json.JsonDocument.Parse(Api.Requests.Where(r => r.Route == BalanceRoute).Last().Body!))
+        {
+            var level = Assert.Single(second.RootElement.GetProperty("guestLevels").EnumerateArray());
+            Assert.Equal((erenId, 4), (level.GetProperty("guestId").GetGuid(), level.GetProperty("level").GetInt32()));
+        }
+
+        Assert.Equal("true", page.Find("[data-guest-level='0-4']").GetAttribute("aria-pressed"));
+
+        page.Find("[data-guest-level='0-4']").Click();
+
+        page.WaitForAssertion(() => Assert.Equal(3, Api.Routes.Count(r => r == BalanceRoute)));
+        using var third = System.Text.Json.JsonDocument.Parse(Api.Requests.Where(r => r.Route == BalanceRoute).Last().Body!);
+        Assert.Equal(0, third.RootElement.GetProperty("guestLevels").GetArrayLength());
+        Assert.Equal("false", page.Find("[data-guest-level='0-4']").GetAttribute("aria-pressed"));
+    }
+
+    [Fact]
+    public void ARefusal_IsSaidInTheOrganizersWords()
+    {
+        Api.On(BalanceRoute, () => FakeApi.Problem(HttpStatusCode.Conflict, "lineup.balance_too_few"));
+        var page = OpenLineup();
+
+        page.Find("[data-balance]").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Dengelemek için kadroda en az iki oyuncu olmalı.", page.Find(".lineup-editor .form-error").TextContent));
+        Assert.Empty(page.FindAll("[data-balance-strip]"));
+    }
+
+    [Fact]
+    public void WithAnOpponent_ThereIsNoBalanceButton()
+    {
+        Api.On(Roster, HttpStatusCode.OK, LineupRosterJson().Replace("\"hasOpponent\":false", "\"hasOpponent\":true", StringComparison.Ordinal));
+        JSInterop.SetupVoid("halisahaLineup.attach", _ => true);
+        JSInterop.SetupVoid("halisahaLineup.detach", _ => true);
+        var page = OpenManage();
+        page.WaitForElement(".lineup-editor .hit");
+
+        Assert.Empty(page.FindAll("[data-balance]"));
+    }
+
     // ---- Kadro düzeni (Dilim 16) ----
 
     private static readonly Guid AhmetId = Guid.Parse("55555555-aaaa-4aaa-8aaa-555555555555");
