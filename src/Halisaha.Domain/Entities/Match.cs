@@ -482,6 +482,16 @@ public class Match
         participation.SetAttendance(attendance);
     }
 
+    /// <summary>
+    /// Davet önerisi (Dilim 20): yalnızca organizatör (403) ve yalnızca açık, başlamamış maçta (409). Yazmaz; davetin kendisi yine
+    /// <see cref="Rules.RequestPolicy.Invite"/>'tan geçer.
+    /// </summary>
+    public void EnsureCanSuggestInvitations(Guid actorId, DateTimeOffset now)
+    {
+        EnsureOrganizer(actorId);
+        EnsureOpenAndNotStarted(now);
+    }
+
     internal void EnsureOrganizer(Guid actorId)
     {
         if (!IsOrganizer(actorId))
