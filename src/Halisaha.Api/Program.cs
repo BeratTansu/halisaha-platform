@@ -46,7 +46,10 @@ builder.Services.AddInfrastructure(
 
 // İlan çözümleme (Dilim 19): model ve anahtar Ai bölümünden; anahtar repoda değil (user-secrets / Ai__ApiKey). Anahtar
 // yoksa özellik kapalı (503), uygulama yine açılır.
-builder.Services.AddListingParsing(ai => builder.Configuration.GetSection(ListingParsingOptions.SectionName).Bind(ai));
+// Ai:Provider=Fake (kurallı taklit, gerçek model değil) yalnızca Development'ta açılır: e2e ve anahtarsız deneme için.
+builder.Services.AddListingParsing(
+    ai => builder.Configuration.GetSection(ListingParsingOptions.SectionName).Bind(ai),
+    allowFake: builder.Environment.IsDevelopment());
 
 // Uygulamanın saati (Karar 7): handler'lar "şimdi"yi buradan alır; testler sahte saat verebilir.
 builder.Services.AddSingleton(TimeProvider.System);
