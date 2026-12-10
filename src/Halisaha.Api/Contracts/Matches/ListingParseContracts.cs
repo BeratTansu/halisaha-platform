@@ -16,7 +16,7 @@ public sealed record ParseListingRequest(string? Text)
 /// Formun önerisi: bulunamayan alan <c>null</c> ("SEÇ"), bulunan alan değer + ilandaki kanıt (karar 19-6). Tarih
 /// <c>yyyy-MM-dd</c>, saat <c>HH:mm</c> (formun biçimi, İstanbul). Saha ilçesiyle gelir: form o ilçenin sahalarını yükleyip
 /// seçer. <c>guests.missing</c> doluysa sayı "X kişi eksik"ten hesaplandı (karar 19-5). <c>description</c>: açıklamaya önerilen
-/// metin, telefon ve e-postası çıkarılmış ilan.
+/// metin, telefon ve e-postası çıkarılmış ilan. <c>unmatchedVenue</c>: ilandaki saha adı kayıtlı sahalarda bulunamadıysa o ad.
 /// </summary>
 public sealed record ListingParseResponse(
     ListingVenueResponse? Venue,
@@ -25,7 +25,8 @@ public sealed record ListingParseResponse(
     ListingValueResponse<MatchType>? Type,
     ListingValueResponse<int>? TeamSize,
     ListingGuestsResponse? Guests,
-    string Description)
+    string Description,
+    string? UnmatchedVenue)
 {
     public static ListingParseResponse From(ListingParseResult result) => new(
         result.Venue is { } v ? new ListingVenueResponse(v.Id, v.Name, v.DistrictId, v.ProvinceId, v.Evidence) : null,
@@ -34,7 +35,8 @@ public sealed record ListingParseResponse(
         result.Type is { } type ? new(type.Value, type.Evidence) : null,
         result.TeamSize is { } size ? new(size.Value, size.Evidence) : null,
         result.Guests is { } g ? new ListingGuestsResponse(g.Count, g.Evidence, g.Missing) : null,
-        result.Description);
+        result.Description,
+        result.UnmatchedVenue);
 }
 
 public sealed record ListingValueResponse<T>(T Value, string Evidence);

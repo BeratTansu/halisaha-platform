@@ -48,6 +48,12 @@ public sealed record ListingParseResult(
     /// olmayan bilgiler kaybolmasın). Açıklamayı maçı gören herkes okur; numara orada görünmemeli.
     /// </summary>
     public string Description { get; init; } = "";
+
+    /// <summary>
+    /// İlanda bir saha adı var ama kayıtlı aktif sahalarda bulunamadı (ya da birden çoğu eşit uydu): organizatöre neden "Seç"
+    /// dendiği söylenir. Saha bulunduysa ya da ilanda saha yoksa <c>null</c>.
+    /// </summary>
+    public string? UnmatchedVenue { get; init; }
 }
 
 public sealed record ListingField<T>(T Value, string Evidence)
@@ -133,14 +139,22 @@ public sealed class ParseListingHandler(
             size = null;
         }
 
+        var venue = ReadVenue(extraction.Venue, text, activeVenues);
         return new ListingParseResult(
-            ReadVenue(extraction.Venue, text, activeVenues),
+            venue,
             date,
             time,
             type,
             size,
-            ReadGuests(extraction, text, type?.Value, size?.Value));
+            ReadGuests(extraction, text, type?.Value, size?.Value))
+        {
+            UnmatchedVenue = venue is null && Evidence(extraction.Venue, text) is not null && !string.IsNullOrWhiteSpace(extraction.Venue!.Value)
+                ? Shorten(extraction.Venue.Value.Trim())
+                : null,
+        };
     }
+
+    private static string Shorten(string text) => text.Length <= 60 ? text : text[..59] + "…";
 
     private static ListingVenue? ReadVenue(ExtractedValue? value, string text, IReadOnlyList<VenueResult> activeVenues)
     {

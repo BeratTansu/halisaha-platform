@@ -21,6 +21,9 @@ public sealed class ListingFill
 
     private readonly Dictionary<string, string> evidence = [];
 
+    /// <summary>İlanda yazan ama kayıtlı sahalarda bulunamayan saha adı ("Seç"in nedeni).</summary>
+    public string? UnmatchedVenue { get; private set; }
+
     /// <summary>Bir ilan çözüldü mü: çözülmediyse hiçbir alana etiket konmaz.</summary>
     public bool Parsed { get; private set; }
 
@@ -51,6 +54,7 @@ public sealed class ListingFill
         ArgumentNullException.ThrowIfNull(form);
         evidence.Clear();
         Parsed = true;
+        UnmatchedVenue = suggestion.UnmatchedVenue;
 
         if (suggestion.Type is { } type)
         {

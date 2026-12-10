@@ -68,6 +68,10 @@ else
 
         <fieldset class="venues" aria-describedby="@(Error(nameof(NewMatchForm.VenueId)) is null ? null : "venue-error")">
             <legend>Saha <FromListing Fill="fill" Field="@ListingFill.Venue" /></legend>
+            @if (fill.UnmatchedVenue is { } unmatched && form.VenueId is null)
+            {
+                <p class="hint unmatched-venue">İlanda «@unmatched» yazıyor ama kayıtlı sahalarda bulamadım. İlçeyi seçip sahayı bul.</p>
+            }
             @if (venuesLoading)
             {
                 <LoadingSkeleton Rows="1" />

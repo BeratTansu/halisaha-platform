@@ -256,7 +256,21 @@ public class ParseListingHandlerTests
         var result = await Handler.HandleAsync(new ParseListingQuery(Ahmet, Listing), CancellationToken.None);
 
         Assert.Null(result.Venue);
+        Assert.Equal("Kartal", result.UnmatchedVenue); // organizatöre neden "Seç" dendiği söylenir
         Assert.Null(_venues.ReceivedDistrictId); // bütün aktif sahalar arasında arandı
+    }
+
+    [Fact]
+    public async Task UnmatchedVenue_IsEmpty_WhenTheVenueIsFound_OrNotInTheListing_OrInvented()
+    {
+        _parser.Result = Full();
+        Assert.Null((await Handler.HandleAsync(new ParseListingQuery(Ahmet, Listing), CancellationToken.None)).UnmatchedVenue);
+
+        _parser.Result = Full() with { Venue = null };
+        Assert.Null((await Handler.HandleAsync(new ParseListingQuery(Ahmet, Listing), CancellationToken.None)).UnmatchedVenue);
+
+        _parser.Result = Full() with { Venue = new ExtractedValue("Maltepe Sahil", "Maltepe Sahil'de") }; // ilanda yok
+        Assert.Null((await Handler.HandleAsync(new ParseListingQuery(Ahmet, Listing), CancellationToken.None)).UnmatchedVenue);
     }
 
     [Fact]

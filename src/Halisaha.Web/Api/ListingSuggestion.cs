@@ -12,7 +12,8 @@ public sealed record ListingSuggestion(
     ListingValue<MatchType>? Type,
     ListingValue<int>? TeamSize,
     ListingGuests? Guests,
-    string? Description = null);
+    string? Description = null,
+    string? UnmatchedVenue = null);
 
 public sealed record ListingValue<T>(T Value, string Evidence);
 

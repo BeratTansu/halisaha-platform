@@ -306,6 +306,42 @@
         "guests": 2
       },
       "note": "10 − 1 − 7 = 2"
+    },
+    {
+      "text": "Yarın gece 11'de Kartal Arena'da 7 v 7 karma, 2 kişi eksik",
+      "expected": {
+        "venueId": 1,
+        "date": "2026-12-11",
+        "time": "23:00",
+        "type": "Mixed",
+        "teamSize": 7,
+        "guests": 11
+      },
+      "note": "gece 11 = 23:00; 7 v 7 boşluklu"
+    },
+    {
+      "text": "Cumartesi gece 10 buçukta Yıldız Halı Saha 6v6 rakipli",
+      "expected": {
+        "venueId": 2,
+        "date": "2026-12-12",
+        "time": "22:30",
+        "type": "WithOpponent",
+        "teamSize": 6,
+        "guests": null
+      },
+      "note": "gece 10 buçuk = 22:30"
+    },
+    {
+      "text": "Pazar 17.00 Kahraman Halısaha 7'ye 7 karma",
+      "expected": {
+        "venueId": null,
+        "date": "2026-12-13",
+        "time": "17:00",
+        "type": "Mixed",
+        "teamSize": 7,
+        "guests": null
+      },
+      "note": "kayıtlı olmayan saha → boş ve unmatchedVenue"
     }
   ]
 }

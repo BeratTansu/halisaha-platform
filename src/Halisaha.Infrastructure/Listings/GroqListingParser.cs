@@ -25,11 +25,12 @@ internal sealed class GroqListingParser(HttpClient http, IOptions<ListingParsing
 
         Keys (every key is either null or {"value": ..., "evidence": "..."}):
         - "date": the match day as yyyy-MM-dd. Resolve "bugün", "yarın", "cuma", "haftaya salı" from TODAY. null if no day.
-        - "time": start time as HH:mm (24h). "akşam" or "sabah" without a clock time is null.
+        - "time": start time as HH:mm (24h). Evening and night hours are PM: "akşam 9" = 21:00, "gece 11" = 23:00,
+          "22.30" = 22:30. "akşam" or "sabah" without a clock time is null.
         - "venue": the pitch / venue name as written, without suffixes like 'da/'de.
         - "type": "mixed" if both teams come from the players (karma, aramızda, iki takım), "opponent" if one team faces
           another team (rakip, rakipli, maç yapacak takım arıyoruz). null if unclear.
-        - "teamSize": players per team as a number ("7'ye 7", "7v7", "14 kişilik" = 7).
+        - "teamSize": players per team as a number ("7'ye 7", "7v7", "7 v 7", "7e7", "14 kişilik" = 7).
         - "guestCount": how many people the writer brings besides himself ("ben + 2 arkadaşım" = 2).
         - "missingCount": how many players are still needed ("3 kişi eksik", "2 kişi lazım" = 3 / 2).
         "evidence" is the shortest exact substring of the listing that supports the value, copied character by character.

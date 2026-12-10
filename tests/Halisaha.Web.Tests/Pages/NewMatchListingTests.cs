@@ -137,6 +137,34 @@ public sealed class NewMatchListingTests : PageTestContext
     }
 
     [Fact]
+    public void AVenueNameWeDoNotHave_IsNamed_UntilTheOrganizerPicksOne()
+    {
+        Api.On("POST api/matches/parse-listing", HttpStatusCode.OK, """
+            {"venue":null,"date":null,"time":null,"type":null,"teamSize":null,"guests":null,
+             "description":"Kahraman Halısaha 7'ye 7","unmatchedVenue":"Kahraman Halısaha"}
+            """);
+        var page = ParseOnPage("Kahraman Halısaha 7'ye 7");
+
+        page.WaitForAssertion(() => Assert.Equal(
+            "İlanda «Kahraman Halısaha» yazıyor ama kayıtlı sahalarda bulamadım. İlçeyi seçip sahayı bul.",
+            page.Find(".unmatched-venue").TextContent));
+
+        page.FindAll(".venue input")[0].Change("7");
+
+        Assert.Empty(page.FindAll(".unmatched-venue"));
+    }
+
+    [Fact]
+    public void AFoundVenue_HasNoUnmatchedNote()
+    {
+        Api.On("POST api/matches/parse-listing", HttpStatusCode.OK, FullSuggestion);
+        var page = ParseOnPage(Listing);
+
+        page.WaitForElement(".listing-summary");
+        Assert.Empty(page.FindAll(".unmatched-venue"));
+    }
+
+    [Fact]
     public void ADescriptionAlreadyWritten_IsKept()
     {
         Api.On("POST api/matches/parse-listing", HttpStatusCode.OK, FullSuggestion);
