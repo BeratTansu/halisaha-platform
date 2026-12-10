@@ -19,6 +19,15 @@ public sealed record MatchVenueSummary(int Id, string Name, string District);
 
 public sealed record MatchSearchPage(IReadOnlyList<MatchSummary> Items, int Page, int PageSize, bool HasMore);
 
+/// <summary>"Sana uygun" (Dilim 20): arama satırının aynısı ve en fazla iki gerekçe. Puan gelmez.</summary>
+public sealed record MatchSuggestion(MatchSummary Match, IReadOnlyList<FitReason>? Reasons);
+
+/// <summary>
+/// Davet önerisi (Dilim 20): birlikte oynadıklarım satırı ve organizatöre gösterilebilen gerekçe. Sırayı sunucu verir.
+/// </summary>
+public sealed record InviteSuggestion(
+    Guid PlayerId, string DisplayName, Position Position, int MatchesTogether, DateTimeOffset LastPlayedAt, IReadOnlyList<FitReason>? Reasons);
+
 /// <summary>
 /// Nerede aranacağı: konum ya da ilçe ya da hiçbiri (sunucu profil ilçesine bakar). Konum yalnızca istek gövdesinde
 /// gider, adrese yazılmaz (Karar 12: URL'ler loglara ve tarayıcı geçmişine düşer).
@@ -227,6 +236,14 @@ public sealed class MatchClient(HttpClient http)
     /// <summary>Oyuncu koduyla davet: herkese (kodu bilen davet eder).</summary>
     public Task<ApiResult> InviteByCodeAsync(Guid matchId, string code, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PostAsJsonAsync($"api/matches/{matchId}/invitations", new { playerCode = code }, ApiJson.Options, ct), cancellationToken);
+
+    /// <summary>Bu maça davet edilebilecek birlikte oynadıkların, uygun olan üstte (Dilim 20). Yalnızca organizatör.</summary>
+    public Task<ApiResult<List<InviteSuggestion>>> InviteSuggestionsAsync(Guid matchId, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<List<InviteSuggestion>>(ct => http.GetAsync($"api/matches/{matchId}/invite-suggestions", ct), cancellationToken);
+
+    /// <summary>Sana uygun maçlar (Dilim 20). Hiçbir şey yazmaz; profilsiz hesaba boş liste.</summary>
+    public Task<ApiResult<List<MatchSuggestion>>> SuggestionsAsync(CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<List<MatchSuggestion>>(ct => http.GetAsync("api/me/match-suggestions", ct), cancellationToken);
 
     /// <summary>Id ile davet: yalnızca birlikte oynadıklarına (sunucu kontrol eder, 403 <c>invitation.not_teammate</c>).</summary>
     public Task<ApiResult> InviteTeammateAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken = default) =>

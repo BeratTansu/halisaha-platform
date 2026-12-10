@@ -14,6 +14,7 @@ namespace Halisaha.Web.Tests.Pages;
 public sealed class SearchPageTests : PageTestContext
 {
     private const string Search = "POST api/matches/search";
+    private const string Suggestions = "GET api/me/match-suggestions";
 
     private const string MeJson = """
         {"userId":"3a5c7e9b-2d4f-4b6a-8c1e-5f7a9b0c2d4e","email":"mert@example.com","firstName":"Mert","lastName":"Kaya",
@@ -225,6 +226,57 @@ public sealed class SearchPageTests : PageTestContext
 
         page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".match-card").Count));
         Assert.Equal(["Senin maçın", "Başvurdun"], page.FindAll(".match-card").Select(c => c.QuerySelectorAll(".badge")[1].TextContent));
+    }
+
+    [Fact]
+    public void Suggestions_AreAStripAboveTheList_WithTheirReasons() // Dilim 20, 20-V A
+    {
+        Api.On(Search, HttpStatusCode.OK, PageJson(hasMore: false, Item("Arena", 3, null)));
+        Api.On(Suggestions, HttpStatusCode.OK, $$"""
+            [{"match":{{Item("Moda Halısaha", 1, null)}},"reasons":["GoalkeeperNeeded","SimilarLevel"]},
+             {"match":{{Item("Göztepe Arena", 5, null)}},"reasons":["UsualTime"]}]
+            """);
+
+        var page = Open<Search>("/search");
+
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".suggestion-card").Count));
+        Assert.Equal("Sana uygun · 2", page.Find(".suggestions h2").TextContent);
+        var first = page.FindAll(".suggestion-card")[0];
+        Assert.Equal("Moda Halısaha · Kadıköy", first.QuerySelector(".where")!.TextContent);
+        Assert.Equal("1 kişi eksik", first.QuerySelector(".suggestion-missing")!.TextContent);
+        Assert.Equal(["Kaleci lazım", "Seviyene yakın"], first.QuerySelectorAll(".badge").Select(b => b.TextContent));
+        Assert.StartsWith("/matches/", first.GetAttribute("href"));
+        // Altındaki liste aynen: öneri kartı arama kartı sayılmaz.
+        Assert.Single(page.FindAll(".match-card"));
+        Assert.Single(Api.Routes, r => r == Suggestions);
+    }
+
+    [Fact]
+    public void NoSuggestions_OrAnError_ShowsNoStrip_AndTheListStillWorks()
+    {
+        Api.On(Search, HttpStatusCode.OK, PageJson(hasMore: false, Item("Arena", 3, null)));
+        Api.On(Suggestions, HttpStatusCode.OK, "[]");
+        var empty = Open<Search>("/search");
+        empty.WaitForAssertion(() => Assert.Single(empty.FindAll(".match-card")));
+        Assert.Empty(empty.FindAll(".suggestions"));
+
+        Api.On(Suggestions, () => FakeApi.Problem(HttpStatusCode.InternalServerError, "system.unexpected"));
+        var broken = Open<Search>("/search");
+        broken.WaitForAssertion(() => Assert.Single(broken.FindAll(".match-card")));
+        Assert.Empty(broken.FindAll(".suggestions"));
+        Assert.Empty(broken.FindAll(".error-box"));
+    }
+
+    [Fact]
+    public void WithoutAProfile_NoSuggestionsAreAskedFor()
+    {
+        Api.On("GET api/me", HttpStatusCode.OK, AdminJson);
+        Api.On("GET api/locations/provinces", HttpStatusCode.OK, """[{"id":34,"name":"İstanbul"}]""");
+
+        var page = Open<Search>("/search");
+
+        page.WaitForElement(".empty-title");
+        Assert.DoesNotContain(Suggestions, Api.Routes);
     }
 
     private string Body() => Api.Requests.Last(r => r.Route == Search).Body!;

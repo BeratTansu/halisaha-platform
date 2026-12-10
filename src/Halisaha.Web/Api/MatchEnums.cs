@@ -19,3 +19,17 @@ public enum Team { A = 1, B = 2 }
 
 // Bekleyen isteğin türü (Dilim 14, Yönet ekranı): başvuru oyuncudan, davet organizatörden.
 public enum RequestType { Application = 1, Invitation = 2 }
+
+/// <summary>
+/// Öneri gerekçesi (Dilim 20). Sunucu en fazla iki tane, önem sırasıyla verir; istemci yalnızca metne çevirir.
+/// </summary>
+public enum FitReason
+{
+    GoalkeeperNeeded = 1,
+    SimilarLevel = 2,
+    SameDistrict = 3,
+    KnowsSomeone = 4,
+    UsualTime = 5,
+    AlmostFull = 6,
+    SameProvince = 7,
+}

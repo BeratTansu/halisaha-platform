@@ -75,6 +75,19 @@ public static class MatchText
 
     public static string Missing(int missingPlayers) => missingPlayers > 0 ? $"{missingPlayers} kişi eksik" : "Dolu";
 
+    /// <summary>Öneri gerekçesinin etiketi (Dilim 20, karar 20-5). Oyuncuya "sen" diye konuşur.</summary>
+    public static string Reason(FitReason reason) => reason switch
+    {
+        FitReason.GoalkeeperNeeded => "Kaleci lazım",
+        FitReason.SimilarLevel => "Seviyene yakın",
+        FitReason.SameDistrict => "Senin ilçende",
+        FitReason.KnowsSomeone => "Tanıdığın var",
+        FitReason.UsualTime => "Genelde bu saatte",
+        FitReason.AlmostFull => "Dolmak üzere",
+        FitReason.SameProvince => "Senin ilinde",
+        _ => reason.ToString(),
+    };
+
     public static string Type(MatchType type) => type switch
     {
         MatchType.Mixed => "Karma",

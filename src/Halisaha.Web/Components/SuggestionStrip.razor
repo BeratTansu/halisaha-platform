@@ -1,0 +1,48 @@
+@using Halisaha.Web.Matches
+@implements IDisposable
+@inject MatchClient Matches
+
+@* "Sana uygun" şeridi (Dilim 20, 20-V A): Ara'nın üstünde, altındaki liste değişmez. Öneri yoksa ya da okunamazsa hiç
+   görünmez: öneri bir ek, aramanın yerini tutmaz, hatası da aramayı bozmaz. Sırayı ve gerekçeleri sunucu verir. *@
+@if (items is { Count: > 0 })
+{
+    <section class="suggestions" aria-labelledby="suggestions-title">
+        <h2 id="suggestions-title" class="list-title">Sana uygun · @items.Count</h2>
+        <ul class="suggestion-strip">
+            @foreach (var suggestion in items)
+            {
+                var match = suggestion.Match;
+                <li>
+                    <a class="suggestion-card" href="@($"/matches/{match.Id}")">
+                        <span class="when"><When StartsAt="match.StartsAt" /></span>
+                        <span class="where">@match.Venue.Name · @match.Venue.District</span>
+                        <span class="suggestion-missing">@MatchText.Missing(match.MissingPlayers)</span>
+                        <span class="badges">
+                            @foreach (var reason in suggestion.Reasons ?? [])
+                            {
+                                <span class="badge badge-blue" data-reason="@reason">@MatchText.Reason(reason)</span>
+                            }
+                        </span>
+                    </a>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private List<MatchSuggestion>? items;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await Matches.SuggestionsAsync(disposed.Token);
+        items = result.Value;
+    }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+}
