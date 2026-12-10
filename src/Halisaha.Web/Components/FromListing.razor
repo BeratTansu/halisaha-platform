@@ -1,0 +1,19 @@
+@using Halisaha.Web.Forms
+@* Dilim 19 (19-V A): alanın ilandan gelip gelmediği. Mavi "İLANDAN" + kanıt = bilgi; kehribar "SEÇ" = senin kararını bekliyor
+   (rozet dili). İlan çözülmediyse hiçbir şey çizmez. *@
+@if (Fill.EvidenceOf(Field) is { } evidence)
+{
+    <span class="from-listing" data-field="@Field"><span class="badge badge-blue">İlandan</span> <span class="evidence">@evidence</span></span>
+}
+else if (Fill.NeedsPick(Field))
+{
+    <span class="from-listing" data-field="@Field"><span class="badge badge-amber">Seç</span></span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public ListingFill Fill { get; set; } = default!;
+
+    [Parameter, EditorRequired]
+    public string Field { get; set; } = default!;
+}

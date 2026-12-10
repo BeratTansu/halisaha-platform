@@ -6580,6 +6580,166 @@
           }
         }
       ]
+    },
+    {
+      "name": "Listing parse",
+      "description": "Dilim 19: ilanı çöz. Hiçbir şey yazmaz. Model yoksa (anahtar verilmemiş) 503 ai.unavailable.",
+      "item": [
+        {
+          "name": "152. İlanı çöz, boş metin → 400 validation.failed (Dilim 19)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 validation.failed: metin zorunlu', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().code).to.eql('validation.failed');",
+                  "    pm.expect(pm.response.json().errors).to.have.property('text');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/parse-listing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "parse-listing"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "153. İlanı çöz (Ahmet) → 200 öneri ya da 503 ai.unavailable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Anahtar yoksa (Ai:ApiKey) özellik kapalı: 503 ai.unavailable doğru cevaptır. Anahtar ya da Ai:Provider=Fake varsa 200.",
+                  "pm.test('200 öneri (altı alan) ya da 503 ai.unavailable', () => {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 503]);",
+                  "    const body = pm.response.json();",
+                  "    if (pm.response.code === 503) {",
+                  "        pm.expect(body.code).to.eql('ai.unavailable');",
+                  "        return;",
+                  "    }",
+                  "    pm.expect(Object.keys(body).sort()).to.eql(['date', 'guests', 'teamSize', 'time', 'type', 'venue']);",
+                  "    if (body.teamSize) { pm.expect(body.teamSize.value).to.eql(7); pm.expect(body.teamSize.evidence).to.be.a('string'); }",
+                  "});",
+                  "pm.test('Cevapta telefon yok (metin maskelenip modele gider, cevaba girmez)', () => {",
+                  "    pm.expect(pm.response.text()).to.not.include('0532');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/parse-listing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "parse-listing"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Yarın 21:00 7'ye 7 karma, 3 kişi eksik. Ahmet: 0532 123 45 67\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "154. İlanı çöz (admin, oyuncu profili yok) → 403 match.player_profile_required",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403: maç açamayan ilan da çözdüremez', () => {",
+                  "    pm.response.to.have.status(403);",
+                  "    pm.expect(pm.response.json().code).to.eql('match.player_profile_required');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/parse-listing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "parse-listing"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Yarın 21:00 7'ye 7\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      }
     }
   ],
   "variable": [

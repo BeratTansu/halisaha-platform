@@ -8,6 +8,7 @@ using Halisaha.Application;
 using Halisaha.Infrastructure;
 using Halisaha.Infrastructure.Authentication;
 using Halisaha.Infrastructure.Authentication.RefreshTokens;
+using Halisaha.Infrastructure.Listings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -43,6 +44,13 @@ builder.Services.AddInfrastructure(
     jwt => builder.Configuration.GetSection(JwtOptions.SectionName).Bind(jwt),
     refreshTokens => builder.Configuration.GetSection(RefreshTokenOptions.SectionName).Bind(refreshTokens));
 
+// İlan çözümleme (Dilim 19): model ve anahtar Ai bölümünden; anahtar repoda değil (user-secrets / Ai__ApiKey). Anahtar
+// yoksa özellik kapalı (503), uygulama yine açılır.
+// Ai:Provider=Fake (kurallı taklit, gerçek model değil) yalnızca Development'ta açılır: e2e ve anahtarsız deneme için.
+builder.Services.AddListingParsing(
+    ai => builder.Configuration.GetSection(ListingParsingOptions.SectionName).Bind(ai),
+    allowFake: builder.Environment.IsDevelopment());
+
 // Uygulamanın saati (Karar 7): handler'lar "şimdi"yi buradan alır; testler sahte saat verebilir.
 builder.Services.AddSingleton(TimeProvider.System);
 
@@ -72,6 +80,8 @@ builder.Services.AddAuthRateLimiting();
 builder.Services.AddPlayerCodeRateLimiting();
 // Oturum yenileme ve çıkış (Dilim 11): IP başına ayrı kota.
 builder.Services.AddRefreshRateLimiting();
+// İlan çözümleme (Dilim 19): IP başına ayrı kota; uygulama çapındaki günlük tavan Ai:DailyLimit.
+builder.Services.AddListingParseRateLimiting();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
@@ -104,6 +114,13 @@ var app = builder.Build();
 if (args is [CreateAdminCommandLine.Verb])
 {
     return await CreateAdminCommandLine.RunAsync(app.Services, app.Configuration, app.Logger);
+}
+
+// Altın set ölçümü (Dilim 19): gerçek modelle, uçla aynı yoldan; HTTP sunucusu ve veritabanı açılmaz. İstekler arasında 2 sn
+// (bedava katmanın dakikalık sınırı).
+if (args is [EvalListingsCommandLine.Verb, var goldenSetPath])
+{
+    return await EvalListingsCommandLine.RunAsync(app.Services, goldenSetPath, Console.Out, TimeSpan.FromSeconds(2));
 }
 
 // En başta: sonraki middleware'lerde ve controller'larda fırlayan her exception ApiExceptionHandler'a gelir.

@@ -86,6 +86,8 @@ internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails,
         DomainErrorKind.TooManyRequests => StatusCodes.Status429TooManyRequests,
         // Dilim 6: URL'deki kaynak yok ("400 isteğin bozuk, 404 istediğin şey yok"). Gövdedeki geçersiz referans 400.
         DomainErrorKind.NotFound => StatusCodes.Status404NotFound,
+        // Dilim 19: ilan çözümlemenin dil modeli yok, çöktü ya da günlük tavan doldu. İstemci formu elle doldurur.
+        DomainErrorKind.Unavailable => StatusCodes.Status503ServiceUnavailable,
         _ => null,
     };
 

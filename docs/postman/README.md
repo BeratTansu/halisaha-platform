@@ -155,6 +155,9 @@
 | 149 | Hesabı sil (Selin) | 204 |
 | 150 | Oturumu yenile (silinmiş) | 401, bütün oturumlar bitti |
 | 151 | Login (silinmiş hesap) | 401 `auth.invalid_credentials` |
+| 152 | İlanı çöz, boş metin | 400 `validation.failed` (Dilim 19) |
+| 153 | İlanı çöz (Ahmet) | 200 altı alanlı öneri; anahtar yoksa 503 `ai.unavailable` (ikisi de doğru); hiçbir şey yazmaz |
+| 154 | İlanı çöz (admin, oyuncu profili yok) | 403 `match.player_profile_required` |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -232,3 +235,6 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Her çalıştırma üçüncü bir oyuncu (Selin) kaydeder ve sonunda **hesabını siler** (149): satır silinmez, anonimleşir
   ("Silinmiş oyuncu", e-posta `deleted-<id>@invalid`). Bu yüzden yukarıdaki `DELETE … LIKE 'newman+%'` onu bulmaz;
   zararsızdır, kimseye ait veri taşımaz.
+- İlan çözümleme (152–154) IP başına dakikada 10 istek ve uygulama çapında günde `Ai:DailyLimit` (200) çözümle sınırlı; bir
+  çalıştırma 1 çözüm harcar (153). Anahtar yoksa 153 `503 ai.unavailable` döner ve test yine geçer. Anahtarsız denemek için
+  Development'ta `Ai__Provider=Fake` (kurallı taklit, gerçek model değil).

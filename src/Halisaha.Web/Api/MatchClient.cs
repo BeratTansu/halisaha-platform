@@ -197,6 +197,10 @@ public sealed class MatchClient(HttpClient http)
     public Task<ApiResult<MatchCreated>> CreateAsync(object request, CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<MatchCreated>(ct => http.PostAsJsonAsync("api/matches", request, ApiJson.Options, ct), cancellationToken);
 
+    /// <summary>İlanı çöz (Dilim 19): formun önerisi. Sunucu hiçbir şey yazmaz; 503 <c>ai.unavailable</c> = form elle doldurulur.</summary>
+    public Task<ApiResult<ListingSuggestion>> ParseListingAsync(string text, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<ListingSuggestion>(ct => http.PostAsJsonAsync("api/matches/parse-listing", new { text }, ApiJson.Options, ct), cancellationToken);
+
     // ---- Yönet ekranı (Dilim 14) ----
 
     public Task<ApiResult<List<PendingRequest>>> PendingRequestsAsync(Guid matchId, CancellationToken cancellationToken = default) =>

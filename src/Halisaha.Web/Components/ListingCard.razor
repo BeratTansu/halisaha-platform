@@ -1,0 +1,64 @@
+@using Halisaha.Web.Forms
+@implements IDisposable
+@inject MatchClient Matches
+
+@* Dilim 19 (19-V A): Maç aç'ın üstünde ilan kartı. Metin sunucuya gider, sunucu modele maskelenmiş hâlini yollar (19-8);
+   uyarı metni bunu söyler. Model yoksa ya da çökerse kart yalnızca bir cümle söyler: form zaten elle doldurulabilir (19-10). *@
+<section class="listing-card" aria-labelledby="listing-title">
+    <label id="listing-title" for="listing">İlanını yapıştır · formu ben doldurayım</label>
+    <textarea id="listing" rows="3" maxlength="@NewMatchForm.MaxDescriptionLength" @bind="text" @bind:event="oninput"
+              placeholder="Örn. Yarın 21:00 Kartal Arena'da 7'ye 7 karma, 3 kişi eksik"></textarea>
+    <p class="hint">Metin, çözümleme için yurt dışındaki bir yapay zekâ hizmetine gider; telefon, e-posta ve isimler gitmeden silinir, metin saklanmaz. İsim yazma.</p>
+    @if (problem is not null)
+    {
+        <p class="form-error" role="alert">@problem</p>
+    }
+    <button type="button" class="secondary" disabled="@(parsing || string.IsNullOrWhiteSpace(text))" @onclick="ParseAsync">
+        @(parsing ? "Okuyorum…" : "Formu doldur")
+    </button>
+</section>
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private string text = string.Empty;
+    private bool parsing;
+    private string? problem;
+
+    /// <summary>Çözülen metin ve öneri; formu sayfa doldurur.</summary>
+    [Parameter]
+    public EventCallback<(string Text, ListingSuggestion Suggestion)> OnParsed { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    private async Task ParseAsync()
+    {
+        if (parsing || string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        (parsing, problem) = (true, null);
+        var sent = text;
+        var result = await Matches.ParseListingAsync(sent, disposed.Token);
+        parsing = false;
+
+        if (result.Value is { } suggestion)
+        {
+            await OnParsed.InvokeAsync((sent, suggestion));
+            return;
+        }
+
+        problem = (result.Unreachable, result.Error?.Code, result.Error?.Status) switch
+        {
+            (true, _, _) => MatchText.Problem(result),
+            (_, "ai.unavailable", _) => "Şu an ilanı çözemedim. Formu elle doldur; ilanı açıklamaya yapıştırabilirsin.",
+            (_, "system.rate_limited", _) => "Çok sık denedin. Bir dakika sonra tekrar dene.",
+            (_, "validation.failed", _) => $"İlan en fazla {NewMatchForm.MaxDescriptionLength} karakter olabilir.",
+            _ => "İlan çözülemedi. Formu elle doldur.",
+        };
+    }
+}
