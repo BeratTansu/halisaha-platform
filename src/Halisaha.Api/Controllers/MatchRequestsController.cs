@@ -2,6 +2,7 @@ using Halisaha.Api.Authentication;
 using Halisaha.Api.Contracts.Requests;
 using Halisaha.Application.Commands.Requests;
 using Halisaha.Application.Queries.Requests;
+using Halisaha.Application.Queries.Suggestions;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Halisaha.Api.Controllers;
@@ -51,6 +52,24 @@ public sealed class MatchRequestsController : ControllerBase
     {
         var invitationId = await handler.HandleAsync(request.ToCommand(User.GetActorId(), matchId), cancellationToken);
         return StatusCode(StatusCodes.Status201Created, new InvitationCreatedResponse(invitationId));
+    }
+
+    /// <summary>
+    /// Davet önerisi (Dilim 20): organizatörün birlikte oynadıkları, kadroda olmayanlar ve şu an davet edilebilenler, bu maça
+    /// uygunluğa göre; her birinde organizatöre gösterilebilen gerekçe. Hiçbir şey yazmaz; davet yine <c>POST …/invitations</c>.
+    /// Yalnızca organizatör (403 <c>match.not_organizer</c>); 404 maç yok; 409 <c>match.not_open</c> ya da <c>match.started</c>.
+    /// </summary>
+    [HttpGet("invite-suggestions")]
+    [ProducesResponseType<IReadOnlyList<InviteSuggestionResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<IReadOnlyList<InviteSuggestionResponse>>> InviteSuggestions(
+        Guid matchId, [FromServices] SuggestInvitationsHandler handler, CancellationToken cancellationToken)
+    {
+        var suggestions = await handler.HandleAsync(new SuggestInvitationsQuery(User.GetActorId(), matchId), cancellationToken);
+        return Ok(suggestions.Select(InviteSuggestionResponse.From).ToList());
     }
 
     /// <summary>

@@ -45,4 +45,14 @@ public interface ISuggestionQueries
     /// </summary>
     Task<IReadOnlyList<SuggestionMatchRow>> ListCandidatesAsync(
         Guid playerId, int provinceId, DateTimeOffset now, int take, CancellationToken cancellationToken);
+
+    /// <summary>Tek maçın öneri bilgisi, durumundan bağımsız; yoksa <c>null</c>. Davet önerisinin maç tarafı.</summary>
+    Task<SuggestionMatchRow?> GetMatchAsync(Guid matchId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Bu maça şu an davet edilemeyecek oyuncular, kadro dışında: bekleyen bir isteği olan (başvuru ya da davet) ve daha önce
+    /// daveti reddetmiş olan (<see cref="Domain.Rules.RequestPolicy"/>'nin 409'ları). Kadrodan çıkarılan ve başvurusu reddedilen
+    /// davet edilebilir (Dilim 16, D2), listede yoktur.
+    /// </summary>
+    Task<IReadOnlySet<Guid>> ListUninvitableAsync(Guid matchId, CancellationToken cancellationToken);
 }

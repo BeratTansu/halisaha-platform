@@ -44,7 +44,7 @@ internal sealed class SuggestionQueries(HalisahaDbContext context) : ISuggestion
     {
         // Katılınabilir: aramadaki tanımın aynısı (MatchQueries.SearchAsync). İlişki yok: organizatör değil, kadroda değil, bu
         // maçta herhangi bir isteği yok. Geri çektiği ya da reddedildiği maçı yeniden önermeyiz: o maçı zaten biliyor.
-        var rows = await context.Matches
+        var matches = context.Matches
             .Where(m => m.Status == MatchStatus.Open
                         && m.StartsAt > now
                         && m.Capacity > m.Guests.Count() + m.Participations.Count()
@@ -54,7 +54,31 @@ internal sealed class SuggestionQueries(HalisahaDbContext context) : ISuggestion
                         && !m.Participations.Any(p => p.PlayerId == playerId)
                         && !context.MatchRequests.Any(r => r.MatchId == m.Id && r.PlayerId == playerId))
             .OrderBy(m => m.StartsAt).ThenBy(m => m.Id)
-            .Take(take)
+            .Take(take);
+
+        return await ProjectAsync(matches, cancellationToken);
+    }
+
+    public async Task<SuggestionMatchRow?> GetMatchAsync(Guid matchId, CancellationToken cancellationToken) =>
+        (await ProjectAsync(context.Matches.Where(m => m.Id == matchId), cancellationToken)).SingleOrDefault();
+
+    public async Task<IReadOnlySet<Guid>> ListUninvitableAsync(Guid matchId, CancellationToken cancellationToken)
+    {
+        var ids = await context.MatchRequests
+            .Where(r => r.MatchId == matchId
+                        && (r.Status == RequestStatus.Pending
+                            || (r.Type == RequestType.Invitation && r.Status == RequestStatus.Rejected)))
+            .Select(r => r.PlayerId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return ids.ToHashSet();
+    }
+
+    /// <summary>Maç satırından öneri bilgisine tek projeksiyon: aday listesi ve tek maç aynı tanımı kullanır.</summary>
+    private async Task<IReadOnlyList<SuggestionMatchRow>> ProjectAsync(IQueryable<Match> matches, CancellationToken cancellationToken)
+    {
+        var rows = await matches
             .Select(m => new
             {
                 m.Id,

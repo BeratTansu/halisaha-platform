@@ -10,6 +10,15 @@ public sealed class FakeSuggestionQueries : ISuggestionQueries
 
     public (Guid PlayerId, int ProvinceId, DateTimeOffset Now, int Take)? ReceivedCandidates { get; private set; }
 
+    public Dictionary<Guid, SuggestionMatchRow> Matches { get; } = [];
+    public HashSet<Guid> Uninvitable { get; } = [];
+
+    public Task<SuggestionMatchRow?> GetMatchAsync(Guid matchId, CancellationToken cancellationToken) =>
+        Task.FromResult(Matches.GetValueOrDefault(matchId));
+
+    public Task<IReadOnlySet<Guid>> ListUninvitableAsync(Guid matchId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlySet<Guid>>(Uninvitable);
+
     public Task<IReadOnlyList<SuggestionPlayerRow>> GetPlayersAsync(
         IReadOnlyCollection<Guid> playerIds, int recentMatches, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<SuggestionPlayerRow>>([.. Players.Where(p => playerIds.Contains(p.PlayerId))]);
