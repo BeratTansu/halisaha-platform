@@ -31,6 +31,11 @@ public static class TestApp
             // Oturum yenileme de (Dilim 11); limitin kendisi RefreshEndpointTests'te düşük limitle denenir.
             builder.UseSetting("RateLimiting:Refresh:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
             // İlan çözümleme de (Dilim 19); limitin kendisi ListingParseEndpointTests'te düşük limitle denenir.
+            // Model ayarları testte sabit (Dilim 19 kapanışı): geliştiricinin penceresindeki Ai__Provider=Fake host'u açılışta
+            // durduruyordu (Fake yalnızca Development'ta), Ai__ApiKey ise testleri gerçek Groq'a gönderip kotayı harcardı (ölçüldü).
+            // Model isteyen testler sahte parser'ı ConfigureTestServices ile koyar.
+            builder.UseSetting("Ai:Provider", "Groq");
+            builder.UseSetting("Ai:ApiKey", "");
             builder.UseSetting("RateLimiting:ListingParse:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
             configure?.Invoke(builder);
         });
