@@ -12,10 +12,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.14" />
-    <!-- JwtBearer 10.0.14'ün (Api) getirdiği sürümle aynı: projede tek IdentityModel sürümü olsun. -->
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <!-- JwtBearer 10.0.16'nın (Api) getirdiği sürümle aynı: projede tek IdentityModel sürümü olsun. -->
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.2" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
+    <!-- Doğrudan kullanılmıyor: IdentityModel 8.19.2 açıklı 10.0.2'yi getiriyor (GHSA-jhxf-6qff-p2jg, NU1903).
+         Yamalı sürüm burada sabitleniyor; IdentityModel kendi bağımlılığını yükseltince bu satır silinebilir. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
