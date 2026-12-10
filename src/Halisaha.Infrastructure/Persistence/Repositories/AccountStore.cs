@@ -57,6 +57,12 @@ internal sealed class AccountStore(HalisahaDbContext context) : IAccountStore
             .Where(g => context.Matches.Any(m => m.Id == g.MatchId && m.OrganizerUserId == userId))
             .ExecuteUpdateAsync(setters => setters.SetProperty(g => g.DisplayName, (string?)null), cancellationToken);
 
+        // Dilim 21: ona gösterilecek bildirimlerin artık okuyucusu yok (veri envanteri: alıcı yaşadıkça). Aktörü olduğu
+        // bildirimler başkalarınındır, kalır; adı yukarıda anonimleşti, okuyan kendiliğinden "Silinmiş oyuncu" görür.
+        await context.Notifications
+            .Where(n => n.RecipientUserId == userId)
+            .ExecuteDeleteAsync(cancellationToken);
+
         return true;
     }
 
