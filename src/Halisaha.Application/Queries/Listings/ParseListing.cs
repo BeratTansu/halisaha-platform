@@ -63,9 +63,6 @@ public sealed class ParseListingHandler(
     TimeProvider timeProvider,
     ILogger<ParseListingHandler> logger)
 {
-    /// <summary>Göreli tarihlerin ("yarın", "cuma") ve 30 gün penceresinin saati. Platform şimdilik Türkiye'de.</summary>
-    public static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Istanbul");
-
     public async Task<ListingParseResult> HandleAsync(ParseListingQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -84,14 +81,10 @@ public sealed class ParseListingHandler(
         }
 
         var activeVenues = await venues.ListActiveAsync(null, cancellationToken);
-        var masked = ListingSanitizer.Mask(query.Text!.Trim(), VenueMatcher.AllWords(activeVenues));
-        var now = TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), Zone);
-        var today = DateOnly.FromDateTime(now.DateTime);
-
-        ListingExtraction extraction;
+        ListingParseResult result;
         try
         {
-            extraction = await parser.ParseAsync(new ListingParseInput(masked, today), cancellationToken);
+            result = await ListingPipeline.RunAsync(parser, query.Text!, timeProvider.GetUtcNow(), activeVenues, cancellationToken);
         }
         catch (ListingParserUnavailableException exception)
         {
@@ -100,7 +93,6 @@ public sealed class ParseListingHandler(
             throw ListingErrors.Unavailable();
         }
 
-        var result = Resolve(extraction, masked, now, activeVenues);
         logger.LogInformation(
             "Listing parsed: venue {Venue}, date {Date}, time {Time}, type {Type}, size {Size}, guests {Guests}.",
             result.Venue is not null, result.Date is not null, result.Time is not null, result.Type is not null,

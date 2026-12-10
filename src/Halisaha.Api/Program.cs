@@ -116,6 +116,13 @@ if (args is [CreateAdminCommandLine.Verb])
     return await CreateAdminCommandLine.RunAsync(app.Services, app.Configuration, app.Logger);
 }
 
+// Altın set ölçümü (Dilim 19): gerçek modelle, uçla aynı yoldan; HTTP sunucusu ve veritabanı açılmaz. İstekler arasında 2 sn
+// (bedava katmanın dakikalık sınırı).
+if (args is [EvalListingsCommandLine.Verb, var goldenSetPath])
+{
+    return await EvalListingsCommandLine.RunAsync(app.Services, goldenSetPath, Console.Out, TimeSpan.FromSeconds(2));
+}
+
 // En başta: sonraki middleware'lerde ve controller'larda fırlayan her exception ApiExceptionHandler'a gelir.
 app.UseExceptionHandler();
 
