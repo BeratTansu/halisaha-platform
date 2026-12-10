@@ -220,7 +220,8 @@ public sealed class ManageMatchPageTests : PageTestContext
         page.Find($"[data-invite-teammate='{MertId}']").Click();
 
         page.WaitForAssertion(() => Assert.Equal("Mert K. davet edildi.", page.Find(".notice").TextContent));
-        Assert.Equal($$"""{"playerId":"{{MertId}}"}""", Api.Requests.Single(r => r.Route.StartsWith("POST", StringComparison.Ordinal)).Body);
+        // Dilim 20: bu liste maçın davet önerisi; kaynak ölçüm için gider.
+        Assert.Equal($$"""{"playerId":"{{MertId}}","source":"Suggestion"}""", Api.Requests.Single(r => r.Route.StartsWith("POST", StringComparison.Ordinal)).Body);
     }
 
     [Fact]

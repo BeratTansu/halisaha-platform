@@ -183,11 +183,15 @@ public sealed class MatchClient(HttpClient http)
     /// Detaydaki bir düğmenin isteği. Hangi düğmenin çıkacağını sunucu söyler (viewer.actions); burada yalnızca her
     /// düğmenin hangi adrese gittiği var, kural yok.
     /// </summary>
-    public Task<ApiResult> PerformAsync(Guid matchId, ViewerAction action, Guid? requestId, CancellationToken cancellationToken = default)
+    /// <param name="source">Dilim 20: yalnızca başvuruda, sayfaya nereden gelindiği (ölçüm).</param>
+    public Task<ApiResult> PerformAsync(
+        Guid matchId, ViewerAction action, Guid? requestId, CancellationToken cancellationToken = default, RequestSource? source = null)
     {
         var url = action switch
         {
-            ViewerAction.Apply => $"api/matches/{matchId}/applications",
+            ViewerAction.Apply => source is { } from
+                ? $"api/matches/{matchId}/applications?source={from}"
+                : $"api/matches/{matchId}/applications",
             ViewerAction.Leave => $"api/matches/{matchId}/leave",
             ViewerAction.Withdraw => $"api/matches/{matchId}/requests/{Required(requestId)}/withdraw",
             ViewerAction.AcceptInvitation => $"api/matches/{matchId}/requests/{Required(requestId)}/accept",
@@ -245,9 +249,14 @@ public sealed class MatchClient(HttpClient http)
     public Task<ApiResult<List<MatchSuggestion>>> SuggestionsAsync(CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<List<MatchSuggestion>>(ct => http.GetAsync("api/me/match-suggestions", ct), cancellationToken);
 
-    /// <summary>Id ile davet: yalnızca birlikte oynadıklarına (sunucu kontrol eder, 403 <c>invitation.not_teammate</c>).</summary>
+    /// <summary>
+    /// Id ile davet: yalnızca birlikte oynadıklarına (sunucu kontrol eder, 403 <c>invitation.not_teammate</c>). Dilim 20'den beri
+    /// bu liste maçın davet önerisi: kaynak <c>Suggestion</c>.
+    /// </summary>
     public Task<ApiResult> InviteTeammateAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken = default) =>
-        ApiCall.SendAsync(ct => http.PostAsJsonAsync($"api/matches/{matchId}/invitations", new { playerId }, ApiJson.Options, ct), cancellationToken);
+        ApiCall.SendAsync(
+            ct => http.PostAsJsonAsync($"api/matches/{matchId}/invitations", new { playerId, source = RequestSource.Suggestion }, ApiJson.Options, ct),
+            cancellationToken);
 
     /// <summary>Dilim 17: +1'ler listeyle (Id'li kalır, Id'siz eklenir, listede olmayan çıkar).</summary>
     public Task<ApiResult> UpdateCapacityAsync(Guid matchId, int? teamSize, IReadOnlyList<GuestRow> guests, CancellationToken cancellationToken = default) =>

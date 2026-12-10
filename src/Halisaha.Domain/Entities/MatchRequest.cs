@@ -17,6 +17,9 @@ public class MatchRequest
     public RequestStatus Status { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary>Where it was sent from (Dilim 20); <c>null</c> when unknown. Measurement only: no rule reads it.</summary>
+    public RequestSource? Source { get; private set; }
+
     /// <summary>
     /// When the request was last closed: left Pending (Accepted, Rejected or Withdrawn), or, for an accepted one, when the
     /// organizer removed the player from the roster (Removed, Dilim 16). Status tells which.
@@ -25,14 +28,20 @@ public class MatchRequest
 
     private MatchRequest() { } // EF Core
 
-    internal MatchRequest(Guid matchId, Guid playerId, RequestType type, DateTimeOffset now)
+    internal MatchRequest(Guid matchId, Guid playerId, RequestType type, DateTimeOffset now, RequestSource? source = null)
     {
+        if (source is { } given && !Enum.IsDefined(given))
+        {
+            throw new ArgumentOutOfRangeException(nameof(source), source, "Unknown request source.");
+        }
+
         Id = Guid.NewGuid();
         MatchId = matchId;
         PlayerId = playerId;
         Type = type;
         Status = RequestStatus.Pending;
         CreatedAt = now;
+        Source = source;
     }
 
     internal void EnsurePending()

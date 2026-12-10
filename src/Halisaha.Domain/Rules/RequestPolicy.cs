@@ -19,13 +19,14 @@ public static class RequestPolicy
     /// Every request ever made between this match and this player (all types, all statuses).
     /// A row for another match or player is a programming error: <see cref="InvalidOperationException"/>.
     /// </param>
-    public static MatchRequest Apply(Match match, Guid playerId, IReadOnlyCollection<MatchRequest> pairHistory, DateTimeOffset now)
+    public static MatchRequest Apply(
+        Match match, Guid playerId, IReadOnlyCollection<MatchRequest> pairHistory, DateTimeOffset now, RequestSource? source = null)
     {
         // Shape
         EnsurePlayerGiven(playerId);
 
         // Who: the applicant is the signed-in user, so there is nothing to check.
-        return Send(match, playerId, RequestType.Application, pairHistory, now);
+        return Send(match, playerId, RequestType.Application, pairHistory, now, source);
     }
 
     /// <summary>
@@ -37,7 +38,8 @@ public static class RequestPolicy
     /// Pending invitations of this match, counted after the match lock, so two invitations cannot both take the last spot.
     /// </param>
     public static MatchRequest Invite(
-        Match match, Guid actorId, Guid playerId, IReadOnlyCollection<MatchRequest> pairHistory, int pendingInvitations, DateTimeOffset now)
+        Match match, Guid actorId, Guid playerId, IReadOnlyCollection<MatchRequest> pairHistory, int pendingInvitations, DateTimeOffset now,
+        RequestSource? source = null)
     {
         // Shape
         EnsurePlayerGiven(playerId);
@@ -46,7 +48,7 @@ public static class RequestPolicy
         // Who
         match.EnsureOrganizer(actorId);
 
-        var invitation = Send(match, playerId, RequestType.Invitation, pairHistory, now);
+        var invitation = Send(match, playerId, RequestType.Invitation, pairHistory, now, source);
 
         // What, last: the rules about this player come before the count.
         if (pendingInvitations >= match.MissingPlayers)
@@ -146,7 +148,7 @@ public static class RequestPolicy
     /// <summary>The checks Apply and Invite share once Shape and Who have passed.</summary>
     private static MatchRequest Send(
         Match match, Guid playerId, RequestType type,
-        IReadOnlyCollection<MatchRequest> pairHistory, DateTimeOffset now)
+        IReadOnlyCollection<MatchRequest> pairHistory, DateTimeOffset now, RequestSource? source)
     {
         EnsurePairHistory(match, playerId, pairHistory);
 
@@ -176,7 +178,7 @@ public static class RequestPolicy
             throw RequestErrors.RejectedBefore();
         }
 
-        return new MatchRequest(match.Id, playerId, type, now);
+        return new MatchRequest(match.Id, playerId, type, now, source);
     }
 
     /// <summary>Who answers the request: the organizer for an application, the player for an invitation.</summary>

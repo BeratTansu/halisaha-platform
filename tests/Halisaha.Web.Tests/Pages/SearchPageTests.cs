@@ -245,7 +245,8 @@ public sealed class SearchPageTests : PageTestContext
         Assert.Equal("Moda Halısaha · Kadıköy", first.QuerySelector(".where")!.TextContent);
         Assert.Equal("1 kişi eksik", first.QuerySelector(".suggestion-missing")!.TextContent);
         Assert.Equal(["Kaleci lazım", "Seviyene yakın"], first.QuerySelectorAll(".badge").Select(b => b.TextContent));
-        Assert.StartsWith("/matches/", first.GetAttribute("href"));
+        Assert.EndsWith("?from=suggestion", first.GetAttribute("href"));
+        Assert.EndsWith("?from=search", page.Find(".match-card").GetAttribute("href"));
         // Altındaki liste aynen: öneri kartı arama kartı sayılmaz.
         Assert.Single(page.FindAll(".match-card"));
         Assert.Single(Api.Routes, r => r == Suggestions);

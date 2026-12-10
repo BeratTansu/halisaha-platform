@@ -13,7 +13,7 @@
             {
                 var match = suggestion.Match;
                 <li>
-                    <a class="suggestion-card" href="@($"/matches/{match.Id}")">
+                    <a class="suggestion-card" href="@($"/matches/{match.Id}?from=suggestion")">
                         <span class="when"><When StartsAt="match.StartsAt" /></span>
                         <span class="where">@match.Venue.Name · @match.Venue.District</span>
                         <span class="suggestion-missing">@MatchText.Missing(match.MissingPlayers)</span>

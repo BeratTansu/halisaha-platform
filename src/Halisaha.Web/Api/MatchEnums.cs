@@ -33,3 +33,6 @@ public enum FitReason
     AlmostFull = 6,
     SameProvince = 7,
 }
+
+/// <summary>Başvurunun ya da davetin nereden gönderildiği (Dilim 20, karar 20-7). Yalnızca ölçüm; ekranda görünmez.</summary>
+public enum RequestSource { Search = 1, Suggestion = 2 }

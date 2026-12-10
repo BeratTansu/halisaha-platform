@@ -66,6 +66,22 @@ public class RequestPolicyTests
     // ---- Apply ----
 
     [Fact]
+    public void TheSource_IsKeptAsGiven_AndIsUnknownByDefault() // Dilim 20, karar 20-7
+    {
+        Assert.Null(MertApplies(TestData.OpenMatch()).Source);
+        Assert.Equal(RequestSource.Suggestion, RequestPolicy.Apply(TestData.OpenMatch(), Mert, NoHistory, Now, RequestSource.Suggestion).Source);
+        Assert.Equal(RequestSource.Search, RequestPolicy.Apply(TestData.OpenMatch(), Mert, NoHistory, Now, RequestSource.Search).Source);
+        Assert.Equal(RequestSource.Suggestion, RequestPolicy.Invite(TestData.OpenMatch(), Organizer, Mert, NoHistory, 0, Now, RequestSource.Suggestion).Source);
+        Assert.Null(OrganizerInvitesMert(TestData.OpenMatch()).Source);
+    }
+
+    [Fact]
+    public void AnUnknownSource_IsAProgrammingError()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => RequestPolicy.Apply(TestData.OpenMatch(), Mert, NoHistory, Now, (RequestSource)9));
+    }
+
+    [Fact]
     public void Apply_WhenOpen_CreatesPendingApplication()
     {
         var match = TestData.OpenMatch();

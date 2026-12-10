@@ -3,6 +3,7 @@ using Halisaha.Api.Contracts.Requests;
 using Halisaha.Application.Commands.Requests;
 using Halisaha.Application.Queries.Requests;
 using Halisaha.Application.Queries.Suggestions;
+using Halisaha.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Halisaha.Api.Controllers;
@@ -17,7 +18,8 @@ public sealed class MatchRequestsController : ControllerBase
 {
     /// <summary>
     /// Maça başvurur; dolu maça da (yer açılınca organizatör kabul eder). 201 <c>{ id }</c>. 403 profil yok; 404 maç
-    /// yok; 409 zaten kadroda, bekleyen istek var, daha önce reddedildi, maç açık değil ya da başlamış.
+    /// yok; 409 zaten kadroda, bekleyen istek var, daha önce reddedildi, maç açık değil ya da başlamış. Dilim 20: isteğe bağlı
+    /// <c>?source=Suggestion|Search</c>, başvurunun nereden geldiği (yalnızca ölçüm); bilinmeyen ad ya da tanımsız sayı bağlamada 400 (<c>validation.failed</c>).
     /// </summary>
     [HttpPost("applications")]
     [ProducesResponseType<ApplicationCreatedResponse>(StatusCodes.Status201Created)]
@@ -26,9 +28,9 @@ public sealed class MatchRequestsController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<ApplicationCreatedResponse>> Apply(
-        Guid matchId, [FromServices] ApplyToMatchHandler handler, CancellationToken cancellationToken)
+        Guid matchId, [FromQuery] RequestSource? source, [FromServices] ApplyToMatchHandler handler, CancellationToken cancellationToken)
     {
-        var requestId = await handler.HandleAsync(new ApplyToMatchCommand(User.GetActorId(), matchId), cancellationToken);
+        var requestId = await handler.HandleAsync(new ApplyToMatchCommand(User.GetActorId(), matchId, source), cancellationToken);
 
         // Tek bir isteği okuyan endpoint yok (YAGNI): Location yok, Id gövdede.
         return StatusCode(StatusCodes.Status201Created, new ApplicationCreatedResponse(requestId));

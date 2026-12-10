@@ -206,6 +206,17 @@ else
     [Parameter]
     public Guid MatchId { get; set; }
 
+    /// <summary>Dilim 20: sayfaya nereden gelindi (<c>?from=suggestion</c> ya da <c>search</c>); başvuruya ölçüm için eklenir.</summary>
+    [SupplyParameterFromQuery(Name = "from")]
+    public string? From { get; set; }
+
+    private RequestSource? Source => From switch
+    {
+        "suggestion" => RequestSource.Suggestion,
+        "search" => RequestSource.Search,
+        _ => null,
+    };
+
     private readonly CancellationTokenSource disposed = new();
     private MatchDetail? match;
     private MatchRoster? roster;
@@ -342,7 +353,7 @@ else
 
         busy = true;
         (actionProblem, done) = (null, null);
-        var result = await Matches.PerformAsync(MatchId, action, match.Viewer.RequestId, disposed.Token);
+        var result = await Matches.PerformAsync(MatchId, action, match.Viewer.RequestId, disposed.Token, Source);
         if (result.Succeeded)
         {
             done = DoneText(action);

@@ -214,6 +214,23 @@ public sealed class MatchPageTests : PageTestContext
         Assert.Equal(2, Api.Routes.Count(r => r == Detail)); // durumu sunucu söyler: yeniden okundu
     }
 
+    [Theory]
+    [InlineData("?from=suggestion", "?source=Suggestion")]
+    [InlineData("?from=search", "?source=Search")]
+    [InlineData("", "")]                       // paylaşılan bağlantı: kaynak bilinmiyor
+    [InlineData("?from=whatsapp", "")]         // tanımadığımız değer sunucuya gitmez
+    public void Applying_TellsWhereThePlayerCameFrom(string from, string source) // Dilim 20, karar 20-7
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("None", null, "Apply"));
+        Api.On($"POST api/matches/{MatchId}/applications", () => new HttpResponseMessage(HttpStatusCode.Created));
+        var page = OpenMatch(from);
+        page.WaitForElement("button[data-action]");
+
+        page.Find("button[data-action]").Click();
+
+        page.WaitForAssertion(() => Assert.Contains($"/api/matches/{MatchId}/applications{source}", Api.Urls));
+    }
+
     [Fact]
     public void Leaving_AsksFirst_AndNothingHappensOnVazgec()
     {
@@ -388,9 +405,9 @@ public sealed class MatchPageTests : PageTestContext
         """;
 
     /// <summary>Adrese gidip sayfayı çizer; route parametresini bUnit kendisi doldurmaz, Router'ın verdiği gibi verilir.</summary>
-    private IRenderedComponent<MatchPage> OpenMatch()
+    private IRenderedComponent<MatchPage> OpenMatch(string query = "")
     {
-        Navigation.NavigateTo($"/matches/{MatchId}");
+        Navigation.NavigateTo($"/matches/{MatchId}{query}");
         return Render<MatchPage>(p => p.Add(m => m.MatchId, MatchId));
     }
 

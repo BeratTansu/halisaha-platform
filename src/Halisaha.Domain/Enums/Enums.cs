@@ -15,6 +15,13 @@ public enum MatchState { Open = 1, Full = 2, Started = 3, WithoutResult = 4, Com
 public enum RequestType { Application = 1, Invitation = 2 }
 
 /// <summary>
+/// Where a request was sent from (Dilim 20, decision 20-7): <c>Suggestion</c> from a recommendation ("Sana uygun" or the ranked
+/// teammates under "Davet et"), <c>Search</c> from the search list. <c>null</c> on the request = anywhere else (a shared link, an
+/// invitation by code) or older than this field. Kept only to measure whether recommendations are used; never shown.
+/// </summary>
+public enum RequestSource { Search = 1, Suggestion = 2 }
+
+/// <summary>
 /// <c>Removed</c> (Dilim 16): kabul edilmiş istek, organizatör oyuncuyu kadrodan çıkarınca. Bu çiftte yeni başvuruyu kapatır;
 /// organizatör yine davet edebilir (karar D2).
 /// </summary>
