@@ -133,6 +133,7 @@ public class DependencyInjectionTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Requests.ListMyInvitationsHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Requests.ListMyApplicationsHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Me.ListMyMatchesHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Listings.ParseListingHandler>());
     }
 
     private static ServiceProvider BuildProvider()
@@ -163,6 +164,8 @@ public class DependencyInjectionTests
         services.AddScoped<IContactSettingsStore, FakeContactSettingsStore>();
         services.AddScoped<IAccountStore, FakeAccountStore>();
         services.AddScoped<IAccountDeletionQueries, FakeAccountDeletionQueries>();
+        services.AddScoped<Halisaha.Application.Abstractions.Listings.IListingParser, FakeListingParser>();
+        services.AddSingleton<Halisaha.Application.Abstractions.Listings.IListingParseBudget, FakeListingParseBudget>();
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>)); // host'un verdiği loglama
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });

@@ -97,6 +97,10 @@ public static class DependencyInjection
         services.AddScoped<IValidator<UpdateMatchCapacityCommand>, UpdateMatchCapacityCommandValidator>();
         services.AddScoped<CreateMatchHandler>();
 
+        // İlan çözümleme (Dilim 19): yazmaz. Model (IListingParser) ve günlük tavan Infrastructure'da.
+        services.AddScoped<IValidator<Queries.Listings.ParseListingQuery>, Queries.Listings.ParseListingQueryValidator>();
+        services.AddScoped<Queries.Listings.ParseListingHandler>();
+
         // Kadro düzeni (Dilim 16).
         services.AddScoped<IValidator<ArrangeLineupCommand>, ArrangeLineupCommandValidator>();
         services.AddScoped<ArrangeLineupHandler>();

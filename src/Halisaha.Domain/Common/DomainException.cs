@@ -19,6 +19,9 @@ public enum DomainErrorKind
 
     /// <summary>The resource named in the URL does not exist (404). A bad reference inside the body is Validation.</summary>
     NotFound,
+
+    /// <summary>A service the operation depends on is not available right now, e.g. the language model (503).</summary>
+    Unavailable,
 }
 
 /// <summary>
@@ -42,4 +45,5 @@ public sealed class DomainException : Exception
     public static DomainException Unauthenticated(string code, string message) => new(DomainErrorKind.Unauthenticated, code, message);
     public static DomainException TooManyRequests(string code, string message) => new(DomainErrorKind.TooManyRequests, code, message);
     public static DomainException NotFound(string code, string message) => new(DomainErrorKind.NotFound, code, message);
+    public static DomainException Unavailable(string code, string message) => new(DomainErrorKind.Unavailable, code, message);
 }

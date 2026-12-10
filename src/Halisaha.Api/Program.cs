@@ -8,6 +8,7 @@ using Halisaha.Application;
 using Halisaha.Infrastructure;
 using Halisaha.Infrastructure.Authentication;
 using Halisaha.Infrastructure.Authentication.RefreshTokens;
+using Halisaha.Infrastructure.Listings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -42,6 +43,10 @@ builder.Services.AddInfrastructure(
     connectionString,
     jwt => builder.Configuration.GetSection(JwtOptions.SectionName).Bind(jwt),
     refreshTokens => builder.Configuration.GetSection(RefreshTokenOptions.SectionName).Bind(refreshTokens));
+
+// İlan çözümleme (Dilim 19): model ve anahtar Ai bölümünden; anahtar repoda değil (user-secrets / Ai__ApiKey). Anahtar
+// yoksa özellik kapalı (503), uygulama yine açılır.
+builder.Services.AddListingParsing(ai => builder.Configuration.GetSection(ListingParsingOptions.SectionName).Bind(ai));
 
 // Uygulamanın saati (Karar 7): handler'lar "şimdi"yi buradan alır; testler sahte saat verebilir.
 builder.Services.AddSingleton(TimeProvider.System);
