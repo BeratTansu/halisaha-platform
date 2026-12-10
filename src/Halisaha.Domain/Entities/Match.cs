@@ -16,6 +16,10 @@ public class Match
     /// <summary>Dışarıdan gelenler (Dilim 17). Sırası <see cref="MatchGuest.Ordinal"/>.</summary>
     public IReadOnlyCollection<MatchGuest> Guests => _guests;
 
+    // Bu değişiklikte doğan bildirimler (Dilim 21). Saklanmaz: kayıt anında Infrastructure alır ve aynı SaveChanges'ta
+    // satır olarak yazar ("kural olayı doğurur, kayıt anı yazar"). Alan; özellik olsaydı EF bunu bir ilişki sanardı.
+    private readonly List<Notification> _notifications = new();
+
     public Guid Id { get; private set; }
     public int VenueId { get; private set; }
     public Venue? Venue { get; private set; }
@@ -52,6 +56,26 @@ public class Match
     public MatchState StateAt(DateTimeOffset now) => MatchStates.Of(Status, StartsAt, MissingPlayers, now);
     public bool IsParticipant(Guid playerId) => _participations.Any(p => p.PlayerId == playerId);
     public MatchParticipation? ParticipationOf(Guid playerId) => _participations.FirstOrDefault(p => p.PlayerId == playerId);
+
+    /// <summary>
+    /// Bu değişiklikte doğan bildirimleri verir ve listeyi boşaltır (Dilim 21). Tek okuyucu kayıt anıdır: ikinci çağrı boş döner,
+    /// böylece aynı olay iki kez yazılmaz.
+    /// </summary>
+    public IReadOnlyList<Notification> TakeNotifications()
+    {
+        var taken = _notifications.ToList();
+        _notifications.Clear();
+        return taken;
+    }
+
+    /// <summary>Olayı yapan kendisine bildirim almaz (kendi işin, 21-3).</summary>
+    internal void Notify(NotificationType type, Guid recipientUserId, Guid actorUserId, DateTimeOffset now)
+    {
+        if (recipientUserId != actorUserId)
+        {
+            _notifications.Add(new Notification(recipientUserId, type, Id, actorUserId, now));
+        }
+    }
 
     internal void EnsureOpenAndNotStarted(DateTimeOffset now)
     {
@@ -101,6 +125,9 @@ public class Match
         EnsureOpenAndNotStarted(now);
 
         _participations.Remove(participation);
+
+        // Yer açıldı: bunu bilmesi gereken organizatör (21-3 B). Hesap silmeden doğan ayrılma da buradan geçer (21-4 A).
+        Notify(NotificationType.PlayerLeft, OrganizerUserId, playerId, now);
     }
 
     /// <summary>
@@ -122,6 +149,8 @@ public class Match
             ?? throw DomainException.NotFound("match.participant_not_found", "The player is not in the roster.");
 
         _participations.Remove(participation);
+
+        Notify(NotificationType.RemovedFromRoster, playerId, actorId, now);
     }
 
     public bool IsWithoutResult(DateTimeOffset now)
@@ -412,6 +441,13 @@ public class Match
         Status = MatchStatus.Cancelled;
 
         CancelledAt = now;
+
+        // Kadrodaki herkes (organizatör kendisi hariç; Notify onu zaten atlar). Bekleyen başvuru ve davet sahipleri
+        // bildirilmez: istekleri listede "kapandı" görünür (Karar 9). Hesap silmeden doğan iptal de buradan geçer (21-4 A).
+        foreach (var participation in _participations)
+        {
+            Notify(NotificationType.MatchCancelled, participation.PlayerId, actorId, now);
+        }
     }
 
     public void Complete(Guid actorId, DateTimeOffset now)

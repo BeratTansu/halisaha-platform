@@ -27,6 +27,24 @@ public enum RequestSource { Search = 1, Suggestion = 2 }
 /// </summary>
 public enum RequestStatus { Pending = 1, Accepted = 2, Rejected = 3, Withdrawn = 4, Removed = 5 }
 
+/// <summary>
+/// What happened, from the recipient's side (Dilim 21, 21-3 B). Stored as a number: never renumber, only append.
+/// Player gets: ApplicationAccepted/Rejected, InvitationReceived, RemovedFromRoster, MatchCancelled.
+/// Organizer gets: ApplicationReceived, InvitationAccepted/Rejected, PlayerLeft.
+/// </summary>
+public enum NotificationType
+{
+    ApplicationReceived = 1,
+    ApplicationAccepted = 2,
+    ApplicationRejected = 3,
+    InvitationReceived = 4,
+    InvitationAccepted = 5,
+    InvitationRejected = 6,
+    RemovedFromRoster = 7,
+    PlayerLeft = 8,
+    MatchCancelled = 9,
+}
+
 public enum Team { A = 1, B = 2 }
 
 public enum Attendance { NotRecorded = 0, Present = 1, Absent = 2 }

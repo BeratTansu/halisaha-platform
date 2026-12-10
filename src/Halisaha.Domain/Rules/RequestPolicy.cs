@@ -83,6 +83,11 @@ public static class RequestPolicy
         // Change: AddParticipant checks capacity; if the match is full the request stays Pending.
         match.AddParticipant(request.PlayerId, now);
         request.MarkAccepted(now);
+
+        // Dilim 21: cevabı isteği gönderen taraf öğrenir.
+        match.Notify(
+            request.Type == RequestType.Application ? NotificationType.ApplicationAccepted : NotificationType.InvitationAccepted,
+            CreatorOf(match, request), actorId, now);
     }
 
     /// <summary>
@@ -103,6 +108,10 @@ public static class RequestPolicy
 
         // What (MarkRejected checks Pending through EnsurePending)
         request.MarkRejected(now);
+
+        match.Notify(
+            request.Type == RequestType.Application ? NotificationType.ApplicationRejected : NotificationType.InvitationRejected,
+            CreatorOf(match, request), actorId, now);
     }
 
     /// <summary>
@@ -178,7 +187,14 @@ public static class RequestPolicy
             throw RequestErrors.RejectedBefore();
         }
 
-        return new MatchRequest(match.Id, playerId, type, now, source);
+        var request = new MatchRequest(match.Id, playerId, type, now, source);
+
+        // Dilim 21: isteği cevaplayacak taraf öğrenir (başvuruyu organizatör, daveti oyuncu). Geri çekme bildirilmez.
+        match.Notify(
+            type == RequestType.Application ? NotificationType.ApplicationReceived : NotificationType.InvitationReceived,
+            ResponderOf(match, request), CreatorOf(match, request), now);
+
+        return request;
     }
 
     /// <summary>Who answers the request: the organizer for an application, the player for an invitation.</summary>
