@@ -1588,11 +1588,14 @@ form > .button.wide {
     margin-top: 0;
 }
 
+/* position: relative şart: kartlardaki gizli metin (visually-hidden, position: absolute) kaydırma kutusunun dışına taşıp
+   bütün sayfayı yana kaydırıyordu (Chromium 390 px'te sayfa 526 px). Kutu, mutlak konumlu içeriğin de kabı olunca kırpılır. */
 .suggestion-strip {
+    position: relative;
     display: flex;
     gap: 10px;
-    margin: 0 -20px;
-    padding: 0 20px var(--space-1);
+    margin: 0;
+    padding: 0 0 var(--space-1);
     list-style: none;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
