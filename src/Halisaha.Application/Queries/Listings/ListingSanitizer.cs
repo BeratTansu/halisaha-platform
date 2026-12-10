@@ -28,6 +28,21 @@ internal static partial class ListingSanitizer
         });
     }
 
+    /// <summary>
+    /// Açıklamaya kopyalanacak metin: telefon ve e-posta çıkarılır (Dilim 14, G2: numara yalnızca kadroda ve sahibi isterse
+    /// görünür; açıklama ise maçı gören herkese açık). Adlar organizatörün kendi yazdığı metindir, kalır; alan düzenlenebilir.
+    /// </summary>
+    public static string RemoveContacts(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var cleaned = Email().Replace(text, "");
+        cleaned = PhoneCandidate().Replace(cleaned, m => m.Value.Count(char.IsAsciiDigit) >= 10 ? "" : m.Value);
+        return Spaces().Replace(cleaned, " ").Trim();
+    }
+
+    [GeneratedRegex(@"[ \t]{2,}")]
+    private static partial Regex Spaces();
+
     [GeneratedRegex(@"[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(\.[\p{L}\p{N}-]+)+")]
     private static partial Regex Email();
 

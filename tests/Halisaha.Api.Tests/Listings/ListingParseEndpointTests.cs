@@ -67,7 +67,8 @@ public sealed class ListingParseEndpointTests(ApiFixture fixture) : IAsyncLifeti
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = json.RootElement;
-        Assert.Equal(["date", "guests", "teamSize", "time", "type", "venue"], root.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal(["date", "description", "guests", "teamSize", "time", "type", "venue"], root.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal($"Yarın 21:00 {venueName}'da 7'ye 7 karma, 3 kişi eksik. Ahmet Yılmaz", root.GetProperty("description").GetString());
         var venue = root.GetProperty("venue");
         Assert.Equal((venueId, venueName, fixture.SeededDistrictId), (venue.GetProperty("id").GetInt32(), venue.GetProperty("name").GetString(), venue.GetProperty("districtId").GetInt32()));
         Assert.True(venue.GetProperty("provinceId").GetInt32() > 0);
@@ -97,7 +98,8 @@ public sealed class ListingParseEndpointTests(ApiFixture fixture) : IAsyncLifeti
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.All(json.RootElement.EnumerateObject(), p => Assert.Equal(JsonValueKind.Null, p.Value.ValueKind));
+        Assert.All(json.RootElement.EnumerateObject().Where(p => p.Name != "description"), p => Assert.Equal(JsonValueKind.Null, p.Value.ValueKind));
+        Assert.Equal("akşam maç var gelen?", json.RootElement.GetProperty("description").GetString());
         Assert.Equal(before, await fixture.QueryAsync(context => context.Set<Match>().CountAsync()));
     }
 

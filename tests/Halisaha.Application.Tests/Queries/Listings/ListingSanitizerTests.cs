@@ -42,6 +42,13 @@ public class ListingSanitizerTests
     }
 
     [Fact]
+    public void RemoveContacts_DropsPhoneAndEmail_ButKeepsTheRest()
+    {
+        Assert.Equal("Ahmet ara: veya", ListingSanitizer.RemoveContacts("Ahmet ara: 0532 123 45 67 veya a.b@c.com"));
+        Assert.Equal("Saat 21:00, 7'ye 7", ListingSanitizer.RemoveContacts("Saat 21:00, 7'ye 7"));
+    }
+
+    [Fact]
     public void WordsOfOurVenueNames_AreNotMasked()
     {
         // "Yıldız" bir soyad, ama bizim sahamızın adı: maskelenirse saha eşleşmez.

@@ -41,10 +41,11 @@ public sealed class ListingFill
             : $"{Filled} alanı doldurdum, {Left} alan sende. Kontrol et, sonra aç.";
 
     /// <summary>
-    /// Öneriyi forma koyar (saha hariç: ilçesinin sahaları yüklenmeden seçilemez, onu sayfa yapar). Açıklama boşsa ilan metni
-    /// oraya kopyalanır (kaleci, ücret gibi formda yeri olmayan bilgiler kaybolmasın). Kurallara uymayan değer zaten gelmez.
+    /// Öneriyi forma koyar (saha hariç: ilçesinin sahaları yüklenmeden seçilemez, onu sayfa yapar). Açıklama boşsa sunucunun
+    /// önerdiği metin (ilan, telefon ve e-postası çıkarılmış) oraya kopyalanır: kaleci, ücret gibi formda yeri olmayan bilgiler
+    /// kaybolmasın, numara herkese açık açıklamaya düşmesin. Kurallara uymayan değer zaten gelmez.
     /// </summary>
-    public void Apply(ListingSuggestion suggestion, string text, NewMatchForm form)
+    public void Apply(ListingSuggestion suggestion, NewMatchForm form)
     {
         ArgumentNullException.ThrowIfNull(suggestion);
         ArgumentNullException.ThrowIfNull(form);
@@ -83,9 +84,9 @@ public sealed class ListingFill
                 : $"{Quote(guests.Evidence)} → sen + {guests.Count}";
         }
 
-        if (string.IsNullOrWhiteSpace(form.Description))
+        if (string.IsNullOrWhiteSpace(form.Description) && !string.IsNullOrWhiteSpace(suggestion.Description))
         {
-            form.Description = text.Trim();
+            form.Description = suggestion.Description.Trim();
         }
     }
 

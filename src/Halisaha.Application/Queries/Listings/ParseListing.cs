@@ -41,7 +41,14 @@ public sealed record ListingParseResult(
     ListingField<TimeOnly>? Time,
     ListingField<MatchType>? Type,
     ListingField<int>? TeamSize,
-    ListingGuests? Guests);
+    ListingGuests? Guests)
+{
+    /// <summary>
+    /// Açıklama alanına önerilen metin: ilanın kendisi, telefon ve e-postası çıkarılmış (kaleci, ücret gibi formda yeri
+    /// olmayan bilgiler kaybolmasın). Açıklamayı maçı gören herkes okur; numara orada görünmemeli.
+    /// </summary>
+    public string Description { get; init; } = "";
+}
 
 public sealed record ListingField<T>(T Value, string Evidence)
     where T : struct;

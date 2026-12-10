@@ -59,6 +59,17 @@ public class ParseListingHandlerTests
     }
 
     [Fact]
+    public async Task TheSuggestedDescription_IsTheListing_WithoutPhoneOrEmail()
+    {
+        const string text = "  Yarın 21:00, 3 kişi eksik. Ahmet: 0532 123 45 67, yaz: ahmet@mail.com  ";
+
+        var result = await Handler.HandleAsync(new ParseListingQuery(Ahmet, text), CancellationToken.None);
+
+        // G2: numara açıklamada herkese görünmesin. Ad organizatörün kendi metni, kalır.
+        Assert.Equal("Yarın 21:00, 3 kişi eksik. Ahmet: , yaz:", result.Description);
+    }
+
+    [Fact]
     public async Task TheLog_HasNoListingText()
     {
         _parser.Result = Full();
@@ -253,7 +264,7 @@ public class ParseListingHandlerTests
     {
         var result = await Handler.HandleAsync(new ParseListingQuery(Ahmet, "selam"), CancellationToken.None);
 
-        Assert.Equal(new ListingParseResult(null, null, null, null, null, null), result);
+        Assert.Equal(new ListingParseResult(null, null, null, null, null, null) { Description = "selam" }, result);
     }
 
     [Theory]

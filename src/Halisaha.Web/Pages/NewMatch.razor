@@ -266,7 +266,7 @@ else
     /// </summary>
     private async Task ApplyListingAsync((string Text, ListingSuggestion Suggestion) parsed)
     {
-        fill.Apply(parsed.Suggestion, parsed.Text, form);
+        fill.Apply(parsed.Suggestion, form);
         errors = [];
         if (parsed.Suggestion.Venue is not { } venue)
         {

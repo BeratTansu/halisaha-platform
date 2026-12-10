@@ -23,6 +23,9 @@ public static class ListingPipeline
         var masked = ListingSanitizer.Mask(text.Trim(), VenueMatcher.AllWords(activeVenues));
         var local = TimeZoneInfo.ConvertTime(now, Zone);
         var extraction = await parser.ParseAsync(new ListingParseInput(masked, DateOnly.FromDateTime(local.DateTime)), cancellationToken);
-        return ParseListingHandler.Resolve(extraction, masked, local, activeVenues);
+        return ParseListingHandler.Resolve(extraction, masked, local, activeVenues) with
+        {
+            Description = ListingSanitizer.RemoveContacts(text.Trim()),
+        };
     }
 }

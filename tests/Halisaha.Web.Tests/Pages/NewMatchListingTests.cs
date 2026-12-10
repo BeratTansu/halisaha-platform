@@ -12,7 +12,8 @@ namespace Halisaha.Web.Tests.Pages;
 /// </summary>
 public sealed class NewMatchListingTests : PageTestContext
 {
-    private const string Listing = "Yarın 21:00 Moda Spor Tesisi'nde 7'ye 7 karma, 3 kişi eksik";
+    private const string Listing = "Yarın 21:00 Moda Spor Tesisi'nde 7'ye 7 karma, 3 kişi eksik. Ara 0532 123 45 67";
+    private const string CleanListing = "Yarın 21:00 Moda Spor Tesisi'nde 7'ye 7 karma, 3 kişi eksik. Ara";
 
     private const string MeJson = """
         {"userId":"3a5c7e9b-2d4f-4b6a-8c1e-5f7a9b0c2d4e","email":"ahmet@example.com","firstName":"Ahmet","lastName":"Kaya",
@@ -27,7 +28,8 @@ public sealed class NewMatchListingTests : PageTestContext
          "time":{"value":"21:00","evidence":"21:00"},
          "type":{"value":"Mixed","evidence":"karma"},
          "teamSize":{"value":7,"evidence":"7'ye 7"},
-         "guests":{"count":10,"evidence":"3 kişi eksik","missing":3}}
+         "guests":{"count":10,"evidence":"3 kişi eksik","missing":3},
+         "description":"Yarın 21:00 Moda Spor Tesisi'nde 7'ye 7 karma, 3 kişi eksik. Ara"}
         """;
 
     public NewMatchListingTests()
@@ -68,7 +70,7 @@ public sealed class NewMatchListingTests : PageTestContext
         Assert.Equal("21:00", page.Find("#time").GetAttribute("value"));
         Assert.Equal("7", page.Find("#team-size").GetAttribute("value"));
         Assert.Contains("chosen", page.FindAll(".venue")[1].ClassList);
-        Assert.Equal(Listing, page.Find("#description").GetAttribute("value"));
+        Assert.Equal(CleanListing, page.Find("#description").GetAttribute("value")); // sunucunun numarasız önerisi, ham metin değil
         Assert.Equal("«Yarın»", Evidence(page, "date"));
         Assert.Equal("«Moda Spor Tesisi'nde»", Evidence(page, "venue"));
         Assert.Equal("«3 kişi eksik» → sen + 10", Evidence(page, "guests"));
