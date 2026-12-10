@@ -1578,3 +1578,68 @@ form > .button.wide {
     font-size: 0.85rem;
     color: var(--muted);
 }
+
+/* ---------- Sana uygun (Dilim 20, 20-V A): Ara'nın üstünde yatay şerit; kartlar kaydırılır, sayfa kaymaz ---------- */
+.suggestions {
+    margin: var(--space-3) 0 var(--space-2);
+}
+
+.suggestions .list-title {
+    margin-top: 0;
+}
+
+/* position: relative şart: kartlardaki gizli metin (visually-hidden, position: absolute) kaydırma kutusunun dışına taşıp
+   bütün sayfayı yana kaydırıyordu (Chromium 390 px'te sayfa 526 px). Kutu, mutlak konumlu içeriğin de kabı olunca kırpılır. */
+.suggestion-strip {
+    position: relative;
+    display: flex;
+    gap: 10px;
+    margin: 0;
+    padding: 0 0 var(--space-1);
+    list-style: none;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+}
+
+.suggestion-strip li {
+    flex: 0 0 236px;
+    scroll-snap-align: start;
+}
+
+.suggestion-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    height: 100%;
+    box-sizing: border-box;
+    padding: var(--space-3);
+    border: 1px solid var(--info-soft);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.suggestion-card:hover {
+    border-color: var(--info);
+}
+
+.suggestion-card .when .clock {
+    font-size: 1.5rem;
+}
+
+.suggestion-card .where {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.suggestion-missing {
+    color: var(--amber);
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.teammates .badges {
+    margin-top: 2px;
+}

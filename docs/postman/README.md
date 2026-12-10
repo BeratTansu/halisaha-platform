@@ -158,6 +158,11 @@
 | 152 | İlanı çöz, boş metin | 400 `validation.failed` (Dilim 19) |
 | 153 | İlanı çöz (Ahmet) | 200 altı alanlı öneri; anahtar yoksa 503 `ai.unavailable` (ikisi de doğru); hiçbir şey yazmaz |
 | 154 | İlanı çöz (admin, oyuncu profili yok) | 403 `match.player_profile_required` |
+| 155 | Sana uygun maçlar (Mert) | 200, en fazla 5; her biri `{ match, reasons }`, en fazla 2 gerekçe, puan yok (Dilim 20) |
+| 156 | Sana uygun maçlar (admin, oyuncu profili yok) | 200 boş |
+| 157 | Sana uygun maçlar (giriş yok) | 401 |
+| 158 | Davet önerisi (Mert, organizatör değil) | 403 `match.not_organizer` |
+| 159 | Davet önerisi (olmayan maç) | 404 `match.not_found` |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 

@@ -19,7 +19,7 @@ public sealed class ManageMatchPageTests : PageTestContext
     private static readonly Guid MertId = Guid.Parse("44444444-aaaa-4aaa-8aaa-444444444444");
     private static readonly string Detail = $"GET api/matches/{MatchId}";
     private static readonly string Requests = $"GET api/matches/{MatchId}/requests";
-    private const string Teammates = "GET api/me/teammates";
+    private static readonly string Teammates = $"GET api/matches/{MatchId}/invite-suggestions";
     private static readonly string Roster = $"GET api/matches/{MatchId}/roster";
     private static readonly string Attendance = $"GET api/matches/{MatchId}/attendance";
 
@@ -30,7 +30,7 @@ public sealed class ManageMatchPageTests : PageTestContext
         Api.On(Requests, HttpStatusCode.OK, RequestsJson);
         Api.On(Roster, HttpStatusCode.OK,
             """{"players":[{"displayName":"Ahmet Y.","position":"Midfielder","isOrganizer":true,"isMe":true,"phone":null}],"externalPlayerCount":2}""");
-        Api.On(Teammates, HttpStatusCode.OK, $$"""[{"playerId":"{{MertId}}","displayName":"Mert K.","position":"Goalkeeper","matchesTogether":3,"lastPlayedAt":"2026-11-28T17:00:00+00:00"}]""");
+        Api.On(Teammates, HttpStatusCode.OK, $$"""[{"playerId":"{{MertId}}","displayName":"Mert K.","position":"Goalkeeper","matchesTogether":3,"lastPlayedAt":"2026-11-28T17:00:00+00:00","reasons":["GoalkeeperNeeded"]}]""");
     }
 
     private static string RequestsJson => $$$"""
@@ -199,6 +199,18 @@ public sealed class ManageMatchPageTests : PageTestContext
     }
 
     [Fact]
+    public void TheTeammates_ComeFromTheMatchsSuggestions_WithTheirReason()
+    {
+        // Dilim 20: liste maça özel (sıra ve gerekçe sunucudan); genel "birlikte oynadıklarım" artık istenmez.
+        var page = OpenManage();
+        page.WaitForElement(".teammates");
+
+        Assert.Equal("Kaleci lazım", page.Find(".teammates [data-reason='GoalkeeperNeeded']").TextContent);
+        Assert.DoesNotContain("GET api/me/teammates", Api.Routes);
+        Assert.Contains("bu maça uygun olan üstte", page.Find(".invite").TextContent);
+    }
+
+    [Fact]
     public void InvitingATeammate_SendsTheirId()
     {
         Api.On($"POST api/matches/{MatchId}/invitations", HttpStatusCode.Created, $$"""{"id":"{{Guid.NewGuid()}}"}""");
@@ -208,7 +220,8 @@ public sealed class ManageMatchPageTests : PageTestContext
         page.Find($"[data-invite-teammate='{MertId}']").Click();
 
         page.WaitForAssertion(() => Assert.Equal("Mert K. davet edildi.", page.Find(".notice").TextContent));
-        Assert.Equal($$"""{"playerId":"{{MertId}}"}""", Api.Requests.Single(r => r.Route.StartsWith("POST", StringComparison.Ordinal)).Body);
+        // Dilim 20: bu liste maçın davet önerisi; kaynak ölçüm için gider.
+        Assert.Equal($$"""{"playerId":"{{MertId}}","source":"Suggestion"}""", Api.Requests.Single(r => r.Route.StartsWith("POST", StringComparison.Ordinal)).Body);
     }
 
     [Fact]

@@ -3,7 +3,6 @@
 @using Halisaha.Web.Forms
 @implements IDisposable
 @inject MatchClient Matches
-@inject MeClient MeApi
 @inject TimeProvider Clock
 
 <PageTitle>Maçı yönet · Halısaha</PageTitle>
@@ -97,10 +96,10 @@ else
                 </div>
             }
 
-            <h3 class="list-title">Birlikte oynadıkların</h3>
+            <h3 class="list-title">Birlikte oynadıkların · bu maça uygun olan üstte</h3>
             @if (teammates.Count == 0)
             {
-                <p class="muted">İlk maçından sonra birlikte oynadığın oyuncular burada görünür.</p>
+                <p class="muted">İlk maçından sonra birlikte oynadığın oyuncular burada görünür. Kadrodakiler ve cevabını beklediklerin burada yok.</p>
             }
             else
             {
@@ -111,6 +110,15 @@ else
                             <span class="col">
                                 <span>@teammate.DisplayName</span>
                                 <span class="muted">@PositionNames.Of(teammate.Position) · @teammate.MatchesTogether maç birlikte</span>
+                                @if (teammate.Reasons is { Count: > 0 } reasons)
+                                {
+                                    <span class="badges">
+                                        @foreach (var reason in reasons)
+                                        {
+                                            <span class="badge badge-blue" data-reason="@reason">@MatchText.Reason(reason)</span>
+                                        }
+                                    </span>
+                                }
                             </span>
                             <button type="button" class="link-button" data-invite-teammate="@teammate.PlayerId" disabled="@busy"
                                     @onclick="() => InviteTeammateAsync(teammate)">
@@ -246,7 +254,7 @@ else
     private readonly CancellationTokenSource disposed = new();
     private MatchDetail? match;
     private List<PendingRequest> requests = [];
-    private List<Teammate> teammates = [];
+    private List<InviteSuggestion> teammates = [];
     private PlayerLookup? found;
     private PendingRequest? rejecting;
     private string code = "";
@@ -393,7 +401,8 @@ else
 
         // Üç liste birlikte; biri gelmezse ekran "tekrar dene" der (yarım liste yanıltır: "bekleyen başvuru yok" sanılır).
         var requestsTask = Matches.PendingRequestsAsync(MatchId, disposed.Token);
-        var teammatesTask = MeApi.TeammatesAsync(disposed.Token);
+        // Dilim 20: birlikte oynadıkların, bu maça uygun olan üstte; kadrodakiler ve şu an davet edilemeyenler yok.
+        var teammatesTask = Matches.InviteSuggestionsAsync(MatchId, disposed.Token);
         var rosterTask = Matches.GetRosterAsync(MatchId, disposed.Token);
         var pending = await requestsTask;
         var mates = await teammatesTask;
@@ -455,7 +464,7 @@ else
     private Task AcceptAsync(PendingRequest application) =>
         RunAsync(ct => Matches.RespondAsync(MatchId, application.Id, RequestResponse.Accept, ct), $"{application.Player.DisplayName} kadroya alındı.");
 
-    private Task InviteTeammateAsync(Teammate teammate) =>
+    private Task InviteTeammateAsync(InviteSuggestion teammate) =>
         RunAsync(ct => Matches.InviteTeammateAsync(MatchId, teammate.PlayerId, ct), $"{teammate.DisplayName} davet edildi.");
 
     private Task WithdrawAsync(PendingRequest invitation) =>

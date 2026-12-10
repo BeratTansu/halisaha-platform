@@ -9,7 +9,9 @@ namespace Halisaha.Application.Commands.Requests;
 /// Organizatör bir oyuncuyu davet eder (Dilim 10). İki yol, biri ve yalnızca biri: <c>PlayerId</c> (birlikte oynadıklarım
 /// listesinden, karar 1A) ya da <c>PlayerCode</c> (oyuncunun verdiği kod: kodunu veren davet edilmeyi kabul etmiştir).
 /// </summary>
-public sealed record InviteToMatchCommand(Guid ActorId, Guid MatchId, Guid? PlayerId, string? PlayerCode);
+/// <remarks><c>Source</c> (Dilim 20): davetin nereden gönderildiği, yalnızca ölçüm için; verilmezse bilinmiyor.</remarks>
+public sealed record InviteToMatchCommand(
+    Guid ActorId, Guid MatchId, Guid? PlayerId, string? PlayerCode, Halisaha.Domain.Enums.RequestSource? Source = null);
 
 public sealed class InviteToMatchCommandValidator : AbstractValidator<InviteToMatchCommand>
 {
@@ -21,6 +23,8 @@ public sealed class InviteToMatchCommandValidator : AbstractValidator<InviteToMa
             .WithMessage("Give either playerId or playerCode, not both.");
 
         RuleFor(c => c.PlayerId).NotEqual(Guid.Empty).When(c => c.PlayerId.HasValue);
+
+        RuleFor(c => c.Source).IsInEnum().When(c => c.Source.HasValue);
     }
 }
 
@@ -63,7 +67,8 @@ public sealed class InviteToMatchHandler(
             var history = await requests.GetPairHistoryAsync(command.MatchId, playerId, ct);
             var pendingInvitations = await requests.CountPendingInvitationsAsync(command.MatchId, ct);
 
-            var invitation = RequestPolicy.Invite(match, command.ActorId, playerId, history, pendingInvitations, timeProvider.GetUtcNow());
+            var invitation = RequestPolicy.Invite(
+                match, command.ActorId, playerId, history, pendingInvitations, timeProvider.GetUtcNow(), command.Source);
 
             requests.Add(invitation);
             invitationId = invitation.Id;

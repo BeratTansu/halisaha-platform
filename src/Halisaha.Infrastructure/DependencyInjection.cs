@@ -50,6 +50,7 @@ public static class DependencyInjection
         services.AddScoped<IRatingRepository, RatingRepository>();
         services.AddScoped<IPlayerStatsQueries, PlayerStatsQueries>();
         services.AddScoped<ITeammateQueries, TeammateQueries>();
+        services.AddScoped<ISuggestionQueries, SuggestionQueries>();
         services.AddScoped<IMyMatchQueries, MyMatchQueries>();
 
         // AddIdentity değil AddIdentityCore: cookie kimlik doğrulaması eklemez (JWT kullanılır). AddEntityFrameworkStores

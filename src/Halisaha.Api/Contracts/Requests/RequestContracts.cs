@@ -8,14 +8,16 @@ namespace Halisaha.Api.Contracts.Requests;
 public sealed record ApplicationCreatedResponse(Guid Id);
 
 /// <summary><c>POST /api/matches/{id}/invitations</c> gövdesi: <c>{ playerId }</c> ya da <c>{ playerCode }</c>, biri.</summary>
-public sealed record InviteRequest(Guid? PlayerId, string? PlayerCode)
+/// <remarks><c>source</c> isteğe bağlı (Dilim 20): <c>"Suggestion"</c> ya da <c>"Search"</c>; yalnızca ölçüm için saklanır.</remarks>
+public sealed record InviteRequest(Guid? PlayerId, string? PlayerCode, Halisaha.Domain.Enums.RequestSource? Source = null)
 {
-    public Halisaha.Application.Commands.Requests.InviteToMatchCommand ToCommand(Guid actorId, Guid matchId) => new(actorId, matchId, PlayerId, PlayerCode);
+    public Halisaha.Application.Commands.Requests.InviteToMatchCommand ToCommand(Guid actorId, Guid matchId) =>
+        new(actorId, matchId, PlayerId, PlayerCode, Source);
 
     // Kod kişiyi bulan anahtardır: log'a yazılmaz (diğer gövdelerdeki kişisel veri maskesiyle aynı kalıp).
     private bool PrintMembers(System.Text.StringBuilder builder)
     {
-        builder.Append($"PlayerId = {PlayerId}, HasPlayerCode = {PlayerCode is not null}");
+        builder.Append($"PlayerId = {PlayerId}, HasPlayerCode = {PlayerCode is not null}, Source = {Source}");
         return true;
     }
 }

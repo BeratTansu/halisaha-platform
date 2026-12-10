@@ -5,6 +5,7 @@ using Halisaha.Application.Queries.GetMe;
 using Halisaha.Application.Queries.Me;
 using Halisaha.Application.Queries.Players;
 using Halisaha.Application.Queries.Requests;
+using Halisaha.Application.Queries.Suggestions;
 using Halisaha.Api.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -163,5 +164,20 @@ public sealed class MeController : ControllerBase
     {
         var teammates = await handler.HandleAsync(new ListTeammatesQuery(User.GetActorId()), cancellationToken);
         return Ok(teammates.Select(TeammateResponse.From).ToList());
+    }
+
+    /// <summary>
+    /// Sana uygun maçlar (Dilim 20): aynı ildeki, ilişkin olmayan katılınabilir maçlar, uygunluk puanına göre, en fazla 5, her
+    /// birinde en fazla iki gerekçe. Kurallı ve LLM'siz; hiçbir şey yazmaz. Yalnızca kendi profilin ve geçmişin kullanılır.
+    /// Profili olmayan ya da silinmiş hesap için boş liste.
+    /// </summary>
+    [HttpGet("match-suggestions")]
+    [ProducesResponseType<IReadOnlyList<MatchSuggestionResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<MatchSuggestionResponse>>> MatchSuggestions(
+        [FromServices] SuggestMatchesHandler handler, CancellationToken cancellationToken)
+    {
+        var suggestions = await handler.HandleAsync(new SuggestMatchesQuery(User.GetActorId()), cancellationToken);
+        return Ok(suggestions.Select(MatchSuggestionResponse.From).ToList());
     }
 }

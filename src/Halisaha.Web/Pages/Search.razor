@@ -54,6 +54,12 @@
     <p class="notice" role="status">@notice</p>
 }
 
+@* Öneri (Dilim 20): yalnızca oyuncu profili olana; bölge değişince yeniden istenmez (il çapında, bölgeden bağımsız). *@
+@if (me?.Profile is not null)
+{
+    <SuggestionStrip />
+}
+
 @if (needsDistrict)
 {
     <EmptyState Title="Aramak için bir ilçe seç." Text="Oyuncu profilin olmadığı için ilçen bilinmiyor." />
@@ -77,7 +83,7 @@ else
     {
         <MatchCard Id="match.Id" StartsAt="match.StartsAt" Venue="@match.Venue.Name" District="@match.Venue.District"
                    MissingPlayers="match.MissingPlayers" Type="match.Type" Capacity="match.Capacity" TeamSize="match.TeamSize"
-                   DistanceKm="match.DistanceKm" MyStatus="match.MyStatus" />
+                   DistanceKm="match.DistanceKm" MyStatus="match.MyStatus" From="search" />
     }
 
     @if (moreProblem is not null)

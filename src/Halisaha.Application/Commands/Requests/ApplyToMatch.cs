@@ -4,8 +4,11 @@ using Halisaha.Domain.Rules;
 
 namespace Halisaha.Application.Commands.Requests;
 
-/// <summary>Oyuncu maça başvurur. Başvuran <see cref="ActorId"/>'dir (token'dan); gövdede alan yok.</summary>
-public sealed record ApplyToMatchCommand(Guid ActorId, Guid MatchId);
+/// <summary>
+/// Oyuncu maça başvurur. Başvuran <see cref="ActorId"/>'dir (token'dan); gövdede alan yok. <see cref="Source"/> (Dilim 20):
+/// başvurunun nereden geldiği, yalnızca ölçüm için; verilmezse bilinmiyor.
+/// </summary>
+public sealed record ApplyToMatchCommand(Guid ActorId, Guid MatchId, Halisaha.Domain.Enums.RequestSource? Source = null);
 
 /// <summary>
 /// Sıra: kim (profil, 403) → kilit + maç (404) → çiftin geçmişi → RequestPolicy.Apply (409'lar) → ekle. Dolu maça
@@ -42,7 +45,7 @@ public sealed class ApplyToMatchHandler(
             var match = await matches.GetForUpdateAsync(command.MatchId, ct) ?? throw MatchQueryErrors.NotFound();
             var history = await requests.GetPairHistoryAsync(command.MatchId, command.ActorId, ct);
 
-            var request = RequestPolicy.Apply(match, command.ActorId, history, timeProvider.GetUtcNow());
+            var request = RequestPolicy.Apply(match, command.ActorId, history, timeProvider.GetUtcNow(), command.Source);
 
             requests.Add(request);
             requestId = request.Id;

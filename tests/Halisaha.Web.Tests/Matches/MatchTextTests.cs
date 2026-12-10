@@ -87,6 +87,16 @@ public sealed class MatchTextTests
     [InlineData(0, "Dolu")]
     public void Missing(int missing, string expected) => Assert.Equal(expected, MatchText.Missing(missing));
 
+    [Fact]
+    public void EveryFitReason_HasATurkishLabel() // Dilim 20: yeni gerekçe eklenirse etiketsiz kalmasın
+    {
+        var labels = Enum.GetValues<FitReason>().Select(MatchText.Reason).ToList();
+
+        Assert.All(labels, label => Assert.DoesNotMatch("^[A-Za-z]+$", label));
+        Assert.Equal(labels.Count, labels.Distinct().Count());
+        Assert.Equal("Kaleci lazım", MatchText.Reason(FitReason.GoalkeeperNeeded));
+    }
+
     [Theory]
     [InlineData(ViewerRelation.Organizer, "Senin maçın")]
     [InlineData(ViewerRelation.Participant, "Kadrodasın")]
