@@ -160,6 +160,7 @@ public class DependencyInjectionTests
         services.AddScoped<IRatingRepository, FakeRatingRepository>();
         services.AddScoped<IPlayerStatsQueries, FakePlayerStatsQueries>();
         services.AddScoped<ITeammateQueries, FakeTeammateQueries>();
+        services.AddScoped<ISuggestionQueries, FakeSuggestionQueries>();
         services.AddScoped<IMyMatchQueries, FakeMyMatchQueries>();
         services.AddScoped<IContactSettingsStore, FakeContactSettingsStore>();
         services.AddScoped<IAccountStore, FakeAccountStore>();
