@@ -31,6 +31,13 @@ else if (!loaded)
 }
 else
 {
+    @* Dilim 19 (19-V A): ilan kartı formun üstünde; form yerinde dolar, maç yine "Maçı aç" ile açılır. *@
+    <ListingCard OnParsed="ApplyListingAsync" />
+    @if (fill.Parsed)
+    {
+        <p class="listing-summary" role="status">@fill.Summary</p>
+    }
+
     <form @onsubmit="SubmitAsync" novalidate>
         @if (Error("") is { } formError)
         {
@@ -60,7 +67,7 @@ else
         </div>
 
         <fieldset class="venues" aria-describedby="@(Error(nameof(NewMatchForm.VenueId)) is null ? null : "venue-error")">
-            <legend>Saha</legend>
+            <legend>Saha <FromListing Fill="fill" Field="@ListingFill.Venue" /></legend>
             @if (venuesLoading)
             {
                 <LoadingSkeleton Rows="1" />
@@ -89,13 +96,13 @@ else
 
         <div class="row">
             <div class="col">
-                <label for="date">Gün</label>
+                <label for="date">Gün <FromListing Fill="fill" Field="@ListingFill.Date" /></label>
                 <input id="date" type="date" @bind="form.Date" min="@Today" max="@LastDay"
                        aria-invalid="@Invalid(nameof(NewMatchForm.Date))" />
                 <FieldError Id="date-error" Message="@Error(nameof(NewMatchForm.Date))" />
             </div>
             <div class="col">
-                <label for="time">Saat</label>
+                <label for="time">Saat <FromListing Fill="fill" Field="@ListingFill.Time" /></label>
                 <select id="time" @bind="TimeText" aria-invalid="@Invalid(nameof(NewMatchForm.Time))">
                     <option value="">Saat seç</option>
                     @foreach (var time in NewMatchForm.Times)
@@ -108,12 +115,12 @@ else
         </div>
 
         <fieldset class="types">
-            <legend>Tür</legend>
+            <legend>Tür <FromListing Fill="fill" Field="@ListingFill.Type" /></legend>
             <label><input type="radio" name="type" checked="@(form.Type == MatchType.Mixed)" @onchange="() => form.Type = MatchType.Mixed" /> Karma (iki takım platformdan)</label>
             <label><input type="radio" name="type" checked="@(form.Type == MatchType.WithOpponent)" @onchange="() => form.Type = MatchType.WithOpponent" /> Rakipli (rakip takım dışarıdan)</label>
         </fieldset>
 
-        <label for="team-size">Kaça kaç?</label>
+        <label for="team-size">Kaça kaç? <FromListing Fill="fill" Field="@ListingFill.TeamSize" /></label>
         <select id="team-size" @bind="form.TeamSize" aria-invalid="@Invalid(nameof(NewMatchForm.TeamSize))">
             @for (var size = NewMatchForm.MinTeamSize; size <= NewMatchForm.MaxTeamSize; size++)
             {
@@ -124,6 +131,10 @@ else
         <p class="hint" data-size-hint>@SizeHint</p>
 
         @* Dilim 17 (17-3 B): getirdiğin kişiler satır satır; ad ve pozisyon isteğe bağlı. Sen zaten kadrodasın. *@
+        @if (fill.Parsed)
+        {
+            <p class="listing-guests">Getirdiğin kişiler <FromListing Fill="fill" Field="@ListingFill.Guests" /></p>
+        }
         <GuestRows Rows="form.Guests" Max="form.MaxGuests" />
         <FieldError Id="external-error" Message="@(Error(nameof(NewMatchForm.ExternalPlayerCount)) ?? Error(nameof(NewMatchForm.Guests)))" />
 
@@ -145,6 +156,7 @@ else
 
     private readonly CancellationTokenSource disposed = new();
     private readonly NewMatchForm form = new();
+    private readonly ListingFill fill = new();
     private Dictionary<string, string> errors = [];
     private IReadOnlyList<LocationOption> provinces = [];
     private IReadOnlyList<LocationOption> districts = [];
@@ -246,6 +258,38 @@ else
 
         venues = result.Value ?? [];
         venuesProblem = result.Value is null ? MatchText.Problem(result) : null;
+    }
+
+    /// <summary>
+    /// İlan çözüldü (Dilim 19): değerler forma, saha ilçesiyle. Saha başka ildeyse o ilin ilçeleri, başka ilçedeyse o ilçenin sahaları
+    /// yüklenir, sonra seçilir; listede yoksa (bu arada pasife alındıysa) seçilmez ve "SEÇ" kalır. Önceki hatalar silinir.
+    /// </summary>
+    private async Task ApplyListingAsync((string Text, ListingSuggestion Suggestion) parsed)
+    {
+        fill.Apply(parsed.Suggestion, parsed.Text, form);
+        errors = [];
+        if (parsed.Suggestion.Venue is not { } venue)
+        {
+            return;
+        }
+
+        if (form.ProvinceId != venue.ProvinceId)
+        {
+            form.ProvinceId = venue.ProvinceId;
+            districts = await Locations.DistrictsAsync(venue.ProvinceId, disposed.Token) ?? [];
+        }
+
+        if (form.DistrictId != venue.DistrictId || venues.Count == 0)
+        {
+            (form.DistrictId, form.VenueId, venues) = (venue.DistrictId, null, []);
+            await LoadVenuesAsync();
+        }
+
+        if (venues.Any(v => v.Id == venue.Id))
+        {
+            form.VenueId = venue.Id;
+            fill.VenueChosen(venue);
+        }
     }
 
     private void Choose(int venueId)
