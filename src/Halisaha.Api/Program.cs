@@ -80,6 +80,8 @@ builder.Services.AddAuthRateLimiting();
 builder.Services.AddPlayerCodeRateLimiting();
 // Oturum yenileme ve çıkış (Dilim 11): IP başına ayrı kota.
 builder.Services.AddRefreshRateLimiting();
+// İlan çözümleme (Dilim 19): IP başına ayrı kota; uygulama çapındaki günlük tavan Ai:DailyLimit.
+builder.Services.AddListingParseRateLimiting();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();

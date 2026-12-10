@@ -1,9 +1,12 @@
 using Halisaha.Api.Authentication;
 using Halisaha.Api.Contracts.Matches;
 using Halisaha.Application.Commands.Matches;
+using Halisaha.Api.RateLimiting;
 using Halisaha.Application.Commands.Ratings;
+using Halisaha.Application.Queries.Listings;
 using Halisaha.Application.Queries.Matches;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Halisaha.Api.Controllers;
 
@@ -34,6 +37,24 @@ public sealed class MatchesController : ControllerBase
         // Adres elle yazılmıyor, GetById'nin route'undan üretiliyor: route değişirse Location da onunla değişir.
         return CreatedAtAction(nameof(GetById), new { matchId }, new MatchCreatedResponse(matchId));
     }
+
+    /// <summary>
+    /// İlanı çöz (Dilim 19): yapıştırılan metinden Maç aç formunun önerisi. HİÇBİR ŞEY YAZMAZ; maç yine <c>POST /api/matches</c>
+    /// ile açılır. Metin modele maskelenmiş gider (telefon, e-posta, ad), saklanmaz ve log'a yazılmaz. 200 öneri; 400 boş ya da
+    /// 500 karakterden uzun; 403 profil yok (admin); 429 IP limiti; 503 <c>ai.unavailable</c> (model yok, cevap vermedi ya da
+    /// günlük tavan doldu: form elle doldurulur).
+    /// </summary>
+    [HttpPost("parse-listing")]
+    [EnableRateLimiting(ListingParseRateLimiting.PolicyName)]
+    [ProducesResponseType<ListingParseResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<ListingParseResponse>> ParseListing(
+        ParseListingRequest request, [FromServices] ParseListingHandler handler, CancellationToken cancellationToken) =>
+        ListingParseResponse.From(await handler.HandleAsync(request.ToQuery(User.GetActorId()), cancellationToken));
 
     /// <summary>
     /// Katılınabilir maçları arar (açık, başlamamış, boş yeri var). POST, çünkü konum gövdede taşınır, URL'de değil.
