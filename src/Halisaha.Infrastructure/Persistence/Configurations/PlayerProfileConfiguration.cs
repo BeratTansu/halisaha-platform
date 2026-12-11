@@ -25,6 +25,17 @@ public class PlayerProfileConfiguration : IEntityTypeConfiguration<PlayerProfile
         builder.Property(p => p.Code).HasMaxLength(Halisaha.Domain.Rules.PlayerCodes.Length).IsFixedLength();
         builder.HasIndex(p => p.Code).IsUnique().HasDatabaseName("IX_PlayerProfiles_Code");
 
+        // Profil soruları (N22-5): ham cevaplar profile ait satırlar. Anahtar (UserId, Question): bir soruya tek cevap.
+        // Owned: profille birlikte yüklenir (Include gerekmez), profille birlikte silinir.
+        builder.OwnsMany(p => p.AssessmentAnswers, answers =>
+        {
+            answers.ToTable("PlayerAssessmentAnswers");
+            answers.WithOwner().HasForeignKey("UserId");
+            answers.HasKey("UserId", nameof(AssessmentAnswer.Question));
+            answers.Property(a => a.Question).ValueGeneratedNever();
+        });
+        builder.Navigation(p => p.AssessmentAnswers).UsePropertyAccessMode(PropertyAccessMode.Field);
+
         builder.HasOne(p => p.PreferredDistrict)
                .WithMany()
                .HasForeignKey(p => p.PreferredDistrictId)

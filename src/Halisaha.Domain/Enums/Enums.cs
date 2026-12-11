@@ -60,3 +60,33 @@ public enum ViewerRelation { None = 0, Organizer = 1, Participant = 2, Invited =
 /// <c>Manage</c> and <c>Rate</c> (Dilim 14) open another page (the organizer's screen, the rating sheet) instead of sending a command.
 /// </summary>
 public enum ViewerAction { Apply = 1, Withdraw = 2, Leave = 3, AcceptInvitation = 4, DeclineInvitation = 5, Manage = 6, Rate = 7 }
+
+/// <summary>
+/// Which side of the line a player prefers (Dilim 22, N22-2). <c>Any</c> = "fark etmez": existing profiles and goalkeepers.
+/// Stored as a number: never renumber.
+/// </summary>
+public enum PlayingSide { Any = 0, Left = 1, Center = 2, Right = 3 }
+
+/// <summary>
+/// A player's attribute (Dilim 22, N22-3), on a 1–5 scale. Not stored on the profile: computed from the profile questions
+/// (and, from Dilim 22 part 2, from teammates' ratings). <c>Goalkeeping</c> only for someone whose line or second line is goal.
+/// Stored as a number in rating rows: never renumber.
+/// </summary>
+public enum PlayerAttribute { Pace = 1, Shooting = 2, Passing = 3, Technique = 4, Defending = 5, Goalkeeping = 6 }
+
+/// <summary>
+/// The profile questions (Dilim 22, N22-5): one concrete question per attribute (same numbers as <see cref="PlayerAttribute"/>)
+/// and two about experience. The raw answer (1..n) is what is stored; attributes and the level are computed from it.
+/// Stored as a number: never renumber, only append.
+/// </summary>
+public enum AssessmentQuestion
+{
+    Pace = 1,
+    Shooting = 2,
+    Passing = 3,
+    Technique = 4,
+    Defending = 5,
+    Goalkeeping = 6,
+    Frequency = 7,
+    TeamHistory = 8,
+}

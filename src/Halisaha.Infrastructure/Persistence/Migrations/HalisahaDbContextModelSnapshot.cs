@@ -247,6 +247,9 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("AssessedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Code")
                         .HasMaxLength(8)
                         .HasColumnType("character(8)")
@@ -259,6 +262,12 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.Property<int>("PreferredPosition")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("SecondaryPosition")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Side")
                         .HasColumnType("integer");
 
                     b.Property<int>("SkillLevel")
@@ -734,6 +743,27 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .HasForeignKey("Halisaha.Domain.Entities.PlayerProfile", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.OwnsMany("Halisaha.Domain.Entities.AssessmentAnswer", "AssessmentAnswers", b1 =>
+                        {
+                            b1.Property<Guid>("UserId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("Question")
+                                .HasColumnType("integer");
+
+                            b1.Property<int>("Answer")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("UserId", "Question");
+
+                            b1.ToTable("PlayerAssessmentAnswers", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("UserId");
+                        });
+
+                    b.Navigation("AssessmentAnswers");
 
                     b.Navigation("PreferredDistrict");
                 });
