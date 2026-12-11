@@ -29,6 +29,13 @@ public class MatchGuest
 
     public int? SlotOrder { get; private set; }
 
+    /// <summary>Where the +1 actually played (Dilim 22, N22-1); same as <see cref="MatchParticipation.PlayedTeam"/>.</summary>
+    public Team? PlayedTeam { get; private set; }
+
+    public Position? PlayedLine { get; private set; }
+
+    public int? PlayedOrder { get; private set; }
+
     private MatchGuest() { } // EF Core
 
     internal MatchGuest(Guid matchId, int ordinal, string? displayName, Position? position)
@@ -44,4 +51,6 @@ public class MatchGuest
     internal void Place(Team team, Position line, int order) => (Team, Line, SlotOrder) = (team, line, order);
 
     internal void ClearPlace() => (Team, Line, SlotOrder) = (null, null, null);
+
+    internal void RecordPlayed(Team team, Position line, int order) => (PlayedTeam, PlayedLine, PlayedOrder) = (team, line, order);
 }

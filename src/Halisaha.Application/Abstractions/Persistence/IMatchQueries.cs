@@ -21,6 +21,12 @@ public interface IMatchQueries
     Task<MatchRosterResult?> GetRosterAsync(Guid matchId, Guid viewerId, DateTimeOffset now, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Kadrodaki herkesin tercih ettiği pozisyon (Dilim 22): maç tamamlanırken sahayı kural kurar, kural pozisyonu ister.
+    /// Maç yoksa boş. Tek SQL komutu.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, Domain.Enums.Position>> GetPreferredPositionsAsync(Guid matchId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Maçın bütün kadrosu yoklamasıyla (Dilim 9); maç yoksa <c>null</c>. Organizatör başta, sonra katılma sırasına
     /// göre; herkes "Ad S.". Kime ne gösterileceği (G3) burada değil, handler'da. Tek SQL komutu.
     /// </summary>

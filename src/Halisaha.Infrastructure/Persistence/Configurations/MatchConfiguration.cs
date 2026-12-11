@@ -37,6 +37,11 @@ public class MatchConfiguration : IEntityTypeConfiguration<Match>
         builder.Property(m => m.FormationA).HasConversion(FormationText).HasMaxLength(MaxFormationLength);
         builder.Property(m => m.FormationB).HasConversion(FormationText).HasMaxLength(MaxFormationLength);
 
+        // Dilim 22: oynanan kadronun dizilişleri, aynı biçimde. Kaynak sayı olarak; boş = fotoğraf yok (eski maç).
+        builder.Property(m => m.PlayedFormationA).HasConversion(FormationText).HasMaxLength(MaxFormationLength);
+        builder.Property(m => m.PlayedFormationB).HasConversion(FormationText).HasMaxLength(MaxFormationLength);
+        builder.Ignore(m => m.HasPlayedLineup);
+
         builder.HasMany(m => m.Participations)
                .WithOne()
                .HasForeignKey(p => p.MatchId)

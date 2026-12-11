@@ -47,6 +47,13 @@ public enum NotificationType
 
 public enum Team { A = 1, B = 2 }
 
+/// <summary>
+/// Where a completed match's played lineup came from (Dilim 22, N22-1). <c>Plan</c>: the lineup on the pitch when the organizer
+/// completed the match (arranged by hand or by the rule). <c>OrganizerConfirmed</c>: the organizer looked at it afterwards and
+/// said "we played like this", or corrected it. Stored as a number: never renumber.
+/// </summary>
+public enum PlayedLineupSource { Plan = 1, OrganizerConfirmed = 2 }
+
 public enum Attendance { NotRecorded = 0, Present = 1, Absent = 2 }
 
 /// <summary>

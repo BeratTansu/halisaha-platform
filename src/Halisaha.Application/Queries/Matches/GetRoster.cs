@@ -28,10 +28,12 @@ public sealed record RosterPlayerResult(
 /// <summary>
 /// Kadro: platform üyeleri ve adı olmayan dışarıdan gelenlerin sayısı. <paramref name="Type"/> ve <paramref name="Capacity"/>
 /// sahaya dizmek için (Dilim 15). <see cref="Lineup"/>'ı sorgu değil handler doldurur: kural domain'de (<see cref="Lineups"/>).
+/// Dilim 22: <paramref name="PlayedLineup"/> doluysa maç tamamlanmış ve fotoğrafı var; yerler ve dizilişler oynanan kadronun.
 /// </summary>
 public sealed record MatchRosterResult(
     IReadOnlyList<RosterPlayerResult> Players, int ExternalPlayerCount, MatchType Type, int Capacity,
-    Formation? FormationA = null, Formation? FormationB = null, IReadOnlyList<RosterGuestResult>? Guests = null)
+    Formation? FormationA = null, Formation? FormationB = null, IReadOnlyList<RosterGuestResult>? Guests = null,
+    PlayedLineupSource? PlayedLineup = null)
 {
     public Lineup? Lineup { get; init; }
 

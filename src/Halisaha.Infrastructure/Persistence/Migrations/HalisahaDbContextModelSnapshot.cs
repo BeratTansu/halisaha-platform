@@ -74,6 +74,17 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OrganizerUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("PlayedFormationA")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<string>("PlayedFormationB")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<int?>("PlayedLineupSource")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset>("StartsAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -113,6 +124,15 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<int>("Ordinal")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("PlayedLine")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PlayedOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PlayedTeam")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("Position")
                         .HasColumnType("integer");
 
@@ -146,6 +166,15 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
                     b.Property<Guid>("MatchId")
                         .HasColumnType("uuid");
+
+                    b.Property<int?>("PlayedLine")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PlayedOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("PlayedTeam")
+                        .HasColumnType("integer");
 
                     b.Property<Guid>("PlayerId")
                         .HasColumnType("uuid");

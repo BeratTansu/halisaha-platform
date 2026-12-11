@@ -12,7 +12,17 @@ internal static class LockedMatch
 {
     public static Task RunAsync(
         IMatchRepository matches, IUnitOfWork unitOfWork, Guid actorId, Guid matchId, CancellationToken cancellationToken,
-        Action<Match> change)
+        Action<Match> change) =>
+        RunAsync(matches, unitOfWork, actorId, matchId, cancellationToken, (match, _) =>
+        {
+            change(match);
+            return Task.CompletedTask;
+        });
+
+    /// <summary>Kural maçın dışından bir şey okumak zorundaysa (Dilim 22: tamamlarken tercih edilen pozisyonlar): kilitten sonra.</summary>
+    public static Task RunAsync(
+        IMatchRepository matches, IUnitOfWork unitOfWork, Guid actorId, Guid matchId, CancellationToken cancellationToken,
+        Func<Match, CancellationToken, Task> change)
     {
         if (actorId == Guid.Empty)
         {
@@ -22,7 +32,7 @@ internal static class LockedMatch
         return unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             var match = await matches.GetForUpdateAsync(matchId, ct) ?? throw MatchQueryErrors.NotFound();
-            change(match);
+            await change(match, ct);
         }, cancellationToken);
     }
 }

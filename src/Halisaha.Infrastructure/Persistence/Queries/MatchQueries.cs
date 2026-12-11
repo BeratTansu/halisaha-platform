@@ -83,22 +83,32 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                          && player.ShowPhoneOnRoster
                          ? player.PhoneNumber
                          : null,
-                     participation.Team,
-                     participation.Line,
-                     participation.SlotOrder,
+                     // Dilim 22: fotoğrafı olan (tamamlanmış) maçta oynanan yerler; diğerlerinde organizatörün düzeni.
+                     m.PlayedLineupSource != null ? participation.PlayedTeam : participation.Team,
+                     m.PlayedLineupSource != null ? participation.PlayedLine : participation.Line,
+                     m.PlayedLineupSource != null ? participation.PlayedOrder : participation.SlotOrder,
                      // Dilim 16: Id yalnızca organizatöre (düzen ve kadrodan çıkarma onunla); diğerlerine veritabanından çıkmaz.
                      viewerId == m.OrganizerUserId ? participation.PlayerId : null)).ToList(),
                 m.Guests.Count(),
                 m.Type,
                 m.Capacity,
-                m.FormationA,
-                m.FormationB,
+                m.PlayedLineupSource != null ? m.PlayedFormationA : m.FormationA,
+                m.PlayedLineupSource != null ? m.PlayedFormationB : m.FormationB,
                 // Dilim 17: +1'ler maçtaki sırasıyla; adları zaten kısa ("Eren E.") saklanıyor.
                 m.Guests.OrderBy(g => g.Ordinal)
-                    .Select(g => new RosterGuestResult(g.Id, g.DisplayName, g.Position, g.Team, g.Line, g.SlotOrder))
-                    .ToList()))
+                    .Select(g => m.PlayedLineupSource != null
+                        ? new RosterGuestResult(g.Id, g.DisplayName, g.Position, g.PlayedTeam, g.PlayedLine, g.PlayedOrder)
+                        : new RosterGuestResult(g.Id, g.DisplayName, g.Position, g.Team, g.Line, g.SlotOrder))
+                    .ToList(),
+                m.PlayedLineupSource))
             .SingleOrDefaultAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyDictionary<Guid, Position>> GetPreferredPositionsAsync(Guid matchId, CancellationToken cancellationToken) =>
+        await (from participation in context.Matches.Where(m => m.Id == matchId).SelectMany(m => m.Participations)
+               join profile in context.PlayerProfiles on participation.PlayerId equals profile.UserId
+               select new { participation.PlayerId, profile.PreferredPosition })
+            .ToDictionaryAsync(p => p.PlayerId, p => p.PreferredPosition, cancellationToken);
 
     public Task<MatchAttendanceSnapshot?> GetAttendanceAsync(Guid matchId, CancellationToken cancellationToken) =>
         context.Matches
