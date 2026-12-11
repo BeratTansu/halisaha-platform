@@ -1,0 +1,19 @@
+@inject TimeProvider Clock
+
+@* Bildirim satırı (Dilim 21): renkli nokta, cümle, maçın günü ve sahası, yaş. Okunmamış kalın ve kehribar kenarlı. *@
+<a class="notification@(Unread ? " unread" : "")" href="@NotificationText.Href(Item)" data-type="@Item.Type">
+    <span class="dot @NotificationText.Tone(Item.Type)" aria-hidden="true"></span>
+    <span class="notification-main">
+        <span class="notification-text">@NotificationText.Sentence(Item)</span>
+        <span class="muted">@MatchText.When(Item.MatchStartsAt, Clock) · @Item.VenueName</span>
+    </span>
+    <span class="notification-age muted">@NotificationText.Age(Item.CreatedAt, Clock)</span>
+</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public Notification Item { get; set; } = null!;
+
+    [Parameter]
+    public bool Unread { get; set; }
+}

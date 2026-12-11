@@ -1,0 +1,68 @@
+using Halisaha.Web.Api;
+
+namespace Halisaha.Web.Matches;
+
+/// <summary>
+/// Bildirimlerin Türkçesi (Dilim 21, 21-9). Sunucu yalnızca türü ve adları verir (21-2 A2); cümle, renk, yaş ve gidilecek adres
+/// burada, tek yerde.
+/// </summary>
+public static class NotificationText
+{
+    /// <summary>"Ahmet Y. başvurunu kabul etti". İptalde aktör yazılmaz: önemli olan maçın olmaması.</summary>
+    public static string Sentence(Notification notification)
+    {
+        ArgumentNullException.ThrowIfNull(notification);
+        var actor = notification.ActorName;
+        return notification.Type switch
+        {
+            NotificationType.ApplicationReceived => $"{actor} maçına başvurdu",
+            NotificationType.ApplicationAccepted => $"{actor} başvurunu kabul etti",
+            NotificationType.ApplicationRejected => $"{actor} başvurunu reddetti",
+            NotificationType.InvitationReceived => $"{actor} seni maçına davet etti",
+            NotificationType.InvitationAccepted => $"{actor} davetini kabul etti",
+            NotificationType.InvitationRejected => $"{actor} davetini reddetti",
+            NotificationType.RemovedFromRoster => $"{actor} seni kadrodan çıkardı",
+            NotificationType.PlayerLeft => $"{actor} maçından ayrıldı",
+            NotificationType.MatchCancelled => "Maç iptal edildi",
+            _ => "Maçında bir gelişme var",
+        };
+    }
+
+    /// <summary>Noktanın rengi, rozet ailesiyle aynı anlam: yeşil olumlu, mavi bilgi, kehribar dikkat, kırmızı olumsuz.</summary>
+    public static string Tone(NotificationType type) => type switch
+    {
+        NotificationType.ApplicationAccepted or NotificationType.InvitationAccepted => "ok",
+        NotificationType.ApplicationReceived or NotificationType.InvitationReceived => "info",
+        NotificationType.PlayerLeft => "warn",
+        _ => "bad",
+    };
+
+    /// <summary>
+    /// Nereye gider: yeni başvuru cevap bekler, organizatörü Yönet'e götürür (Maçlarım'daki "senin hamlen" gibi); gerisi maç sayfası.
+    /// </summary>
+    public static string Href(Notification notification)
+    {
+        ArgumentNullException.ThrowIfNull(notification);
+        return notification.Type == NotificationType.ApplicationReceived
+            ? $"/matches/{notification.MatchId}/manage"
+            : $"/matches/{notification.MatchId}";
+    }
+
+    /// <summary>"az önce", "5 dk", "3 sa", "dün", "4 gün".</summary>
+    public static string Age(DateTimeOffset createdAt, TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        var age = clock.GetUtcNow() - createdAt;
+        return age switch
+        {
+            { TotalMinutes: < 1 } => "az önce",
+            { TotalHours: < 1 } => $"{(int)age.TotalMinutes} dk",
+            { TotalDays: < 1 } => $"{(int)age.TotalHours} sa",
+            { TotalDays: < 2 } => "dün",
+            _ => $"{(int)age.TotalDays} gün",
+        };
+    }
+
+    /// <summary>Rozetteki sayı: 9'dan fazlası "9+".</summary>
+    public static string Count(int unread) => unread > 9 ? "9+" : unread.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}

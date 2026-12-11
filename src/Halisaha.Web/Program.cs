@@ -19,6 +19,8 @@ builder.Services.AddScoped<AuthClient>();
 builder.Services.AddScoped<LocationClient>();
 builder.Services.AddScoped<MeClient>();
 builder.Services.AddScoped<MatchClient>();
+builder.Services.AddScoped<NotificationClient>();
+builder.Services.AddScoped<NotificationBadge>();
 builder.Services.AddScoped<DeviceLocation>();
 
 // API aynı adreste: uygulamayı sunan sunucu API'nin kendisi. CORS yok, refresh çerezi aynı siteye kendiliğinden gider.
