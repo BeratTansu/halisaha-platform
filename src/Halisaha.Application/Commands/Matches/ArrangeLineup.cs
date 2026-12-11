@@ -76,15 +76,18 @@ public sealed class ArrangeLineupHandler(
         ArgumentNullException.ThrowIfNull(command);
 
         await validator.ValidateAndThrowAsync(command, cancellationToken);
-        var plan = new LineupPlan(
-            ParseOrNull(command.FormationA),
-            ParseOrNull(command.FormationB),
-            [.. command.Placements!.Select(p => new LineupPlacement(p!.PlayerId, p.Team!.Value, p.Line!.Value, p.Order!.Value))],
-            [.. (command.GuestPlacements ?? []).Select(p => new GuestPlacement(p!.GuestId, p.Team!.Value, p.Line!.Value, p.Order!.Value))]);
+        var plan = ToPlan(command);
 
         await LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
             match => match.ArrangeLineup(command.ActorId, plan, timeProvider.GetUtcNow()));
     }
+
+    /// <summary>Doğrulanmış komuttan domain'in düzeni (Dilim 22'de oynanan kadronun düzeltmesi de kullanır).</summary>
+    internal static LineupPlan ToPlan(ArrangeLineupCommand command) => new(
+        ParseOrNull(command.FormationA),
+        ParseOrNull(command.FormationB),
+        [.. command.Placements!.Select(p => new LineupPlacement(p!.PlayerId, p.Team!.Value, p.Line!.Value, p.Order!.Value))],
+        [.. (command.GuestPlacements ?? []).Select(p => new GuestPlacement(p!.GuestId, p.Team!.Value, p.Line!.Value, p.Order!.Value))]);
 
     private static Formation? ParseOrNull(string? text) =>
         text is null ? null : Formation.TryParse(text, out var formation) ? formation : throw LineupErrors.InvalidFormation();
@@ -101,5 +104,39 @@ public sealed class ResetLineupHandler(IMatchRepository matches, IUnitOfWork uni
 
         return LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
             match => match.ResetLineup(command.ActorId, timeProvider.GetUtcNow()));
+    }
+}
+
+/// <summary>
+/// "Böyle mi oynadınız?" (Dilim 22, N22-1 C). <paramref name="Correction"/> yoksa "evet, böyle oynadık"; varsa düzeltme, kadro
+/// düzeninin gövdesiyle aynı şekilde (aynı doğrulayıcı) ve herkesin bir yeri olmalı.
+/// </summary>
+public sealed record ConfirmPlayedLineupCommand(Guid ActorId, Guid MatchId, ArrangeLineupCommand? Correction);
+
+/// <summary>
+/// 400 şekil ya da düzen kuralı (<c>lineup.*</c>, <c>lineup.played_incomplete</c>); 403 organizatör değil; 404 maç yok; 409 maç
+/// tamamlanmamış (<c>lineup.played_match_not_completed</c>), yoklama penceresi kapanmış (<c>lineup.played_window_closed</c>),
+/// fotoğrafı yok (<c>lineup.played_missing</c>, Dilim 22'den önce tamamlanmış) ya da düzeltmede kadroda olmayan biri var.
+/// Kilit, aynı anda gelen bir yoklamayla sıraya girmek için (ikisi de tamamlanmış maçı değiştirir).
+/// </summary>
+public sealed class ConfirmPlayedLineupHandler(
+    IValidator<ArrangeLineupCommand> validator,
+    IMatchRepository matches,
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider)
+{
+    public async Task HandleAsync(ConfirmPlayedLineupCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        LineupPlan? correction = null;
+        if (command.Correction is { } body)
+        {
+            await validator.ValidateAndThrowAsync(body, cancellationToken);
+            correction = ArrangeLineupHandler.ToPlan(body);
+        }
+
+        await LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
+            match => match.ConfirmPlayedLineup(command.ActorId, correction, timeProvider.GetUtcNow()));
     }
 }

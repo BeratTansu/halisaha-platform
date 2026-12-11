@@ -16,15 +16,19 @@ namespace Halisaha.Api.Contracts.Matches;
 /// Dilim 17: <c>guests: [{ id, displayName, position }]</c>, maçtaki sırasıyla. <c>displayName</c> organizatörün verdiği kısa ad
 /// ("Eren E.") ya da <c>null</c> (kadroda "+1"); <c>position</c> bilinmiyorsa <c>null</c>. Sahadaki +1 yerleri <c>guest</c> ile bu
 /// listedeki sırayı taşır. <c>externalPlayerCount</c> = listenin uzunluğu (eski istemciler için).
+/// Dilim 22: <c>playedLineup</c> <c>"Plan"</c> ya da <c>"OrganizerConfirmed"</c>: maç tamamlanmış ve <c>lineup</c> oynanan kadro;
+/// <c>null</c>: maç bitmemiş (lineup plan) ya da Dilim 22'den önce bitmiş.
 /// </remarks>
 public sealed record RosterResponse(
-    IReadOnlyList<RosterPlayerResponse> Players, int ExternalPlayerCount, LineupResponse Lineup, IReadOnlyList<RosterGuestResponse> Guests)
+    IReadOnlyList<RosterPlayerResponse> Players, int ExternalPlayerCount, LineupResponse Lineup, IReadOnlyList<RosterGuestResponse> Guests,
+    PlayedLineupSource? PlayedLineup)
 {
     public static RosterResponse From(MatchRosterResult roster) => new(
         [.. roster.Players.Select(p => new RosterPlayerResponse(p.DisplayName, p.Position, p.IsOrganizer, p.IsMe, p.Phone, p.PlayerId))],
         roster.ExternalPlayerCount,
         LineupResponse.From(roster.Lineup ?? throw new InvalidOperationException("The roster handler sets the lineup.")),
-        [.. roster.GuestList.Select(g => new RosterGuestResponse(g.Id, g.DisplayName, g.Position))]);
+        [.. roster.GuestList.Select(g => new RosterGuestResponse(g.Id, g.DisplayName, g.Position))],
+        roster.PlayedLineup);
 }
 
 /// <summary>Kadrodaki +1 (Dilim 17). Kişisel veri olarak yalnızca organizatörün yazdığı kısa ad.</summary>

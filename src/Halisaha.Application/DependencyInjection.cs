@@ -111,6 +111,7 @@ public static class DependencyInjection
         services.AddScoped<IValidator<ArrangeLineupCommand>, ArrangeLineupCommandValidator>();
         services.AddScoped<ArrangeLineupHandler>();
         services.AddScoped<ResetLineupHandler>();
+        services.AddScoped<ConfirmPlayedLineupHandler>();
         services.AddScoped<RemoveFromRosterHandler>();
 
         // Bildirimler (Dilim 21): yazma yok; bildirimi onu doğuran değişiklik yazar.

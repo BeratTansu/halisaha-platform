@@ -257,7 +257,7 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var raw = await response.Content.ReadAsStringAsync();
         using var json = JsonDocument.Parse(raw);
-        Assert.Equal(["externalPlayerCount", "guests", "lineup", "players"], Names(json.RootElement));
+        Assert.Equal(["externalPlayerCount", "guests", "lineup", "playedLineup", "players"], Names(json.RootElement));
         Assert.Equal(2, json.RootElement.GetProperty("externalPlayerCount").GetInt32());
         // Dilim 17: adsız +1'ler; alanları yalnızca Id, ad (yok) ve pozisyon (yok).
         var guests = json.RootElement.GetProperty("guests").EnumerateArray().ToList();

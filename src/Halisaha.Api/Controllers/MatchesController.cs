@@ -228,6 +228,28 @@ public sealed class MatchesController : ControllerBase
     }
 
     /// <summary>
+    /// "Böyle mi oynadınız?" (Dilim 22, N22-1 C): organizatör maç bitince oynanan kadroyu onaylar ya da düzeltir. Gövde yoksa
+    /// (ya da <c>placements</c> yoksa) "evet, böyle oynadık"; varsa <c>PUT …/lineup</c> ile aynı gövdede bütün kadro. 204.
+    /// 400 şekil ya da düzen kuralı (<c>lineup.played_incomplete</c>: herkesin yeri olmalı); 403 organizatör değil; 404 maç yok;
+    /// 409 tamamlanmamış, 48 saat geçmiş, fotoğrafı yok ya da kadroda olmayan biri var.
+    /// </summary>
+    [HttpPut("{matchId:guid}/played-lineup")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ConfirmPlayedLineup(
+        Guid matchId, ArrangeLineupRequest? request, [FromServices] ConfirmPlayedLineupHandler handler, CancellationToken cancellationToken)
+    {
+        var actorId = User.GetActorId();
+        var correction = request?.Placements is null ? null : request.ToCommand(actorId, matchId);
+        await handler.HandleAsync(new ConfirmPlayedLineupCommand(actorId, matchId, correction), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
     /// Takımları dengele (Dilim 18): öneri, HİÇBİR ŞEY YAZILMAZ. 200 + önerilen kadro ve takım düzeyinde açıklama; "Uygula" mevcut
     /// <c>PUT …/lineup</c>'tır. 400 şekil (+1 seviyesi 1–5, aynı +1 iki kez); 403 organizatör değil; 404 maç yok; 409 maç açık
     /// değil, başlamış, rakipli (<c>lineup.balance_mixed_only</c>), iki üyeden az (<c>lineup.balance_too_few</c>) ya da seviyesi
