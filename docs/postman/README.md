@@ -1,6 +1,6 @@
 # Postman collection
 
-`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları) ve hata durumlarını sırayla dener:
+`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları → maç sonrası: oynanan kadro, özellik puanı, maçın oyuncusu) ve hata durumlarını sırayla dener:
 
 | # | İstek | Beklenen |
 |---|---|---|
@@ -176,6 +176,23 @@
 | 170 | Me (Mert) | seviye 4, beş özellik, bekliyor değil |
 | 171 | Profil soruları (admin, oyuncu profili yok) | 403 `profile.required` |
 | 172 | Profil soruları (giriş yok) | 401 |
+| 173 | Maç sonrası için maç aç (Ahmet) | 201; Id `postMatchId` değişkenine yazılır (Dilim 22) |
+| 174 | Mert başvurur | 201; Id `postApplicationId` |
+| 175 | Ahmet Mert'i kabul eder | 204 |
+| 176 | Böyle mi oynadınız?, maç tamamlanmadan | 409 `lineup.played_match_not_completed` (gövdesiz `PUT …/played-lineup` = "böyle oynadık") |
+| 177 | Böyle mi oynadınız? (Mert, organizatör değil) | 403 `match.not_organizer` |
+| 178 | Oynanan kadro düzeltmesi, takım yok | 400 `validation.failed` (gövde `PUT …/lineup` ile aynı) |
+| 179 | Puan, özelliğin değeri yok | 400 `validation.failed` (`attributes: [{ attribute, value, changed }]`) |
+| 180 | Maçın oyuncusu, kendine oy | 400 `mvp.self_vote` |
+| 181 | Maçın oyuncusu, aday yok | 400 `validation.failed` (`playerId` ya da `guestId`, tam biri) |
+| 182 | Maçın oyuncusu, maç tamamlanmadan | 409 `mvp.match_not_completed` |
+| 183 | Maçın oyuncusu (giriş yok) | 401 |
+| 184 | Puan sayfası (Mert) | 200, `mvp` bloğu: oy yok, aday yok (maç tamamlanmadı) |
+| 185 | Maç detayı (Mert) | 200, `mvp: null` (açıklanmadı) |
+| 186 | Profil: kadroda maç · MVP göster (Mert) | 204 (`showMatchRecord: true`) |
+| 187 | Me (Mert) | 200, `profile.matchRecord: { showOnRoster: true, matches: 0, mvps: 0 }` |
+| 188 | Kadro (Ahmet) | 200, `record` yalnızca Mert'in satırında; `playedLineup: null` (maç açık) |
+| 189 | Maçı iptal et (Ahmet) | 204 |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -253,6 +270,9 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Her çalıştırma üçüncü bir oyuncu (Selin) kaydeder ve sonunda **hesabını siler** (149): satır silinmez, anonimleşir
   ("Silinmiş oyuncu", e-posta `deleted-<id>@invalid`). Bu yüzden yukarıdaki `DELETE … LIKE 'newman+%'` onu bulmaz;
   zararsızdır, kimseye ait veri taşımaz.
+- Her çalıştırma maç sonrası denemeleri için bir maç açar (173) ve sonunda iptal eder (189). Maçı tamamlamak, puan ve
+  MVP'nin başarılı yolu zaman ister (maç başlamış olmalı); onları Api testleri sahte saatle dener. 186 Mert'in profilinde
+  "kadroda maç · MVP"yi açar.
 - İlan çözümleme (152–154) IP başına dakikada 10 istek ve uygulama çapında günde `Ai:DailyLimit` (200) çözümle sınırlı; bir
   çalıştırma 1 çözüm harcar (153). Anahtar yoksa 153 `503 ai.unavailable` döner ve test yine geçer. Anahtarsız denemek için
   Development'ta `Ai__Provider=Fake` (kurallı taklit, gerçek model değil).
