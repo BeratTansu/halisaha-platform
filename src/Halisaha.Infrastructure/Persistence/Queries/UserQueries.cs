@@ -1,6 +1,7 @@
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Authorization;
 using Halisaha.Application.Queries.GetMe;
+using Halisaha.Application.Queries.Me;
 using Halisaha.Application.Queries.Players;
 using Microsoft.EntityFrameworkCore;
 
@@ -40,8 +41,36 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
                      // Silinmiş hesabın kodu yok (Dilim 17); profil özeti yine string ister. Silinmiş hesap en çok 15 dk'lık
                      // token'la buraya gelebilir, boş kod görür.
                      profile.Code ?? string.Empty,
+                     null,
+                     profile.Side,
+                     profile.SecondaryPosition,
+                     // Dilim 22: cevaplar aynı komutta (LEFT JOIN); hesap handler'da.
+                     profile.AssessmentAnswers.Select(a => new AssessmentAnswerRow(a.Question, a.Answer)).ToList(),
                      null)))
         .SingleOrDefaultAsync(cancellationToken);
+
+    // Dilim 22: silinmiş hesabın profili yok sayılır (cevapları da zaten silindi).
+    public async Task<AssessmentSnapshot?> GetAssessmentAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var row = await context.PlayerProfiles
+            .Where(p => p.UserId == userId && p.DeletedAt == null)
+            .Select(p => new
+            {
+                p.PreferredPosition,
+                p.Side,
+                p.SecondaryPosition,
+                p.SkillLevel,
+                p.AssessedAt,
+                Answers = p.AssessmentAnswers.Select(a => new AssessmentAnswerRow(a.Question, a.Answer)).ToList(),
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        return row is null
+            ? null
+            : new AssessmentSnapshot(
+                row.PreferredPosition, row.Side, row.SecondaryPosition, row.SkillLevel, row.AssessedAt,
+                row.Answers.ToDictionary(a => a.Question, a => a.Answer));
+    }
 
     public Task<PlayerLookupResult?> FindPlayerByCodeAsync(string code, CancellationToken cancellationToken) =>
         (from profile in context.PlayerProfiles

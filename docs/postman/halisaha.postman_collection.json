@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Halısaha Platformu API",
-    "description": "Register → Login → Me akışı, auth sözleşmesinin hata durumları, sahalar (Dilim 6), maçlar: açma, detay, arama (Dilim 7) ve başvuru, kabul, kadro, ayrılma, kapasite, iptal (Dilim 8), maç sonrası: tamamlama, yoklama, puan ve özet alanları (Dilim 9; mutlu yol saat gerektirdiği için Api testlerinde). Davet ve listelerim: oyuncu kodu, davet, gelen davetler, başvurularım, maçlarım (Dilim 10). Oturum: yenileme, tekrar kullanımda oturumun düşmesi, çıkış (Dilim 11). İl ve ilçe listeleri, API'nin sunduğu web uygulaması (Dilim 12). Kadro düzeni ve dışarıdan gelenler (Dilim 16–17). Profil, parola ve hesap silme (Dilim 17). Bildirimler: liste, okunmamış sayısı, okundu (Dilim 21). Yetki klasör düzeyinde ({{accessToken}}); başka token kullanan istek kendi yetkisini taşır. Ayrıntı: docs/postman/README.md",
+    "description": "Register → Login → Me akışı, auth sözleşmesinin hata durumları, sahalar (Dilim 6), maçlar: açma, detay, arama (Dilim 7) ve başvuru, kabul, kadro, ayrılma, kapasite, iptal (Dilim 8), maç sonrası: tamamlama, yoklama, puan ve özet alanları (Dilim 9; mutlu yol saat gerektirdiği için Api testlerinde). Davet ve listelerim: oyuncu kodu, davet, gelen davetler, başvurularım, maçlarım (Dilim 10). Oturum: yenileme, tekrar kullanımda oturumun düşmesi, çıkış (Dilim 11). İl ve ilçe listeleri, API'nin sunduğu web uygulaması (Dilim 12). Kadro düzeni ve dışarıdan gelenler (Dilim 16–17). Profil, parola ve hesap silme (Dilim 17). Bildirimler: liste, okunmamış sayısı, okundu (Dilim 21). Profil soruları ve hesaplanan seviye (Dilim 22). Yetki klasör düzeyinde ({{accessToken}}); başka token kullanan istek kendi yetkisini taşır. Ayrıntı: docs/postman/README.md",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -50,7 +50,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Ahmet\",\n  \"lastName\": \"Yılmaz\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Forward\",\n  \"skillLevel\": 3,\n  \"preferredDistrictId\": {{districtId}}\n}",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Ahmet\",\n  \"lastName\": \"Yılmaz\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Forward\",\n  \"preferredDistrictId\": {{districtId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -97,7 +97,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Ahmet\",\n  \"lastName\": \"Yılmaz\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Forward\",\n  \"skillLevel\": 3,\n  \"preferredDistrictId\": {{districtId}}\n}",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Ahmet\",\n  \"lastName\": \"Yılmaz\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Forward\",\n  \"preferredDistrictId\": {{districtId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1276,7 +1276,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{mertEmail}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Mert\",\n  \"lastName\": \"Kaya\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Defender\",\n  \"skillLevel\": 4,\n  \"preferredDistrictId\": {{districtId}}\n}",
+              "raw": "{\n  \"email\": \"{{mertEmail}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Mert\",\n  \"lastName\": \"Kaya\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Defender\",\n  \"preferredDistrictId\": {{districtId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5852,7 +5852,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{selinEmail}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Selin\",\n  \"lastName\": \"Ak\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Midfielder\",\n  \"skillLevel\": 3,\n  \"preferredDistrictId\": {{districtId}}\n}",
+              "raw": "{\n  \"email\": \"{{selinEmail}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Selin\",\n  \"lastName\": \"Ak\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Midfielder\",\n  \"preferredDistrictId\": {{districtId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5904,7 +5904,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"firstName\": \"\",\n  \"lastName\": \"Aydın\",\n  \"preferredPosition\": \"Defender\",\n  \"skillLevel\": 4,\n  \"preferredDistrictId\": {{districtId}}\n}",
+              "raw": "{\n  \"firstName\": \"\",\n  \"lastName\": \"Aydın\",\n  \"preferredPosition\": \"Defender\",\n  \"side\": \"Any\",\n  \"preferredDistrictId\": {{districtId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5952,7 +5952,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"firstName\": \"Selin\",\n  \"lastName\": \"Aydın\",\n  \"preferredPosition\": \"Defender\",\n  \"skillLevel\": 4,\n  \"preferredDistrictId\": {{districtId}}\n}",
+              "raw": "{\n  \"firstName\": \"Selin\",\n  \"lastName\": \"Aydın\",\n  \"preferredPosition\": \"Defender\",\n  \"side\": \"Left\",\n  \"secondaryPosition\": \"Midfielder\",\n  \"preferredDistrictId\": {{districtId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5962,7 +5962,7 @@
           }
         },
         {
-          "name": "139. Me (Selin) → yeni ad, mevki ve seviye",
+          "name": "139. Me (Selin) → yeni ad, mevki ve taraf; seviye geçici",
           "event": [
             {
               "listen": "test",
@@ -5972,7 +5972,8 @@
                   "pm.test('200, güncel bilgiler', () => {",
                   "    const json = pm.response.json();",
                   "    pm.expect([json.firstName, json.lastName]).to.eql(['Selin', 'Aydın']);",
-                  "    pm.expect([json.profile.preferredPosition, json.profile.skillLevel]).to.eql(['Defender', 4]);",
+                  "    pm.expect([json.profile.preferredPosition, json.profile.side, json.profile.secondaryPosition]).to.eql(['Defender', 'Left', 'Midfielder']);",
+                  "    pm.expect([json.profile.skillLevel, json.profile.assessmentPending]).to.eql([3, true]); // Dilim 22: seviye profilden değişmez",
                   "});"
                 ]
               }
@@ -6045,7 +6046,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"firstName\": \"Admin\",\n  \"lastName\": \"Hesap\",\n  \"preferredPosition\": \"Defender\",\n  \"skillLevel\": 4,\n  \"preferredDistrictId\": {{districtId}}\n}",
+              "raw": "{\n  \"firstName\": \"Admin\",\n  \"lastName\": \"Hesap\",\n  \"preferredPosition\": \"Defender\",\n  \"side\": \"Any\",\n  \"preferredDistrictId\": {{districtId}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7262,6 +7263,273 @@
                 "api",
                 "me",
                 "notifications"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Profile questions",
+      "item": [
+        {
+          "name": "167. Profil soruları (Mert) → bekliyor, hesap yok",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, sorular cevaplanmadı: seviye geçici, hesap yok', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const json = pm.response.json();",
+                  "    pm.expect([json.isPending, json.calculation, json.skillLevel]).to.eql([true, null, 3]);",
+                  "    pm.expect(json.answers).to.eql({});",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/assessment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "assessment"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mertToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "168. Profil soruları, kaleci ama kalecilik cevabı yok → 400 assessment.missing_answer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 assessment.missing_answer', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().code).to.eql('assessment.missing_answer');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/assessment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "assessment"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mertToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"preferredPosition\": \"Goalkeeper\",\n  \"side\": \"Any\",\n  \"secondaryPosition\": null,\n  \"answers\": {\n    \"Pace\": 3,\n    \"Shooting\": 4,\n    \"Passing\": 2,\n    \"Technique\": 3,\n    \"Defending\": 1,\n    \"Frequency\": 3,\n    \"TeamHistory\": 1\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "169. Profil sorularını cevapla (Mert, forvet) → 200, seviye 4",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, hız 4 şut 5 pas 3 teknik 4 defans 2 → 4,2 → 4', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const json = pm.response.json();",
+                  "    pm.expect([json.isPending, json.skillLevel, json.side, json.secondaryPosition]).to.eql([false, 4, 'Right', 'Midfielder']);",
+                  "    pm.expect(json.calculation.weightedAverage).to.eql(4.2);",
+                  "    pm.expect(json.attributes.map(a => a.value)).to.eql([4, 5, 3, 4, 2]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/assessment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "assessment"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mertToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"preferredPosition\": \"Forward\",\n  \"side\": \"Right\",\n  \"secondaryPosition\": \"Midfielder\",\n  \"answers\": {\n    \"Pace\": 3,\n    \"Shooting\": 4,\n    \"Passing\": 2,\n    \"Technique\": 3,\n    \"Defending\": 1,\n    \"Frequency\": 3,\n    \"TeamHistory\": 1\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "170. Me (Mert) → seviye 4, özellikler, bekliyor değil",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, seviye ve özellikler profilde', () => {",
+                  "    const profile = pm.response.json().profile;",
+                  "    pm.expect([profile.skillLevel, profile.assessmentPending, profile.side]).to.eql([4, false, 'Right']);",
+                  "    pm.expect(profile.attributes.map(a => a.attribute)).to.eql(['Pace', 'Shooting', 'Passing', 'Technique', 'Defending']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mertToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "171. Profil soruları (admin, oyuncu profili yok) → 403 profile.required",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 profile.required', () => {",
+                  "    pm.response.to.have.status(403);",
+                  "    pm.expect(pm.response.json().code).to.eql('profile.required');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/assessment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "assessment"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "172. Profil soruları (giriş yok) → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/assessment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "assessment"
               ]
             }
           }

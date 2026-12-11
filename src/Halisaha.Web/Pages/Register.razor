@@ -61,16 +61,6 @@
             </select>
             <FieldError Message="@ErrorFor(nameof(SignUpForm.Position))" Id="position-error" />
 
-            <label for="skillLevel">Seviye (1–5)</label>
-            <select id="skillLevel" @bind="form.SkillLevel" aria-invalid="@Invalid(nameof(SignUpForm.SkillLevel))">
-                <option value="">Seç</option>
-                @for (var level = SignUpForm.MinSkillLevel; level <= SignUpForm.MaxSkillLevel; level++)
-                {
-                    <option value="@level">@level</option>
-                }
-            </select>
-            <FieldError Message="@ErrorFor(nameof(SignUpForm.SkillLevel))" Id="skillLevel-error" />
-
             <label for="province">İl</label>
             <select id="province" value="@form.ProvinceId" @onchange="ProvinceChangedAsync" aria-invalid="@Invalid(nameof(SignUpForm.ProvinceId))">
                 <option value="">Seç</option>
@@ -124,6 +114,10 @@
     private string Destination => Session.ReturnUrl.Sanitize(ReturnUrl);
 
     private string LoginLink => LoginAddress.For(ReturnUrl);
+
+    private string SetupAddress => Destination == Session.ReturnUrl.Home
+        ? "/me/setup"
+        : $"/me/setup?returnUrl={Uri.EscapeDataString(Destination)}";
 
     protected override void OnInitialized()
     {
@@ -201,7 +195,8 @@
 
         if (result.Succeeded)
         {
-            Navigation.NavigateTo(Destination, replace: true);
+            // Dilim 22: seviye sorulmaz; kayıttan hemen sonra profil soruları. Bir maç bağlantısından gelindiyse sonda oraya.
+            Navigation.NavigateTo(SetupAddress, replace: true);
             return;
         }
 

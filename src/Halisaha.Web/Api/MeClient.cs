@@ -10,12 +10,40 @@ namespace Halisaha.Web.Api;
 public sealed record Me(
     Guid UserId, string Email, string FirstName, string LastName, string? PhoneNumber, bool ShowPhoneOnRoster, MeProfile? Profile);
 
+/// <summary>
+/// <c>Side</c>, <c>SecondaryPosition</c>, <c>AssessmentPending</c> ("Profilini tamamla") ve <c>Attributes</c> Dilim 22'den.
+/// Eski bir cevapta yoksa varsayılanları: bekliyor değil, özellik yok.
+/// </summary>
 public sealed record MeProfile(
     Position PreferredPosition,
     int SkillLevel,
     LocationOption District,
     LocationOption Province,
-    string PlayerCode);
+    string PlayerCode,
+    PlayingSide Side = PlayingSide.Any,
+    Position? SecondaryPosition = null,
+    bool AssessmentPending = false,
+    IReadOnlyList<AttributeScore>? Attributes = null);
+
+/// <summary>Bir özellik (1–5) ve birinci hattaki ağırlığı.</summary>
+public sealed record AttributeScore(PlayerAttribute Attribute, int Value, decimal Weight);
+
+/// <summary>Seviyenin hesabı: ağırlıklı ortalama ve iki deneyim düzeltmesi.</summary>
+public sealed record AssessmentCalculation(decimal WeightedAverage, decimal FrequencyAdjustment, decimal TeamHistoryAdjustment);
+
+/// <summary>
+/// <c>GET/PUT /api/me/assessment</c> (Dilim 22). <c>IsPending</c>: bir cevap eksik; o zaman <c>Calculation</c> yok, özellikler
+/// geçici.
+/// </summary>
+public sealed record Assessment(
+    Position PreferredPosition,
+    PlayingSide Side,
+    Position? SecondaryPosition,
+    int SkillLevel,
+    bool IsPending,
+    Dictionary<AssessmentQuestion, int>? Answers,
+    IReadOnlyList<AttributeScore> Attributes,
+    AssessmentCalculation? Calculation);
 
 /// <summary>Maçlarım satırının türü: açtığım, kadrosunda olduğum, cevap vermeden kaçırdığım davet (yalnızca geçmişte).</summary>
 public enum MyMatchKind { Organizer = 1, Player = 2, MissedInvitation = 3 }
@@ -79,6 +107,18 @@ public sealed class MeClient(HttpClient http)
     /// <summary><c>PUT /api/me/phone</c>: boş numara siler. Sonra <c>GET /api/me</c> yeniden okunur.</summary>
     public Task<ApiResult> UpdatePhoneAsync(string? phoneNumber, bool showOnRoster, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PutAsJsonAsync("api/me/phone", new { phoneNumber, showOnRoster }, ApiJson.Options, ct), cancellationToken);
+
+    /// <summary><c>GET /api/me/assessment</c> (Dilim 22): profil soruların ve seviyenin hesabı.</summary>
+    public Task<ApiResult<Assessment>> AssessmentAsync(CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<Assessment>(ct => http.GetAsync("api/me/assessment", ct), cancellationToken);
+
+    /// <summary><c>PUT /api/me/assessment</c> (Dilim 22): bütün cevaplar birlikte; cevap hesabın kendisi (sonuç ekranı).</summary>
+    public Task<ApiResult<Assessment>> SubmitAssessmentAsync(AssessmentForm form, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        return ApiCall.ReadAsync<Assessment>(
+            ct => http.PutAsJsonAsync("api/me/assessment", form.ToRequest(), ApiJson.Options, ct), cancellationToken);
+    }
 
     /// <summary><c>PUT /api/me/profile</c> (Dilim 17): ad, soyad, pozisyon, seviye, ilçe. Sonra <c>GET /api/me</c> yeniden okunur.</summary>
     public Task<ApiResult> UpdateProfileAsync(ProfileForm form, CancellationToken cancellationToken = default)

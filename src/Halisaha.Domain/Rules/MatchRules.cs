@@ -41,4 +41,9 @@ public static class MatchRules
     public const int MaxScore = 5;
     public const int MinSkillLevel = 1;
     public const int MaxSkillLevel = 5;
+
+    /// <summary>
+    /// Profil soruları cevaplanana kadar yeni bir profilin seviyesi (Dilim 22): ölçeğin ortası. Kayıt artık seviye sormaz.
+    /// </summary>
+    public const int ProvisionalSkillLevel = 3;
 }

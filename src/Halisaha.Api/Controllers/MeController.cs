@@ -51,9 +51,10 @@ public sealed class MeController : ControllerBase
     }
 
     /// <summary>
-    /// Kendi profilin (Dilim 17, K1): ad, soyad, pozisyon, seviye, ilçe; tek istek, tek transaction. 204; istemci sonra
-    /// <c>GET /api/me</c>'yi yeniden okur. 400 <c>validation.failed</c> (boş/uzun ad, eksik alan),
-    /// <c>profile.invalid_skill_level</c>, <c>profile.invalid_position</c>, <c>profile.district_not_found</c>.
+    /// Kendi profilin (Dilim 17, K1): ad, soyad, hatlar (Dilim 22: taraf, ikinci hat), ilçe; tek istek, tek transaction.
+    /// Seviye burada yok (profil sorularından). 204; istemci sonra <c>GET /api/me</c>'yi yeniden okur. 400
+    /// <c>validation.failed</c> (boş/uzun ad, eksik alan), <c>profile.invalid_position</c>, <c>profile.invalid_side</c>,
+    /// <c>profile.invalid_secondary_position</c>, <c>profile.district_not_found</c>.
     /// 403 <c>profile.required</c>: oyuncu profili yok (admin). E-posta değişmez (Dilim 22).
     /// </summary>
     [HttpPut("profile")]
@@ -66,6 +67,40 @@ public sealed class MeController : ControllerBase
     {
         await handler.HandleAsync(request.ToCommand(User.GetActorId()), cancellationToken);
         return NoContent();
+    }
+
+    /// <summary>
+    /// Profil soruların (Dilim 22, N22-5): cevaplar, hatlar ve seviyenin hesabı. 200. 403 <c>profile.required</c>: oyuncu
+    /// profili yok (admin) ya da hesap silinmiş. Yalnızca kendisi.
+    /// </summary>
+    [HttpGet("assessment")]
+    [ProducesResponseType<AssessmentResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<AssessmentResponse>> Assessment(
+        [FromServices] GetAssessmentHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(new GetAssessmentQuery(User.GetActorId()), cancellationToken);
+        return Ok(AssessmentResponse.From(result));
+    }
+
+    /// <summary>
+    /// Profil sorularını cevapla (Dilim 22): hat, taraf, ikinci hat ve bütün cevaplar birlikte; seviye sunucuda hesaplanır,
+    /// gövdede yok. 200 + hesabın dökümü. Tekrar cevaplanabilir. 400 <c>validation.failed</c> (eksik alan, bilinmeyen soru
+    /// adı), <c>assessment.missing_answer</c>, <c>assessment.unexpected_answer</c> (kaleci olmayanın kalecilik cevabı),
+    /// <c>assessment.invalid_answer</c>, <c>profile.invalid_secondary_position</c>, <c>profile.invalid_side</c>.
+    /// 403 <c>profile.required</c>.
+    /// </summary>
+    [HttpPut("assessment")]
+    [ProducesResponseType<AssessmentResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<AssessmentResponse>> SubmitAssessment(
+        SubmitAssessmentRequest request, [FromServices] SubmitAssessmentHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(request.ToCommand(User.GetActorId()), cancellationToken);
+        return Ok(AssessmentResponse.From(result));
     }
 
     /// <summary>

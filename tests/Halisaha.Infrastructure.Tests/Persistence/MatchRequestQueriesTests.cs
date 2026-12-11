@@ -5,6 +5,7 @@ using Halisaha.Domain.Rules;
 using Halisaha.Infrastructure.Identity;
 using Halisaha.Infrastructure.Tests.Fixtures;
 using Halisaha.Infrastructure.Tests.TestData;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -166,8 +167,10 @@ public sealed class MatchRequestQueriesTests(PostgresFixture fixture) : IAsyncLi
             NormalizedEmail = email.ToUpperInvariant(),
             CreatedAt = TestClock.Now,
         });
-        context.PlayerProfiles.Add(new PlayerProfile(userId, position, skillLevel, districtId));
+        context.PlayerProfiles.Add(new PlayerProfile(userId, position, districtId));
         await context.SaveChangesAsync();
+        // Test verisi: seviye doğrudan kolona (üretimde yalnızca profil soruları yazar, Dilim 22).
+        await context.PlayerProfiles.Where(p => p.UserId == userId).ExecuteUpdateAsync(s => s.SetProperty(p => p.SkillLevel, skillLevel));
         return userId;
     }
 }

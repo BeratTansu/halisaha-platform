@@ -80,7 +80,7 @@ public sealed class OpenApiTests
 
         Assert.DoesNotContain("phoneNumber", required);
         Assert.Equal(
-            ["email", "firstName", "lastName", "password", "preferredDistrictId", "preferredPosition", "skillLevel"],
+            ["email", "firstName", "lastName", "password", "preferredDistrictId", "preferredPosition"],
             required.Order());
     }
 

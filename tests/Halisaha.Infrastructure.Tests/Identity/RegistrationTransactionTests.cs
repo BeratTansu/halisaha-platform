@@ -172,7 +172,7 @@ public sealed class RegistrationTransactionTests(PostgresFixture fixture) : IAsy
         scope.ServiceProvider.GetRequiredService<HalisahaDbContext>());
 
     private static PlayerProfile NewProfile(Guid userId, int districtId) =>
-        new(userId, Position.Goalkeeper, skillLevel: 3, districtId);
+        new(userId, Position.Goalkeeper, districtId);
 
     private async Task WaitUntilASessionIsWaitingForALockAsync()
     {

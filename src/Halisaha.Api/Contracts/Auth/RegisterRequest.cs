@@ -11,6 +11,8 @@ namespace Halisaha.Api.Contracts.Auth;
 /// [Required] eklemesini de engeller; böylece isteğin şeklini tek bir yer (FluentValidation) doğrular.
 /// PhoneNumber isteğe bağlı olduğu için sonda ve varsayılan değerli: OpenAPI dokümanı varsayılanı olmayan her
 /// parametreyi zorunlu gösterir (8 Kasım'da ölçüldü). JSON alanları adla eşlendiği için sıra istemciyi etkilemez.
+/// Seviye yok (Dilim 22): kayıttan sonra profil sorularından hesaplanır. Eski istemcinin gönderdiği <c>skillLevel</c>
+/// bilinmeyen alan olarak yok sayılır.
 /// </summary>
 public sealed record RegisterRequest(
     string? Email,
@@ -18,7 +20,6 @@ public sealed record RegisterRequest(
     string? FirstName,
     string? LastName,
     Position PreferredPosition,
-    int SkillLevel,
     int PreferredDistrictId,
     string? PhoneNumber = null)
 {
@@ -31,7 +32,6 @@ public sealed record RegisterRequest(
         LastName ?? string.Empty,
         PhoneNumber,
         PreferredPosition,
-        SkillLevel,
         PreferredDistrictId);
 
     // MVC action argümanlarını Trace seviyesinde ToString ile loglar (ControllerActionInvoker; 6 Kasım'da
@@ -41,7 +41,7 @@ public sealed record RegisterRequest(
     {
         builder.Append("Email = ***, Password = ***, FirstName = ***, LastName = ***, PhoneNumber = ***, ");
         builder.Append($"PreferredPosition = {PreferredPosition}, ");
-        builder.Append($"SkillLevel = {SkillLevel}, PreferredDistrictId = {PreferredDistrictId}");
+        builder.Append($"PreferredDistrictId = {PreferredDistrictId}");
         return true;
     }
 }

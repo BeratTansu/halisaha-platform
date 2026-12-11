@@ -18,7 +18,7 @@ public class UpdateProfileHandlerTests
     private readonly FakeLocationQueries _locations;
     private readonly FakePlayerProfileRepository _profiles;
     private readonly FakeAccountStore _accounts;
-    private readonly PlayerProfile _mertsProfile = new(Mert, Position.Midfielder, 3, 34023);
+    private readonly PlayerProfile _mertsProfile = new(Mert, Position.Midfielder, 34023);
 
     public UpdateProfileHandlerTests()
     {
@@ -32,15 +32,17 @@ public class UpdateProfileHandlerTests
     private UpdateProfileHandler Handler => new(new UpdateProfileCommandValidator(), _users, _locations, _profiles, _accounts, _unitOfWork);
 
     private static UpdateProfileCommand Valid(
-        string first = "Mert", string last = "Kaya", Position? position = Position.Forward, int? level = 4, int? district = 34001) =>
-        new(Mert, first, last, position, level, district);
+        string first = "Mert", string last = "Kaya", Position? position = Position.Forward, PlayingSide? side = PlayingSide.Left,
+        Position? secondary = Position.Midfielder, int? district = 34001) =>
+        new(Mert, first, last, position, side, secondary, district);
 
     [Fact]
     public async Task Everything_ChangesTogether_InsideOneTransaction_NamesTrimmed()
     {
         await Handler.HandleAsync(Valid(first: "  Mert Can ", last: " Kaya  "), CancellationToken.None);
 
-        Assert.Equal((Position.Forward, 4, 34001), (_mertsProfile.PreferredPosition, _mertsProfile.SkillLevel, _mertsProfile.PreferredDistrictId));
+        Assert.Equal((Position.Forward, PlayingSide.Left, (Position?)Position.Midfielder, 34001),
+            (_mertsProfile.PreferredPosition, _mertsProfile.Side, _mertsProfile.SecondaryPosition, _mertsProfile.PreferredDistrictId));
         Assert.Equal((Mert, "Mert Can", "Kaya"), _accounts.Name);
         Assert.Equal(
             ["locations.district_exists", "uow.begin", "profiles.get (in transaction)", "accounts.update_name (in transaction)", "uow.commit"],
@@ -82,10 +84,10 @@ public class UpdateProfileHandlerTests
     public async Task MissingNumbers_Are400_NotSilentlyZero()
     {
         var exception = await Assert.ThrowsAsync<ValidationException>(() =>
-            Handler.HandleAsync(Valid(position: null, level: null, district: null), CancellationToken.None));
+            Handler.HandleAsync(Valid(position: null, side: null, secondary: null, district: null), CancellationToken.None));
 
         Assert.Equal(
-            [nameof(UpdateProfileCommand.PreferredPosition), nameof(UpdateProfileCommand.SkillLevel), nameof(UpdateProfileCommand.PreferredDistrictId)],
+            [nameof(UpdateProfileCommand.PreferredPosition), nameof(UpdateProfileCommand.Side), nameof(UpdateProfileCommand.PreferredDistrictId)],
             exception.Errors.Select(e => e.PropertyName));
     }
 
@@ -112,14 +114,23 @@ public class UpdateProfileHandlerTests
     }
 
     [Fact]
-    public async Task LevelOutOfRange_IsTheDomainsRule_Rollback_NameNotWritten()
+    public async Task SameSecondLine_IsTheDomainsRule_Rollback_NameNotWritten()
     {
-        var exception = await Assert.ThrowsAsync<DomainException>(() => Handler.HandleAsync(Valid(level: 6), CancellationToken.None));
+        var exception = await Assert.ThrowsAsync<DomainException>(() =>
+            Handler.HandleAsync(Valid(secondary: Position.Forward), CancellationToken.None));
 
-        Assert.Equal("profile.invalid_skill_level", exception.Code);
+        Assert.Equal("profile.invalid_secondary_position", exception.Code);
         Assert.Null(_accounts.Name);
         Assert.Equal("uow.rollback", _log.Calls[^1]);
-        Assert.Equal(3, _mertsProfile.SkillLevel);
+        Assert.Equal(Position.Midfielder, _mertsProfile.PreferredPosition);
+    }
+
+    [Fact]
+    public async Task NoSecondLine_IsAllowed()
+    {
+        await Handler.HandleAsync(Valid(secondary: null), CancellationToken.None);
+
+        Assert.Null(_mertsProfile.SecondaryPosition);
     }
 
     [Fact]

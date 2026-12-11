@@ -121,10 +121,10 @@ public class RegisterCommandValidatorTests
     }
 
     [Fact]
-    public void SkillLevelAndPosition_AreNotTheValidatorsJob()
+    public void Position_IsNotTheValidatorsJob()
     {
-        // Seviye aralığı ve pozisyonun geçerliliği PlayerProfile'ın kuralı; handler onu domain'e bırakır.
-        var command = RegisterCommands.Valid() with { SkillLevel = 0, PreferredPosition = (Position)99 };
+        // Pozisyonun geçerliliği PlayerProfile'ın kuralı; handler onu domain'e bırakır.
+        var command = RegisterCommands.Valid() with { PreferredPosition = (Position)99 };
 
         Assert.True(_validator.Validate(command).IsValid);
     }

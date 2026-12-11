@@ -5,22 +5,25 @@ namespace Halisaha.Api.Contracts.Me;
 
 /// <summary>
 /// <c>PUT /api/me/profile</c> gövdesi (Dilim 17). Alan adları kayıttakiyle aynı; kimlik token'dan, gövdede yok. E-posta
-/// ve telefon burada yok.
+/// ve telefon burada yok. Dilim 22: <c>skillLevel</c> yerine <c>side</c> (zorunlu) ve <c>secondaryPosition</c> (yoksa null);
+/// eski istemcinin gönderdiği <c>skillLevel</c> yok sayılır.
 /// </summary>
 public sealed record UpdateProfileRequest(
     string FirstName,
     string LastName,
     Position? PreferredPosition,
-    int? SkillLevel,
+    PlayingSide? Side,
+    Position? SecondaryPosition,
     int? PreferredDistrictId)
 {
     public UpdateProfileCommand ToCommand(Guid actorId) =>
-        new(actorId, FirstName, LastName, PreferredPosition, SkillLevel, PreferredDistrictId);
+        new(actorId, FirstName, LastName, PreferredPosition, Side, SecondaryPosition, PreferredDistrictId);
 
     // Kişi verisi ToString'de görünmez.
     private bool PrintMembers(System.Text.StringBuilder builder)
     {
-        builder.Append($"PreferredPosition = {PreferredPosition}, SkillLevel = {SkillLevel}, PreferredDistrictId = {PreferredDistrictId}");
+        builder.Append($"PreferredPosition = {PreferredPosition}, Side = {Side}, SecondaryPosition = {SecondaryPosition}, ");
+        builder.Append($"PreferredDistrictId = {PreferredDistrictId}");
         return true;
     }
 }

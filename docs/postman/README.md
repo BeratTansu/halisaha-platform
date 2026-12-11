@@ -1,6 +1,6 @@
 # Postman collection
 
-`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme) ve hata durumlarını sırayla dener:
+`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları) ve hata durumlarını sırayla dener:
 
 | # | İstek | Beklenen |
 |---|---|---|
@@ -142,7 +142,7 @@
 | 136 | Üçüncü oyuncu kaydı (Selin) | 201 |
 | 137 | Profil, boş ad | 400 `validation.failed` |
 | 138 | Profil güncelle (Selin) | 204 |
-| 139 | Me (Selin) | yeni ad, mevki ve seviye |
+| 139 | Me (Selin) | yeni ad, mevki ve taraf; seviye geçici (3), profilden değişmez (Dilim 22) |
 | 140 | Profil (admin, oyuncu profili yok) | 403 `profile.required` |
 | 141 | Parola, mevcut yanlış | 400 `auth.wrong_password` |
 | 142 | Parola, yenisi eskisiyle aynı | 400 `validation.failed` |
@@ -170,6 +170,12 @@
 | 164 | Okunmamış sayısı (Ahmet) | 0 |
 | 165 | Bildirimlerim (Mert) | 200, Ahmet'in bildirimi yok; aktör hiç Mert değil (kendi işi bildirilmez) |
 | 166 | Bildirimlerim (giriş yok) | 401 |
+| 167 | Profil soruları (Mert) | 200, bekliyor; seviye geçici (3), hesap yok (Dilim 22) |
+| 168 | Profil soruları, kaleci ama kalecilik cevabı yok | 400 `assessment.missing_answer` |
+| 169 | Profil sorularını cevapla (Mert, forvet) | 200, hesabın dökümü: 4,2 → 4 |
+| 170 | Me (Mert) | seviye 4, beş özellik, bekliyor değil |
+| 171 | Profil soruları (admin, oyuncu profili yok) | 403 `profile.required` |
+| 172 | Profil soruları (giriş yok) | 401 |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 

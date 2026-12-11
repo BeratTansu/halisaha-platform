@@ -147,7 +147,7 @@ public sealed class MatchViewerQueriesTests(PostgresFixture fixture) : IAsyncLif
     {
         var userId = await UserWithoutProfileAsync(firstName);
         await using var context = fixture.CreateContext();
-        context.PlayerProfiles.Add(new PlayerProfile(userId, Position.Midfielder, 3, _districtId));
+        context.PlayerProfiles.Add(new PlayerProfile(userId, Position.Midfielder, _districtId));
         await context.SaveChangesAsync();
         return userId;
     }

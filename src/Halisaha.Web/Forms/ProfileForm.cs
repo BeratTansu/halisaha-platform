@@ -3,7 +3,8 @@ using Halisaha.Web.Api;
 namespace Halisaha.Web.Forms;
 
 /// <summary>
-/// Profili düzenle (Dilim 17, karar 17-1 A): ad, soyad, pozisyon, seviye, il, ilçe; tek Kaydet, tek istek. Kurallar
+/// Profili düzenle (Dilim 17, karar 17-1 A): ad, soyad, mevki (Dilim 22: taraf ve isteğe bağlı ikinci mevki), il, ilçe; tek
+/// Kaydet, tek istek. Seviye burada yok: profil sorularından hesaplanır (Dilim 22). Kurallar
 /// kayıt formundakilerin aynısı ve yalnızca kolaylık için: son sözü sunucu söyler.
 /// </summary>
 public sealed class ProfileForm
@@ -16,7 +17,9 @@ public sealed class ProfileForm
 
     public Position? Position { get; set; }
 
-    public int? SkillLevel { get; set; }
+    public PlayingSide Side { get; set; }
+
+    public Position? SecondaryPosition { get; set; }
 
     public int? ProvinceId { get; set; }
 
@@ -26,6 +29,16 @@ public sealed class ProfileForm
     public Position? SavedPosition { get; private set; }
 
     public bool PositionChanged => SavedPosition is not null && Position != SavedPosition;
+
+    /// <summary>Birinci mevki değişince: kaleye geçen tarafsız olur, ikinci mevki aynıysa düşer (sunucunun kuralı).</summary>
+    public void ChoosePosition(Position position)
+    {
+        Position = position;
+        if (SecondaryPosition == position)
+        {
+            SecondaryPosition = null;
+        }
+    }
 
     public static ProfileForm From(Me me)
     {
@@ -37,7 +50,8 @@ public sealed class ProfileForm
             LastName = me.LastName,
             Position = profile.PreferredPosition,
             SavedPosition = profile.PreferredPosition,
-            SkillLevel = profile.SkillLevel,
+            Side = profile.Side,
+            SecondaryPosition = profile.SecondaryPosition,
             ProvinceId = profile.Province.Id,
             DistrictId = profile.District.Id,
         };
@@ -55,9 +69,9 @@ public sealed class ProfileForm
             errors[nameof(Position)] = "Pozisyonunu seç.";
         }
 
-        if (SkillLevel is not (>= SignUpForm.MinSkillLevel and <= SignUpForm.MaxSkillLevel))
+        if (SecondaryPosition is not null && SecondaryPosition == Position)
         {
-            errors[nameof(SkillLevel)] = "Seviyeni seç (1–5).";
+            errors[nameof(SecondaryPosition)] = "İkinci mevki birinciden farklı olmalı.";
         }
 
         if (DistrictId is null)
@@ -74,7 +88,8 @@ public sealed class ProfileForm
         firstName = FirstName.Trim(),
         lastName = LastName.Trim(),
         preferredPosition = Position ?? throw new InvalidOperationException("Position is required."),
-        skillLevel = SkillLevel ?? throw new InvalidOperationException("Skill level is required."),
+        side = Position == Forms.Position.Goalkeeper ? PlayingSide.Any : Side,
+        secondaryPosition = SecondaryPosition,
         preferredDistrictId = DistrictId ?? throw new InvalidOperationException("District is required."),
     };
 

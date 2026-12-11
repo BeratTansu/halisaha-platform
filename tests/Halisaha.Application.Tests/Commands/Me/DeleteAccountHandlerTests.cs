@@ -27,7 +27,7 @@ public class DeleteAccountHandlerTests
     private readonly FakePlayerProfileRepository _profiles;
     private readonly FakeAccountStore _accounts;
     private readonly FakeRefreshTokenStore _sessions;
-    private readonly PlayerProfile _mertsProfile = new(Mert, Position.Forward, 3, 34023);
+    private readonly PlayerProfile _mertsProfile = new(Mert, Position.Forward, 34023);
 
     public DeleteAccountHandlerTests()
     {

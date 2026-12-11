@@ -40,11 +40,10 @@ public sealed class RegisterHandler(
         }
 
         // 4-5. Id'yi handler üretir; aynı Id Identity kullanıcısına (Id ve UserName) ve profile gider.
-        //      Profil, parola hash'lenmeden ve DB'ye yazılmadan önce oluşturulur: domain kuralları (seviye,
-        //      pozisyon) bedava yerde reddedilir.
+        //      Profil, parola hash'lenmeden ve DB'ye yazılmadan önce oluşturulur: domain kuralları (pozisyon) bedava
+        //      yerde reddedilir. Seviye sorulmaz (Dilim 22): profil soruları cevaplanana kadar geçici.
         var userId = Guid.NewGuid();
-        var profile = new PlayerProfile(
-            userId, normalized.PreferredPosition, normalized.SkillLevel, normalized.PreferredDistrictId);
+        var profile = new PlayerProfile(userId, normalized.PreferredPosition, normalized.PreferredDistrictId);
 
         var newUser = new NewIdentityUser(
             userId,

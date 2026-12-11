@@ -8,8 +8,38 @@ public class PlayerProfile
 {
     public Guid UserId { get; private set; }
     public Position PreferredPosition { get; private set; } 
+    /// <summary>
+    /// Seviye (1–5). Dilim 22'den beri oyuncu seçmez: profil sorularının cevaplarından hesaplanır ve yalnızca
+    /// <see cref="Recalculate"/> yazar ("hesaplayan kapı yazmaz, yazan kapı tek olur"). Kolon olarak durur çünkü arama,
+    /// öneri ve dengeleme onu SQL'de okur. Sorular cevaplanana kadar geçici: yeni profilde
+    /// <see cref="MatchRules.ProvisionalSkillLevel"/>, eski profilde oyuncunun eskiden seçtiği.
+    /// </summary>
     public int SkillLevel { get; private set; }
     public int PreferredDistrictId { get; private set; }
+
+    /// <summary>Birinci hattaki taraf (Dilim 22, N22-2). Kalecide hep <see cref="PlayingSide.Any"/>.</summary>
+    public PlayingSide Side { get; private set; }
+
+    /// <summary>İsteğe bağlı ikinci hat (N22-2); birinciyle aynı olamaz.</summary>
+    public Position? SecondaryPosition { get; private set; }
+
+    /// <summary>Profil sorularının son cevaplandığı an; <c>null</c> = hiç cevaplanmadı.</summary>
+    public DateTimeOffset? AssessedAt { get; private set; }
+
+    private readonly List<AssessmentAnswer> _assessmentAnswers = [];
+
+    /// <summary>Ham cevaplar (N22-5). Özellikler ve seviye bunlardan hesaplanır, saklanmaz.</summary>
+    public IReadOnlyList<AssessmentAnswer> AssessmentAnswers => _assessmentAnswers;
+
+    /// <summary>
+    /// "Profilini tamamla" (N22-5): bugünkü hatlar için gereken bir cevap eksik. Hiç cevaplamayan, ya da sonradan kaleye
+    /// geçip kalecilik sorusunu henüz cevaplamayan. Hesaplanır, saklanmaz.
+    /// </summary>
+    public bool IsAssessmentPending => !PlayerAssessment.IsComplete(Answers(), PreferredPosition, SecondaryPosition);
+
+    /// <summary>Seviyenin hesabı (sonuç ekranı); cevaplar eksikse <c>null</c>.</summary>
+    public AssessmentOutcome? Assessment =>
+        IsAssessmentPending ? null : PlayerAssessment.Evaluate(Answers(), PreferredPosition, SecondaryPosition);
 
     /// <summary>
     /// Oyuncu kodu (Dilim 10): saklanan biçim, 8 karakter, öneksiz. Değişmez (yenileme v2). Hesap silinince <c>null</c>
@@ -28,8 +58,11 @@ public class PlayerProfile
 
     private PlayerProfile() { } // EF Core
 
+    /// <summary>
+    /// Kayıt. Seviye sorulmaz (Dilim 22): profil soruları cevaplanana kadar <see cref="MatchRules.ProvisionalSkillLevel"/>.
+    /// </summary>
     /// <param name="code">Verilmezse rastgele üretilir. Testler ve kodu bilerek seçmek isteyen akışlar için parametre.</param>
-    public PlayerProfile(Guid userId, Position position, int skillLevel, int districtId, string? code = null)
+    public PlayerProfile(Guid userId, Position position, int districtId, string? code = null)
     {
         if (userId == Guid.Empty)
         {
@@ -44,27 +77,58 @@ public class PlayerProfile
         }
 
         Code = code;
+        SkillLevel = MatchRules.ProvisionalSkillLevel;
 
-        Update(position, skillLevel, districtId);
+        Update(position, PlayingSide.Any, null, districtId);
     }
 
-    public void Update(Position position, int skillLevel, int districtId)
+    /// <summary>
+    /// Profil soruları (Dilim 22, N22-5): hat, taraf, ikinci hat ve cevapların tamamı birlikte gelir. Önce hepsi doğrulanır,
+    /// sonra yazılır: yarısı kaydedilmiş bir cevap seti kalmaz. Tekrar cevaplanabilir; her seferinde seviye yeniden hesaplanır.
+    /// </summary>
+    public void SubmitAssessment(
+        Position primary, PlayingSide side, Position? secondary, IReadOnlyDictionary<AssessmentQuestion, int> answers, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(answers);
+        EnsureNotDeleted();
+        EnsureValidLines(primary, side, secondary);
+        PlayerAssessment.EnsureValid(answers, primary, secondary);
+
+        SetLines(primary, side, secondary);
+
+        // Yerinde güncellenir, silinip yeniden eklenmez: aynı anahtarlı (UserId, Question) satır bir SaveChanges içinde hem
+        // silinip hem eklenemez. Artık sorulmayan bir cevap (kaleden çıkan birinin kalecilik cevabı) burada zaten olamaz:
+        // EnsureValid gönderilen setin tam gereken set olduğunu söyledi; eskiden kalan fazla cevap silinir.
+        _assessmentAnswers.RemoveAll(a => !answers.ContainsKey(a.Question));
+        foreach (var (question, answer) in answers)
+        {
+            if (_assessmentAnswers.Find(a => a.Question == question) is { } existing)
+            {
+                existing.Change(answer);
+            }
+            else
+            {
+                _assessmentAnswers.Add(new AssessmentAnswer(question, answer));
+            }
+        }
+
+        AssessedAt = now;
+        Recalculate();
+    }
+
+    /// <summary>
+    /// Profil düzenleme (Dilim 17; Dilim 22'den beri seviyesiz): hatlar ve ilçe. Birinci hat değişince ağırlıklar değişir,
+    /// seviye aynı cevaplardan yeniden hesaplanır; yeni hat için bir cevap eksikse (kaleye geçen ve kalecilik sorusunu
+    /// hiç cevaplamamış) seviye olduğu gibi kalır ve profil yeniden "bekliyor" olur.
+    /// </summary>
+    public void Update(Position primary, PlayingSide side, Position? secondary, int districtId)
     {
         EnsureNotDeleted();
+        EnsureValidLines(primary, side, secondary);
 
-        if (!Enum.IsDefined(position))
-        {
-            throw DomainException.Validation("profile.invalid_position", "Position must be one of the defined values.");
-        }
-
-        if (skillLevel is < MatchRules.MinSkillLevel or > MatchRules.MaxSkillLevel)
-        {
-            throw DomainException.Validation("profile.invalid_skill_level", $"Skill level must be between {MatchRules.MinSkillLevel} and {MatchRules.MaxSkillLevel}.");
-        }
-
-        PreferredPosition = position;
-        SkillLevel = skillLevel;
+        SetLines(primary, side, secondary);
         PreferredDistrictId = districtId;
+        Recalculate();
     }
 
     /// <summary>
@@ -76,7 +140,49 @@ public class PlayerProfile
         EnsureNotDeleted();
         Code = null;
         DeletedAt = now;
+
+        // Profil soruları kişinin beyanı (Dilim 22 veri envanteri): hesapla birlikte gider.
+        _assessmentAnswers.Clear();
+        AssessedAt = null;
     }
+
+    /// <summary>Seviyeyi yazan tek yer: cevaplar bugünkü hatlar için tamamsa hesaplanır, değilse geçici seviye kalır.</summary>
+    private void Recalculate()
+    {
+        if (Assessment is { } outcome)
+        {
+            SkillLevel = outcome.Level;
+        }
+    }
+
+    private static void EnsureValidLines(Position primary, PlayingSide side, Position? secondary)
+    {
+        if (!Enum.IsDefined(primary))
+        {
+            throw DomainException.Validation("profile.invalid_position", "Position must be one of the defined values.");
+        }
+
+        if (!Enum.IsDefined(side))
+        {
+            throw DomainException.Validation("profile.invalid_side", "Side must be one of the defined values.");
+        }
+
+        if (secondary is { } second && (!Enum.IsDefined(second) || second == primary))
+        {
+            throw DomainException.Validation(
+                "profile.invalid_secondary_position", "The second line must be a defined position other than the first.");
+        }
+    }
+
+    // Kalecinin tarafı yok: kale tek. Gelen taraf sessizce "fark etmez" olur (istemci kalecide tarafı göstermez).
+    private void SetLines(Position primary, PlayingSide side, Position? secondary)
+    {
+        PreferredPosition = primary;
+        Side = primary == Position.Goalkeeper ? PlayingSide.Any : side;
+        SecondaryPosition = secondary;
+    }
+
+    private Dictionary<AssessmentQuestion, int> Answers() => _assessmentAnswers.ToDictionary(a => a.Question, a => a.Answer);
 
     private void EnsureNotDeleted()
     {

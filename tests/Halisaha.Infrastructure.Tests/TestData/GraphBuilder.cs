@@ -63,7 +63,7 @@ public sealed class GraphBuilder(PostgresFixture fixture)
             NormalizedEmail = email.ToUpperInvariant(),
             CreatedAt = TestClock.Now,
         });
-        context.PlayerProfiles.Add(new PlayerProfile(userId, Position.Midfielder, skillLevel: 3, districtId));
+        context.PlayerProfiles.Add(new PlayerProfile(userId, Position.Midfielder, districtId));
         await context.SaveChangesAsync();
 
         return userId;

@@ -174,9 +174,9 @@ public sealed class BalancePreviewEndpointTests(ApiFixture fixture) : IAsyncLife
 
     private Task SetLevelAsync(Guid userId, int level) => _scene.QueryAsync(async context =>
     {
-        var profile = await context.PlayerProfiles.SingleAsync(p => p.UserId == userId);
-        profile.Update(Position.Forward, level, profile.PreferredDistrictId);
-        return await context.SaveChangesAsync();
+        // Test verisi: seviye doğrudan kolona (üretimde yalnızca profil soruları yazar, Dilim 22).
+        return await context.PlayerProfiles.Where(p => p.UserId == userId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.SkillLevel, level));
     });
 
     private static Dictionary<Guid, string> TeamsOf(JsonElement lineup, IReadOnlyList<Guid> ids) =>

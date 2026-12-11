@@ -45,7 +45,7 @@ else
             {
                 var on = form.Position == value;
                 <button type="button" class="segment" aria-pressed="@(on ? "true" : "false")" data-position="@value"
-                        @onclick="() => form.Position = value">@name</button>
+                        @onclick="() => form.ChoosePosition(value)">@name</button>
             }
         </div>
         <FieldError Message="@ErrorFor(nameof(ProfileForm.Position))" Id="position-error" />
@@ -57,17 +57,34 @@ else
             </p>
         }
 
-        <p class="label" id="level-label">Seviye (kendi tahminin)</p>
-        <div class="segments" role="group" aria-labelledby="level-label" id="skillLevel">
-            @for (var level = SignUpForm.MinSkillLevel; level <= SignUpForm.MaxSkillLevel; level++)
+        @* Dilim 22 (N22-2): taraf (kalecide yok) ve isteğe bağlı ikinci mevki. Seviye burada seçilmez. *@
+        @if (form.Position is { } first && first != Position.Goalkeeper)
+        {
+            <p class="label" id="side-label">Hangi tarafta?</p>
+            <div class="segments wrap" role="group" aria-labelledby="side-label" id="side">
+                @foreach (var (value, name) in AssessmentQuestions.Sides)
+                {
+                    var on = form.Side == value;
+                    <button type="button" class="segment" aria-pressed="@(on ? "true" : "false")" data-side="@value"
+                            @onclick="() => form.Side = value">@name</button>
+                }
+            </div>
+        }
+
+        <p class="label" id="second-label">İkinci mevki (isteğe bağlı)</p>
+        <div class="segments wrap" role="group" aria-labelledby="second-label" id="secondary">
+            <button type="button" class="segment" aria-pressed="@(form.SecondaryPosition is null ? "true" : "false")" data-secondary="None"
+                    @onclick="() => form.SecondaryPosition = null">Yok</button>
+            @foreach (var (value, name) in PositionNames.All.Where(p => p.Value != form.Position))
             {
-                var value = level;
-                var on = form.SkillLevel == value;
-                <button type="button" class="segment level" aria-pressed="@(on ? "true" : "false")" data-level="@value"
-                        @onclick="() => form.SkillLevel = value">@value</button>
+                var on = form.SecondaryPosition == value;
+                <button type="button" class="segment" aria-pressed="@(on ? "true" : "false")" data-secondary="@value"
+                        @onclick="() => form.SecondaryPosition = value">@name</button>
             }
         </div>
-        <FieldError Message="@ErrorFor(nameof(ProfileForm.SkillLevel))" Id="skillLevel-error" />
+        <FieldError Message="@ErrorFor(nameof(ProfileForm.SecondaryPosition))" Id="secondary-error" />
+        <p class="hint">Seviyen profil sorularından hesaplanır; mevkini değiştirirsen aynı cevaplardan yeniden hesaplanır.
+            <a href="/me/setup?from=profile">Soruları yeniden cevapla</a></p>
 
         <div class="name-row">
             <div>
@@ -201,8 +218,8 @@ else
             case "profile.district_not_found":
                 errors = new() { [nameof(ProfileForm.DistrictId)] = "Bu ilçe artık listede yok. Yeniden seç." };
                 return;
-            case "profile.invalid_skill_level":
-                errors = new() { [nameof(ProfileForm.SkillLevel)] = "Seviyeni seç (1–5)." };
+            case "profile.invalid_secondary_position":
+                errors = new() { [nameof(ProfileForm.SecondaryPosition)] = "İkinci mevki birinciden farklı olmalı." };
                 return;
             case "profile.invalid_position":
                 errors = new() { [nameof(ProfileForm.Position)] = "Pozisyonunu seç." };
