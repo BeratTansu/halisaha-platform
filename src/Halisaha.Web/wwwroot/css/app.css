@@ -1950,3 +1950,181 @@ form > .button.wide {
     gap: var(--space-2);
     justify-content: flex-end;
 }
+
+/* ---- Maçı puanla (Dilim 22, N22-V2 A) ---- */
+.eyebrow {
+    margin: 0;
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.mvp-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+    border-color: var(--amber);
+    background: rgba(255, 176, 32, 0.06);
+}
+
+.mvp-card p {
+    margin: 0;
+}
+
+.mvp-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.mvp-chips .chip {
+    min-height: 38px;
+    padding: 0 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    background: none;
+    color: var(--ink);
+    font-weight: 700;
+}
+
+.mvp-chips .chip.on {
+    border-color: var(--amber);
+    background: var(--amber);
+    color: var(--amber-ink);
+}
+
+.rate-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    margin: var(--space-3) 0 var(--space-2);
+}
+
+.segmented {
+    display: inline-flex;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+}
+
+.segmented button {
+    min-height: 36px;
+    padding: 0 10px;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-size: 0.8rem;
+}
+
+.segmented button.on {
+    background: var(--amber);
+    color: var(--amber-ink);
+    font-weight: 700;
+}
+
+.rate-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.rate-card.open {
+    border-color: var(--amber);
+}
+
+.rate-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.rate-row .col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.stars {
+    display: flex;
+    gap: 2px;
+    margin: var(--space-3) 0;
+}
+
+.star {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--touch);
+    height: var(--touch);
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
+.star path {
+    fill: none;
+    stroke: #4A5B74;
+    stroke-width: 1.5;
+}
+
+.star.lit path {
+    fill: var(--amber);
+    stroke: var(--amber);
+}
+
+.rate-card .attribute-row .bar {
+    flex: 1;
+    min-width: 0;
+}
+
+.rate-card .attribute-row.changed .bar > span {
+    background: var(--amber);
+}
+
+.stepper {
+    display: inline-flex;
+    align-items: center;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+.stepper button {
+    width: 36px;
+    height: 36px;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-size: 1.1rem;
+}
+
+.stepper b {
+    width: 22px;
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    text-align: center;
+}
+
+.rate-card .attribute-row.changed .stepper b {
+    color: var(--amber);
+}
+
+.changed-tag {
+    width: 44px;
+    color: var(--amber);
+    font-size: 0.7rem;
+    font-weight: 700;
+}
+
+.rate-card .primary.wide {
+    margin-top: var(--space-3);
+}
