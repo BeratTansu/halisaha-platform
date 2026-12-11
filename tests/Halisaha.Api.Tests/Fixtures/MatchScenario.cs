@@ -28,6 +28,9 @@ public sealed class MatchScenario : IAsyncDisposable
 
     public TestClock Clock { get; } = new();
 
+    /// <summary>Bu host'un servisleri (Dilim 22: arka plan işlerinin handler'ını sahte saatle doğrudan çağırmak için).</summary>
+    public IServiceProvider Services => _factory.Services;
+
     public HttpClient Client { get; }
 
     public async Task<(Guid UserId, string Token)> RegisterAsync(string firstName, string lastName)

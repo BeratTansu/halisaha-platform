@@ -71,6 +71,9 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
 
+                    b.Property<DateTimeOffset?>("MvpRevealedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("OrganizerUserId")
                         .HasColumnType("uuid");
 
@@ -235,12 +238,50 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.ToTable("MatchRequests", (string)null);
                 });
 
+            modelBuilder.Entity("Halisaha.Domain.Entities.MvpVote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CandidateGuestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CandidatePlayerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("MatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("VoterId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CandidateGuestId");
+
+                    b.HasIndex("CandidatePlayerId");
+
+                    b.HasIndex("VoterId");
+
+                    b.HasIndex("MatchId", "VoterId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_MvpVotes_MatchId_VoterId");
+
+                    b.ToTable("MvpVotes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MvpVotes_OneCandidate", "(\"CandidatePlayerId\" IS NULL) <> (\"CandidateGuestId\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Halisaha.Domain.Entities.Notification", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("ActorUserId")
+                    b.Property<Guid?>("ActorUserId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -295,6 +336,9 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
                     b.Property<int?>("SecondaryPosition")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("ShowMatchRecord")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("Side")
                         .HasColumnType("integer");
@@ -696,6 +740,49 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.OwnsMany("Halisaha.Domain.Entities.MatchMvp", "Mvps", b1 =>
+                        {
+                            b1.Property<Guid>("Id")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid?>("GuestId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid>("MatchId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<Guid?>("PlayerId")
+                                .HasColumnType("uuid");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("GuestId");
+
+                            b1.HasIndex("MatchId");
+
+                            b1.HasIndex("PlayerId");
+
+                            b1.ToTable("MatchMvps", null, t =>
+                                {
+                                    t.HasCheckConstraint("CK_MatchMvps_OneWinner", "(\"PlayerId\" IS NULL) <> (\"GuestId\" IS NULL)");
+                                });
+
+                            b1.HasOne("Halisaha.Domain.Entities.MatchGuest", null)
+                                .WithMany()
+                                .HasForeignKey("GuestId")
+                                .OnDelete(DeleteBehavior.Restrict);
+
+                            b1.WithOwner()
+                                .HasForeignKey("MatchId");
+
+                            b1.HasOne("Halisaha.Domain.Entities.PlayerProfile", null)
+                                .WithMany()
+                                .HasForeignKey("PlayerId")
+                                .OnDelete(DeleteBehavior.Restrict);
+                        });
+
+                    b.Navigation("Mvps");
+
                     b.Navigation("Venue");
                 });
 
@@ -738,13 +825,37 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Halisaha.Domain.Entities.MvpVote", b =>
+                {
+                    b.HasOne("Halisaha.Domain.Entities.MatchGuest", null)
+                        .WithMany()
+                        .HasForeignKey("CandidateGuestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Halisaha.Domain.Entities.PlayerProfile", null)
+                        .WithMany()
+                        .HasForeignKey("CandidatePlayerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Halisaha.Domain.Entities.Match", null)
+                        .WithMany()
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Halisaha.Domain.Entities.PlayerProfile", null)
+                        .WithMany()
+                        .HasForeignKey("VoterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Halisaha.Domain.Entities.Notification", b =>
                 {
                     b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("ActorUserId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Halisaha.Domain.Entities.Match", null)
                         .WithMany()

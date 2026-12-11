@@ -61,6 +61,12 @@ if (builder.Configuration.GetValue(Halisaha.Api.Notifications.NotificationCleanu
     builder.Services.AddHostedService<Halisaha.Api.Notifications.NotificationCleanupService>();
 }
 
+// Dilim 22: 48 saati dolan maçların MVP sonucu 10 dakikada bir açıklanır (herkes oy verdiyse oy anında açıklanmıştır).
+if (builder.Configuration.GetValue(Halisaha.Api.Notifications.MvpRevealService.EnabledSetting, defaultValue: true))
+{
+    builder.Services.AddHostedService<Halisaha.Api.Notifications.MvpRevealService>();
+}
+
 // Kimlik doğrulama: JWT bearer (Karar 11). Doğrulama parametreleri token'ı üreten tarafla aynı JwtOptions'tan,
 // aynı yerden (JwtTokenValidation) kurulur; iki taraf ayrı ayar okuyamaz. MapInboundClaims kapalı: claim'ler
 // token'daki adıyla gelir ("sub" ClaimTypes.NameIdentifier'a dönüşmez; 6 Kasım'da ölçüldü, varsayılan açıktı).

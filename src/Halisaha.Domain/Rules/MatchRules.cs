@@ -12,6 +12,12 @@ public static class MatchRules
     /// <summary>After completion, players can rate each other for this long.</summary>
     public static readonly TimeSpan RatingWindow = TimeSpan.FromDays(7);
 
+    /// <summary>After completion, the player of the match can be voted for this long (Dilim 22, N22-8); then it is announced.</summary>
+    public static readonly TimeSpan MvpVotingWindow = TimeSpan.FromHours(48);
+
+    /// <summary>Fewer counted votes than this: no player of the match (N22-8). Two votes would tell who voted for whom.</summary>
+    public const int MinMvpVotes = 3;
+
     /// <summary>
     /// How far ahead a match can be scheduled. Pitch games are planned days or a few weeks ahead; without a limit a
     /// match dated years ahead would sit in search results (Dilim 7).

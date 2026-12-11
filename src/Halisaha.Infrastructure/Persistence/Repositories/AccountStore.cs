@@ -63,6 +63,12 @@ internal sealed class AccountStore(HalisahaDbContext context) : IAccountStore
             .Where(n => n.RecipientUserId == userId)
             .ExecuteDeleteAsync(cancellationToken);
 
+        // Dilim 22: verdiği MVP oyları (oy verenin değerlendirmesi). Açıklanmış sonuç maçın olayıdır, kalır; oylama sürüyorsa bu
+        // oy artık sayılmaz (zaten "geldi" sayılan bir oy veren yok).
+        await context.MvpVotes
+            .Where(v => v.VoterId == userId)
+            .ExecuteDeleteAsync(cancellationToken);
+
         return true;
     }
 

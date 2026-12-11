@@ -86,6 +86,9 @@ public static class DependencyInjection
         services.AddScoped<GetAttendanceHandler>();
         services.AddScoped<IValidator<Halisaha.Application.Commands.Ratings.RatePlayerCommand>, Halisaha.Application.Commands.Ratings.RatePlayerCommandValidator>();
         services.AddScoped<Halisaha.Application.Commands.Ratings.RatePlayerHandler>();
+        services.AddScoped<IValidator<Commands.Mvp.VoteMvpCommand>, Commands.Mvp.VoteMvpCommandValidator>();
+        services.AddScoped<Commands.Mvp.VoteMvpHandler>();
+        services.AddScoped<Commands.Mvp.RevealDueMvpsHandler>();
         services.AddScoped<GetRatingSheetHandler>();
         services.AddScoped<Halisaha.Application.Queries.Players.ListTeammatesHandler>();
         services.AddScoped<Halisaha.Application.Queries.Suggestions.SuggestMatchesHandler>();

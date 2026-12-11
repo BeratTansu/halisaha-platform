@@ -45,7 +45,8 @@ public sealed record MeResponse(
                 profile.Side,
                 profile.SecondaryPosition,
                 profile.Assessment?.IsPending ?? true,
-                AttributeResponse.From(profile.Assessment?.Attributes ?? []))
+                AttributeResponse.From(profile.Assessment?.Attributes ?? []),
+                new MatchRecordResponse(profile.MatchRecord.ShowOnRoster, profile.MatchRecord.Matches, profile.MatchRecord.Mvps))
             : null);
 
     // Kişisel veri ToString'de görünmez (LoginRequest ile aynı kalıp).
@@ -67,6 +68,13 @@ public sealed record MeProfileResponse(
     PlayingSide Side,
     Position? SecondaryPosition,
     bool AssessmentPending,
-    IReadOnlyList<AttributeResponse> Attributes);
+    IReadOnlyList<AttributeResponse> Attributes,
+    MatchRecordResponse MatchRecord);
+
+/// <summary>
+/// Dilim 22 (N22-8): <c>{ showOnRoster, matches, mvps }</c>. "geldi" olduğun tamamlanmış maçlar ve maçın oyuncusu seçildiğin
+/// maçlar; <c>showOnRoster</c> açıksa kadroda herkes "12 maç · 3 kez MVP" görür (varsayılan kapalı).
+/// </summary>
+public sealed record MatchRecordResponse(bool ShowOnRoster, int Matches, int Mvps);
 
 public sealed record LocationResponse(int Id, string Name);

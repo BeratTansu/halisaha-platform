@@ -47,9 +47,11 @@ public sealed class MeEndpointTests(ApiFixture fixture)
 
         var profile = root.GetProperty("profile");
         Assert.Equal(
-            ["assessmentPending", "attributes", "district", "playerCode", "preferredPosition", "province", "rating", "reliability",
-             "secondaryPosition", "side", "skillLevel"],
+            ["assessmentPending", "attributes", "district", "matchRecord", "playerCode", "preferredPosition", "province", "rating",
+             "reliability", "secondaryPosition", "side", "skillLevel"],
             Names(profile));
+        // Dilim 22: maç ve MVP sayısı; kadroda gösterme kapalı başlar.
+        Assert.Equal("""{"showOnRoster":false,"matches":0,"mvps":0}""", profile.GetProperty("matchRecord").GetRawText());
         // Dilim 22: soruları cevaplamamış yeni oyuncu; özellikler geçici (hepsi seviye), taraf "fark etmez".
         Assert.True(profile.GetProperty("assessmentPending").GetBoolean());
         Assert.Equal(("Any", JsonValueKind.Null), (profile.GetProperty("side").GetString(), profile.GetProperty("secondaryPosition").ValueKind));

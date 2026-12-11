@@ -122,4 +122,40 @@ public class GetRatingSheetHandlerTests
         Assert.All(sheet.Players, p => Assert.Equal((null, null, 0), (p.PlayedLine, p.PlayedSide, p.Attributes!.Count)));
     }
 
+
+    // Dilim 22 (N22-8): MVP adayları iki takımdan "geldi" üyeler (sen hariç) ve +1'ler; oy verdiysen ya da açıklandıysa oy yok.
+    [Fact]
+    public async Task Mvp_CandidatesFromBothTeamsAndThePlusOnes_YouCanVoteOnceWithin48Hours()
+    {
+        var eren = Guid.NewGuid();
+        var snapshot = _queries.RatingSheet! with { };
+        _queries.RatingSheet = snapshot with { Guests = [new MvpGuestRow(eren, "Eren E."), new MvpGuestRow(Guid.NewGuid(), null)] };
+
+        var sheet = await Handle(Mert, CompletedAt.AddHours(1));
+
+        var mvp = sheet.Mvp!;
+        Assert.True(mvp.CanVote);
+        Assert.Equal(CompletedAt + MatchRules.MvpVotingWindow, mvp.VotableUntil);
+        Assert.Equal("Ahmet Y.", mvp.OrganizerName);
+        Assert.Equal([(Ahmet, null, "Ahmet Y."), (Emre, null, "Emre K."), (null, eren, "Eren E.")],
+            mvp.Candidates.Take(3).Select(c => (c.PlayerId, c.GuestId, c.DisplayName)));
+        Assert.Null(mvp.Candidates[3].DisplayName);
+        Assert.Equal(4, mvp.Candidates.Count);
+
+        _queries.RatingSheet = _queries.RatingSheet with { MyVotePlayerId = Emre };
+        var voted = (await Handle(Mert, CompletedAt.AddHours(1))).Mvp!;
+        Assert.False(voted.CanVote);
+        Assert.Equal(Emre, voted.MyVote!.Value.PlayerId);
+
+        _queries.RatingSheet = _queries.RatingSheet with { MyVotePlayerId = null, MvpRevealedAt = CompletedAt.AddHours(1) };
+        Assert.False((await Handle(Mert, CompletedAt.AddHours(2))).Mvp!.CanVote);
+        _queries.RatingSheet = _queries.RatingSheet with { MvpRevealedAt = null };
+        Assert.False((await Handle(Mert, CompletedAt + MatchRules.MvpVotingWindow + TimeSpan.FromMinutes(1))).Mvp!.CanVote);
+        Assert.True((await Handle(Mert, CompletedAt + MatchRules.MvpVotingWindow)).Mvp!.CanVote);
+
+        var absent = (await Handle(Can, CompletedAt.AddHours(1))).Mvp!;
+        Assert.False(absent.CanVote);
+        Assert.Empty(absent.Candidates);
+    }
+
 }

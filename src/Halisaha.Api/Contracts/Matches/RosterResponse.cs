@@ -24,7 +24,10 @@ public sealed record RosterResponse(
     PlayedLineupSource? PlayedLineup)
 {
     public static RosterResponse From(MatchRosterResult roster) => new(
-        [.. roster.Players.Select(p => new RosterPlayerResponse(p.DisplayName, p.Position, p.IsOrganizer, p.IsMe, p.Phone, p.PlayerId))],
+        [.. roster.Players.Select(p => new RosterPlayerResponse(p.DisplayName, p.Position, p.IsOrganizer, p.IsMe, p.Phone, p.PlayerId)
+        {
+            Record = p.Record is { } r ? new RosterRecordResponse(r.Matches, r.Mvps) : null,
+        })],
         roster.ExternalPlayerCount,
         LineupResponse.From(roster.Lineup ?? throw new InvalidOperationException("The roster handler sets the lineup.")),
         [.. roster.GuestList.Select(g => new RosterGuestResponse(g.Id, g.DisplayName, g.Position))],
@@ -57,8 +60,14 @@ public sealed record TeamLineupResponse(Team Team, string Formation, IReadOnlyLi
 /// <summary>Bir yer. <c>guest</c> (Dilim 17): +1'in <c>guests</c> listesindeki sırası; <c>external: true</c> ile birlikte.</summary>
 public sealed record LineupSlotResponse(Position Line, int? Player, bool External, int? Guest);
 
+/// <summary>Dilim 22: <c>record: { matches, mvps }</c> yalnızca kişi kadroda göstermeyi seçtiyse; değilse alan yok.</summary>
+public sealed record RosterRecordResponse(int Matches, int Mvps);
+
 public sealed record RosterPlayerResponse(string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone, Guid? PlayerId)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public RosterRecordResponse? Record { get; init; }
+
     // Kişisel veri ToString'de görünmez.
     private bool PrintMembers(System.Text.StringBuilder builder)
     {

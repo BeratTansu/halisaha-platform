@@ -42,6 +42,19 @@ public class MatchConfiguration : IEntityTypeConfiguration<Match>
         builder.Property(m => m.PlayedFormationB).HasConversion(FormationText).HasMaxLength(MaxFormationLength);
         builder.Ignore(m => m.HasPlayedLineup);
 
+        // Dilim 22 (N22-8): açıklanmış MVP'ler maçın satırları (beraberlikte birden çok). Bir kez yazılır; üye ya da +1, tam biri.
+        builder.OwnsMany(m => m.Mvps, mvps =>
+        {
+            mvps.ToTable("MatchMvps", table => table.HasCheckConstraint(
+                "CK_MatchMvps_OneWinner", "(\"PlayerId\" IS NULL) <> (\"GuestId\" IS NULL)"));
+            mvps.WithOwner().HasForeignKey("MatchId");
+            mvps.HasKey(x => x.Id);
+            mvps.Property(x => x.Id).ValueGeneratedNever();
+            mvps.HasOne<PlayerProfile>().WithMany().HasForeignKey(x => x.PlayerId).OnDelete(DeleteBehavior.Restrict);
+            mvps.HasOne<MatchGuest>().WithMany().HasForeignKey(x => x.GuestId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Navigation(m => m.Mvps).UsePropertyAccessMode(PropertyAccessMode.Field);
+
         builder.HasMany(m => m.Participations)
                .WithOne()
                .HasForeignKey(p => p.MatchId)

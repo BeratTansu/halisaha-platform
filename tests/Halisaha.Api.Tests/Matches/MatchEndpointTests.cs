@@ -170,7 +170,8 @@ public sealed class MatchEndpointTests(ApiFixture fixture) : IAsyncLifetime
         var raw = await response.Content.ReadAsStringAsync();
         using var json = JsonDocument.Parse(raw);
         var root = json.RootElement;
-        Assert.Equal(["capacity", "description", "id", "missingPlayers", "organizer", "startsAt", "state", "teamSize", "type", "venue", "viewer"], Names(root));
+        Assert.Equal(["capacity", "description", "id", "missingPlayers", "mvp", "organizer", "startsAt", "state", "teamSize", "type", "venue", "viewer"], Names(root));
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("mvp").ValueKind); // Dilim 22: açıklanmadı
         Assert.Equal("Mixed", root.GetProperty("type").GetString());
         Assert.Equal("Open", root.GetProperty("state").GetString());
         Assert.Equal(11, root.GetProperty("missingPlayers").GetInt32()); // 14 - (2 dışarıdan + organizatör)

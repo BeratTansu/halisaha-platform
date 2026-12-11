@@ -23,13 +23,40 @@ public sealed record RatingCreatedResponse(Guid Id);
 /// Dilim 22: yalnızca kendi takımın (oynanan kadrosu olan maçta), "az puan alan" sırasıyla; her oyuncuda bu maçtaki rolü
 /// (<c>playedLine</c>, <c>playedSide</c>, <c>playedOrder</c>; eski maçta null) ve puanlanacak <c>attributes</c>.
 /// </summary>
-public sealed record RatingSheetResponse(bool CanRate, DateTimeOffset? RatableUntil, IReadOnlyList<RateablePlayerResponse> Players)
+/// <remarks>
+/// Dilim 22 (N22-8): <c>mvp: { canVote, votableUntil, myVote: { playerId, guestId }, organizerName, candidates: [{ playerId,
+/// guestId, displayName }] }</c>. Adaylar iki takımdan da: "geldi" olan üyeler (sen hariç) ve +1'ler; adsız +1'de
+/// <c>displayName</c> null (istemci organizatörün adıyla yazar). Kimin kime oy verdiği ve oy sayıları yok.
+/// </remarks>
+public sealed record RatingSheetResponse(
+    bool CanRate, DateTimeOffset? RatableUntil, IReadOnlyList<RateablePlayerResponse> Players, MvpSheetResponse? Mvp)
 {
     public static RatingSheetResponse From(RatingSheetResult sheet) => new(
         sheet.CanRate,
         sheet.RatableUntil,
         [.. sheet.Players.Select(p => new RateablePlayerResponse(
-            p.PlayerId, p.DisplayName, p.Position, p.IsOrganizer, p.MyScore, p.PlayedLine, p.PlayedSide, p.PlayedOrder, p.Attributes ?? []))]);
+            p.PlayerId, p.DisplayName, p.Position, p.IsOrganizer, p.MyScore, p.PlayedLine, p.PlayedSide, p.PlayedOrder, p.Attributes ?? []))],
+        sheet.Mvp is { } mvp
+            ? new MvpSheetResponse(
+                mvp.CanVote,
+                mvp.VotableUntil,
+                mvp.MyVote is { } vote ? new MvpCandidateRef(vote.PlayerId, vote.GuestId) : null,
+                mvp.OrganizerName,
+                [.. mvp.Candidates.Select(c => new MvpCandidateResponse(c.PlayerId, c.GuestId, c.DisplayName))])
+            : null);
+}
+
+public sealed record MvpSheetResponse(
+    bool CanVote, DateTimeOffset? VotableUntil, MvpCandidateRef? MyVote, string OrganizerName, IReadOnlyList<MvpCandidateResponse> Candidates);
+
+public sealed record MvpCandidateRef(Guid? PlayerId, Guid? GuestId);
+
+public sealed record MvpCandidateResponse(Guid? PlayerId, Guid? GuestId, string? DisplayName);
+
+/// <summary><c>POST /api/matches/{id}/mvp-vote</c> gövdesi (Dilim 22): <c>{ playerId }</c> ya da <c>{ guestId }</c>, tam biri.</summary>
+public sealed record MvpVoteRequest(Guid? PlayerId, Guid? GuestId)
+{
+    public Halisaha.Application.Commands.Mvp.VoteMvpCommand ToCommand(Guid actorId, Guid matchId) => new(actorId, matchId, PlayerId, GuestId);
 }
 
 public sealed record RateablePlayerResponse(

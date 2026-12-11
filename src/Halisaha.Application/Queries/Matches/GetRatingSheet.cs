@@ -1,5 +1,6 @@
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Errors;
+using Halisaha.Domain.Entities;
 using Halisaha.Domain.Enums;
 using Halisaha.Domain.Errors;
 using Halisaha.Domain.Rules;
@@ -17,7 +18,37 @@ public sealed record RatingSheetRowResult(
 /// <summary>Veritabanından gelen ham hâl: bütün kadro. Kime ne gösterileceğine handler karar verir.</summary>
 public sealed record MatchRatingSnapshot(
     MatchStatus Status, DateTimeOffset? CompletedAt, IReadOnlyList<RatingSheetRowResult> Players,
-    bool HasPlayedLineup = false, Formation? PlayedFormationA = null, Formation? PlayedFormationB = null);
+    bool HasPlayedLineup = false, Formation? PlayedFormationA = null, Formation? PlayedFormationB = null)
+{
+    /// <summary>Dilim 22 (N22-8): MVP oylaması için +1'ler (maçtaki sırasıyla), açıklanma anı ve puanlayanın verdiği oy.</summary>
+    public IReadOnlyList<MvpGuestRow> Guests { get; init; } = [];
+
+    public DateTimeOffset? MvpRevealedAt { get; init; }
+
+    /// <summary>Puanlayanın oyu, ham hâliyle (iki sütun); <see cref="MyVote"/> ikisinden kurulur.</summary>
+    public Guid? MyVotePlayerId { get; init; }
+
+    public Guid? MyVoteGuestId { get; init; }
+
+    public MvpCandidate? MyVote =>
+        MyVotePlayerId is null && MyVoteGuestId is null ? null : new MvpCandidate(MyVotePlayerId, MyVoteGuestId);
+}
+
+/// <summary>Maçtaki bir +1, MVP adayı olarak: kısa adı (yoksa <c>null</c>).</summary>
+public sealed record MvpGuestRow(Guid Id, string? DisplayName);
+
+/// <summary>
+/// MVP adayı (Dilim 22): bir üye ya da bir +1. <c>DisplayName</c> "Ad S." ya da +1'in kısa adı; adsız +1'de <c>null</c> (istemci
+/// "Ahmet Y.'nin +1'i" yazar, <see cref="MvpSheetResult.OrganizerName"/> ile).
+/// </summary>
+public sealed record MvpCandidateResult(Guid? PlayerId, Guid? GuestId, string? DisplayName);
+
+/// <summary>
+/// MVP oylaması (Dilim 22, N22-8): şu an oy verebilir misin, ne zamana kadar, kime, ve verdiğin oy. Adaylar iki takımdan da:
+/// "geldi" olan üyeler (sen hariç) ve +1'ler. Kimin kime oy verdiği ve oy sayıları burada yok; yalnızca senin oyun.
+/// </summary>
+public sealed record MvpSheetResult(
+    bool CanVote, DateTimeOffset? VotableUntil, MvpCandidate? MyVote, string OrganizerName, IReadOnlyList<MvpCandidateResult> Candidates);
 
 /// <summary>
 /// Puanlayabileceğin oyuncu ve ona verdiğin puan. Yoklaması gösterilmez: listede olmak zaten "geldi" demek. Dilim 22: bu maçtaki
@@ -30,7 +61,11 @@ public sealed record RateablePlayerResult(
 /// <summary>
 /// Puan sayfası: şu an puan verebilir misin, ne zamana kadar, kime. <c>RatableUntil</c> maç tamamlanmadıysa <c>null</c>.
 /// </summary>
-public sealed record RatingSheetResult(bool CanRate, DateTimeOffset? RatableUntil, IReadOnlyList<RateablePlayerResult> Players);
+public sealed record RatingSheetResult(bool CanRate, DateTimeOffset? RatableUntil, IReadOnlyList<RateablePlayerResult> Players)
+{
+    /// <summary>Dilim 22: MVP oylaması; puanlayan "geldi" değilse oy veremez ve aday listesi boş.</summary>
+    public MvpSheetResult? Mvp { get; init; }
+}
 
 public sealed record GetRatingSheetQuery(Guid ActorId, Guid MatchId);
 
@@ -59,7 +94,7 @@ public sealed class GetRatingSheetHandler(IMatchQueries matches, TimeProvider ti
 
         if (me.Attendance != Attendance.Present)
         {
-            return new RatingSheetResult(false, ratableUntil, []);
+            return new RatingSheetResult(false, ratableUntil, []) { Mvp = MvpSheet(snapshot, query.ActorId, present: false, timeProvider.GetUtcNow()) };
         }
 
         var now = timeProvider.GetUtcNow();
@@ -74,7 +109,28 @@ public sealed class GetRatingSheetHandler(IMatchQueries matches, TimeProvider ti
                 .Where(x => !snapshot.HasPlayedLineup || x.Player.PlayedTeam == me.PlayedTeam)
                 .OrderBy(x => snapshot.HasPlayedLineup ? x.Player.ReceivedCount : 0)
                 .ThenBy(x => x.Index)
-                .Select(x => Rateable(snapshot, x.Player))]);
+                .Select(x => Rateable(snapshot, x.Player))])
+        {
+            Mvp = MvpSheet(snapshot, query.ActorId, present: true, now),
+        };
+    }
+
+    private static MvpSheetResult MvpSheet(MatchRatingSnapshot snapshot, Guid actorId, bool present, DateTimeOffset now)
+    {
+        var votableUntil = snapshot is { Status: MatchStatus.Completed, CompletedAt: { } completedAt }
+            ? completedAt + MatchRules.MvpVotingWindow
+            : (DateTimeOffset?)null;
+        var open = present && snapshot.MvpRevealedAt is null && votableUntil is { } until && now <= until;
+        var organizer = snapshot.Players.FirstOrDefault(p => p.IsOrganizer)?.DisplayName ?? "";
+        IReadOnlyList<MvpCandidateResult> candidates = !present ? [] :
+        [
+            .. snapshot.Players
+                .Where(p => p.PlayerId != actorId && p.Attendance == Attendance.Present)
+                .Select(p => new MvpCandidateResult(p.PlayerId, null, p.DisplayName)),
+            .. snapshot.Guests.Select(g => new MvpCandidateResult(null, g.Id, g.DisplayName)),
+        ];
+
+        return new MvpSheetResult(open && snapshot.MyVote is null, votableUntil, snapshot.MyVote, organizer, candidates);
     }
 
     private static RateablePlayerResult Rateable(MatchRatingSnapshot snapshot, RatingSheetRowResult p)

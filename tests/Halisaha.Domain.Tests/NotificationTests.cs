@@ -22,7 +22,7 @@ public class NotificationTests
     {
         var notification = Assert.Single(match.TakeNotifications());
         Assert.Equal(match.Id, notification.MatchId);
-        return (notification.Type, notification.RecipientUserId, notification.ActorUserId);
+        return (notification.Type, notification.RecipientUserId, notification.ActorUserId!.Value);
     }
 
     private static MatchRequest MertApplied(Match match)

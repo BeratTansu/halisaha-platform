@@ -3,6 +3,7 @@ using Halisaha.Application.Authorization;
 using Halisaha.Application.Queries.GetMe;
 using Halisaha.Application.Queries.Me;
 using Halisaha.Application.Queries.Players;
+using Halisaha.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace Halisaha.Infrastructure.Persistence.Queries;
@@ -46,7 +47,15 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
                      profile.SecondaryPosition,
                      // Dilim 22: cevaplar aynı komutta (LEFT JOIN); hesap handler'da.
                      profile.AssessmentAnswers.Select(a => new AssessmentAnswerRow(a.Question, a.Answer)).ToList(),
-                     null)))
+                     null)
+                 {
+                     // Dilim 22: aynı komutta alt sorgular; kadrodaki sayım da aynı (MatchQueries.GetRosterAsync).
+                     MatchRecord = new MatchRecordSummary(
+                         profile.ShowMatchRecord,
+                         context.Matches.Count(m => m.Status == MatchStatus.Completed
+                             && m.Participations.Any(p => p.PlayerId == profile.UserId && p.Attendance == Attendance.Present)),
+                         context.Matches.SelectMany(m => m.Mvps).Count(x => x.PlayerId == profile.UserId)),
+                 }))
         .SingleOrDefaultAsync(cancellationToken);
 
     // Dilim 22: silinmiş hesabın profili yok sayılır (cevapları da zaten silindi).

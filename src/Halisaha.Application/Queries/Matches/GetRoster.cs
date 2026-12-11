@@ -17,6 +17,12 @@ public sealed record RosterPlayerResult(
     string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone,
     Team? Team = null, Position? Line = null, int? Order = null, Guid? PlayerId = null)
 {
+    /// <summary>
+    /// Dilim 22 (N22-8): "12 maç · 3 kez MVP", yalnızca kişi kadroda göstermeyi seçtiyse; filtre SQL'de (telefon gibi):
+    /// seçmeyenin sayıları veritabanından çıkmaz.
+    /// </summary>
+    public RosterRecordResult? Record { get; init; }
+
     // Kişisel veri ToString'de görünmez.
     private bool PrintMembers(System.Text.StringBuilder builder)
     {
@@ -80,3 +86,6 @@ public sealed class GetRosterHandler(IMatchQueries matches, TimeProvider timePro
         };
     }
 }
+
+/// <summary>Kadrodaki bir oyuncunun maç ve MVP sayısı (Dilim 22); <see cref="GetMe.MatchRecordSummary"/> ile aynı sayım.</summary>
+public sealed record RosterRecordResult(int Matches, int Mvps);

@@ -12,7 +12,8 @@ internal sealed class NotificationStore(HalisahaDbContext context) : INotificati
         await (from notification in context.Notifications
                where notification.RecipientUserId == recipientUserId && notification.CreatedAt >= since
                join match in context.Matches on notification.MatchId equals match.Id
-               join actor in context.Users on notification.ActorUserId equals actor.Id
+               // Dilim 22: MVP sonucunun aktörü yok (sol birleşim).
+               from actor in context.Users.Where(u => u.Id == notification.ActorUserId).DefaultIfEmpty()
                // Aynı anda doğan iki bildirim (maç iptali) her okumada aynı sırada.
                orderby notification.CreatedAt descending, notification.Id
                select new NotificationResult(
@@ -20,7 +21,7 @@ internal sealed class NotificationStore(HalisahaDbContext context) : INotificati
                    notification.Type,
                    match.Id,
                    // G1: "Ad S."; silinmiş aktör anonim adıyla (Dilim 17), burada ayrıca bir şey yapılmaz.
-                   actor.ShortName,
+                   actor != null ? actor.ShortName : null,
                    match.StartsAt,
                    match.Venue!.Name,
                    notification.CreatedAt,

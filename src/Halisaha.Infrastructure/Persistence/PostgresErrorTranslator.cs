@@ -22,6 +22,7 @@ internal static class PostgresErrorTranslator
     {
         ["IX_MatchRequests_MatchId_PlayerId_Pending"] = RequestErrors.PendingExists,
         ["IX_Ratings_MatchId_RaterId_RateeId"] = RatingErrors.AlreadyRated,
+        ["IX_MvpVotes_MatchId_VoterId"] = Halisaha.Domain.Rules.MvpPolicy.AlreadyVoted,
         ["EmailIndex"] = AuthErrors.EmailTaken,
     };
 

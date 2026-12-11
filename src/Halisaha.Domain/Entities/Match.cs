@@ -52,6 +52,16 @@ public class Match
 
     public bool HasPlayedLineup => PlayedLineupSource is not null;
 
+    private readonly List<MatchMvp> _mvps = new();
+
+    /// <summary>
+    /// Maçın oyuncusu (Dilim 22, N22-8): açıklandığı an ve kazananlar (beraberlikte ortak). Açıklanma bir olay, bir kez saklanır;
+    /// <see cref="MvpRevealedAt"/> doluysa ve liste boşsa oy yetmedi, MVP yok.
+    /// </summary>
+    public DateTimeOffset? MvpRevealedAt { get; private set; }
+
+    public IReadOnlyCollection<MatchMvp> Mvps => _mvps;
+
     private Match() { } // EF Core
 
     /// <summary>Bir takımın kişi sayısı ("7'ye 7"); kapasiteden hesaplanır, saklanmaz (Dilim 16).</summary>
@@ -81,7 +91,7 @@ public class Match
     }
 
     /// <summary>Olayı yapan kendisine bildirim almaz (kendi işin, 21-3).</summary>
-    internal void Notify(NotificationType type, Guid recipientUserId, Guid actorUserId, DateTimeOffset now)
+    internal void Notify(NotificationType type, Guid recipientUserId, Guid? actorUserId, DateTimeOffset now)
     {
         if (recipientUserId != actorUserId)
         {
@@ -175,6 +185,43 @@ public class Match
     public bool IsAttendanceOpen(DateTimeOffset now) => PostMatchWindows.Of(Status, CompletedAt, now).AttendanceOpen;
 
     public bool IsRatingOpen(DateTimeOffset now) => PostMatchWindows.Of(Status, CompletedAt, now).RatingOpen;
+
+    /// <summary>MVP oyu (Dilim 22): tamamlanmış, 48 saat geçmemiş ve sonuç henüz açıklanmamış.</summary>
+    public bool IsMvpVotingOpen(DateTimeOffset now) =>
+        MvpRevealedAt is null && PostMatchWindows.Of(Status, CompletedAt, now).MvpVotingOpen;
+
+    /// <summary>
+    /// MVP sonucunu açıklar (Dilim 22, N22-8), zamanı geldiyse: herkes oy verdi ya da pencere kapandı. Bir kez olur: açıklanmışsa
+    /// ya da zamanı gelmediyse hiçbir şey yapmaz ve false döner. Kazanan üyeler bildirim alır (aktörsüz); +1'e bildirim yok.
+    /// </summary>
+    /// <param name="matchVotes">Bu maçın bütün oyları.</param>
+    public bool RevealMvp(IReadOnlyCollection<MvpVote> matchVotes, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(matchVotes);
+        MvpPolicy.EnsureVotesOf(this, matchVotes);
+
+        if (MvpRevealedAt is not null || Status != MatchStatus.Completed || CompletedAt is not { } completedAt)
+        {
+            return false;
+        }
+
+        if (now <= completedAt + MatchRules.MvpVotingWindow && !MvpPolicy.EveryoneVoted(this, matchVotes))
+        {
+            return false;
+        }
+
+        MvpRevealedAt = now;
+        foreach (var winner in MvpPolicy.Winners(this, matchVotes))
+        {
+            _mvps.Add(new MatchMvp(winner));
+            if (winner.PlayerId is { } playerId)
+            {
+                Notify(NotificationType.MvpAwarded, playerId, actorUserId: null, now);
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// "Kaça kaç?" değişir (Dilim 16). Sıra <see cref="UpdateCapacity"/> ile aynı: Kim → Ne zaman → Ne; büyüklüğün aralığı

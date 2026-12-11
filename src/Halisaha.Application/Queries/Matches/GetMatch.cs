@@ -28,7 +28,22 @@ public sealed record MatchSnapshot(
     VenueResult Venue,
     MatchViewerRow Viewer,
     bool ViewerHasProfile,
-    DateTimeOffset? CompletedAt = null);
+    DateTimeOffset? CompletedAt = null)
+{
+    /// <summary>Dilim 22 (N22-8): MVP açıklandıysa anı ve kazananlar (beraberlikte birden çok; oy yetmediyse boş).</summary>
+    public DateTimeOffset? MvpRevealedAt { get; init; }
+
+    public IReadOnlyList<MvpWinnerResult> MvpWinners { get; init; } = [];
+}
+
+/// <summary>
+/// Maçın oyuncusu (Dilim 22): üyenin "Ad S."i (silinmişse anonim ad) ya da +1'in kısa adı; adsız +1'de <c>null</c> (istemci
+/// organizatörün adıyla "Ahmet Y.'nin +1'i" yazar). Oy sayısı yok (N22-8: ad gösterilir, sayı gösterilmez).
+/// </summary>
+public sealed record MvpWinnerResult(string? DisplayName, bool IsGuest);
+
+/// <summary>MVP sonucu: açıklandı; <see cref="Winners"/> boşsa oy yetmedi.</summary>
+public sealed record MvpResult(IReadOnlyList<MvpWinnerResult> Winners);
 
 /// <summary>Maç detayı: görünen durum, eksik oyuncu sayısı ve isteyenin düğmeleri hesaplanmış hâli.</summary>
 public sealed record MatchDetailResult(
@@ -41,7 +56,11 @@ public sealed record MatchDetailResult(
     string? Description,
     string OrganizerDisplayName,
     VenueResult Venue,
-    MatchViewer Viewer);
+    MatchViewer Viewer)
+{
+    /// <summary>Dilim 22: açıklanmış MVP sonucu; açıklanmadıysa <c>null</c>.</summary>
+    public MvpResult? Mvp { get; init; }
+}
 
 /// <summary>
 /// Maçın kendisi herkese aynı; <c>viewer</c> bloğu isteyene özel (Dilim 13): yalnızca kendi durumunu taşır, başkasınınkini
@@ -79,6 +98,9 @@ public sealed class GetMatchHandler(IMatchQueries matches, TimeProvider timeProv
             match.Venue,
             // Düğmeler de aynı "şu an"ın durumundan: saat 20:00'yi geçince "Başvur" kendiliğinden kalkar.
             // Maç sonrası pencereler de (Dilim 14): komutların kullandığı kuraldan, aynı "şu an"la.
-            ViewerActions.For(state, match.Viewer.ToFacts(), match.ViewerHasProfile, PostMatchWindows.Of(match.Status, match.CompletedAt, now)));
+            ViewerActions.For(state, match.Viewer.ToFacts(), match.ViewerHasProfile, PostMatchWindows.Of(match.Status, match.CompletedAt, now)))
+        {
+            Mvp = match.MvpRevealedAt is null ? null : new MvpResult(match.MvpWinners),
+        };
     }
 }

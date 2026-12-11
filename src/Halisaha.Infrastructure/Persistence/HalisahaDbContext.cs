@@ -22,6 +22,7 @@ public class HalisahaDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     public DbSet<Province> Provinces => Set<Province>();
     public DbSet<District> Districts => Set<District>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<MvpVote> MvpVotes => Set<MvpVote>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
