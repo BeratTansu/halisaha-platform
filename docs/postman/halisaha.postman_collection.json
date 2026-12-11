@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Halısaha Platformu API",
-    "description": "Register → Login → Me akışı, auth sözleşmesinin hata durumları, sahalar (Dilim 6), maçlar: açma, detay, arama (Dilim 7) ve başvuru, kabul, kadro, ayrılma, kapasite, iptal (Dilim 8), maç sonrası: tamamlama, yoklama, puan ve özet alanları (Dilim 9; mutlu yol saat gerektirdiği için Api testlerinde). Davet ve listelerim: oyuncu kodu, davet, gelen davetler, başvurularım, maçlarım (Dilim 10). Oturum: yenileme, tekrar kullanımda oturumun düşmesi, çıkış (Dilim 11). İl ve ilçe listeleri, API'nin sunduğu web uygulaması (Dilim 12). Kadro düzeni ve dışarıdan gelenler (Dilim 16–17). Profil, parola ve hesap silme (Dilim 17). Yetki klasör düzeyinde ({{accessToken}}); başka token kullanan istek kendi yetkisini taşır. Ayrıntı: docs/postman/README.md",
+    "description": "Register → Login → Me akışı, auth sözleşmesinin hata durumları, sahalar (Dilim 6), maçlar: açma, detay, arama (Dilim 7) ve başvuru, kabul, kadro, ayrılma, kapasite, iptal (Dilim 8), maç sonrası: tamamlama, yoklama, puan ve özet alanları (Dilim 9; mutlu yol saat gerektirdiği için Api testlerinde). Davet ve listelerim: oyuncu kodu, davet, gelen davetler, başvurularım, maçlarım (Dilim 10). Oturum: yenileme, tekrar kullanımda oturumun düşmesi, çıkış (Dilim 11). İl ve ilçe listeleri, API'nin sunduğu web uygulaması (Dilim 12). Kadro düzeni ve dışarıdan gelenler (Dilim 16–17). Profil, parola ve hesap silme (Dilim 17). Bildirimler: liste, okunmamış sayısı, okundu (Dilim 21). Yetki klasör düzeyinde ({{accessToken}}); başka token kullanan istek kendi yetkisini taşır. Ayrıntı: docs/postman/README.md",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -6950,6 +6950,323 @@
           }
         }
       ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "160. Bildirimlerim (Ahmet) → 200, en yeni üstte; Mert'in başvuruları ve cevapları",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + bildirimler, en yeni üstte', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const items = pm.response.json();",
+                  "    pm.expect(items).to.be.an('array').that.is.not.empty;",
+                  "    pm.expect(items.length).to.be.at.most(50);",
+                  "    pm.expect(Object.keys(items[0]).sort()).to.eql(['actorName', 'createdAt', 'id', 'isRead', 'matchId', 'matchStartsAt', 'type', 'venueName']);",
+                  "    pm.expect(items.map(i => i.type)).to.include('ApplicationReceived');",
+                  "    pm.expect(items.find(i => i.type === 'ApplicationReceived').actorName).to.eql('Mert K.');",
+                  "    const times = items.map(i => Date.parse(i.createdAt));",
+                  "    pm.expect(times).to.eql([...times].sort((a, b) => b - a));",
+                  "    pm.collectionVariables.set('notificationUpTo', items[0].createdAt);",
+                  "    pm.collectionVariables.set('ahmetNotificationId', items[0].id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "notifications"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "161. Okunmamış sayısı (Ahmet) → 200 { count } en az 1",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + count >= 1', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(Object.keys(pm.response.json())).to.eql(['count']);",
+                  "    pm.expect(pm.response.json().count).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/notifications/unread-count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "notifications",
+                "unread-count"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "162. Okundu, upTo tarih değil → 400 validation.failed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 validation.failed', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().code).to.eql('validation.failed');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/notifications/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "notifications",
+                "read"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"upTo\": \"dün\" }"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "163. Okundu işaretle (Ahmet, listedeki en yeniye kadar) → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/notifications/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "notifications",
+                "read"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"upTo\": \"{{notificationUpTo}}\" }"
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "164. Okunmamış sayısı (Ahmet) → 0",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 + count 0', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().count).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/notifications/unread-count",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "notifications",
+                "unread-count"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "165. Bildirimlerim (Mert) → Ahmet'in bildirimi yok, kendi işi yok",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200, Ahmet'in bildirimi yok ve aktör hiç Mert değil\", () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const items = pm.response.json();",
+                  "    pm.expect(items.map(i => i.id)).to.not.include(pm.collectionVariables.get('ahmetNotificationId'));",
+                  "    items.forEach(i => pm.expect(i.actorName).to.not.eql('Mert K.'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "notifications"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mertToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "166. Bildirimlerim (giriş yok) → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/notifications",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "notifications"
+              ]
+            }
+          }
+        }
+      ]
     }
   ],
   "variable": [
@@ -7095,6 +7412,14 @@
     },
     {
       "key": "selinRefreshCookie",
+      "value": ""
+    },
+    {
+      "key": "notificationUpTo",
+      "value": ""
+    },
+    {
+      "key": "ahmetNotificationId",
       "value": ""
     }
   ]
