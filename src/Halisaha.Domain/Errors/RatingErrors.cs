@@ -30,6 +30,14 @@ public static class RatingErrors
     public static DomainException RateeNotPresent() =>
         DomainException.Conflict("rating.ratee_not_present", "Only players marked present can be rated.");
 
+    /// <summary>Dilim 22 (N22-7): oynanan kadrosu olan maçta yalnızca kendi takımından biri puanlanır.</summary>
+    public static DomainException NotTeammate() =>
+        DomainException.Conflict("rating.not_teammate", "Players rate only their own team.");
+
+    /// <summary>Dilim 22 (N22-4): özellikler beklenen set olmalı (kaleciye yalnızca Kalecilik), her biri 1–5, her biri bir kez.</summary>
+    public static DomainException InvalidAttributes(string detail) =>
+        DomainException.Validation("rating.invalid_attributes", detail);
+
     public static DomainException AlreadyRated() =>
         DomainException.Conflict("rating.already_rated", "You have already rated this player for this match.");
 }

@@ -816,6 +816,30 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .HasForeignKey("RaterId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.OwnsMany("Halisaha.Domain.Entities.RatingAttribute", "Attributes", b1 =>
+                        {
+                            b1.Property<Guid>("RatingId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<int>("Attribute")
+                                .HasColumnType("integer");
+
+                            b1.Property<bool>("Changed")
+                                .HasColumnType("boolean");
+
+                            b1.Property<int>("Value")
+                                .HasColumnType("integer");
+
+                            b1.HasKey("RatingId", "Attribute");
+
+                            b1.ToTable("RatingAttributes", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("RatingId");
+                        });
+
+                    b.Navigation("Attributes");
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.Venue", b =>

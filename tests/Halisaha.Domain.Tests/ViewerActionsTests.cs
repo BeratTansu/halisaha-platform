@@ -83,7 +83,7 @@ public class ViewerActionsTests
         }
 
         // Rating Emre, who is present in every completed stage: RatingPolicy's who and when for this viewer.
-        if (Accepts(stage, setup, s => RatingPolicy.Rate(s.Match, s.Viewer, TestData.Emre, 4, [], s.At),
+        if (Accepts(stage, setup, s => TestRatings.Rate(s.Match, s.Viewer, TestData.Emre, 4, [], s.At),
                 s => s.Match.IsParticipant(TestData.Emre)))
         {
             accepted.Add(ViewerAction.Rate);
@@ -272,7 +272,7 @@ public class ViewerActionsTests
             case Stage.Completed or Stage.CompletedAttendanceClosed or Stage.CompletedRatingClosed:
                 // Emre plays and is marked present, so there is someone to rate and someone to mark.
                 match.AddParticipant(TestData.Emre, now);
-                match.Complete(TestData.Organizer, TestData.CompletedAt);
+                match.CompleteAsOneTeam(TestData.Organizer, TestData.CompletedAt);
                 match.RecordAttendance(TestData.Organizer, TestData.Emre, Attendance.Present, TestData.CompletedAt);
                 if (setup == Setup.PresentParticipant)
                 {

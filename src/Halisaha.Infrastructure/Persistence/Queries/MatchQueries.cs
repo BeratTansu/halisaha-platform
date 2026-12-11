@@ -149,7 +149,15 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                      context.Ratings
                          .Where(r => r.MatchId == m.Id && r.RaterId == raterId && r.RateeId == participation.PlayerId)
                          .Select(r => (int?)r.Score)
-                         .FirstOrDefault())).ToList()))
+                         .FirstOrDefault(),
+                     // Dilim 22: oynanan yeri ve "az puan alan" sırası için bu maçta kaç puan aldığı (sayı cevaba çıkmaz).
+                     participation.PlayedTeam,
+                     participation.PlayedLine,
+                     participation.PlayedOrder,
+                     context.Ratings.Count(r => r.MatchId == m.Id && r.RateeId == participation.PlayerId))).ToList(),
+                m.PlayedLineupSource != null,
+                m.PlayedFormationA,
+                m.PlayedFormationB))
             .SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>Haversine'in kullandığı ortalama Dünya yarıçapı (km).</summary>

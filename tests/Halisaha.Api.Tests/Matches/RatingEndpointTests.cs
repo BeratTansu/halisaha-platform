@@ -26,7 +26,8 @@ public sealed class RatingEndpointTests(ApiFixture fixture) : IAsyncLifetime
         _mert = await _scene.RegisterAsync("Mert", "Kaya");
         _emre = await _scene.RegisterAsync("Emre", "Koç");
         _can = await _scene.RegisterAsync("Can", "Demir");
-        _matchId = await _scene.CreateMatchAsync(_ahmet.Token);
+        // Rakipli: herkes bizim takımda, herkes herkesi puanlayabilir (Dilim 22, N22-7). Takım kuralı aşağıda karma maçta.
+        _matchId = await _scene.CreateMatchAsync(_ahmet.Token, type: "WithOpponent");
         foreach (var player in new[] { _mert, _emre, _can })
         {
             await _scene.JoinAsync(_matchId, _ahmet.Token, player.Token);
@@ -59,7 +60,8 @@ public sealed class RatingEndpointTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Null(created.Headers.Location);
         using (var after = await ReadOk(await Sheet(_mert.Token)))
         {
-            Assert.Equal([(_ahmet.Id, (int?)4), (_emre.Id, null)], Players(after));
+            // Dilim 22: "az puan alan" önce; Ahmet artık bir puan aldı, Emre hiç almadı.
+            Assert.Equal([(_emre.Id, (int?)null), (_ahmet.Id, 4)], Players(after));
         }
 
         await MatchScenario.AssertProblemAsync(await Rate(_mert.Token, _ahmet.Id, 5), HttpStatusCode.Conflict, "rating.already_rated");
@@ -76,7 +78,7 @@ public sealed class RatingEndpointTests(ApiFixture fixture) : IAsyncLifetime
 
         // G4: Mert'in Ahmet'e verdiği 2, ne Ahmet'in ne de Emre'nin sayfasında. Emre'nin Ahmet satırı onun kendi puanı: boş.
         Assert.Equal([(_mert.Id, (int?)null), (_emre.Id, null)], Players(ahmetSheet));
-        Assert.Equal([(_ahmet.Id, (int?)null), (_mert.Id, null)], Players(emreSheet));
+        Assert.Equal([(_mert.Id, (int?)null), (_ahmet.Id, null)], Players(emreSheet)); // Ahmet bir puan aldı: sonda
     }
 
     [Fact]
@@ -154,8 +156,44 @@ public sealed class RatingEndpointTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NoContent, attendance.StatusCode);
     }
 
+    // Dilim 22 (N22-7, N22-4): karma maçta yalnızca kendi takımı; puan sayfası rolü ve özellikleri verir; özellik seti yanlışsa 400.
+    [Fact]
+    public async Task InAMixedMatch_OnlyYourTeamIsOnTheSheet_AnotherTeamIs409_AndTheAttributesMustBeTheSheets()
+    {
+        var mixed = await _scene.CreateMatchAsync(_ahmet.Token);
+        await _scene.JoinAsync(mixed, _ahmet.Token, _mert.Token);
+        await _scene.JoinAsync(mixed, _ahmet.Token, _emre.Token);
+        _scene.Clock.Advance(TimeSpan.FromHours(3));
+        Assert.Equal(HttpStatusCode.NoContent, (await _scene.SendAsync("POST", $"/api/matches/{mixed}/complete", _ahmet.Token)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await _scene.SendAsync("PUT", $"/api/matches/{mixed}/attendance", _ahmet.Token, new
+        {
+            entries = new object[] { new { playerId = _mert.Id, attendance = "Present" }, new { playerId = _emre.Id, attendance = "Present" } },
+        })).StatusCode);
+
+        // Üçü de forvet: kural Ahmet'i A'ya, Mert'i B'ye, Emre'yi A'ya koyar.
+        using var sheet = await ReadOk(await _scene.SendAsync("GET", $"/api/matches/{mixed}/ratings/mine", _emre.Token));
+        var ahmetRow = Assert.Single(sheet.RootElement.GetProperty("players").EnumerateArray());
+        Assert.Equal(_ahmet.Id, ahmetRow.GetProperty("playerId").GetGuid());
+        Assert.Equal("Forward", ahmetRow.GetProperty("playedLine").GetString());
+        Assert.Equal(5, ahmetRow.GetProperty("attributes").GetArrayLength());
+
+        await MatchScenario.AssertProblemAsync(
+            await _scene.SendAsync("POST", $"/api/matches/{mixed}/ratings", _emre.Token, new { rateeId = _mert.Id, score = 4, attributes = Field(4) }),
+            HttpStatusCode.Conflict, "rating.not_teammate");
+        await MatchScenario.AssertProblemAsync(
+            await _scene.SendAsync("POST", $"/api/matches/{mixed}/ratings", _emre.Token, new { rateeId = _ahmet.Id, score = 4 }),
+            HttpStatusCode.BadRequest, "rating.invalid_attributes");
+        Assert.Equal(HttpStatusCode.Created, (await _scene.SendAsync("POST", $"/api/matches/{mixed}/ratings", _emre.Token,
+            new { rateeId = _ahmet.Id, score = 4, attributes = Field(4) })).StatusCode);
+    }
+
     private Task<HttpResponseMessage> Rate(string? token, Guid rateeId, int score) =>
-        _scene.SendAsync("POST", $"/api/matches/{_matchId}/ratings", token, new { rateeId, score });
+        _scene.SendAsync("POST", $"/api/matches/{_matchId}/ratings", token, new { rateeId, score, attributes = Field(score) });
+
+    /// <summary>Saha oyuncusunun beş özelliği, genel puanla dolu (istemcinin başlangıç hâli).</summary>
+    internal static object[] Field(int score) =>
+        [.. new[] { "Pace", "Shooting", "Passing", "Technique", "Defending" }
+            .Select(attribute => new { attribute, value = Math.Clamp(score, 1, 5), changed = false })];
 
     private Task<HttpResponseMessage> Sheet(string? token) =>
         _scene.SendAsync("GET", $"/api/matches/{_matchId}/ratings/mine", token);

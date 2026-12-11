@@ -115,7 +115,7 @@ public sealed class GraphBuilder(PostgresFixture fixture)
         await using (var context = fixture.CreateContext())
         {
             var match = await LoadMatchWithRosterAsync(context, scenario.MatchId);
-            match.Complete(scenario.OrganizerId, TestClock.CompletedAt);
+            match.CompleteAsOneTeam(scenario.OrganizerId, TestClock.CompletedAt);
             match.RecordAttendance(scenario.OrganizerId, scenario.PlayerId, Attendance.Present, TestClock.CompletedAt);
             await context.SaveChangesAsync();
         }

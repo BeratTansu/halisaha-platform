@@ -54,7 +54,7 @@ public sealed class PlayerSummaryEndpointTests(ApiFixture fixture) : IAsyncLifet
     /// <summary>Ahmet açar, Mert ve Emre katılır, oynanır, ikisi de "geldi"; verilen puanlar Emre'ye.</summary>
     private async Task PlayedMatchAsync(params (string RaterToken, int Score)[] scoresForEmre)
     {
-        var matchId = await _scene.CreateMatchAsync(_ahmet.Token);
+        var matchId = await _scene.CreateMatchAsync(_ahmet.Token, type: "WithOpponent"); // herkes aynı takımda (N22-7)
         await _scene.JoinAsync(matchId, _ahmet.Token, _mert.Token);
         await _scene.JoinAsync(matchId, _ahmet.Token, _emre.Token);
         _scene.Clock.Advance(TimeSpan.FromHours(2));
@@ -67,7 +67,7 @@ public sealed class PlayerSummaryEndpointTests(ApiFixture fixture) : IAsyncLifet
 
         foreach (var (raterToken, score) in scoresForEmre)
         {
-            var rated = await _scene.SendAsync("POST", $"/api/matches/{matchId}/ratings", raterToken, new { rateeId = _emre.Id, score });
+            var rated = await _scene.SendAsync("POST", $"/api/matches/{matchId}/ratings", raterToken, new { rateeId = _emre.Id, score, attributes = RatingEndpointTests.Field(score) });
             Assert.Equal(HttpStatusCode.Created, rated.StatusCode);
         }
 

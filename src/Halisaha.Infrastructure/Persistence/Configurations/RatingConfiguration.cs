@@ -28,6 +28,17 @@ public class RatingConfiguration : IEntityTypeConfiguration<Rating>
                .HasForeignKey(r => r.RateeId)
                .OnDelete(DeleteBehavior.Restrict);
 
+        // Dilim 22 (N22-4): özellikler puanın satırları. Anahtar (RatingId, Attribute): bir puanda bir özellik bir kez. Owned:
+        // puanla birlikte yazılır, puanla birlikte okunur; puan değişmez, satırları da.
+        builder.OwnsMany(r => r.Attributes, attributes =>
+        {
+            attributes.ToTable("RatingAttributes");
+            attributes.WithOwner().HasForeignKey("RatingId");
+            attributes.HasKey("RatingId", nameof(RatingAttribute.Attribute));
+            attributes.Property(a => a.Attribute).ValueGeneratedNever();
+        });
+        builder.Navigation(r => r.Attributes).UsePropertyAccessMode(PropertyAccessMode.Field);
+
         // Aynı (MatchId, RaterId, RateeId) üçlüsünün birden fazla kaydını DB seviyesinde engeller.
         // Eşzamanlı iki istekte (ör. çift tıklama) ikinci insert 23505 alır; PostgresErrorTranslator
         // bu index adındaki ihlali rating.already_rated'e (409) çevirir.

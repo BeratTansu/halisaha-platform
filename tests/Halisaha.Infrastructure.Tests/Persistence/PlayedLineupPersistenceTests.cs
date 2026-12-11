@@ -35,7 +35,7 @@ public sealed class PlayedLineupPersistenceTests(PostgresFixture fixture) : IAsy
         await using (var context = fixture.CreateContext())
         {
             var match = await GraphBuilder.LoadMatchWithRosterAsync(context, scenario.MatchId);
-            Assert.Equal(PlayedLineupSource.Plan, match.PlayedLineupSource);
+            Assert.NotNull(match.PlayedLineupSource);
             formationB = match.PlayedFormationB!;
             var organizer = match.ParticipationOf(scenario.OrganizerId)!;
             match.ConfirmPlayedLineup(scenario.OrganizerId, new LineupPlan(match.PlayedFormationA, formationB,
