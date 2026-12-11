@@ -25,6 +25,9 @@ public sealed class ProfileForm
 
     public int? DistrictId { get; set; }
 
+    /// <summary>Dilim 22: kadroda "12 maç · 3 kez MVP" görünsün mü.</summary>
+    public bool ShowMatchRecord { get; set; }
+
     /// <summary>Sayfa açılırken kayıtlı pozisyon: değişirse kadrodaki yerle ilgili uyarı gösterilir (K2).</summary>
     public Position? SavedPosition { get; private set; }
 
@@ -54,6 +57,7 @@ public sealed class ProfileForm
             SecondaryPosition = profile.SecondaryPosition,
             ProvinceId = profile.Province.Id,
             DistrictId = profile.District.Id,
+            ShowMatchRecord = profile.MatchRecord?.ShowOnRoster ?? false,
         };
     }
 
@@ -91,6 +95,7 @@ public sealed class ProfileForm
         side = Position == Forms.Position.Goalkeeper ? PlayingSide.Any : Side,
         secondaryPosition = SecondaryPosition,
         preferredDistrictId = DistrictId ?? throw new InvalidOperationException("District is required."),
+        showMatchRecord = ShowMatchRecord,
     };
 
     private static void AddNameError(Dictionary<string, string> errors, string field, string value, string emptyMessage)

@@ -53,7 +53,14 @@ public sealed record MatchDetail(
     string? Description,
     MatchOrganizer Organizer,
     MatchVenue Venue,
-    MatchViewer Viewer);
+    MatchViewer Viewer,
+    MatchMvp? Mvp = null);
+
+/// <summary>Dilim 22: açıklanmış maçın oyuncusu; <see cref="Winners"/> boşsa oy yetmedi. Oy sayısı gelmez.</summary>
+public sealed record MatchMvp(IReadOnlyList<MvpWinner> Winners);
+
+/// <summary>Kazanan: üyenin "Ad S."i ya da +1'in adı (adsız +1'de null; organizatörün adıyla yazılır).</summary>
+public sealed record MvpWinner(string? DisplayName, bool IsGuest);
 
 public sealed record MatchOrganizer(string DisplayName);
 
@@ -97,7 +104,11 @@ public sealed record LineupSlot(Position Line, int? Player, bool External, int? 
 /// <see cref="Phone"/> (Dilim 14, G2): yalnızca sunucu izin verince dolu; çoğu zaman null. <see cref="PlayerId"/> (Dilim 16):
 /// yalnızca organizatöre dolu (düzeni kaydetmek ve kadrodan çıkarmak için).
 /// </summary>
-public sealed record RosterPlayer(string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone = null, Guid? PlayerId = null);
+public sealed record RosterPlayer(
+    string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone = null, Guid? PlayerId = null, RosterRecord? Record = null);
+
+/// <summary>Dilim 22: "12 maç · 3 kez MVP", yalnızca oyuncu kadroda göstermeyi seçtiyse gelir.</summary>
+public sealed record RosterRecord(int Matches, int Mvps);
 
 /// <summary>Kaydedilecek düzende bir oyuncunun yeri (Dilim 16): takım, hat, hattaki sıra (soldan, 0'dan).</summary>
 public sealed record LineupPlacement(Guid PlayerId, Team Team, Position Line, int Order);

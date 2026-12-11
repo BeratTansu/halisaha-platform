@@ -109,6 +109,13 @@ else
         </div>
         <FieldError Message="@ErrorFor(nameof(ProfileForm.DistrictId))" Id="district-error" />
 
+        @* Dilim 22 (N22-8): varsayılan kapalı; sayılar senin, herkesin önüne çıkmayı sen seçersin. *@
+        <label class="check">
+            <input id="show-record" type="checkbox" checked="@form.ShowMatchRecord" @onchange="e => form.ShowMatchRecord = e.Value is true" />
+            Maç ve MVP sayım kadroda görünsün
+        </label>
+        <p class="hint">Açıksa maç kadrolarında adının altında “12 maç · 3 kez MVP” gibi görünür.</p>
+
         <p class="hint">E-posta değişikliği e-posta doğrulamayla birlikte gelecek.</p>
 
         @if (formError is not null)

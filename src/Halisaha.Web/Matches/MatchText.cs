@@ -115,6 +115,9 @@ public static class MatchText
     /// <summary>Türkçe küçük harf, kültür verisi olmadan (tarayıcıda kültür verisi yüklenmeyebilir): I → ı, İ → i.</summary>
     private static string Lower(string text) => text.Replace('I', 'ı').Replace('İ', 'i').ToLowerInvariant();
 
+    /// <summary>Dilim 22: "12 maç · 3 kez MVP"; MVP yoksa yalnızca "12 maç".</summary>
+    public static string Record(int matches, int mvps) => mvps > 0 ? $"{matches} maç · {mvps} kez MVP" : $"{matches} maç";
+
     public static string Missing(int missingPlayers) => missingPlayers > 0 ? $"{missingPlayers} kişi eksik" : "Dolu";
 
     /// <summary>Öneri gerekçesinin etiketi (Dilim 20, karar 20-5). Oyuncuya "sen" diye konuşur.</summary>

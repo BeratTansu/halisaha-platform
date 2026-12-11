@@ -403,6 +403,48 @@ public sealed class MatchPageTests : PageTestContext
             {"team":"A","formation":"1-0-0","slots":[{"line":"Goalkeeper","player":0,"external":false},{"line":"Defender","player":null,"external":true}]},
             {"team":"B","formation":"1-0-0","slots":[{"line":"Goalkeeper","player":1,"external":false},{"line":"Defender","player":null,"external":false}]}]}}
         """;
+    // ---- Maçın oyuncusu ve kadroda sayı (Dilim 22, N22-8) ----
+
+    [Fact]
+    public void AnAnnouncedMvp_IsShownByName_ATieIsShared_AndAPlusOneUsesTheOrganizersName()
+    {
+        var detail = DetailJson("Participant", null, "", state: "Completed", missing: 0);
+        Api.On(Detail, HttpStatusCode.OK, detail[..detail.LastIndexOf('}')]
+            + ""","mvp":{"winners":[{"displayName":"Mert K.","isGuest":false},{"displayName":null,"isGuest":true}]}}""");
+        Api.On(Roster, HttpStatusCode.OK, RosterJson(meIsMert: true));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal("Mert K. · Ahmet Y.'nin +1'i (ortak)", page.Find("[data-mvp] .mvp-names").TextContent));
+    }
+
+    [Fact]
+    public void TooFewVotes_SaysSo_AndBeforeTheResultThereIsNoMvpCard()
+    {
+        var detail = DetailJson("Participant", null, "", state: "Completed", missing: 0);
+        Api.On(Detail, HttpStatusCode.OK, detail[..detail.LastIndexOf('}')] + ""","mvp":{"winners":[]}}""");
+        Api.On(Roster, HttpStatusCode.OK, RosterJson(meIsMert: true));
+        var page = OpenMatch();
+        page.WaitForAssertion(() => Assert.Equal("Yeterli oy çıkmadı.", page.Find("[data-mvp] .muted").TextContent));
+
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "", state: "Completed", missing: 0));
+        var before = OpenMatch();
+        before.WaitForElement(".roster");
+        Assert.Empty(before.FindAll("[data-mvp]"));
+    }
+
+    [Fact]
+    public void ThePlayersMatchRecord_IsOnTheRoster_OnlyWhenTheServerSendsIt()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "", state: "Completed", missing: 0));
+        Api.On(Roster, HttpStatusCode.OK, RosterJson(meIsMert: true).Replace(
+            "\"isOrganizer\":false,", "\"isOrganizer\":false,\"record\":{\"matches\":12,\"mvps\":3},", StringComparison.Ordinal));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal(["12 maç · 3 kez MVP"], page.FindAll("[data-record]").Select(r => r.TextContent)));
+    }
+
 
     /// <summary>Adrese gidip sayfayı çizer; route parametresini bUnit kendisi doldurmaz, Router'ın verdiği gibi verilir.</summary>
     private IRenderedComponent<MatchPage> OpenMatch(string query = "")

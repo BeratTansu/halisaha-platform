@@ -14,11 +14,12 @@ public enum NotificationType
     RemovedFromRoster = 7,
     PlayerLeft = 8,
     MatchCancelled = 9,
+    MvpAwarded = 10,
 }
 
 /// <summary>Bir bildirim: ne oldu, hangi maç, kim ("Ad S."), maç ne zaman ve nerede, okundu mu.</summary>
 public sealed record Notification(
-    Guid Id, NotificationType Type, Guid MatchId, string ActorName, DateTimeOffset MatchStartsAt, string VenueName,
+    Guid Id, NotificationType Type, Guid MatchId, string? ActorName, DateTimeOffset MatchStartsAt, string VenueName,
     DateTimeOffset CreatedAt, bool IsRead);
 
 public sealed class NotificationClient(HttpClient http)

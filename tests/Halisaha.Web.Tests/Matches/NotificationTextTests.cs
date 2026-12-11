@@ -22,6 +22,7 @@ public sealed class NotificationTextTests
     [InlineData(NotificationType.RemovedFromRoster, "Ahmet Y. seni kadrodan çıkardı")]
     [InlineData(NotificationType.PlayerLeft, "Ahmet Y. maçından ayrıldı")]
     [InlineData(NotificationType.MatchCancelled, "Maç iptal edildi")]
+    [InlineData(NotificationType.MvpAwarded, "Maçın oyuncusu seçildin")]
     public void EveryType_HasItsSentence(NotificationType type, string sentence)
     {
         Assert.Equal(sentence, NotificationText.Sentence(Of(type)));
@@ -58,4 +59,16 @@ public sealed class NotificationTextTests
     {
         Assert.Equal(text, NotificationText.Count(unread));
     }
+
+    // Dilim 22: MVP bildiriminin aktörü yok (sunucu null gönderir); cümle ad kullanmaz, nokta yeşil.
+    [Fact]
+    public void Mvp_HasNoActor_AndIsGood()
+    {
+        var mvp = Of(NotificationType.MvpAwarded) with { ActorName = null };
+
+        Assert.Equal("Maçın oyuncusu seçildin", NotificationText.Sentence(mvp));
+        Assert.Equal("ok", NotificationText.Tone(NotificationType.MvpAwarded));
+        Assert.Equal($"/matches/{mvp.MatchId}", NotificationText.Href(mvp));
+    }
+
 }

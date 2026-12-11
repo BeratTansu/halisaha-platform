@@ -2128,3 +2128,15 @@ form > .button.wide {
 .rate-card .primary.wide {
     margin-top: var(--space-3);
 }
+
+/* Dilim 22: maç sayfasında açıklanmış maçın oyuncusu. */
+.mvp-result {
+    margin: var(--space-4) 0;
+    border-color: var(--amber);
+    background: rgba(255, 176, 32, 0.06);
+}
+
+.mvp-result .mvp-names {
+    margin: var(--space-1) 0 0;
+    font-size: 1.05rem;
+}
