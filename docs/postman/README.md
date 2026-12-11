@@ -163,6 +163,13 @@
 | 157 | Sana uygun maçlar (giriş yok) | 401 |
 | 158 | Davet önerisi (Mert, organizatör değil) | 403 `match.not_organizer` |
 | 159 | Davet önerisi (olmayan maç) | 404 `match.not_found` |
+| 160 | Bildirimlerim (Ahmet) | 200, en yeni üstte; Mert'in başvurusu `ApplicationReceived`, aktör "Mert K." (Dilim 21) |
+| 161 | Okunmamış sayısı (Ahmet) | 200 `{ count }`, en az 1 |
+| 162 | Okundu, `upTo` tarih değil | 400 `validation.failed` |
+| 163 | Okundu işaretle (Ahmet, listedeki en yeniye kadar) | 204 |
+| 164 | Okunmamış sayısı (Ahmet) | 0 |
+| 165 | Bildirimlerim (Mert) | 200, Ahmet'in bildirimi yok; aktör hiç Mert değil (kendi işi bildirilmez) |
+| 166 | Bildirimlerim (giriş yok) | 401 |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 

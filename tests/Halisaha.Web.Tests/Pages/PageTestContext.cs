@@ -31,6 +31,8 @@ public abstract class PageTestContext : BunitContext
         Services.AddScoped<LocationClient>();
         Services.AddScoped<MeClient>();
         Services.AddScoped<MatchClient>();
+        Services.AddScoped<NotificationClient>();
+        Services.AddScoped<NotificationBadge>();
         Services.AddScoped<DeviceLocation>();
     }
 

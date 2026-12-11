@@ -14,6 +14,7 @@ public interface IAccountStore
     /// Hesap silme (Dilim 17, K6): kişi verisi temizlenir, satır kalır (Id ve maç geçmişi ona bağlı). Ad "Silinmiş
     /// oyuncu", e-posta tekil ve teslim edilemez bir adres (aynı e-postayla yeniden kayıt açık), telefon ve parola silinir,
     /// hesap kalıcı kilitlenir, güvenlik damgası yenilenir. Organizatörü olduğu maçlardaki +1 adları da silinir (Dilim 17, G5).
+    /// Ona gelen bildirimler silinir; aktörü olduğu bildirimler kalır (Dilim 21).
     /// Kullanıcı yoksa <c>false</c>.
     /// </summary>
     Task<bool> AnonymizeAsync(Guid userId, CancellationToken cancellationToken);

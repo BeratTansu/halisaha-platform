@@ -109,6 +109,12 @@ public static class DependencyInjection
         services.AddScoped<ResetLineupHandler>();
         services.AddScoped<RemoveFromRosterHandler>();
 
+        // Bildirimler (Dilim 21): yazma yok; bildirimi onu doğuran değişiklik yazar.
+        services.AddScoped<Queries.Notifications.ListNotificationsHandler>();
+        services.AddScoped<Queries.Notifications.CountUnreadNotificationsHandler>();
+        services.AddScoped<Commands.Notifications.MarkNotificationsReadHandler>();
+        services.AddScoped<Commands.Notifications.CleanUpNotificationsHandler>();
+
         return services;
     }
 }

@@ -1,17 +1,24 @@
+using System.Net;
 using Bunit;
 using Halisaha.Web.Layout;
 using Halisaha.Web.Pages;
+using Halisaha.Web.Tests.TestDoubles;
 using Microsoft.AspNetCore.Components;
 
 namespace Halisaha.Web.Tests.Pages;
 
-/// <summary>Giriş gerektiren sayfaların çerçevesi (karar 2 ve 3B): üç sekme, oturum yoksa kaldığın yere dönüşle giriş.</summary>
+/// <summary>
+/// Giriş gerektiren sayfaların çerçevesi (karar 2 ve 3B): dört sekme (Dilim 21: Bildirimler, zil ve okunmamış sayısı), oturum
+/// yoksa kaldığın yere dönüşle giriş.
+/// </summary>
 public sealed class AppLayoutTests : PageTestContext
 {
+    private const string UnreadCount = "GET api/me/notifications/unread-count";
+
     private static readonly RenderFragment Page = b => b.AddMarkupContent(0, "<p id='page'>sayfa</p>");
 
     [Fact]
-    public void SignedIn_ShowsThePage_AndTheThreeTabs_MarkingTheCurrentOne()
+    public void SignedIn_ShowsThePage_AndTheFourTabs_MarkingTheCurrentOne()
     {
         SignIn();
         Navigation.NavigateTo("/me/matches");
@@ -19,8 +26,8 @@ public sealed class AppLayoutTests : PageTestContext
         var layout = Render<AppLayout>(p => p.Add(x => x.Body, Page));
 
         Assert.NotNull(layout.Find("#page"));
-        Assert.Equal(["Ara", "Maçlarım", "Profil"], layout.FindAll(".tabs a").Select(a => a.TextContent));
-        Assert.Equal(["/search", "/me/matches", "/me"], layout.FindAll(".tabs a").Select(a => a.GetAttribute("href")));
+        Assert.Equal(["Ara", "Maçlarım", "Bildirimler", "Profil"], layout.FindAll(".tabs a").Select(a => a.TextContent));
+        Assert.Equal(["/search", "/me/matches", "/notifications", "/me"], layout.FindAll(".tabs a").Select(a => a.GetAttribute("href")));
         // "/me" Maçlarım'ın ("/me/matches") öneki: Profil tam eşleşmeyle işaretlenir, iki sekme birden yanmaz.
         Assert.Equal(["Maçlarım"], layout.FindAll(".tabs a.active").Select(a => a.TextContent));
     }
@@ -34,6 +41,74 @@ public sealed class AppLayoutTests : PageTestContext
         var layout = Render<AppLayout>(p => p.Add(x => x.Body, Page));
 
         Assert.Equal(["Profil"], layout.FindAll(".tabs a.active").Select(a => a.TextContent));
+    }
+
+    [Fact]
+    public void TheBell_ShowsTheUnreadCount_AndSaysItAloud()
+    {
+        SignIn();
+        Api.On(UnreadCount, HttpStatusCode.OK, """{"count":3}""");
+        Navigation.NavigateTo("/search");
+
+        var layout = Render<AppLayout>(p => p.Add(x => x.Body, Page));
+
+        layout.WaitForAssertion(() => Assert.Equal("3", layout.Find(".bell-count").TextContent));
+        var bell = layout.Find(".tabs a[href='/notifications']");
+        Assert.Equal("Bildirimler, 3 okunmamış", bell.GetAttribute("aria-label"));
+        Assert.Equal("true", layout.Find(".bell-count").GetAttribute("aria-hidden"));
+    }
+
+    [Fact]
+    public void TheBell_SaysNinePlus_AboveNine()
+    {
+        SignIn();
+        Api.On(UnreadCount, HttpStatusCode.OK, """{"count":12}""");
+
+        var layout = Render<AppLayout>(p => p.Add(x => x.Body, Page));
+
+        layout.WaitForAssertion(() => Assert.Equal("9+", layout.Find(".bell-count").TextContent));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public void WithNothingUnread_OrNoAnswer_TheBellHasNoBadge_AndNoError(HttpStatusCode status)
+    {
+        SignIn();
+        Api.On(UnreadCount, status, """{"count":0}""");
+
+        var layout = Render<AppLayout>(p => p.Add(x => x.Body, Page));
+
+        layout.WaitForAssertion(() => Assert.Contains(UnreadCount, Api.Routes));
+        Assert.Empty(layout.FindAll(".bell-count"));
+        Assert.Empty(layout.FindAll("[role=alert]"));
+        Assert.Equal("Bildirimler", layout.Find(".tabs a[href='/notifications']").GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void MovingToAnotherPage_AsksAgain()
+    {
+        SignIn();
+        var count = 1;
+        Api.On(UnreadCount, () => FakeApi.Json(HttpStatusCode.OK, $"{{\"count\":{count}}}"));
+        var layout = Render<AppLayout>(p => p.Add(x => x.Body, Page));
+        layout.WaitForAssertion(() => Assert.Equal("1", layout.Find(".bell-count").TextContent));
+
+        count = 2; // arada Mert'in başvurusu kabul edildi
+        Navigation.NavigateTo("/me/matches");
+
+        layout.WaitForAssertion(() => Assert.Equal("2", layout.Find(".bell-count").TextContent));
+    }
+
+    [Fact]
+    public void OnTheNotificationsPage_OnlyTheBellIsActive()
+    {
+        SignIn();
+        Navigation.NavigateTo("/notifications");
+
+        var layout = Render<AppLayout>(p => p.Add(x => x.Body, Page));
+
+        Assert.Equal(["Bildirimler"], layout.FindAll(".tabs a.active").Select(a => a.TextContent));
     }
 
     [Fact]

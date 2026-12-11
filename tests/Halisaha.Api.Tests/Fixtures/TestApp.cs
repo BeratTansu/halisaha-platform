@@ -37,6 +37,9 @@ public static class TestApp
             builder.UseSetting("Ai:Provider", "Groq");
             builder.UseSetting("Ai:ApiKey", "");
             builder.UseSetting("RateLimiting:ListingParse:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            // Bildirim temizliği (Dilim 21) kapalı: ileri alınmış saatli bir host, paylaşılan veritabanında başka testlerin satırlarını
+            // "30 günden eski" sayıp silerdi. Temizliğin kendisi NotificationCleanupTests'te açılarak denenir.
+            builder.UseSetting("Notifications:Cleanup:Enabled", "false");
             configure?.Invoke(builder);
         });
 }

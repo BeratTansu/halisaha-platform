@@ -1,0 +1,44 @@
+﻿using Halisaha.Application.Commands.Notifications;
+
+namespace Halisaha.Api.Notifications;
+
+/// <summary>
+/// 30 günden eski bildirimleri silen arka plan işi (Dilim 21, 21-6 A): uygulama açılınca bir kez, sonra 6 saatte bir.
+/// Ayrı bir zamanlayıcı servisi yok: tek sorgu, tek uygulama. Birden çok kopya çalışsa da zararsız (aynı DELETE).
+/// Hata uygulamayı durdurmaz: loglanır, bir sonraki turda yeniden denenir. <c>Notifications:Cleanup:Enabled=false</c> kapatır
+/// (testler kendi saatleriyle paylaşılan veritabanını temizlemesin diye).
+/// </summary>
+public sealed class NotificationCleanupService(IServiceScopeFactory scopes, ILogger<NotificationCleanupService> logger) : BackgroundService
+{
+    public const string EnabledSetting = "Notifications:Cleanup:Enabled";
+
+    public static readonly TimeSpan Interval = TimeSpan.FromHours(6);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        using var timer = new PeriodicTimer(Interval);
+        do
+        {
+            await RunOnceAsync(stoppingToken);
+        }
+        while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    /// <summary>Bir tur. Handler scoped (DbContext'e bağlı): her tur kendi scope'unda.</summary>
+    public async Task RunOnceAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var scope = scopes.CreateAsyncScope();
+            var deleted = await scope.ServiceProvider.GetRequiredService<CleanUpNotificationsHandler>().HandleAsync(cancellationToken);
+            if (deleted > 0)
+            {
+                logger.LogInformation("Deleted {Count} notifications older than the retention period.", deleted);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(exception, "Notification cleanup failed; it will be retried on the next run.");
+        }
+    }
+}

@@ -1,0 +1,92 @@
+@page "/notifications"
+@layout AppLayout
+@implements IDisposable
+@inject NotificationClient NotificationApi
+@inject NotificationBadge Badge
+@inject TimeProvider Clock
+
+<PageTitle>Bildirimler · Halısaha</PageTitle>
+
+@* Bildirimler (Dilim 21, 21-8 A): dördüncü sekme. Açılınca görünenler okundu sayılır (21-5 A) ama bu ziyarette "Yeni"
+   bölümünde vurgulu kalır; bir sonraki açılışta "Daha önce"ye iner. Satır maça götürür (yeni başvuru: Yönet'e). *@
+
+<div class="page-head">
+    <h1>Bildirimler</h1>
+</div>
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (items is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else if (items.Count == 0)
+{
+    <EmptyState Title="Bildirimin yok." Text="Başvurun cevaplanınca, davet gelince ya da maçında bir şey değişince burada görünür." />
+}
+else
+{
+    @if (Unread.Count > 0)
+    {
+        <h2 class="list-title">Yeni · @Unread.Count</h2>
+        @foreach (var item in Unread)
+        {
+            <NotificationRow Item="item" Unread="true" />
+        }
+    }
+
+    @if (Read.Count > 0)
+    {
+        <h2 class="list-title">Daha önce</h2>
+        @foreach (var item in Read)
+        {
+            <NotificationRow Item="item" Unread="false" />
+        }
+    }
+
+    <p class="muted notifications-note">Bildirimler 30 gün saklanır.</p>
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private List<Notification>? items;
+    private string? problem;
+
+    private List<Notification> Unread => [.. (items ?? []).Where(n => !n.IsRead)];
+
+    private List<Notification> Read => [.. (items ?? []).Where(n => n.IsRead)];
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        (items, problem) = (null, null);
+        var result = await NotificationApi.ListAsync(disposed.Token);
+        if (result.Value is not { } found)
+        {
+            problem = MatchText.Problem(result);
+            return;
+        }
+
+        items = found;
+
+        // "Gördüklerim okundu": listedeki en yeni bildirimin zamanına kadar. Arada gelen yenisi okunmamış kalır. Başarısızsa
+        // sessiz: liste zaten ekranda, bir sonraki açılış yeniden dener.
+        if (found.Any(n => !n.IsRead))
+        {
+            var marked = await NotificationApi.MarkReadAsync(found.Max(n => n.CreatedAt), disposed.Token);
+            if (marked.Succeeded)
+            {
+                await Badge.RefreshAsync(disposed.Token);
+            }
+        }
+    }
+}

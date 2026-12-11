@@ -21,11 +21,35 @@ public class HalisahaDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     public DbSet<PlayerProfile> PlayerProfiles => Set<PlayerProfile>();
     public DbSet<Province> Provinces => Set<Province>();
     public DbSet<District> Districts => Set<District>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
 
         builder.ApplyConfigurationsFromAssembly(typeof(HalisahaDbContext).Assembly);
+    }
+
+    /// <summary>
+    /// Dilim 21: maçların bu değişiklikte doğurduğu bildirimler aynı SaveChanges'ta satır olur. Olay ve bildirimi ya birlikte
+    /// yazılır ya hiç (UnitOfWork'ün transaction'ı); handler'ların bildirim yazmayı hatırlaması gerekmez.
+    /// </summary>
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        AddRaisedNotifications();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        AddRaisedNotifications();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    private void AddRaisedNotifications()
+    {
+        // ToList: Notifications.AddRange takip listesini değiştirir; listeyi gezerken değiştirmemek için önce kopya.
+        var raised = ChangeTracker.Entries<Match>().SelectMany(entry => entry.Entity.TakeNotifications()).ToList();
+        Notifications.AddRange(raised);
     }
 }

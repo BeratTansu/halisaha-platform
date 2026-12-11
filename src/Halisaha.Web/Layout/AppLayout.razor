@@ -3,6 +3,7 @@
 @implements IDisposable
 @inject AccessTokenStore Tokens
 @inject NavigationManager Navigation
+@inject NotificationBadge Badge
 
 @* Giriş gerektiren sayfaların çerçevesi (Dilim 12, karar 2): içerik ve alttaki üç sekme. Oturum yoksa sayfa
    çizilmez, giriş sayfasına bu sayfanın adresiyle gidilir (karar 3B). Bu yalnızca arayüz: veriyi koruyan API'nin
@@ -17,18 +18,77 @@
     <nav class="tabs" aria-label="Ana menü">
         <NavLink href="/search" Match="NavLinkMatch.Prefix"><Icon Name="search" />Ara</NavLink>
         <NavLink href="/me/matches" Match="NavLinkMatch.Prefix"><Icon Name="calendar" />Maçlarım</NavLink>
+        @* Dilim 21 (21-8 A): dördüncü sekme, zil ve okunmamış sayısı. Sayı yoksa rozet hiç çizilmez. *@
+        <NavLink href="/notifications" Match="NavLinkMatch.All" aria-label="@BellLabel"><span class="bell"><Icon Name="bell" />@if (Badge.Unread > 0) {<span class="bell-count" aria-hidden="true">@NotificationText.Count(Badge.Unread)</span>}</span>Bildirimler</NavLink>
         <NavLink href="/me" Match="NavLinkMatch.All"><Icon Name="user" />Profil</NavLink>
     </nav>
 }
 
 @code {
+    // Dakikada bir (21-7 A). Gerçek zamanlı değil: bildirim en geç bir dakika ya da bir sayfa değişimi sonra görünür.
+    private static readonly TimeSpan PollEvery = TimeSpan.FromMinutes(1);
+    private readonly CancellationTokenSource stopped = new();
+
+    private string BellLabel => Badge.Unread > 0 ? $"Bildirimler, {Badge.Unread} okunmamış" : "Bildirimler";
+
     protected override void OnInitialized()
     {
         Tokens.Changed += OnTokensChanged;
+        Badge.Changed += OnBadgeChanged;
+        Navigation.LocationChanged += OnLocationChanged;
         SendAwayIfSignedOut();
+        if (Tokens.IsSignedIn)
+        {
+            _ = PollAsync();
+        }
     }
 
-    public void Dispose() => Tokens.Changed -= OnTokensChanged;
+    public void Dispose()
+    {
+        Tokens.Changed -= OnTokensChanged;
+        Badge.Changed -= OnBadgeChanged;
+        Navigation.LocationChanged -= OnLocationChanged;
+        stopped.Cancel();
+        stopped.Dispose();
+    }
+
+    private async Task PollAsync()
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(PollEvery);
+            do
+            {
+                await Badge.RefreshAsync(stopped.Token);
+            }
+            while (await timer.WaitForNextTickAsync(stopped.Token));
+        }
+        catch (OperationCanceledException)
+        {
+            // Çerçeve kapandı.
+        }
+    }
+
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
+    {
+        if (Tokens.IsSignedIn && !stopped.IsCancellationRequested)
+        {
+            _ = RefreshQuietlyAsync();
+        }
+    }
+
+    private async Task RefreshQuietlyAsync()
+    {
+        try
+        {
+            await Badge.RefreshAsync(stopped.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void OnBadgeChanged() => _ = InvokeAsync(StateHasChanged);
 
     // Çıkış ya da başka sekmede biten oturum: çerçeve kendini kapatır.
     private void OnTokensChanged() => _ = InvokeAsync(() =>
