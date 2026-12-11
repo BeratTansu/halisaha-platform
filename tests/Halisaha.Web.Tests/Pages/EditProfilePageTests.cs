@@ -11,7 +11,7 @@ public sealed class EditProfilePageTests : PageTestContext
     private const string MeJson = """
         {"userId":"3a5c7e9b-2d4f-4b6a-8c1e-5f7a9b0c2d4e","email":"ahmet@example.com","firstName":"Ahmet","lastName":"Kaya",
          "phoneNumber":null,"isAdmin":false,
-         "profile":{"preferredPosition":"Midfielder","skillLevel":3,"district":{"id":440,"name":"Kartal"},
+         "profile":{"preferredPosition":"Midfielder","skillLevel":3,"side":"Left","secondaryPosition":"Defender","district":{"id":440,"name":"Kartal"},
                     "province":{"id":34,"name":"İstanbul"},"playerCode":"K7M-4QX","rating":null,"reliability":null}}
         """;
 
@@ -41,7 +41,8 @@ public sealed class EditProfilePageTests : PageTestContext
         var page = OpenPage();
 
         Assert.Equal(("Ahmet", "Kaya"), (page.Find("#firstName").GetAttribute("value"), page.Find("#lastName").GetAttribute("value")));
-        Assert.Equal(("Orta saha", "3"), (Pressed(page, "position"), Pressed(page, "skillLevel")));
+        Assert.Equal(("Orta saha", "Sol", "Defans"), (Pressed(page, "position"), Pressed(page, "side"), Pressed(page, "secondary")));
+        Assert.Empty(page.FindAll("#skillLevel")); // Dilim 22: seviye seçilmez
         Assert.Equal("440", page.Find("#district").GetAttribute("value"));
         Assert.Empty(page.FindAll(".position-note"));
     }
@@ -66,13 +67,42 @@ public sealed class EditProfilePageTests : PageTestContext
 
         page.Find("#firstName").Change(" Ahmet Can ");
         page.Find("[data-position='Forward']").Click();
-        page.Find("[data-level='5']").Click();
+        page.Find("[data-side='Right']").Click();
+        page.Find("[data-secondary='None']").Click();
         page.Find("form").Submit();
 
         page.WaitForAssertion(() => Assert.Equal("/me?saved=profile", CurrentPath));
         Assert.Equal(
-            """{"firstName":"Ahmet Can","lastName":"Kaya","preferredPosition":"Forward","skillLevel":5,"preferredDistrictId":440}""",
+            """{"firstName":"Ahmet Can","lastName":"Kaya","preferredPosition":"Forward","side":"Right","secondaryPosition":null,"preferredDistrictId":440}""",
             Api.Requests.Single(r => r.Route == "PUT api/me/profile").Body);
+    }
+
+    [Fact]
+    public void Goal_HasNoSide_AndDropsTheSameSecondLine()
+    {
+        Api.On("PUT api/me/profile", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = OpenPage();
+
+        page.Find("[data-position='Defender']").Click();
+        Assert.Equal("Yok", Pressed(page, "secondary")); // ikinci mevki defanstı, birinciyle aynı olamaz
+        page.Find("[data-position='Goalkeeper']").Click();
+        Assert.Empty(page.FindAll("#side"));
+        Assert.Empty(page.FindAll("[data-secondary='Goalkeeper']"));
+        page.Find("form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal("/me?saved=profile", CurrentPath));
+        Assert.Contains("\"side\":\"Any\"", Api.Requests.Single(r => r.Route == "PUT api/me/profile").Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ServerRejectsTheSecondLine_TheFieldIsMarked()
+    {
+        Api.On("PUT api/me/profile", () => FakeApi.Problem(HttpStatusCode.BadRequest, "profile.invalid_secondary_position"));
+        var page = OpenPage();
+
+        page.Find("form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal("İkinci mevki birinciden farklı olmalı.", page.Find("#secondary-error").TextContent));
     }
 
     [Fact]

@@ -35,6 +35,50 @@ public sealed class ProfilePageTests : PageTestContext
         Assert.Equal(["Forvet", "3 / 5", "Kadıköy, İstanbul"], page.FindAll("dd").Select(d => d.TextContent));
     }
 
+    // ---- profil soruları (Dilim 22) ----
+
+    private const string PendingJson = """
+        {"userId":"3a5c7e9b-2d4f-4b6a-8c1e-5f7a9b0c2d4e","email":"ahmet@example.com","firstName":"Ahmet","lastName":"Kaya",
+         "phoneNumber":null,"isAdmin":false,
+         "profile":{"preferredPosition":"Defender","skillLevel":3,"side":"Any","secondaryPosition":null,"assessmentPending":true,
+                    "attributes":[{"attribute":"Pace","value":3,"weight":0.25}],"district":{"id":439,"name":"Kadıköy"},
+                    "province":{"id":34,"name":"İstanbul"},"playerCode":"K7M-4QX","rating":null,"reliability":null}}
+        """;
+
+    private const string AssessedJson = """
+        {"userId":"3a5c7e9b-2d4f-4b6a-8c1e-5f7a9b0c2d4e","email":"ahmet@example.com","firstName":"Ahmet","lastName":"Kaya",
+         "phoneNumber":null,"isAdmin":false,
+         "profile":{"preferredPosition":"Forward","skillLevel":4,"side":"Right","secondaryPosition":"Midfielder","assessmentPending":false,
+                    "attributes":[{"attribute":"Pace","value":4,"weight":0.25},{"attribute":"Shooting","value":5,"weight":0.40}],
+                    "district":{"id":439,"name":"Kadıköy"},"province":{"id":34,"name":"İstanbul"},"playerCode":"K7M-4QX",
+                    "rating":null,"reliability":null}}
+        """;
+
+    [Fact]
+    public void Pending_AsksToCompleteTheProfile_AndCallsTheLevelProvisional()
+    {
+        Api.On("GET api/me", HttpStatusCode.OK, PendingJson);
+
+        var page = Render<Profile>();
+
+        page.WaitForAssertion(() => Assert.Equal("/me/setup?from=profile", page.Find(".complete-profile a").GetAttribute("href")));
+        Assert.Equal(["Defans", "3 / 5 (geçici)", "Kadıköy, İstanbul"], page.FindAll("dd").Select(d => d.TextContent));
+        Assert.Empty(page.FindAll(".football .attribute-row")); // geçici özellikler gösterilmez
+    }
+
+    [Fact]
+    public void Assessed_ShowsLinesAndAttributes_AndOffersToAnswerAgain()
+    {
+        Api.On("GET api/me", HttpStatusCode.OK, AssessedJson);
+
+        var page = Render<Profile>();
+
+        page.WaitForAssertion(() => Assert.Equal(["Forvet · sağ", "Orta saha", "4 / 5", "Kadıköy, İstanbul"], page.FindAll("dd").Select(d => d.TextContent)));
+        Assert.Empty(page.FindAll(".complete-profile"));
+        Assert.Equal(["Hız", "Şut"], page.FindAll(".football .attribute-name").Select(a => a.TextContent));
+        Assert.Equal("/me/setup?from=profile", page.Find(".redo-assessment").GetAttribute("href"));
+    }
+
     [Fact]
     public void FootballCard_LinksToTheEditPage_AndAfterSavingSaysSo()
     {

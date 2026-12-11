@@ -40,6 +40,16 @@ else
 
     @if (me.Profile is { } profile)
     {
+        @* Dilim 22 (N22-5): sorular cevaplanmadıysa seviye geçici; ilk iş bu. *@
+        @if (profile.AssessmentPending)
+        {
+            <section class="card complete-profile">
+                <h2>Profilini tamamla</h2>
+                <p class="muted">Birkaç soruyla başlangıç seviyeni hesaplayalım. Şu anki seviyen geçici; maç önerileri ve takım dengeleme onu kullanıyor.</p>
+                <a class="button primary" href="/me/setup?from=profile">Sorulara başla</a>
+            </section>
+        }
+
         <section class="card">
             <h2>Oyuncu kodun</h2>
             <p class="muted">Arkadaşın seni bu kodla maçına davet eder.</p>
@@ -60,12 +70,32 @@ else
             </div>
             <dl>
                 <dt>Pozisyon</dt>
-                <dd>@PositionNames.Of(profile.PreferredPosition)</dd>
+                <dd>@AssessmentQuestions.LineText(profile.PreferredPosition, profile.Side)</dd>
+                @if (profile.SecondaryPosition is { } second)
+                {
+                    <dt>İkinci mevki</dt>
+                    <dd>@PositionNames.Of(second)</dd>
+                }
                 <dt>Seviye</dt>
-                <dd>@profile.SkillLevel / 5</dd>
+                <dd>@profile.SkillLevel / 5@(profile.AssessmentPending ? " (geçici)" : "")</dd>
                 <dt>Bölge</dt>
                 <dd>@profile.District.Name, @profile.Province.Name</dd>
             </dl>
+            @* Özellikler (Dilim 22): yalnızca sen görürsün. Sorular cevaplanmadıysa hepsi seviyeye eşit, gösterilmez. *@
+            @if (!profile.AssessmentPending && profile.Attributes is { Count: > 0 } attributes)
+            {
+                <div class="attributes">
+                    @foreach (var score in attributes)
+                    {
+                        <div class="attribute-row" data-attribute="@score.Attribute">
+                            <span class="attribute-name">@AssessmentQuestions.AttributeName(score.Attribute)</span>
+                            <span class="bar" aria-hidden="true"><span style="width: @(score.Value * 20)%"></span></span>
+                            <span class="attribute-value">@score.Value</span>
+                        </div>
+                    }
+                </div>
+                <a class="redo-assessment" href="/me/setup?from=profile">Soruları yeniden cevapla</a>
+            }
         </section>
 
         @* G2 (Dilim 14): numara ve "kadroma göster". Varsayılan kapalı; kural (kim, ne zamana kadar) sunucuda. *@

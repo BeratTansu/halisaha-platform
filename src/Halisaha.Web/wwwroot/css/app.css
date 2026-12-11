@@ -1907,3 +1907,22 @@ form > .button.wide {
     background: var(--info-soft);
     font-size: 0.9rem;
 }
+
+.complete-profile {
+    border: 2px solid var(--amber);
+    background: rgba(255, 176, 32, 0.08);
+}
+
+.complete-profile .button {
+    margin-top: var(--space-3);
+}
+
+.football .attributes {
+    margin-top: var(--space-3);
+}
+
+.redo-assessment {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch);
+}

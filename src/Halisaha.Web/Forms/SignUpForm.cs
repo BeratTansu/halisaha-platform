@@ -19,9 +19,6 @@ public enum Position
 /// </summary>
 public sealed class SignUpForm
 {
-    public const int MinSkillLevel = 1;
-    public const int MaxSkillLevel = 5;
-
     // Sunucudaki sınırlarla aynı: RegisterCommandValidator (ad 50, e-posta 256) ve Identity parola ayarları.
     private const int MaxNameLength = 50;
     private const int MaxEmailLength = 256;
