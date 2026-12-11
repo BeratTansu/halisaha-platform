@@ -21,6 +21,12 @@ public interface IUserQueries
     Task<int?> GetPreferredDistrictIdAsync(Guid userId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Profil soruları (Dilim 22): hatlar, seviye, son cevaplama anı ve ham cevaplar, tek SQL komutunda. Profil yoksa ya da hesap
+    /// silinmişse <c>null</c>.
+    /// </summary>
+    Task<Halisaha.Application.Queries.Me.AssessmentSnapshot?> GetAssessmentAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Oyuncu kodu tam eşleşen oyuncu, "Ad S." ve pozisyonla; yoksa <c>null</c> (Dilim 10). Kod saklanan biçimde gelir
     /// (normalize edilmiş). Benzersiz index'le tek satır; liste dönmez, önek araması yok.
     /// </summary>

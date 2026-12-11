@@ -12,6 +12,8 @@ namespace Halisaha.Api.Contracts.Me;
 /// (Dilim 9): kendi özetin, başvuru listesindekiyle aynı eşiklerle; altında <c>null</c>. <c>playerCode</c> (Dilim 10):
 /// "HS-7K2Q-9MXA" biçiminde kendi kodun; yalnızca burada görünür, arkadaşına sen verirsin. <c>profile</c> her zaman yazılır; oyuncu profili
 /// yoksa <c>null</c>. <c>isAdmin</c> (Dilim 6): istemci admin menüsünü buna göre gösterir, token'ı çözmez.
+/// Dilim 22: <c>side</c>, <c>secondaryPosition</c>, <c>assessmentPending</c> ("Profilini tamamla") ve <c>attributes</c>
+/// (bekliyorsa geçici: hepsi seviye). Hesabın dökümü <c>GET /api/me/assessment</c>'ta.
 /// </summary>
 public sealed record MeResponse(
     Guid UserId,
@@ -39,7 +41,11 @@ public sealed record MeResponse(
                 new LocationResponse(profile.Province.Id, profile.Province.Name),
                 PlayerCodes.Display(profile.PlayerCode),
                 RatingResponse.From(profile.Stats?.Rating),
-                ReliabilityResponse.From(profile.Stats?.Reliability))
+                ReliabilityResponse.From(profile.Stats?.Reliability),
+                profile.Side,
+                profile.SecondaryPosition,
+                profile.Assessment?.IsPending ?? true,
+                AttributeResponse.From(profile.Assessment?.Attributes ?? []))
             : null);
 
     // Kişisel veri ToString'de görünmez (LoginRequest ile aynı kalıp).
@@ -57,6 +63,10 @@ public sealed record MeProfileResponse(
     LocationResponse Province,
     string PlayerCode,
     RatingResponse? Rating,
-    ReliabilityResponse? Reliability);
+    ReliabilityResponse? Reliability,
+    PlayingSide Side,
+    Position? SecondaryPosition,
+    bool AssessmentPending,
+    IReadOnlyList<AttributeResponse> Attributes);
 
 public sealed record LocationResponse(int Id, string Name);

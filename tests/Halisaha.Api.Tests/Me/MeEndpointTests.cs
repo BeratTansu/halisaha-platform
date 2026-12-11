@@ -46,7 +46,15 @@ public sealed class MeEndpointTests(ApiFixture fixture)
         Assert.Equal("+90 555 123 45 67", root.GetProperty("phoneNumber").GetString());
 
         var profile = root.GetProperty("profile");
-        Assert.Equal(["district", "playerCode", "preferredPosition", "province", "rating", "reliability", "skillLevel"], Names(profile));
+        Assert.Equal(
+            ["assessmentPending", "attributes", "district", "playerCode", "preferredPosition", "province", "rating", "reliability",
+             "secondaryPosition", "side", "skillLevel"],
+            Names(profile));
+        // Dilim 22: soruları cevaplamamış yeni oyuncu; özellikler geçici (hepsi seviye), taraf "fark etmez".
+        Assert.True(profile.GetProperty("assessmentPending").GetBoolean());
+        Assert.Equal(("Any", JsonValueKind.Null), (profile.GetProperty("side").GetString(), profile.GetProperty("secondaryPosition").ValueKind));
+        Assert.Equal(["Pace", "Shooting", "Passing", "Technique", "Defending"],
+            profile.GetProperty("attributes").EnumerateArray().Select(a => a.GetProperty("attribute").GetString()));
         Assert.Matches("^HS-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$", profile.GetProperty("playerCode").GetString()); // Dilim 10
         // Yeni oyuncu: puan da maç da yok, eşiklerin altında (G4) ikisi de null ama alan her zaman yazılır.
         Assert.Equal((JsonValueKind.Null, JsonValueKind.Null), (profile.GetProperty("rating").ValueKind, profile.GetProperty("reliability").ValueKind));

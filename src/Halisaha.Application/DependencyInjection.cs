@@ -66,6 +66,10 @@ public static class DependencyInjection
         services.AddScoped<Queries.Me.GetDeletionPreviewHandler>();
         services.AddScoped<IValidator<Commands.Me.DeleteAccountCommand>, Commands.Me.DeleteAccountCommandValidator>();
         services.AddScoped<Commands.Me.DeleteAccountHandler>();
+        // Profil soruları (Dilim 22).
+        services.AddScoped<Queries.Me.GetAssessmentHandler>();
+        services.AddScoped<IValidator<Commands.Me.SubmitAssessmentCommand>, Commands.Me.SubmitAssessmentCommandValidator>();
+        services.AddScoped<Commands.Me.SubmitAssessmentHandler>();
         services.AddScoped<SearchMatchesHandler>();
         services.AddScoped<ApplyToMatchHandler>();
         services.AddScoped<IValidator<InviteToMatchCommand>, InviteToMatchCommandValidator>();

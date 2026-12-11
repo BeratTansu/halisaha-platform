@@ -1,5 +1,6 @@
 using Halisaha.Domain.Entities;
 using Halisaha.Domain.Enums;
+using Halisaha.Infrastructure.Persistence.Queries;
 using Halisaha.Infrastructure.Persistence.Repositories;
 using Halisaha.Infrastructure.Tests.Fixtures;
 using Halisaha.Infrastructure.Tests.TestData;
@@ -115,5 +116,27 @@ public class AssessmentPersistenceTests(PostgresFixture fixture)
         Assert.Equal(0, await check.Database
             .SqlQuery<int>($"""SELECT count(*)::int AS "Value" FROM "PlayerAssessmentAnswers" WHERE "UserId" = {deniz}""")
             .SingleAsync());
+    }
+
+    [Fact]
+    public async Task AssessmentQuery_ReturnsTheRawAnswers_AndNothingForADeletedAccount()
+    {
+        var district = await _graph.CreateDistrictAsync();
+        var (mert, deniz) = (await _graph.CreatePlayerAsync(district), await _graph.CreatePlayerAsync(district));
+        await SubmitAsync(mert, Position.Forward, PlayingSide.Right, null, Answers(3));
+        await using (var context = fixture.CreateContext())
+        {
+            (await new PlayerProfileRepository(context).GetAsync(deniz, CancellationToken.None))!.MarkDeleted(Now);
+            await context.SaveChangesAsync();
+        }
+
+        await using var read = fixture.CreateContext();
+        var snapshot = await new UserQueries(read).GetAssessmentAsync(mert, CancellationToken.None);
+
+        Assert.NotNull(snapshot);
+        Assert.Equal((Position.Forward, PlayingSide.Right, 4, Now), (snapshot.PreferredPosition, snapshot.Side, snapshot.SkillLevel, snapshot.AssessedAt));
+        Assert.Equal(3, snapshot.Answers[AssessmentQuestion.Pace]);
+        Assert.Null(await new UserQueries(read).GetAssessmentAsync(deniz, CancellationToken.None));
+        Assert.Null(await new UserQueries(read).GetAssessmentAsync(Guid.NewGuid(), CancellationToken.None));
     }
 }

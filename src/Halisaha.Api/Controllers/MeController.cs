@@ -69,6 +69,40 @@ public sealed class MeController : ControllerBase
     }
 
     /// <summary>
+    /// Profil soruların (Dilim 22, N22-5): cevaplar, hatlar ve seviyenin hesabı. 200. 403 <c>profile.required</c>: oyuncu
+    /// profili yok (admin) ya da hesap silinmiş. Yalnızca kendisi.
+    /// </summary>
+    [HttpGet("assessment")]
+    [ProducesResponseType<AssessmentResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<AssessmentResponse>> Assessment(
+        [FromServices] GetAssessmentHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(new GetAssessmentQuery(User.GetActorId()), cancellationToken);
+        return Ok(AssessmentResponse.From(result));
+    }
+
+    /// <summary>
+    /// Profil sorularını cevapla (Dilim 22): hat, taraf, ikinci hat ve bütün cevaplar birlikte; seviye sunucuda hesaplanır,
+    /// gövdede yok. 200 + hesabın dökümü. Tekrar cevaplanabilir. 400 <c>validation.failed</c> (eksik alan, bilinmeyen soru
+    /// adı), <c>assessment.missing_answer</c>, <c>assessment.unexpected_answer</c> (kaleci olmayanın kalecilik cevabı),
+    /// <c>assessment.invalid_answer</c>, <c>profile.invalid_secondary_position</c>, <c>profile.invalid_side</c>.
+    /// 403 <c>profile.required</c>.
+    /// </summary>
+    [HttpPut("assessment")]
+    [ProducesResponseType<AssessmentResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<AssessmentResponse>> SubmitAssessment(
+        SubmitAssessmentRequest request, [FromServices] SubmitAssessmentHandler handler, CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(request.ToCommand(User.GetActorId()), cancellationToken);
+        return Ok(AssessmentResponse.From(result));
+    }
+
+    /// <summary>
     /// Hesap silmenin önizlemesi (Dilim 17, 17-2 B): iptal edilecek maçlar (organizatörüsün), ayrılacağın maçlar, geri
     /// çekilecek başvurular, reddedilecek davetler, oynadığın maç sayısı. Yalnızca okur. 403 <c>profile.required</c>.
     /// </summary>

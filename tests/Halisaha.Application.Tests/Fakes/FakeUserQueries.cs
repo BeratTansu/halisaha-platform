@@ -34,6 +34,15 @@ public sealed class FakeUserQueries : IUserQueries
         return Task.FromResult(PreferredDistrictId);
     }
 
+    /// <summary>Profil soruları (Dilim 22); <c>null</c> = profil yok.</summary>
+    public Halisaha.Application.Queries.Me.AssessmentSnapshot? Assessment { get; set; }
+
+    public Task<Halisaha.Application.Queries.Me.AssessmentSnapshot?> GetAssessmentAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        ReceivedUserId = userId;
+        return Task.FromResult(Assessment);
+    }
+
     /// <summary>Koda göre oyuncular (Dilim 10); sözlükte yoksa <c>null</c>.</summary>
     public Dictionary<string, PlayerLookupResult> PlayersByCode { get; } = [];
 

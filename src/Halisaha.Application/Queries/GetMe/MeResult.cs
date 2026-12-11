@@ -31,6 +31,8 @@ public sealed record MeResult(
 /// <summary>
 /// <c>PlayerCode</c>: kendi oyuncu kodun (Dilim 10), saklanan biçimde; yalnızca sana gösterilir, sen paylaşırsın.
 /// <c>Stats</c>: kendi puan ve güvenilirlik özetin (Dilim 9); sorgudan boş gelir, handler doldurur.
+/// <c>Side</c>, <c>SecondaryPosition</c>, <c>Answers</c> (Dilim 22): profil soruları, ham; <c>Assessment</c> onlardan hesaplanır,
+/// sorgudan boş gelir, handler doldurur (sonuç ekranıyla aynı fonksiyon).
 /// </summary>
 public sealed record PlayerProfileSummary(
     Position PreferredPosition,
@@ -38,6 +40,18 @@ public sealed record PlayerProfileSummary(
     LocationSummary District,
     LocationSummary Province,
     string PlayerCode,
-    PlayerStatsSummary? Stats);
+    PlayerStatsSummary? Stats,
+    PlayingSide Side,
+    Position? SecondaryPosition,
+    IReadOnlyList<AssessmentAnswerRow> Answers,
+    ProfileAssessment? Assessment);
+
+/// <summary>Bir profil sorusunun ham cevabı (Dilim 22), sorgudan.</summary>
+public sealed record AssessmentAnswerRow(AssessmentQuestion Question, int Answer);
+
+/// <summary>
+/// Profil sayfasının gördüğü (Dilim 22): "Profilini tamamla" gerekiyor mu ve özellikler (bekliyorsa geçici: hepsi seviye).
+/// </summary>
+public sealed record ProfileAssessment(bool IsPending, IReadOnlyList<AttributeScore> Attributes);
 
 public sealed record LocationSummary(int Id, string Name);
