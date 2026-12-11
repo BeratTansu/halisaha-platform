@@ -1728,3 +1728,182 @@ form > .button.wide {
     text-align: center;
     font-size: 0.8rem;
 }
+
+/* ---------- Profil soruları (Dilim 22, N22-V1 B) ---------- */
+.assessment h1 {
+    font-size: 2.1rem;
+    text-wrap: balance;
+}
+
+.progress {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: var(--space-2) 0 var(--space-3);
+}
+
+.progress-bar, .bar {
+    flex: 1;
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--line);
+    overflow: hidden;
+}
+
+.progress-bar > span {
+    display: block;
+    height: 100%;
+    background: var(--amber);
+}
+
+.progress-text {
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.question-label {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.options {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: var(--space-3) 0 var(--space-4);
+}
+
+.option {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 52px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--ink);
+    font-weight: 500;
+    text-align: left;
+}
+
+.option .dot {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--muted);
+    border-radius: 50%;
+    box-sizing: border-box;
+}
+
+.option[aria-checked="true"] {
+    border: 2px solid var(--amber);
+    background: rgba(255, 176, 32, 0.12);
+    font-weight: 700;
+}
+
+.option[aria-checked="true"] .dot {
+    border-color: var(--amber);
+    background: radial-gradient(circle, var(--amber) 0 4px, transparent 5px);
+}
+
+.assessment .next {
+    margin-top: var(--space-4);
+}
+
+.level-card {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    margin-bottom: var(--space-3);
+    padding: var(--space-4);
+    border: 2px solid var(--amber);
+    border-radius: 16px;
+    background: rgba(255, 176, 32, 0.08);
+}
+
+.level-number {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 84px;
+    height: 84px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--board);
+    color: var(--amber);
+    font-family: var(--font-display);
+    font-size: 4rem;
+    font-weight: 900;
+}
+
+.level-text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.level-caption {
+    color: var(--amber);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.level-line {
+    font-weight: 600;
+}
+
+.how .list-title {
+    margin-top: 0;
+}
+
+.attribute-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: var(--space-2) 0;
+}
+
+.attribute-name {
+    width: 92px;
+    font-size: 0.9rem;
+}
+
+.bar {
+    height: 8px;
+}
+
+.bar > span {
+    display: block;
+    height: 100%;
+    background: linear-gradient(90deg, #2E8A4E, var(--turf));
+}
+
+.attribute-value {
+    width: 16px;
+    font-weight: 700;
+}
+
+.attribute-weight {
+    width: 34px;
+    color: var(--muted);
+    font-size: 0.75rem;
+    text-align: right;
+}
+
+.info-note {
+    margin: var(--space-3) 0;
+    padding: var(--space-3) 14px;
+    border: 1px solid var(--info);
+    border-radius: var(--radius-card);
+    background: var(--info-soft);
+    font-size: 0.9rem;
+}

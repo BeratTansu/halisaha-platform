@@ -114,18 +114,8 @@ public sealed class SignUpFormTests
         var errors = new SignUpForm().ValidatePlayer();
 
         Assert.Equal(
-            [nameof(SignUpForm.DistrictId), nameof(SignUpForm.Position), nameof(SignUpForm.ProvinceId), nameof(SignUpForm.SkillLevel)],
+            [nameof(SignUpForm.DistrictId), nameof(SignUpForm.Position), nameof(SignUpForm.ProvinceId)],
             errors.Keys.Order(StringComparer.Ordinal));
-    }
-
-    [Theory]
-    [InlineData(0)]
-    [InlineData(6)]
-    public void ASkillLevelOutsideOneToFive_IsAnError(int level)
-    {
-        var form = new SignUpForm { Position = Position.Forward, SkillLevel = level, ProvinceId = 34, DistrictId = 439 };
-
-        Assert.Equal([nameof(SignUpForm.SkillLevel)], form.ValidatePlayer().Keys);
     }
 
     [Fact]
@@ -135,15 +125,14 @@ public sealed class SignUpFormTests
         form.Email = "  ahmet@example.com ";
         form.FirstName = " Ahmet ";
         form.Position = Position.Forward;
-        form.SkillLevel = 3;
         form.ProvinceId = 34;
         form.DistrictId = 439;
 
         var json = JsonSerializer.Serialize(form.ToRequest(), ApiJson.Options);
 
-        // İl gönderilmez (API ilçeden bilir); pozisyon metin olarak gider; telefon kayıtta sorulmaz.
+        // İl gönderilmez (API ilçeden bilir); pozisyon metin olarak gider; telefon ve seviye (Dilim 22) kayıtta sorulmaz.
         Assert.Equal(
-            """{"email":"ahmet@example.com","password":"futbol12","firstName":"Ahmet","lastName":"Kaya","preferredPosition":"Forward","skillLevel":3,"preferredDistrictId":439}""",
+            """{"email":"ahmet@example.com","password":"futbol12","firstName":"Ahmet","lastName":"Kaya","preferredPosition":"Forward","preferredDistrictId":439}""",
             json);
     }
 }

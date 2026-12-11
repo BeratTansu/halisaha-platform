@@ -62,27 +62,27 @@ public sealed class RegisterPageTests : PageTestContext
 
         page.WaitForAssertion(() => Assert.Equal(["Seç", "Çankaya"], page.FindAll("#district option").Select(o => o.TextContent)));
         page.Find("#position").Change("Forward");
-        page.Find("#skillLevel").Change("3");
         page.Find("form").Submit();
         Assert.Equal("İlçeni seç.", page.Find("#district-error").TextContent); // Kadıköy seçimi Ankara'ya taşınmadı
         Assert.DoesNotContain(RegisterRoute, Api.Routes);
     }
 
     [Fact]
-    public void SigningUp_SendsOneRequest_StoresTheToken_AndReturns()
+    public void SigningUp_SendsOneRequest_StoresTheToken_AndGoesToTheProfileQuestions_CarryingTheReturnUrl()
     {
+        // Dilim 22: seviye sorulmaz; kayıttan sonra profil soruları, sonra (bağlantıdan gelindiyse) maça.
         Api.On(RegisterRoute, HttpStatusCode.Created, TokenJson);
         var page = Open<Register>("/register?returnUrl=%2Fmatches%2F7");
 
         FillAccount(page);
         FillPlayer(page);
 
-        page.WaitForAssertion(() => Assert.Equal("/matches/7", CurrentPath));
+        page.WaitForAssertion(() => Assert.Equal("/me/setup?returnUrl=%2Fmatches%2F7", CurrentPath));
         Assert.Equal("new-token", Tokens.AccessToken);
         var body = JsonDocument.Parse(Api.Requests.Single(r => r.Route == RegisterRoute).Body!).RootElement;
         Assert.Equal("ahmet@example.com", body.GetProperty("email").GetString());
         Assert.Equal("Forward", body.GetProperty("preferredPosition").GetString());
-        Assert.Equal(3, body.GetProperty("skillLevel").GetInt32());
+        Assert.False(body.TryGetProperty("skillLevel", out _));
         Assert.Equal(439, body.GetProperty("preferredDistrictId").GetInt32());
     }
 
@@ -105,7 +105,6 @@ public sealed class RegisterPageTests : PageTestContext
 
         page.WaitForAssertion(() => Assert.Contains("Adım 2 / 2", page.Find(".step").TextContent));
         Assert.Equal("Forward", page.Find("#position").GetAttribute("value"));
-        Assert.Equal("3", page.Find("#skillLevel").GetAttribute("value"));
         Assert.Equal("439", page.Find("#district").GetAttribute("value"));
     }
 
@@ -145,7 +144,6 @@ public sealed class RegisterPageTests : PageTestContext
         page.Find("#province").Change("34");
         page.WaitForElement("#district option[value='439']");
         page.Find("#position").Change("Forward");
-        page.Find("#skillLevel").Change("3");
         page.Find("#district").Change("439");
         Api.Offline = true;
 
@@ -153,6 +151,19 @@ public sealed class RegisterPageTests : PageTestContext
 
         page.WaitForAssertion(() => Assert.StartsWith("Sunucuya ulaşılamadı.", page.Find("[role=alert]").TextContent));
         Assert.Contains("Adım 2 / 2", page.Find(".step").TextContent);
+    }
+
+    [Fact]
+    public void SigningUpWithoutAReturnUrl_GoesToTheProfileQuestions()
+    {
+        Api.On(RegisterRoute, HttpStatusCode.Created, TokenJson);
+        var page = Open<Register>("/register");
+
+        FillAccount(page);
+        FillPlayer(page);
+
+        page.WaitForAssertion(() => Assert.Equal("/me/setup", CurrentPath));
+        Assert.Empty(page.FindAll("#skillLevel"));
     }
 
     [Fact]
@@ -179,7 +190,6 @@ public sealed class RegisterPageTests : PageTestContext
     {
         page.WaitForElement("#province option[value='34']");
         page.Find("#position").Change("Forward");
-        page.Find("#skillLevel").Change("3");
         page.Find("#province").Change("34");
         page.WaitForElement("#district option[value='439']");
         page.Find("#district").Change("439");

@@ -1,0 +1,228 @@
+@page "/me/setup"
+@layout AppLayout
+@using System.Net
+@using Halisaha.Web.Forms
+@inject MeClient MeApi
+@inject NavigationManager Navigation
+
+@* Dilim 22 (N22-V1 B): profil soruları adım adım, ekranda tek soru; sonda tek istek ve "Seviyeni hesapladık". Kayıttan
+   hemen sonra açılır; Profil'deki "Profilini tamamla" ve "Soruları yeniden cevapla" da buraya gelir. Seviyeyi kullanıcı
+   seçmez: sunucu cevaplardan hesaplar. *@
+
+<PageTitle>Futbol profilin · Halısaha</PageTitle>
+
+@if (result is { } done)
+{
+    <section class="assessment-result">
+        <h1>Seviyeni hesapladık</h1>
+        <div class="level-card">
+            <span class="level-number" id="level">@done.SkillLevel</span>
+            <span class="level-text">
+                <span class="level-caption">Başlangıç seviyen</span>
+                <span class="level-line">@AssessmentQuestions.LineText(done.PreferredPosition, done.Side)</span>
+                @if (done.SecondaryPosition is { } second)
+                {
+                    <span class="muted">İkinci mevki: @PositionNames.Of(second).ToLowerInvariant()</span>
+                }
+            </span>
+        </div>
+
+        @if (done.Calculation is { } calculation)
+        {
+            <div class="card how">
+                <p class="list-title">Nasıl hesaplandı</p>
+                @foreach (var score in done.Attributes.Where(a => a.Weight > 0))
+                {
+                    <div class="attribute-row" data-attribute="@score.Attribute">
+                        <span class="attribute-name">@AssessmentQuestions.AttributeName(score.Attribute)</span>
+                        <span class="bar" aria-hidden="true"><span style="width: @(score.Value * 20)%"></span></span>
+                        <span class="attribute-value">@score.Value</span>
+                        <span class="attribute-weight">@AssessmentText.Weight(score.Weight)</span>
+                    </div>
+                }
+                <p class="hint" id="calculation">@AssessmentText.Emphasis(done.PreferredPosition) @AssessmentText.Summary(calculation, done.SkillLevel)</p>
+            </div>
+        }
+
+        <p class="info-note">Bu bir başlangıç. Maçlardan sonra takım arkadaşlarının puanları ağır basmaya başlar; seviyeni sen değil, sahada oynadığın belirler.</p>
+
+        <div class="actions">
+            <a class="button primary" id="done" href="@Destination">@(FromProfile ? "Profile dön" : "Maç bulmaya başla")</a>
+        </div>
+    </section>
+}
+else if (form is null)
+{
+    @if (loadProblem is not null)
+    {
+        <p class="form-error" role="alert">@loadProblem</p>
+        <button type="button" class="secondary" @onclick="LoadAsync">Tekrar dene</button>
+    }
+    else
+    {
+        <p class="muted">Yükleniyor…</p>
+    }
+}
+else
+{
+    <section class="assessment">
+        @if (form.Step > 0)
+        {
+            <button type="button" class="back" id="back" @onclick="Back"><Icon Name="back" />Geri</button>
+        }
+        else
+        {
+            <BackLink Href="@Destination" Text="@(FromProfile ? "Profile dön" : "Şimdi değil")" />
+        }
+
+        <div class="progress">
+            <span class="progress-bar" aria-hidden="true"><span style="width: @Percent%"></span></span>
+            <span class="progress-text" id="progress">@(form.Step + 1) / @form.StepCount</span>
+        </div>
+
+        @if (form.IsLinesStep)
+        {
+            <p class="question-label">Mevki</p>
+            <h1>Sahada nerede oynuyorsun?</h1>
+            <p class="muted">Cevaplarından başlangıç seviyeni hesaplarız. Dürüst ol: seviyen maç oynadıkça takım arkadaşlarının puanlarıyla düzelir.</p>
+
+            <p class="label" id="position-label">Mevkin</p>
+            <div class="segments wrap" role="group" aria-labelledby="position-label" id="position">
+                @foreach (var (value, name) in PositionNames.All)
+                {
+                    <button type="button" class="segment" aria-pressed="@Pressed(form.Position == value)" data-position="@value"
+                            @onclick="() => form.ChoosePosition(value)">@name</button>
+                }
+            </div>
+
+            @if (form.Position is { } position && position != Position.Goalkeeper)
+            {
+                <p class="label" id="side-label">Hangi tarafta?</p>
+                <div class="segments wrap" role="group" aria-labelledby="side-label" id="side">
+                    @foreach (var (value, name) in AssessmentQuestions.Sides)
+                    {
+                        <button type="button" class="segment" aria-pressed="@Pressed(form.Side == value)" data-side="@value"
+                                @onclick="() => form.Side = value">@name</button>
+                    }
+                </div>
+            }
+
+            @if (form.Position is { } first)
+            {
+                <p class="label" id="second-label">İkinci mevki (isteğe bağlı)</p>
+                <div class="segments wrap" role="group" aria-labelledby="second-label" id="secondary">
+                    <button type="button" class="segment" aria-pressed="@Pressed(form.SecondaryPosition is null)" data-secondary="None"
+                            @onclick="() => form.SecondaryPosition = null">Yok</button>
+                    @foreach (var (value, name) in PositionNames.All.Where(p => p.Value != first))
+                    {
+                        <button type="button" class="segment" aria-pressed="@Pressed(form.SecondaryPosition == value)" data-secondary="@value"
+                                @onclick="() => form.SecondaryPosition = value">@name</button>
+                    }
+                </div>
+            }
+        }
+        else
+        {
+            var question = AssessmentQuestions.Of(form.CurrentQuestion!.Value);
+            <p class="question-label">@question.Label</p>
+            <h1>@question.Text</h1>
+            <div class="options" role="radiogroup" aria-label="@question.Text" data-question="@question.Question">
+                @for (var i = 0; i < question.Options.Count; i++)
+                {
+                    var answer = i + 1;
+                    var on = form.Answers.GetValueOrDefault(question.Question) == answer;
+                    <button type="button" role="radio" class="option" aria-checked="@Pressed(on)" data-answer="@answer"
+                            @onclick="() => form.Choose(answer)"><span class="dot" aria-hidden="true"></span>@question.Options[i]</button>
+                }
+            </div>
+        }
+
+        @if (formError is not null)
+        {
+            <p class="form-error" role="alert">@formError</p>
+        }
+
+        @if (form.IsLastStep)
+        {
+            <button type="button" class="primary wide next" id="submit" disabled="@(!form.CanContinue || busy)" @onclick="SubmitAsync">
+                @(busy ? "Hesaplanıyor…" : "Seviyemi hesapla")
+            </button>
+        }
+        else
+        {
+            <button type="button" class="primary wide next" id="next" disabled="@(!form.CanContinue)" @onclick="form.Next">İleri</button>
+        }
+    </section>
+}
+
+@code {
+    private AssessmentForm? form;
+    private Assessment? result;
+    private string? loadProblem;
+    private string? formError;
+    private bool busy;
+
+    /// <summary><c>profile</c>: Profil'den gelindi, sonda oraya dönülür. Yoksa kayıttan: maç aramaya (ya da ReturnUrl'e).</summary>
+    [SupplyParameterFromQuery]
+    public string? From { get; set; }
+
+    /// <summary>Kayıt bir maç bağlantısından başladıysa oraya dönülür (kaydın ReturnUrl'i buraya taşınır).</summary>
+    [SupplyParameterFromQuery]
+    public string? ReturnUrl { get; set; }
+
+    private bool FromProfile => From == "profile";
+
+    private string Destination => FromProfile ? "/me" : Session.ReturnUrl.Sanitize(ReturnUrl ?? "/search");
+
+    private int Percent => form is null ? 0 : (form.Step + 1) * 100 / form.StepCount;
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        loadProblem = null;
+        var loaded = await MeApi.AssessmentAsync();
+        if (loaded.Value is { } assessment)
+        {
+            form = AssessmentForm.From(assessment);
+            return;
+        }
+
+        loadProblem = loaded.Error?.Code == "profile.required"
+            ? "Bu hesabın oyuncu profili yok."
+            : "Sorular yüklenemedi. Bağlantını kontrol edip tekrar dene.";
+    }
+
+    private void Back()
+    {
+        formError = null;
+        form?.Back();
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (busy || form is null || !form.CanContinue)
+        {
+            return;
+        }
+
+        busy = true;
+        formError = null;
+        var submitted = await MeApi.SubmitAssessmentAsync(form);
+        busy = false;
+
+        if (submitted.Value is { } assessment)
+        {
+            result = assessment;
+            return;
+        }
+
+        formError = submitted.Unreachable
+            ? "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene."
+            : submitted.Error?.Status == HttpStatusCode.Forbidden
+                ? "Bu hesabın oyuncu profili yok."
+                : "Seviyen hesaplanamadı. Cevaplarını kontrol edip tekrar dene.";
+    }
+}

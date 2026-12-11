@@ -10,8 +10,8 @@ public enum Position
 }
 
 /// <summary>
-/// İki adımlı kayıt (Dilim 12, karar 1B). Adım 1 hesap (e-posta, parola, ad, soyad), adım 2 oyuncu (pozisyon,
-/// seviye, il, ilçe). Sunucu tek istekle kaydeder; adım 1 tarayıcıda denetlenir ki Ahmet yanlış e-postayla 2. adımı
+/// İki adımlı kayıt (Dilim 12, karar 1B). Adım 1 hesap (e-posta, parola, ad, soyad), adım 2 oyuncu (pozisyon, il, ilçe).
+/// Seviye sorulmaz (Dilim 22): kayıttan sonra profil sorularından hesaplanır. Sunucu tek istekle kaydeder; adım 1 tarayıcıda denetlenir ki Ahmet yanlış e-postayla 2. adımı
 /// boşuna doldurmasın.
 /// Bu kurallar sunucudakilerin KOPYASI ve yalnızca kolaylık için: son sözü sunucu söyler. Parola politikası bir gün
 /// değişir de burası unutulursa sunucunun hatası yine adım 1'deki parola alanına düşer, yanlış hesap açılmaz.
@@ -36,8 +36,6 @@ public sealed class SignUpForm
     public string LastName { get; set; } = string.Empty;
 
     public Position? Position { get; set; }
-
-    public int? SkillLevel { get; set; }
 
     public int? ProvinceId { get; set; }
 
@@ -77,11 +75,6 @@ public sealed class SignUpForm
             errors[nameof(Position)] = "Pozisyonunu seç.";
         }
 
-        if (SkillLevel is not (>= MinSkillLevel and <= MaxSkillLevel))
-        {
-            errors[nameof(SkillLevel)] = "Seviyeni seç (1–5).";
-        }
-
         if (ProvinceId is null)
         {
             errors[nameof(ProvinceId)] = "İlini seç.";
@@ -105,7 +98,6 @@ public sealed class SignUpForm
         firstName = FirstName.Trim(),
         lastName = LastName.Trim(),
         preferredPosition = Position ?? throw new InvalidOperationException("Position is required."),
-        skillLevel = SkillLevel ?? throw new InvalidOperationException("Skill level is required."),
         preferredDistrictId = DistrictId ?? throw new InvalidOperationException("District is required."),
     };
 
