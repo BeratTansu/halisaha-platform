@@ -1,0 +1,62 @@
+@using Halisaha.Web.Matches
+
+@* "Böyle mi oynadınız?" (Dilim 22, N22-V3 A): Yönet'te yoklamanın altında. Maç tamamlanırken ekrandaki saha kaydedildi (Plan);
+   organizatör "Evet, böyle oynadık" der ya da "Düzelt" ile sürükleyerek düzeltir (kadro düzeni bileşeni, oynanan kadro kipinde).
+   Yoklamayla aynı pencerede (sayfa yalnızca pencere açıkken çizer). Dokunmazsa plan geçerli kalır. *@
+@if (editing)
+{
+    <ManageLineup Roster="Roster" Busy="Busy" Played="true" OnSave="OnSave" OnCancel="() => editing = false" />
+}
+else if (Roster.Lineup is { } lineup)
+{
+    <section class="card played-lineup" data-played="@Roster.PlayedLineup">
+        @if (Confirmed)
+        {
+            <h2 class="section-title">Oynanan kadro <span class="badge badge-green">Onaylandı</span></h2>
+            <p class="hint">Mevki geçmişi buradan kaydedilir. Yanlışsa yoklama süresi içinde düzeltebilirsin.</p>
+        }
+        else
+        {
+            <h2 class="section-title">Böyle mi oynadınız?</h2>
+            <p class="hint">Mevki geçmişi buradan kaydedilir. Dokunmazsan bu plan kaydedilir.</p>
+        }
+
+        <LineupPitch Lineup="lineup" Players="Roster.Players" Guests="Roster.GuestList" />
+
+        <div class="actions">
+            <button type="button" class="secondary" data-played-correct disabled="@Busy" @onclick="() => editing = true">Düzelt</button>
+            @if (!Confirmed)
+            {
+                <button type="button" class="primary" data-played-confirm disabled="@Busy" @onclick="() => OnConfirm.InvokeAsync()">Evet, böyle oynadık</button>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public MatchRoster Roster { get; set; } = default!;
+
+    [Parameter]
+    public bool Busy { get; set; }
+
+    [Parameter]
+    public EventCallback OnConfirm { get; set; }
+
+    [Parameter]
+    public EventCallback<LineupSave> OnSave { get; set; }
+
+    private bool editing;
+    private MatchRoster? drawnFrom;
+
+    private bool Confirmed => Roster.PlayedLineup == PlayedLineupSource.OrganizerConfirmed;
+
+    /// <summary>Kaydedince sayfa kadroyu yeniden okur: yeni kadro gelince düzenleme kapanır.</summary>
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(drawnFrom, Roster))
+        {
+            (drawnFrom, editing) = (Roster, false);
+        }
+    }
+}

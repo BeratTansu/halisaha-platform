@@ -1927,3 +1927,26 @@ form > .button.wide {
     align-items: center;
     min-height: var(--touch);
 }
+
+/* Dilim 22 (N22-V3 A): "Böyle mi oynadınız?" kartı yoklamanın altında; çerçeve "senin işin" rengi, onaylanınca normal. */
+.played-lineup {
+    margin-top: var(--space-4);
+    border-color: var(--amber);
+}
+
+.played-lineup[data-played="OrganizerConfirmed"] {
+    border-color: var(--line);
+}
+
+.played-lineup .section-title {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+}
+
+.played-lineup .actions,
+.played-editor .actions {
+    display: flex;
+    gap: var(--space-2);
+    justify-content: flex-end;
+}

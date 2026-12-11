@@ -756,4 +756,94 @@ public sealed class ManageMatchPageTests : PageTestContext
                   "district":{"id":439,"name":"Kadıköy"},"province":{"id":34,"name":"İstanbul"}},
          "viewer":{"relation":"{{{relation}}}","requestId":null,"actions":[{{{actions}}}]}}
         """;
+
+    // ---- Oynanan kadro (Dilim 22, N22-V3 A) ----
+
+    private static readonly string PlayedRoute = $"PUT api/matches/{MatchId}/played-lineup";
+
+    private IRenderedComponent<ManageMatch> OpenPlayed(string source = "Plan", string editableUntil = "2026-12-06T12:00:00+00:00")
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Organizer", "Completed", missing: 0));
+        Api.On(Attendance, HttpStatusCode.OK, AttendanceJson(editableUntil, mert: "Present"));
+        Api.On(Roster, HttpStatusCode.OK, LineupRosterJson(manual: true).Replace("\"externalPlayerCount\":1,", $"\"externalPlayerCount\":1,\"playedLineup\":\"{source}\",", StringComparison.Ordinal));
+        Api.On(PlayedRoute, () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        JSInterop.SetupVoid("halisahaLineup.attach", _ => true);
+        JSInterop.SetupVoid("halisahaLineup.detach", _ => true);
+        var page = OpenManage();
+        page.WaitForElement(".attendance-list");
+        return page;
+    }
+
+    [Fact]
+    public void Completed_ShowsThePlayedLineupUnderTheAttendance_AndYesSendsNoBody()
+    {
+        var page = OpenPlayed();
+
+        page.WaitForAssertion(() => Assert.Equal("Böyle mi oynadınız?", page.Find(".played-lineup .section-title").TextContent));
+        Assert.NotNull(page.Find(".played-lineup svg.pitch"));
+        page.Find("[data-played-confirm]").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Kaydedildi: böyle oynadınız.", page.Find(".notice").TextContent));
+        Assert.Null(Api.Requests.Single(r => r.Route == PlayedRoute).Body);
+    }
+
+    [Fact]
+    public void Confirmed_SaysSo_AndOffersOnlyTheCorrection()
+    {
+        var page = OpenPlayed(source: "OrganizerConfirmed");
+
+        page.WaitForElement(".played-lineup");
+        Assert.Contains("Onaylandı", page.Find(".played-lineup .section-title").TextContent);
+        Assert.Empty(page.FindAll("[data-played-confirm]"));
+        Assert.Single(page.FindAll("[data-played-correct]"));
+    }
+
+    [Fact]
+    public void Correct_OpensTheEditor_WithoutRemoveOrReset_AndSavesToThePlayedLineup()
+    {
+        var page = OpenPlayed();
+        page.WaitForElement("[data-played-correct]").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Oynanan kadroyu düzelt", page.Find(".played-editor .section-title").TextContent));
+        Assert.Empty(page.FindAll("[data-reset]")); // elle düzen olsa da \"otomatiğe dön\" yok: maç oynandı
+        page.Find("[data-slot='B:0']").Click();
+        Assert.Empty(page.FindAll("[data-remove]")); // oynanmış maçtan kimse çıkarılmaz
+        page.Find("[data-slot='A:2']").Click();
+        page.Find("[data-save]").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Oynanan kadro düzeltildi.", page.Find(".notice").TextContent));
+        using var body = System.Text.Json.JsonDocument.Parse(Api.Requests.Single(r => r.Route == PlayedRoute).Body!);
+        Assert.Equal(
+            [$"{AhmetId} A Goalkeeper 0", $"{MertId} A Defender 1"],
+            body.RootElement.GetProperty("placements").EnumerateArray().Select(p =>
+                $"{p.GetProperty("playerId").GetGuid()} {p.GetProperty("team").GetString()} {p.GetProperty("line").GetString()} {p.GetProperty("order").GetInt32()}"));
+        Assert.DoesNotContain(Api.Requests, r => r.Route == $"PUT api/matches/{MatchId}/lineup");
+    }
+
+    [Fact]
+    public void Correct_CanBeCancelled()
+    {
+        var page = OpenPlayed();
+        page.WaitForElement("[data-played-correct]").Click();
+
+        page.WaitForElement("[data-played-cancel]").Click();
+
+        page.WaitForElement("[data-played-confirm]");
+        Assert.DoesNotContain(Api.Requests, r => r.Route == PlayedRoute);
+    }
+
+    [Fact]
+    public void AfterTheAttendanceWindow_OrWithoutAPhoto_ThereIsNoCard()
+    {
+        var closed = OpenPlayed(editableUntil: "2026-12-04T11:59:59+00:00"); // saat 12:00
+        closed.WaitForElement(".attendance-list");
+        Assert.Empty(closed.FindAll(".played-lineup"));
+
+        Api.On(Roster, HttpStatusCode.OK, LineupRosterJson(manual: true)); // Dilim 22'den önce tamamlanmış: fotoğraf yok
+        Api.On(Attendance, HttpStatusCode.OK, AttendanceJson("2026-12-06T12:00:00+00:00", mert: "Present"));
+        var old = OpenManage();
+        old.WaitForElement(".attendance-list");
+        Assert.Empty(old.FindAll(".played-lineup"));
+    }
+
 }

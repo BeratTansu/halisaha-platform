@@ -65,9 +65,11 @@ public sealed record MatchViewer(ViewerRelation Relation, Guid? RequestId, IRead
 /// <summary>
 /// <c>GET /api/matches/{id}/roster</c>: herkes "Ad S."; <see cref="RosterPlayer.IsMe"/> yalnızca benim satırım.
 /// <see cref="Lineup"/> (Dilim 15): sahadaki dizilişi sunucu hesaplar; gelmezse sayfa yalnızca listeyi gösterir.
+/// <see cref="PlayedLineup"/> (Dilim 22): doluysa maç tamamlanmış ve <see cref="Lineup"/> oynanan kadro.
 /// </summary>
 public sealed record MatchRoster(
-    IReadOnlyList<RosterPlayer> Players, int ExternalPlayerCount, Lineup? Lineup = null, IReadOnlyList<RosterGuest>? Guests = null)
+    IReadOnlyList<RosterPlayer> Players, int ExternalPlayerCount, Lineup? Lineup = null, IReadOnlyList<RosterGuest>? Guests = null,
+    PlayedLineupSource? PlayedLineup = null)
 {
     /// <summary>+1'ler (Dilim 17); eski cevapta liste yoksa sayı kadar adsız +1.</summary>
     public IReadOnlyList<RosterGuest> GuestList =>
@@ -290,6 +292,17 @@ public sealed class MatchClient(HttpClient http)
     /// <summary>"Otomatiğe dön": düzen silinir, sahayı sunucunun kuralı kurar.</summary>
     public Task<ApiResult> ResetLineupAsync(Guid matchId, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.DeleteAsync($"api/matches/{matchId}/lineup", ct), cancellationToken);
+
+    /// <summary>
+    /// "Böyle mi oynadınız?" (Dilim 22): <paramref name="correction"/> yoksa "evet, böyle oynadık" (gövdesiz); varsa bütün düzen,
+    /// <c>PUT …/lineup</c> ile aynı gövde.
+    /// </summary>
+    public Task<ApiResult> ConfirmPlayedLineupAsync(Guid matchId, Halisaha.Web.Matches.LineupSave? correction, CancellationToken cancellationToken = default) =>
+        correction is { } c
+            ? ApiCall.SendAsync(ct => http.PutAsJsonAsync($"api/matches/{matchId}/played-lineup",
+                new { formationA = c.FormationA, formationB = c.FormationB, placements = c.Placements, guestPlacements = c.GuestPlacements ?? [] },
+                ApiJson.Options, ct), cancellationToken)
+            : ApiCall.SendAsync(ct => http.PutAsync($"api/matches/{matchId}/played-lineup", content: null, ct), cancellationToken);
 
     public Task<ApiResult> RemoveFromRosterAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.DeleteAsync($"api/matches/{matchId}/participants/{playerId}", ct), cancellationToken);
