@@ -44,6 +44,17 @@ public class DependencyInjectionTests
     }
 
     [Fact]
+    public void AddApplication_RegistersTheNotificationHandlers()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Notifications.ListNotificationsHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Notifications.CountUnreadNotificationsHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Notifications.MarkNotificationsReadHandler>());
+    }
+
+    [Fact]
     public void AddApplication_RegistersUpdatePhoneHandlerWithItsValidator()
     {
         using var provider = BuildProvider();
@@ -165,6 +176,7 @@ public class DependencyInjectionTests
         services.AddScoped<IContactSettingsStore, FakeContactSettingsStore>();
         services.AddScoped<IAccountStore, FakeAccountStore>();
         services.AddScoped<IAccountDeletionQueries, FakeAccountDeletionQueries>();
+        services.AddScoped<INotificationStore, FakeNotificationStore>();
         services.AddScoped<Halisaha.Application.Abstractions.Listings.IListingParser, FakeListingParser>();
         services.AddSingleton<Halisaha.Application.Abstractions.Listings.IListingParseBudget, FakeListingParseBudget>();
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>)); // host'un verdiği loglama
