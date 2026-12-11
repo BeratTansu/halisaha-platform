@@ -34,5 +34,11 @@ public sealed class FakeNotificationStore : INotificationStore
         return Task.FromResult(0);
     }
 
-    public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) => Task.FromResult(0);
+    public DateTimeOffset? Cutoff { get; private set; }
+
+    public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken)
+    {
+        Cutoff = cutoff;
+        return Task.FromResult(3);
+    }
 }

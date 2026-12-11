@@ -54,6 +54,13 @@ builder.Services.AddListingParsing(
 // Uygulamanın saati (Karar 7): handler'lar "şimdi"yi buradan alır; testler sahte saat verebilir.
 builder.Services.AddSingleton(TimeProvider.System);
 
+// Bildirimlerin saklama süresi (Dilim 21): 30 günden eskiler açılışta ve 6 saatte bir silinir. Komut satırı modları
+// (create-admin, eval-listings) host'u başlatmadığı için onlarda çalışmaz.
+if (builder.Configuration.GetValue(Halisaha.Api.Notifications.NotificationCleanupService.EnabledSetting, defaultValue: true))
+{
+    builder.Services.AddHostedService<Halisaha.Api.Notifications.NotificationCleanupService>();
+}
+
 // Kimlik doğrulama: JWT bearer (Karar 11). Doğrulama parametreleri token'ı üreten tarafla aynı JwtOptions'tan,
 // aynı yerden (JwtTokenValidation) kurulur; iki taraf ayrı ayar okuyamaz. MapInboundClaims kapalı: claim'ler
 // token'daki adıyla gelir ("sub" ClaimTypes.NameIdentifier'a dönüşmez; 6 Kasım'da ölçüldü, varsayılan açıktı).

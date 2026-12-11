@@ -56,6 +56,14 @@ public class NotificationHandlersTests
     }
 
     [Fact]
+    public async Task CleanUp_DeletesWhatTheListNoLongerShows()
+    {
+        var deleted = await new CleanUpNotificationsHandler(_store, _clock).HandleAsync(CancellationToken.None);
+
+        Assert.Equal((3, Now.AddDays(-30)), (deleted, _store.Cutoff));
+    }
+
+    [Fact]
     public async Task WithoutAnActor_ItIsAProgrammingError()
     {
         await Assert.ThrowsAsync<ArgumentException>(() => new ListNotificationsHandler(_store, _clock).HandleAsync(new ListNotificationsQuery(Guid.Empty), CancellationToken.None));

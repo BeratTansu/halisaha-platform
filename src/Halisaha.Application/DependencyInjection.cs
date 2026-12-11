@@ -113,6 +113,7 @@ public static class DependencyInjection
         services.AddScoped<Queries.Notifications.ListNotificationsHandler>();
         services.AddScoped<Queries.Notifications.CountUnreadNotificationsHandler>();
         services.AddScoped<Commands.Notifications.MarkNotificationsReadHandler>();
+        services.AddScoped<Commands.Notifications.CleanUpNotificationsHandler>();
 
         return services;
     }
