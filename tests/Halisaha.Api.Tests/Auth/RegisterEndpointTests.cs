@@ -65,7 +65,7 @@ public sealed class RegisterEndpointTests(ApiFixture fixture)
         Assert.Equal(userId.ToString(), user.UserName);
         Assert.NotEqual(default, user.CreatedAt);          // TimeProvider bağlı
         Assert.Equal(Position.Midfielder, profile.PreferredPosition);
-        Assert.Equal(4, profile.SkillLevel);
+        Assert.Equal(3, profile.SkillLevel);                // Dilim 22: gönderilen 4 yok sayıldı, geçici seviye
         Assert.Equal(fixture.SeededDistrictId, profile.PreferredDistrictId);
     }
 
@@ -107,7 +107,7 @@ public sealed class RegisterEndpointTests(ApiFixture fixture)
     [Theory]
     [InlineData("""{"preferredPosition":"Kaleci"}""", "preferredPosition")] // tanımsız enum metni
     [InlineData("""{"preferredPosition":1}""", "preferredPosition")]        // sayı kabul edilmez
-    [InlineData("""{"skillLevel":"üç"}""", "skillLevel")]                   // yanlış tip
+    [InlineData("""{"preferredDistrictId":"üç"}""", "preferredDistrictId")] // yanlış tip
     [InlineData("""{ bozuk""", "body")]                                     // bozuk JSON
     [InlineData("", "body")]                                                // boş gövde
     public async Task UnreadableBody_Returns400InTheSameShape_WithoutInternalDetails(string body, string expectedKey)
@@ -131,11 +131,12 @@ public sealed class RegisterEndpointTests(ApiFixture fixture)
     }
 
     [Fact]
-    public async Task SkillLevelOutOfRange_Returns400WithDomainCode()
+    public async Task SkillLevelFromAnOldClient_IsIgnored()
     {
+        // Dilim 22: seviye kayıtta sorulmaz. Eski istemcinin gönderdiği (geçersiz bile olsa) seviye bilinmeyen alan.
         var response = await _client.PostAsJsonAsync(Url, ValidBody() with { SkillLevel = 0 });
 
-        using var json = await AssertProblemAsync(response, HttpStatusCode.BadRequest, "profile.invalid_skill_level");
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
     [Fact]
@@ -240,7 +241,7 @@ public sealed class RegisterEndpointTests(ApiFixture fixture)
     {
         // MVC action argümanlarını Trace seviyesinde ToString ile loglar (LoginEndpointTests'teki log testi).
         var request = new Contracts.Auth.RegisterRequest(
-            "ahmet@example.com", "cok-gizli-parola-42", "Ahmet", "Yılmaz", Position.Forward, 3, 1, "+90 555 123 45 67");
+            "ahmet@example.com", "cok-gizli-parola-42", "Ahmet", "Yılmaz", Position.Forward, 1, "+90 555 123 45 67");
 
         var text = request.ToString();
 

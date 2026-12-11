@@ -200,24 +200,23 @@ public class PlayerAssessmentTests
 
     // --- PlayerProfile: tek kapı ---
 
-    private static PlayerProfile Profile(Position position = Position.Forward, int level = 2) =>
-        new(Guid.NewGuid(), position, level, 34023);
+    private static PlayerProfile Profile(Position position = Position.Forward) => new(Guid.NewGuid(), position, 34023);
 
     [Fact]
-    public void NewProfile_IsPending_AndKeepsItsLevel()
+    public void NewProfile_IsPending_WithTheProvisionalLevel()
     {
-        var profile = Profile(level: 2);
+        var profile = Profile();
 
         Assert.True(profile.IsAssessmentPending);
         Assert.Null(profile.Assessment);
         Assert.Null(profile.AssessedAt);
-        Assert.Equal((2, PlayingSide.Any, (Position?)null), (profile.SkillLevel, profile.Side, profile.SecondaryPosition));
+        Assert.Equal((MatchRules.ProvisionalSkillLevel, PlayingSide.Any, (Position?)null), (profile.SkillLevel, profile.Side, profile.SecondaryPosition));
     }
 
     [Fact]
     public void SubmitAssessment_WritesLinesAnswersAndTheComputedLevel()
     {
-        var profile = Profile(Position.Defender, level: 2);
+        var profile = Profile(Position.Defender);
 
         profile.SubmitAssessment(Position.Forward, PlayingSide.Right, Position.Midfielder, Answers(3, 4, 2, 3, 1), Now);
 
@@ -249,12 +248,12 @@ public class PlayerAssessmentTests
     public void InvalidSubmission_ChangesNothing()
     {
         // Önce doğrula, sonra değiştir: kaleci seçip kalecilik cevabı göndermeyen Ahmet'in hattı da değişmemeli.
-        var profile = Profile(Position.Forward, level: 2);
+        var profile = Profile(Position.Forward);
 
         Assert.Throws<DomainException>(() =>
             profile.SubmitAssessment(Position.Goalkeeper, PlayingSide.Any, null, Answers(4, 4, 4, 4, 4), Now));
 
-        Assert.Equal((Position.Forward, 2, 0), (profile.PreferredPosition, profile.SkillLevel, profile.AssessmentAnswers.Count));
+        Assert.Equal((Position.Forward, 3, 0), (profile.PreferredPosition, profile.SkillLevel, profile.AssessmentAnswers.Count));
         Assert.Null(profile.AssessedAt);
     }
 
@@ -300,5 +299,31 @@ public class PlayerAssessmentTests
         Assert.Null(profile.AssessedAt);
         Assert.Equal("profile.deleted", Assert.Throws<DomainException>(() =>
             profile.SubmitAssessment(Position.Forward, PlayingSide.Any, null, Answers(2, 2, 2, 2, 2), Now)).Code);
+    }
+
+    [Fact]
+    public void ProfileEdit_ChangingTheFirstLine_RecomputesFromTheSameAnswers()
+    {
+        // Mert forvette 4 (4,2). Defansa geçer: aynı cevaplar defans ağırlıklarıyla 3,05 → 3. Seviyeyi yine tek kapı yazar.
+        var profile = Profile();
+        profile.SubmitAssessment(Position.Forward, PlayingSide.Right, null, Answers(3, 4, 2, 3, 1), Now);
+
+        profile.Update(Position.Defender, PlayingSide.Left, null, 34023);
+
+        Assert.Equal((3, false), (profile.SkillLevel, profile.IsAssessmentPending));
+        Assert.Equal(Now, profile.AssessedAt); // cevaplar değişmedi
+    }
+
+    [Fact]
+    public void ProfileEdit_IntoGoal_WithoutAGoalkeepingAnswer_IsPending_AndTheLevelStays()
+    {
+        // Ahmet kaleye geçer ama kalecilik sorusunu hiç cevaplamadı: hesaplanamaz, eski seviye kalır, "Profilini tamamla" döner.
+        var profile = Profile();
+        profile.SubmitAssessment(Position.Forward, PlayingSide.Right, null, Answers(3, 4, 2, 3, 1), Now);
+
+        profile.Update(Position.Goalkeeper, PlayingSide.Right, null, 34023);
+
+        Assert.Equal((4, true, PlayingSide.Any), (profile.SkillLevel, profile.IsAssessmentPending, profile.Side));
+        Assert.Null(profile.Assessment);
     }
 }

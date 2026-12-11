@@ -21,8 +21,10 @@ public sealed class ProfileEndpointTests(ApiFixture fixture) : IAsyncLifetime
 
     public async Task DisposeAsync() => await _scene.DisposeAsync();
 
-    private object Body(string first = "Mert Can", string last = "Demir", string position = "Goalkeeper", int level = 5, int? district = null) =>
-        new { firstName = first, lastName = last, preferredPosition = position, skillLevel = level, preferredDistrictId = district ?? fixture.SeededDistrictId };
+    private object Body(
+        string first = "Mert Can", string last = "Demir", string position = "Goalkeeper", string side = "Any", string? secondary = "Defender",
+        int? district = null) =>
+        new { firstName = first, lastName = last, preferredPosition = position, side, secondaryPosition = secondary, preferredDistrictId = district ?? fixture.SeededDistrictId };
 
     [Fact]
     public async Task Put_Is204_AndMeShowsTheNewProfile_CodeUnchanged()
@@ -34,8 +36,26 @@ public sealed class ProfileEndpointTests(ApiFixture fixture) : IAsyncLifetime
         var me = await MeAsync(_mert);
         var profile = me.GetProperty("profile");
         Assert.Equal(("Mert Can", "Demir"), (me.GetProperty("firstName").GetString(), me.GetProperty("lastName").GetString()));
-        Assert.Equal(("Goalkeeper", 5), (profile.GetProperty("preferredPosition").GetString(), profile.GetProperty("skillLevel").GetInt32()));
+        Assert.Equal(("Goalkeeper", "Defender"), (profile.GetProperty("preferredPosition").GetString(), profile.GetProperty("secondaryPosition").GetString()));
+        Assert.Equal(3, profile.GetProperty("skillLevel").GetInt32()); // Dilim 22: seviye buradan değişmez
         Assert.Equal(before.GetProperty("profile").GetProperty("playerCode").GetString(), profile.GetProperty("playerCode").GetString());
+    }
+
+    [Fact]
+    public async Task ChangingTheFirstLine_RecomputesTheLevel_FromTheSameAnswers()
+    {
+        // Dilim 22: Mert forvette 4 (4,2); profilde defansa geçer → aynı cevaplar defans ağırlıklarıyla 3,05 → 3.
+        var answers = new { Pace = 3, Shooting = 4, Passing = 2, Technique = 3, Defending = 1, Frequency = 3, TeamHistory = 1 };
+        var assessed = await _scene.SendAsync("PUT", "/api/me/assessment", _mert,
+            new { preferredPosition = "Forward", side = "Right", secondaryPosition = (string?)null, answers });
+        Assert.Equal(HttpStatusCode.OK, assessed.StatusCode);
+        Assert.Equal(4, (await MeAsync(_mert)).GetProperty("profile").GetProperty("skillLevel").GetInt32());
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Put(_mert, Body(position: "Defender", side: "Left", secondary: null))).StatusCode);
+
+        var profile = (await MeAsync(_mert)).GetProperty("profile");
+        Assert.Equal((3, "Left", false), (profile.GetProperty("skillLevel").GetInt32(), profile.GetProperty("side").GetString(),
+            profile.GetProperty("assessmentPending").GetBoolean()));
     }
 
     [Fact]
@@ -67,8 +87,8 @@ public sealed class ProfileEndpointTests(ApiFixture fixture) : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("{\"firstName\":\"\",\"lastName\":\"Kaya\",\"preferredPosition\":\"Forward\",\"skillLevel\":3,\"preferredDistrictId\":1}", "firstName")]
-    [InlineData("{\"firstName\":\"Mert\",\"lastName\":\"Kaya\",\"preferredPosition\":\"Forward\",\"preferredDistrictId\":1}", "skillLevel")]
+    [InlineData("{\"firstName\":\"\",\"lastName\":\"Kaya\",\"preferredPosition\":\"Forward\",\"side\":\"Any\",\"preferredDistrictId\":1}", "firstName")]
+    [InlineData("{\"firstName\":\"Mert\",\"lastName\":\"Kaya\",\"preferredPosition\":\"Forward\",\"preferredDistrictId\":1}", "side")]
     public async Task BadBody_Is400_OnTheField_AndNothingChanges(string body, string field)
     {
         var request = new HttpRequestMessage(HttpMethod.Put, "/api/me/profile") { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
@@ -80,8 +100,9 @@ public sealed class ProfileEndpointTests(ApiFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task LevelSix_Is400_FromTheDomain() =>
-        await MatchScenario.AssertProblemAsync(await Put(_mert, Body(level: 6)), HttpStatusCode.BadRequest, "profile.invalid_skill_level");
+    public async Task SameSecondLine_Is400_FromTheDomain() =>
+        await MatchScenario.AssertProblemAsync(
+            await Put(_mert, Body(position: "Forward", secondary: "Forward")), HttpStatusCode.BadRequest, "profile.invalid_secondary_position");
 
     [Fact]
     public async Task UnknownDistrict_Is400() =>

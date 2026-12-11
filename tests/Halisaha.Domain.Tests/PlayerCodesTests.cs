@@ -70,11 +70,11 @@ public class PlayerCodesTests
     [Fact]
     public void AProfileGetsACode_OrKeepsAValidGivenOne_AndRefusesAnInvalidOne()
     {
-        var generated = new PlayerProfile(Guid.NewGuid(), Position.Forward, 3, 1);
-        var given = new PlayerProfile(Guid.NewGuid(), Position.Forward, 3, 1, "7K2Q9MXA");
+        var generated = new PlayerProfile(Guid.NewGuid(), Position.Forward, 1);
+        var given = new PlayerProfile(Guid.NewGuid(), Position.Forward, 1, "7K2Q9MXA");
 
         Assert.True(PlayerCodes.IsValid(generated.Code));
         Assert.Equal("7K2Q9MXA", given.Code);
-        Assert.Throws<ArgumentException>(() => new PlayerProfile(Guid.NewGuid(), Position.Forward, 3, 1, "bad"));
+        Assert.Throws<ArgumentException>(() => new PlayerProfile(Guid.NewGuid(), Position.Forward, 1, "bad"));
     }
 }

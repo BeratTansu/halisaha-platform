@@ -46,7 +46,7 @@ public sealed class UserQueriesTests(PostgresFixture fixture) : IAsyncLifetime
         Assert.False(me.IsAdmin);
         Assert.NotNull(me.Profile);
         Assert.Equal(Position.Midfielder, me.Profile.PreferredPosition);
-        Assert.Equal(4, me.Profile.SkillLevel);
+        Assert.Equal(3, me.Profile.SkillLevel); // Dilim 22: geçici seviye, sorular bekliyor
         Assert.Equal(districtId, me.Profile.District.Id);
         Assert.Equal($"Test İlçe {districtId}", me.Profile.District.Name);
         // GraphBuilder ili ilçeden bir önce oluşturur (Id = ilçe Id'si - 1).
@@ -134,7 +134,7 @@ public sealed class UserQueriesTests(PostgresFixture fixture) : IAsyncLifetime
             Assert.Equal(IdentityCreationStatus.Succeeded, (await identity.CreateUserAsync(user, TestUsers.ValidPassword)).Status);
             if (withProfileIn is { } districtId)
             {
-                profiles.Add(new PlayerProfile(user.UserId, Position.Midfielder, 4, districtId));
+                profiles.Add(new PlayerProfile(user.UserId, Position.Midfielder, districtId));
             }
         }, CancellationToken.None);
 

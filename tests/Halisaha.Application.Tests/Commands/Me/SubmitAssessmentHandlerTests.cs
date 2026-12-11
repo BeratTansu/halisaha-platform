@@ -18,7 +18,7 @@ public class SubmitAssessmentHandlerTests
     private readonly FakeUnitOfWork _unitOfWork;
     private readonly FakeUserQueries _users = new();
     private readonly FakePlayerProfileRepository _profiles;
-    private readonly PlayerProfile _mertsProfile = new(Mert, Position.Midfielder, 2, 34023);
+    private readonly PlayerProfile _mertsProfile = new(Mert, Position.Midfielder, 34023);
 
     public SubmitAssessmentHandlerTests()
     {
@@ -94,12 +94,12 @@ public class SubmitAssessmentHandlerTests
     [Fact]
     public async Task DomainRejection_RollsBack_AndTheLevelStays()
     {
-        // Kaleci seçip kalecilik cevabı göndermeyen: 400, seviye 2 kalır.
+        // Kaleci seçip kalecilik cevabı göndermeyen: 400, hat ve geçici seviye (3) kalır.
         var exception = await Assert.ThrowsAsync<DomainException>(() =>
             Handler.HandleAsync(Valid(position: Position.Goalkeeper), CancellationToken.None));
 
         Assert.Equal("assessment.missing_answer", exception.Code);
-        Assert.Equal((Position.Midfielder, 2), (_mertsProfile.PreferredPosition, _mertsProfile.SkillLevel));
+        Assert.Equal((Position.Midfielder, 3), (_mertsProfile.PreferredPosition, _mertsProfile.SkillLevel));
         Assert.Equal(["uow.begin", "profiles.get (in transaction)", "uow.rollback"], _log.Calls);
     }
 }

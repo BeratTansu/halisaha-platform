@@ -67,7 +67,7 @@ public sealed class PlayerCodeQueriesTests(PostgresFixture fixture) : IAsyncLife
             NormalizedEmail = email.ToUpperInvariant(),
             CreatedAt = TestClock.Now,
         });
-        context.PlayerProfiles.Add(new PlayerProfile(userId, Position.Forward, skillLevel: 3, districtId, code));
+        context.PlayerProfiles.Add(new PlayerProfile(userId, Position.Forward, districtId, code));
         await context.SaveChangesAsync();
         return userId;
     }

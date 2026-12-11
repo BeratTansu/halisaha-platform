@@ -97,7 +97,7 @@ public sealed class MatchAttendanceQueriesTests(PostgresFixture fixture) : IAsyn
             NormalizedEmail = email.ToUpperInvariant(),
             CreatedAt = TestClock.Now,
         });
-        context.PlayerProfiles.Add(new PlayerProfile(userId, Position.Forward, skillLevel: 3, districtId));
+        context.PlayerProfiles.Add(new PlayerProfile(userId, Position.Forward, districtId));
         await context.SaveChangesAsync();
         return userId;
     }

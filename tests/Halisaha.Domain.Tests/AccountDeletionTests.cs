@@ -107,12 +107,12 @@ public class AccountDeletionTests
     [Fact]
     public void Profile_MarkDeleted_DropsTheCode_AndHappensOnce()
     {
-        var profile = new PlayerProfile(Mert, Position.Forward, 3, 34023);
+        var profile = new PlayerProfile(Mert, Position.Forward, 34023);
 
         profile.MarkDeleted(Now);
 
         Assert.Equal(((string?)null, (DateTimeOffset?)Now, true), (profile.Code, profile.DeletedAt, profile.IsDeleted));
         Assert.Equal("profile.deleted", Assert.Throws<DomainException>(() => profile.MarkDeleted(Now)).Code);
-        Assert.Equal("profile.deleted", Assert.Throws<DomainException>(() => profile.Update(Position.Goalkeeper, 3, 34023)).Code);
+        Assert.Equal("profile.deleted", Assert.Throws<DomainException>(() => profile.Update(Position.Goalkeeper, PlayingSide.Any, null, 34023)).Code);
     }
 }

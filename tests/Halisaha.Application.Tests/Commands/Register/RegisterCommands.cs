@@ -15,6 +15,5 @@ public static class RegisterCommands
         LastName: "Yılmaz",
         PhoneNumber: "+90 555 123 45 67",
         PreferredPosition: Position.Goalkeeper,
-        SkillLevel: 3,
         PreferredDistrictId: 34015);
 }

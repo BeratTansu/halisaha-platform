@@ -56,9 +56,8 @@ public sealed class PlayerStatsQueriesTests(PostgresFixture fixture) : IAsyncLif
         var mert = await Player();
         await using (var context = fixture.CreateContext())
         {
-            var profile = await context.PlayerProfiles.SingleAsync(p => p.UserId == mert);
-            profile.Update(profile.PreferredPosition, 5, profile.PreferredDistrictId);
-            await context.SaveChangesAsync();
+            // Test verisi: seviye doğrudan kolona (üretimde yalnızca profil soruları yazar, Dilim 22).
+            await context.PlayerProfiles.Where(p => p.UserId == mert).ExecuteUpdateAsync(s => s.SetProperty(p => p.SkillLevel, 5));
         }
 
         Assert.Equal(5, (await GetAsync(mert))[mert].SkillLevel);

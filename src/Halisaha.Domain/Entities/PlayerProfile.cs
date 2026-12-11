@@ -58,8 +58,11 @@ public class PlayerProfile
 
     private PlayerProfile() { } // EF Core
 
+    /// <summary>
+    /// Kayıt. Seviye sorulmaz (Dilim 22): profil soruları cevaplanana kadar <see cref="MatchRules.ProvisionalSkillLevel"/>.
+    /// </summary>
     /// <param name="code">Verilmezse rastgele üretilir. Testler ve kodu bilerek seçmek isteyen akışlar için parametre.</param>
-    public PlayerProfile(Guid userId, Position position, int skillLevel, int districtId, string? code = null)
+    public PlayerProfile(Guid userId, Position position, int districtId, string? code = null)
     {
         if (userId == Guid.Empty)
         {
@@ -74,8 +77,9 @@ public class PlayerProfile
         }
 
         Code = code;
+        SkillLevel = MatchRules.ProvisionalSkillLevel;
 
-        Update(position, skillLevel, districtId);
+        Update(position, PlayingSide.Any, null, districtId);
     }
 
     /// <summary>
@@ -112,23 +116,19 @@ public class PlayerProfile
         Recalculate();
     }
 
-    public void Update(Position position, int skillLevel, int districtId)
+    /// <summary>
+    /// Profil düzenleme (Dilim 17; Dilim 22'den beri seviyesiz): hatlar ve ilçe. Birinci hat değişince ağırlıklar değişir,
+    /// seviye aynı cevaplardan yeniden hesaplanır; yeni hat için bir cevap eksikse (kaleye geçen ve kalecilik sorusunu
+    /// hiç cevaplamamış) seviye olduğu gibi kalır ve profil yeniden "bekliyor" olur.
+    /// </summary>
+    public void Update(Position primary, PlayingSide side, Position? secondary, int districtId)
     {
         EnsureNotDeleted();
+        EnsureValidLines(primary, side, secondary);
 
-        if (!Enum.IsDefined(position))
-        {
-            throw DomainException.Validation("profile.invalid_position", "Position must be one of the defined values.");
-        }
-
-        if (skillLevel is < MatchRules.MinSkillLevel or > MatchRules.MaxSkillLevel)
-        {
-            throw DomainException.Validation("profile.invalid_skill_level", $"Skill level must be between {MatchRules.MinSkillLevel} and {MatchRules.MaxSkillLevel}.");
-        }
-
-        PreferredPosition = position;
-        SkillLevel = skillLevel;
+        SetLines(primary, side, secondary);
         PreferredDistrictId = districtId;
+        Recalculate();
     }
 
     /// <summary>

@@ -3,6 +3,8 @@ using Halisaha.Application.Abstractions.Identity;
 using Halisaha.Application.Commands.Register;
 using Halisaha.Application.Tests.Fakes;
 using Halisaha.Domain.Common;
+using Halisaha.Domain.Enums;
+using Halisaha.Domain.Rules;
 
 namespace Halisaha.Application.Tests.Commands.Register;
 
@@ -138,7 +140,8 @@ public class RegisterHandlerTests
 
         var profile = Assert.Single(_profiles.Added);
         Assert.Equal(command.PreferredPosition, profile.PreferredPosition);
-        Assert.Equal(command.SkillLevel, profile.SkillLevel);
+        Assert.Equal(MatchRules.ProvisionalSkillLevel, profile.SkillLevel); // Dilim 22: seviye sorulmaz, sorular bekliyor
+        Assert.True(profile.IsAssessmentPending);
         Assert.Equal(command.PreferredDistrictId, profile.PreferredDistrictId);
         Assert.Equal(command.PreferredDistrictId, _locations.ReceivedDistrictId);
     }
@@ -168,14 +171,14 @@ public class RegisterHandlerTests
     }
 
     [Fact]
-    public async Task InvalidSkillLevel_IsRejectedByDomain_BeforePasswordIsHashed()
+    public async Task InvalidPosition_IsRejectedByDomain_BeforePasswordIsHashed()
     {
         // Identity çağrılmadı = parola hash'lenmedi ve DB'ye hiçbir şey yazılmadı.
-        var command = RegisterCommands.Valid() with { SkillLevel = 0 };
+        var command = RegisterCommands.Valid() with { PreferredPosition = (Position)99 };
 
         var exception = await Assert.ThrowsAsync<DomainException>(() => _handler.HandleAsync(command, CancellationToken.None));
 
-        Assert.Equal("profile.invalid_skill_level", exception.Code);
+        Assert.Equal("profile.invalid_position", exception.Code);
         Assert.Equal(["locations.district_exists"], _log.Calls);
         Assert.Null(_identity.ReceivedUser);
     }

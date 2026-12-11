@@ -15,7 +15,6 @@ public sealed record RegisterCommand(
     string LastName,
     string? PhoneNumber,
     Position PreferredPosition,
-    int SkillLevel,
     int PreferredDistrictId)
 {
     /// <summary>
@@ -39,7 +38,7 @@ public sealed record RegisterCommand(
     {
         builder.Append($"Email = {Email}, Password = ***, FirstName = {FirstName}, LastName = {LastName}, ");
         builder.Append($"PhoneNumber = {PhoneNumber}, PreferredPosition = {PreferredPosition}, ");
-        builder.Append($"SkillLevel = {SkillLevel}, PreferredDistrictId = {PreferredDistrictId}");
+        builder.Append($"PreferredDistrictId = {PreferredDistrictId}");
         return true;
     }
 

@@ -51,9 +51,10 @@ public sealed class MeController : ControllerBase
     }
 
     /// <summary>
-    /// Kendi profilin (Dilim 17, K1): ad, soyad, pozisyon, seviye, ilçe; tek istek, tek transaction. 204; istemci sonra
-    /// <c>GET /api/me</c>'yi yeniden okur. 400 <c>validation.failed</c> (boş/uzun ad, eksik alan),
-    /// <c>profile.invalid_skill_level</c>, <c>profile.invalid_position</c>, <c>profile.district_not_found</c>.
+    /// Kendi profilin (Dilim 17, K1): ad, soyad, hatlar (Dilim 22: taraf, ikinci hat), ilçe; tek istek, tek transaction.
+    /// Seviye burada yok (profil sorularından). 204; istemci sonra <c>GET /api/me</c>'yi yeniden okur. 400
+    /// <c>validation.failed</c> (boş/uzun ad, eksik alan), <c>profile.invalid_position</c>, <c>profile.invalid_side</c>,
+    /// <c>profile.invalid_secondary_position</c>, <c>profile.district_not_found</c>.
     /// 403 <c>profile.required</c>: oyuncu profili yok (admin). E-posta değişmez (Dilim 22).
     /// </summary>
     [HttpPut("profile")]

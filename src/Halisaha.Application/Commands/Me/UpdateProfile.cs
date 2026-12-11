@@ -8,7 +8,8 @@ using Halisaha.Domain.Enums;
 namespace Halisaha.Application.Commands.Me;
 
 /// <summary>
-/// <c>PUT /api/me/profile</c> (Dilim 17, K1): kendi ad, soyad, pozisyon, seviye ve ilçen. Kimin olduğu token'dan
+/// <c>PUT /api/me/profile</c> (Dilim 17, K1): kendi ad, soyad, hatların (Dilim 22: birinci hat, taraf, isteğe bağlı ikinci hat)
+/// ve ilçen. Seviye yok: profil sorularından hesaplanır (<c>PUT /api/me/assessment</c>). Kimin olduğu token'dan
 /// (<paramref name="ActorId"/>). E-posta burada değişmez (doğrulamayla birlikte, Dilim 22); telefonun kendi ucu var.
 /// Zorunlu sayılar nullable: eksik alan varsayılan değere (0, ilk enum) dönmesin, doğrulama 400 versin.
 /// </summary>
@@ -17,7 +18,8 @@ public sealed record UpdateProfileCommand(
     string FirstName,
     string LastName,
     Position? PreferredPosition,
-    int? SkillLevel,
+    PlayingSide? Side,
+    Position? SecondaryPosition,
     int? PreferredDistrictId)
 {
     public UpdateProfileCommand Normalize() => this with
@@ -30,14 +32,15 @@ public sealed record UpdateProfileCommand(
     private bool PrintMembers(StringBuilder builder)
     {
         builder.Append($"ActorId = {ActorId}, FirstName = ***, LastName = ***, PreferredPosition = {PreferredPosition}, ");
-        builder.Append($"SkillLevel = {SkillLevel}, PreferredDistrictId = {PreferredDistrictId}");
+        builder.Append($"Side = {Side}, SecondaryPosition = {SecondaryPosition}, PreferredDistrictId = {PreferredDistrictId}");
         return true;
     }
 }
 
 /// <summary>
-/// Yalnızca şekil; ad kuralları kayıttakiyle aynı sabitlerden (iki yerde iki kural bir gün ayrışır). Seviye aralığı ve
-/// pozisyonun geçerliliği domain'in kuralı (<c>PlayerProfile.Update</c>), ilçenin varlığı handler'ın.
+/// Yalnızca şekil; ad kuralları kayıttakiyle aynı sabitlerden (iki yerde iki kural bir gün ayrışır). Hatların geçerliliği
+/// (ikinci hat birinciden farklı) domain'in kuralı (<c>PlayerProfile.Update</c>), ilçenin varlığı handler'ın. İkinci hat
+/// isteğe bağlı: gelmezse yok demektir.
 /// </summary>
 public sealed class UpdateProfileCommandValidator : AbstractValidator<UpdateProfileCommand>
 {
@@ -48,7 +51,7 @@ public sealed class UpdateProfileCommandValidator : AbstractValidator<UpdateProf
         RuleFor(c => c.FirstName).NotEmpty().MaximumLength(RegisterCommandValidator.MaxNameLength);
         RuleFor(c => c.LastName).NotEmpty().MaximumLength(RegisterCommandValidator.MaxNameLength);
         RuleFor(c => c.PreferredPosition).NotNull();
-        RuleFor(c => c.SkillLevel).NotNull();
+        RuleFor(c => c.Side).NotNull();
         RuleFor(c => c.PreferredDistrictId).NotNull();
     }
 }
@@ -56,7 +59,8 @@ public sealed class UpdateProfileCommandValidator : AbstractValidator<UpdateProf
 /// <summary>
 /// 204. Sıra: şekil (400) → kim: oyuncu profili (403 <c>profile.required</c>; admin'in yok) → ilçe var mı (400) →
 /// transaction: profil (domain kuralları, 400) + ad. İkisi aynı transaction'da: yarısı kaydedilmiş bir profil kalmaz.
-/// Kilit yok: profil yalnızca sahibinin değiştirdiği tek satır. Pozisyon değişince elle dizilmiş maçlardaki yer kalır,
+/// Kilit yok: profil yalnızca sahibinin değiştirdiği tek satır. Birinci hat değişince seviye aynı cevaplardan yeniden
+/// hesaplanır (Dilim 22, domain'de). Pozisyon değişince elle dizilmiş maçlardaki yer kalır,
 /// otomatik dizilenler kendiliğinden yeni pozisyona göre çizilir (K2; diziliş saklanmaz, okurken hesaplanır).
 /// </summary>
 public sealed class UpdateProfileHandler(
@@ -91,7 +95,8 @@ public sealed class UpdateProfileHandler(
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             var profile = await profiles.GetAsync(normalized.ActorId, ct) ?? throw ProfileErrors.Required();
-            profile.Update(normalized.PreferredPosition!.Value, normalized.SkillLevel!.Value, normalized.PreferredDistrictId.Value);
+            profile.Update(
+                normalized.PreferredPosition!.Value, normalized.Side!.Value, normalized.SecondaryPosition, normalized.PreferredDistrictId.Value);
 
             if (!await accounts.UpdateNameAsync(normalized.ActorId, normalized.FirstName, normalized.LastName, ct))
             {
