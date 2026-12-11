@@ -1781,6 +1781,7 @@ form > .button.wide {
 .option {
     display: flex;
     align-items: center;
+    justify-content: flex-start;
     gap: var(--space-3);
     min-height: 52px;
     padding: 0 14px;
