@@ -149,7 +149,9 @@ else
                 @if (showPitch)
                 {
                     <LineupPitch Lineup="lineup" Players="roster.Players" Guests="roster.GuestList" />
-                    <p class="pitch-note">@(lineup.HasOpponent
+                    <p class="pitch-note" data-pitch-note>@(roster.PlayedLineup is not null
+                        ? "Maçta böyle oynandı. Sarı sensin."
+                        : lineup.HasOpponent
                         ? "Üst yarı rakip takımın. Herkes seçtiği pozisyonda; sarı sensin."
                         : "Takımlar maç günü kurulur; şimdilik herkes seçtiği pozisyonda. Sarı sensin.")</p>
                 }

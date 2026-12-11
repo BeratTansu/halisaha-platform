@@ -403,7 +403,22 @@ public sealed class MatchPageTests : PageTestContext
             {"team":"A","formation":"1-0-0","slots":[{"line":"Goalkeeper","player":0,"external":false},{"line":"Defender","player":null,"external":true}]},
             {"team":"B","formation":"1-0-0","slots":[{"line":"Goalkeeper","player":1,"external":false},{"line":"Defender","player":null,"external":false}]}]}}
         """;
+
     // ---- Maçın oyuncusu ve kadroda sayı (Dilim 22, N22-8) ----
+
+    // Dilim 22: tamamlanmış maçın sahası oynanan kadro; "takımlar maç günü kurulur" artık yanlış olurdu.
+    [Fact]
+    public void APlayedLineup_SaysThisIsHowTheMatchWasPlayed()
+    {
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "", state: "Completed", missing: 0));
+        Api.On(Roster, HttpStatusCode.OK, LineupRosterJson.Replace("\"externalPlayerCount\":1,", "\"externalPlayerCount\":1,\"playedLineup\":\"Plan\",", StringComparison.Ordinal));
+        var page = OpenMatch();
+        page.WaitForAssertion(() => Assert.Equal("Maçta böyle oynandı. Sarı sensin.", page.Find("[data-pitch-note]").TextContent));
+
+        Api.On(Roster, HttpStatusCode.OK, LineupRosterJson);
+        var open = OpenMatch();
+        open.WaitForAssertion(() => Assert.StartsWith("Takımlar maç günü kurulur", open.Find("[data-pitch-note]").TextContent, StringComparison.Ordinal));
+    }
 
     [Fact]
     public void AnAnnouncedMvp_IsShownByName_ATieIsShared_AndAPlusOneUsesTheOrganizersName()
