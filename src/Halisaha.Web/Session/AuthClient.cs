@@ -21,6 +21,27 @@ public sealed class AuthClient(HttpClient http, AccessTokenStore tokens)
     }
 
     /// <summary>
+    /// Parolamı unuttum (Dilim 23a): sunucu her zaman 202 der; hesap var mı söylemez. Token'a dokunmaz. Adresi sayfa kırpar.
+    /// </summary>
+    public Task<ApiResult> RequestPasswordResetAsync(string email, CancellationToken cancellationToken = default) =>
+        PostAsync("api/auth/password/forgot", new { email }, HttpStatusCode.Accepted, cancellationToken);
+
+    /// <summary>
+    /// Maildeki bağlantıyla yeni parola (Dilim 23a). Başarıda (204) sunucu kullanıcının bütün oturumlarını kapatmıştır: bu
+    /// sekmede açık bir oturum varsa onun token'ı da silinir, kişi yeni parolayla giriş yapar.
+    /// </summary>
+    public async Task<ApiResult> ResetPasswordAsync(Guid userId, string token, string newPassword, CancellationToken cancellationToken = default)
+    {
+        var result = await PostAsync("api/auth/password/reset", new { userId, token, newPassword }, HttpStatusCode.NoContent, cancellationToken);
+        if (result.Succeeded)
+        {
+            tokens.Clear();
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// Çıkış: sunucu bu cihazın oturumunu iptal eder ve refresh çerezini siler (her zaman 204). Token yalnızca 204'te
     /// silinir. İstek gitmezse çerez tarayıcıda kalır; token'ı yine de silseydik sayfa yenilenince açılıştaki geri
     /// yükleme oturumu sessizce geri getirirdi: ortak bilgisayarda Ahmet çıktığını sanıp oturumu açık bırakırdı.
@@ -46,6 +67,26 @@ public sealed class AuthClient(HttpClient http, AccessTokenStore tokens)
             }
 
             return ApiResult.Failed(await ApiError.ReadAsync(response, cancellationToken));
+        }
+    }
+
+    private async Task<ApiResult> PostAsync(string url, object body, HttpStatusCode success, CancellationToken cancellationToken)
+    {
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.PostAsJsonAsync(url, body, ApiJson.Options, cancellationToken);
+        }
+        catch (HttpRequestException)
+        {
+            return ApiResult.NoConnection;
+        }
+
+        using (response)
+        {
+            return response.StatusCode == success
+                ? ApiResult.Success
+                : ApiResult.Failed(await ApiError.ReadAsync(response, cancellationToken));
         }
     }
 

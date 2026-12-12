@@ -421,6 +421,22 @@ legend {
     margin: var(--space-1) 0 0;
 }
 
+/* Dilim 23a: girişte "Parolamı unuttum" parola alanının hemen altında, sağda. */
+.forgot {
+    margin: var(--space-2) 0 0;
+    text-align: right;
+    font-size: 0.9rem;
+}
+
+.error-box.broken-link p, .error-box.expired-link p {
+    margin: var(--space-1) 0 0;
+}
+
+.sent-to {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
 .error-box {
     padding: var(--space-3) 14px;
     border-radius: var(--radius-control);
