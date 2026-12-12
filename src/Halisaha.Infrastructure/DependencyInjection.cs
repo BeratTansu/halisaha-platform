@@ -1,4 +1,5 @@
-﻿using Halisaha.Application.Abstractions.Identity;
+﻿using Halisaha.Application.Abstractions.Email;
+using Halisaha.Application.Abstractions.Identity;
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Infrastructure.Authentication;
 using Halisaha.Infrastructure.Authentication.RefreshTokens;
@@ -6,6 +7,7 @@ using Halisaha.Infrastructure.Identity;
 using Halisaha.Infrastructure.Persistence;
 using Halisaha.Infrastructure.Persistence.Queries;
 using Halisaha.Infrastructure.Persistence.Repositories;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -84,6 +86,9 @@ public static class DependencyInjection
                 options.SignIn.RequireConfirmedEmail = false;
                 options.SignIn.RequireConfirmedPhoneNumber = false;
                 options.SignIn.RequireConfirmedAccount = false;
+
+                // Dilim 23a: parola sıfırlama token'ı kendi sağlayıcımızdan (30 dk, TimeProvider'lı).
+                options.Tokens.PasswordResetTokenProvider = PasswordResetTokenProvider.ProviderName;
             })
             // Dilim 6: tek rol Admin (Roles.Admin). Player rolü yok, oyuncu = PlayerProfile sahibi (Karar 2). Rol
             // tabloları şemada zaten var (IdentityDbContext, Karar 10): migration gerekmez. AddRoles store'lardan
@@ -94,8 +99,15 @@ public static class DependencyInjection
             .AddEntityFrameworkStores<HalisahaDbContext>()
             // Yalnızca CheckPasswordSignInAsync kullanılır (kilit kontrolü, sayaç, eşzamanlılıkta reddetme);
             // SignInAsync/cookie kullanılmaz. Microsoft'un davranışını kopyalamak yerine kendisi (L4).
-            .AddSignInManager();
+            .AddSignInManager()
+            .AddTokenProvider<PasswordResetTokenProvider>(PasswordResetTokenProvider.ProviderName);
         services.AddScoped<IIdentityService, IdentityService>();
+
+        // Token'ları şifreleyen anahtarlar (Dilim 23a). Uygulama adı sabit: anahtar deposu aynı kalsın (kurulum klasörü değişse de).
+        // Development'ta anahtar kullanıcının profilinde kalıcı; canlıda kalıcı bir yere konması Dilim 23b'nin işi.
+        services.AddDataProtection().SetApplicationName("Halisaha");
+        // Aynı adrese dakikada bir sıfırlama maili: bu sürecin belleğinde.
+        services.AddSingleton<IPasswordResetThrottle, PasswordResetThrottle>();
 
         // SignInManager'ın constructor'ı IAuthenticationSchemeProvider ister (2FA "beni hatırla" şeması var mı
         // diye bakar). Kaydı burada: Infrastructure kendi bağımlılığını kendisi kurar, testler üretimle aynı DI'ı

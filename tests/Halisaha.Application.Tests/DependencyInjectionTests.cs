@@ -35,6 +35,15 @@ public class DependencyInjectionTests
     }
 
     [Fact]
+    public void AddApplication_RegistersThePasswordResetUseCases()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.PasswordReset.RequestPasswordResetHandler>());
+    }
+
+    [Fact]
     public void AddApplication_RegistersGetMeHandler()
     {
         using var provider = BuildProvider();
@@ -183,6 +192,8 @@ public class DependencyInjectionTests
         services.AddScoped<INotificationStore, FakeNotificationStore>();
         services.AddScoped<Halisaha.Application.Abstractions.Listings.IListingParser, FakeListingParser>();
         services.AddSingleton<Halisaha.Application.Abstractions.Listings.IListingParseBudget, FakeListingParseBudget>();
+        services.AddSingleton<Halisaha.Application.Abstractions.Email.IPasswordResetThrottle, FakePasswordResetThrottle>();
+        services.AddSingleton<Halisaha.Application.Abstractions.Email.IPasswordResetMailer, FakePasswordResetMailer>();
         services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>)); // host'un verdiği loglama
 
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });

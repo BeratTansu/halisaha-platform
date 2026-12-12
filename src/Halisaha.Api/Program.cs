@@ -102,6 +102,8 @@ builder.Services.AddPlayerCodeRateLimiting();
 builder.Services.AddRefreshRateLimiting();
 // İlan çözümleme (Dilim 19): IP başına ayrı kota; uygulama çapındaki günlük tavan Ai:DailyLimit.
 builder.Services.AddListingParseRateLimiting();
+// Şifremi unuttum (Dilim 23a): IP başına ayrı kota; adres başına sınır ayrıca uygulamada.
+builder.Services.AddPasswordResetRateLimiting();
 
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();

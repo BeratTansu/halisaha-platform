@@ -169,6 +169,22 @@ internal sealed class IdentityService(
         return PasswordChangeResult.Rejected([.. result.Errors.Select(e => e.Description)]);
     }
 
+    public async Task<PasswordResetTicket?> CreatePasswordResetAsync(string email)
+    {
+        ArgumentNullException.ThrowIfNull(email);
+
+        // NormalizedEmail üzerinden arar (büyük/küçük harf). Silinmiş hesabın adresi teslim edilemez bir adrese çevrilmiş ve
+        // parolası yoktur (AccountStore.AnonymizeAsync): ona sıfırlama gönderilmez.
+        var user = await userManager.FindByEmailAsync(email);
+        if (user is null || user.PasswordHash is null)
+        {
+            return null;
+        }
+
+        var token = await userManager.GeneratePasswordResetTokenAsync(user);
+        return new PasswordResetTicket(user.Id, user.Email!, user.FirstName, token);
+    }
+
     public async Task<bool> AnyUserInRoleAsync(string role)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(role);

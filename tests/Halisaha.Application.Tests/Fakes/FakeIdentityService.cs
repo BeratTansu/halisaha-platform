@@ -61,6 +61,16 @@ public sealed class FakeIdentityService(CallLog log, FakeUnitOfWork unitOfWork) 
         return Task.FromResult(PasswordChange);
     }
 
+    /// <summary>Dilim 23a: sıfırlama isteğinin sonucu; null = bu adresle hesap yok.</summary>
+    public PasswordResetTicket? ResetTicket { get; set; }
+
+    public Task<PasswordResetTicket?> CreatePasswordResetAsync(string email)
+    {
+        log.Record(unitOfWork.InTransaction ? "identity.create_reset (in transaction)" : "identity.create_reset (outside transaction)");
+        ReceivedEmail = email;
+        return Task.FromResult(ResetTicket);
+    }
+
     public Task<bool> AnyUserInRoleAsync(string role)
     {
         log.Record(unitOfWork.InTransaction ? "identity.any_in_role (in transaction)" : "identity.any_in_role (outside transaction)");

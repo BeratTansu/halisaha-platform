@@ -3,6 +3,7 @@ using Halisaha.Api.Contracts.Auth;
 using Halisaha.Application.Commands.Login;
 using Halisaha.Application.Commands.Logout;
 using Halisaha.Application.Commands.Me;
+using Halisaha.Application.Commands.PasswordReset;
 using Halisaha.Application.Commands.Refresh;
 using Halisaha.Application.Commands.Register;
 using Microsoft.AspNetCore.Authorization;
@@ -120,6 +121,25 @@ public sealed class AuthController : ControllerBase
     {
         await handler.HandleAsync(request.ToCommand(User.GetActorId(), RefreshTokenCookie.Read(Request)), cancellationToken);
         return NoContent();
+    }
+
+    /// <summary>
+    /// Şifremi unuttum (Dilim 23a, Karar 29). Anonim. Bu adresle bir hesap varsa sıfırlama bağlantısı mail olarak gönderilir
+    /// (30 dk, tek kullanımlık). Cevap her zaman 202 ve gövdesiz: hesap var mı yok mu söylemez; mail arka planda gittiği için
+    /// süre de söylemez. Aynı adrese dakikada en fazla bir mail (sonrakiler yine 202, mail yok). 400 <c>validation.failed</c>
+    /// (boş ya da e-posta biçiminde değil), 429 <c>system.rate_limited</c> (IP başına ayrı kota).
+    /// </summary>
+    [HttpPost("password/forgot")]
+    [AllowAnonymous]
+    [EnableRateLimiting(PasswordResetRateLimiting.PolicyName)]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> ForgotPassword(
+        ForgotPasswordRequest request, [FromServices] RequestPasswordResetHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request.ToCommand(), cancellationToken);
+        return Accepted();
     }
 
     /// <summary>

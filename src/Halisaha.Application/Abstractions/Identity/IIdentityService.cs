@@ -40,6 +40,12 @@ public interface IIdentityService
     Task<PasswordChangeResult> ChangePasswordAsync(Guid userId, string currentPassword, string newPassword);
 
     /// <summary>
+    /// Dilim 23a: bu e-postanın hesabı için tek kullanımlık parola sıfırlama token'ı üretir (30 dk). Hesap yoksa <c>null</c>.
+    /// Hiçbir şey yazmaz (token imzalı; güvenlik damgası değişince geçersiz olur). Büyük/küçük harf farkını kimlik sistemi giderir.
+    /// </summary>
+    Task<PasswordResetTicket?> CreatePasswordResetAsync(string email);
+
+    /// <summary>
     /// Bu rolde en az bir kullanıcı var mı (Dilim 6, ilk admin komutu). Rol hiç oluşturulmamışsa <c>false</c>.
     /// Yalnızca okur; transaction gerektirmez.
     /// </summary>

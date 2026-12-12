@@ -1,3 +1,4 @@
+using Halisaha.Application.Abstractions.Email;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MimeKit;
@@ -31,6 +32,7 @@ public static class EmailRegistration
         services.AddSingleton<EmailQueue>();
         services.AddSingleton<IEmailTransport, SmtpEmailTransport>();
         services.AddHostedService<EmailDispatchService>();
+        services.AddSingleton<IPasswordResetMailer, PasswordResetMailer>();
         return services;
     }
 
