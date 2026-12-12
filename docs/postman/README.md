@@ -193,6 +193,11 @@
 | 187 | Me (Mert) | 200, `profile.matchRecord: { showOnRoster: true, matches: 0, mvps: 0 }` |
 | 188 | Kadro (Ahmet) | 200, `record` yalnızca Mert'in satırında; `playedLineup: null` (maç açık) |
 | 189 | Maçı iptal et (Ahmet) | 204 |
+| 190 | Parolamı unuttum, e-posta değil | 400 `validation.failed` (Dilim 23a) |
+| 191 | Parolamı unuttum (Mert'in adresi) | 202, gövdesiz; mail arka planda (Development'ta Mailpit: http://localhost:8025) |
+| 192 | Parolamı unuttum (kayıtsız adres) | 202, gövdesiz: 191 ile birebir aynı (hesap var mı söylemez), mail yok |
+| 193 | Yeni parola, geçersiz bağlantı | 400 `auth.invalid_reset_token` (süresi dolmuş, kullanılmış, bozuk: hangisi olduğu söylenmez) |
+| 194 | Yeni parola, token yok | 400 `validation.failed` |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -262,9 +267,9 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Arama istekleri (23–26) `POST`: konum URL'de değil gövdede gider, sunucu ve proxy loglarına yazılmaz.
 - Her çalıştırma ikinci bir oyuncu (`newman+<guid>@test.local`, "Mert Kaya") kaydeder ve 17. istekte açılan maçı
   sonunda iptal eder: iptal edilen maç aramada görünmez.
-- Register ve login IP başına dakikada 20 istekle sınırlı (ortak kota; Dilim 17'den beri parola değiştirme ve hesap silme
-  de bu kotada). Bir çalıştırma 15 istek harcar (admin login, Mert'in ve Selin'in kaydı, 136–151'deki parola, giriş ve
-  silme istekleri dahil): **bir dakikada bir çalıştırma.** İkincisi 429 `system.rate_limited` alır; `Retry-After` kadar bekle.
+- Register ve login IP başına dakikada 20 istekle sınırlı (ortak kota; Dilim 17'den beri parola değiştirme ve hesap silme,
+  Dilim 23a'dan beri maildeki bağlantıyla yeni parola da bu kotada). Bir çalıştırma 17 istek harcar (admin login, Mert'in ve
+  Selin'in kaydı, 136–151'deki parola, giriş ve silme istekleri, 193–194 dahil): **bir dakikada bir çalıştırma.** İkincisi 429 `system.rate_limited` alır; `Retry-After` kadar bekle.
 - Her çalıştırma +1'li bir maç açar (123), kadrosunu düzenler ve dengelemeyi dener (133–134) ve sonunda iptal eder (135). +1 adları soyadı kısaltılmış
   saklanır ("Eren Erdem" → "Eren E."); ad yazıldığı gibi kalır, büyük harfe çevrilmez.
 - Her çalıştırma üçüncü bir oyuncu (Selin) kaydeder ve sonunda **hesabını siler** (149): satır silinmez, anonimleşir
@@ -273,6 +278,8 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Her çalıştırma maç sonrası denemeleri için bir maç açar (173) ve sonunda iptal eder (189). Maçı tamamlamak, puan ve
   MVP'nin başarılı yolu zaman ister (maç başlamış olmalı); onları Api testleri sahte saatle dener. 186 Mert'in profilinde
   "kadroda maç · MVP"yi açar.
+- Parolamı unuttum (190–192) IP başına dakikada 5 istekle sınırlı (ayrı kota) ve aynı adrese dakikada bir mail; bir çalıştırma
+  3 istek harcar. 191 Development'ta Mailpit'e bir mail bırakır (Mailpit kapalıysa API log'a uyarı yazar, cevap yine 202).
 - İlan çözümleme (152–154) IP başına dakikada 10 istek ve uygulama çapında günde `Ai:DailyLimit` (200) çözümle sınırlı; bir
   çalıştırma 1 çözüm harcar (153). Anahtar yoksa 153 `503 ai.unavailable` döner ve test yine geçer. Anahtarsız denemek için
   Development'ta `Ai__Provider=Fake` (kurallı taklit, gerçek model değil).
