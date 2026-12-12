@@ -20,8 +20,11 @@ public class Notification
 
     public Guid MatchId { get; private set; }
 
-    /// <summary>Who caused it (organizer or player). Never the recipient.</summary>
-    public Guid ActorUserId { get; private set; }
+    /// <summary>
+    /// Who caused it (organizer or player). Never the recipient. Dilim 22: <c>null</c> for an event nobody caused, the MVP
+    /// result (the votes decided it, and who voted for whom is never told).
+    /// </summary>
+    public Guid? ActorUserId { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 
@@ -30,7 +33,7 @@ public class Notification
 
     private Notification() { } // EF Core
 
-    internal Notification(Guid recipientUserId, NotificationType type, Guid matchId, Guid actorUserId, DateTimeOffset now)
+    internal Notification(Guid recipientUserId, NotificationType type, Guid matchId, Guid? actorUserId, DateTimeOffset now)
     {
         if (!Enum.IsDefined(type))
         {
@@ -40,6 +43,12 @@ public class Notification
         if (recipientUserId == Guid.Empty || actorUserId == Guid.Empty || matchId == Guid.Empty)
         {
             throw new ArgumentException("Recipient, actor and match are required.");
+        }
+
+        if ((actorUserId is null) != (type == NotificationType.MvpAwarded))
+        {
+            // Yalnızca MVP sonucunun aktörü yok; diğer her olayı biri yaptı.
+            throw new ArgumentException($"A {type} notification {(actorUserId is null ? "needs" : "has no")} actor.", nameof(actorUserId));
         }
 
         if (recipientUserId == actorUserId)

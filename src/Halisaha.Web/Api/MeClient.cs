@@ -23,7 +23,11 @@ public sealed record MeProfile(
     PlayingSide Side = PlayingSide.Any,
     Position? SecondaryPosition = null,
     bool AssessmentPending = false,
-    IReadOnlyList<AttributeScore>? Attributes = null);
+    IReadOnlyList<AttributeScore>? Attributes = null,
+    MatchRecord? MatchRecord = null);
+
+/// <summary>Dilim 22: "geldi" olduğun tamamlanmış maçlar, MVP sayısı ve kadroda gösterme tercihi.</summary>
+public sealed record MatchRecord(bool ShowOnRoster, int Matches, int Mvps);
 
 /// <summary>Bir özellik (1–5) ve birinci hattaki ağırlığı.</summary>
 public sealed record AttributeScore(PlayerAttribute Attribute, int Value, decimal Weight);

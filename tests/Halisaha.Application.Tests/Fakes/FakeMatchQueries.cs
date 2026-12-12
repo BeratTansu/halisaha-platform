@@ -5,6 +5,17 @@ namespace Halisaha.Application.Tests.Fakes;
 
 public sealed class FakeMatchQueries : IMatchQueries
 {
+    /// <summary>Dilim 22: sıranın önemli olduğu testler (pozisyonlar kilitten sonra mı okundu) bağlar.</summary>
+    public CallLog? Log { get; init; }
+
+    public Dictionary<Guid, Halisaha.Domain.Enums.Position> PreferredPositions { get; } = [];
+
+    public Task<IReadOnlyDictionary<Guid, Halisaha.Domain.Enums.Position>> GetPreferredPositionsAsync(Guid matchId, CancellationToken cancellationToken)
+    {
+        Log?.Record("queries.positions");
+        return Task.FromResult<IReadOnlyDictionary<Guid, Halisaha.Domain.Enums.Position>>(PreferredPositions);
+    }
+
     public MatchSnapshot? Single { get; set; }
     public Guid? ReceivedMatchId { get; private set; }
     public Guid? ReceivedViewerId { get; private set; }

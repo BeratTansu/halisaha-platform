@@ -198,6 +198,11 @@ else
     else if (match.State == MatchState.Completed && attendance is not null)
     {
         <ManageAttendance Sheet="attendance" Busy="busy" OnMark="e => MarkAsync(e.Row, e.Value)" />
+        @* Dilim 22: oynanan kadro yoklamayla aynı pencerede; kadro okunamadıysa ya da fotoğraf yoksa (eski maç) kart yok. *@
+        @if (roster is { PlayedLineup: not null, Lineup: not null } played && attendance.EditableUntil is { } until && Clock.GetUtcNow() <= until)
+        {
+            <ManagePlayedLineup Roster="played" Busy="busy" OnConfirm="ConfirmPlayedAsync" OnSave="CorrectPlayedAsync" />
+        }
     }
     else
     {
@@ -347,6 +352,12 @@ else
         await RunAsync(ct => Matches.CompleteAsync(MatchId, ct), "Maç tamamlandı. Şimdi kimin geldiğini işaretle.");
     }
 
+    private Task ConfirmPlayedAsync() =>
+        RunAsync(ct => Matches.ConfirmPlayedLineupAsync(MatchId, null, ct), "Kaydedildi: böyle oynadınız.");
+
+    private Task CorrectPlayedAsync(LineupSave save) =>
+        RunAsync(ct => Matches.ConfirmPlayedLineupAsync(MatchId, save, ct), "Oynanan kadro düzeltildi.");
+
     private Task MarkAsync(AttendanceRow row, Attendance value) =>
         RunAsync(ct => Matches.RecordAttendanceAsync(MatchId, row.PlayerId, value, ct), $"{row.DisplayName}: {ManageAttendance.Text(value).ToLowerInvariant()}.");
 
@@ -376,8 +387,12 @@ else
 
         if (loaded.State == MatchState.Completed)
         {
-            // Tamamlanınca yalnızca yoklama (karar 5A): tamamla → aynı sayfa yoklamayı açar.
-            var sheet = await Matches.AttendanceAsync(MatchId, disposed.Token);
+            // Tamamlanınca yoklama (karar 5A): tamamla → aynı sayfa yoklamayı açar. Dilim 22: kadro da (oynanan kadro kartı);
+            // okunamazsa kart çizilmez, yoklama yine açılır (yeni istek ekleyen bileşen hata durumunda sessiz kalır).
+            var sheetTask = Matches.AttendanceAsync(MatchId, disposed.Token);
+            var playedTask = Matches.GetRosterAsync(MatchId, disposed.Token);
+            var sheet = await sheetTask;
+            var played = await playedTask;
             if (mine != generation)
             {
                 return;
@@ -389,7 +404,7 @@ else
                 return;
             }
 
-            (match, requests, teammates, roster, attendance) = (loaded, [], [], null, sheet.Value);
+            (match, requests, teammates, roster, attendance) = (loaded, [], [], played.Value, sheet.Value);
             return;
         }
 

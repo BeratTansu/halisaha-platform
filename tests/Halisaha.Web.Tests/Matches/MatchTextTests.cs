@@ -145,4 +145,35 @@ public sealed class MatchTextTests
     public void ARemovedPlayersApplication_SaysWhy() =>
         Assert.Equal("Organizatör seni bu maçın kadrosundan çıkardı; yeniden başvuramazsın.",
             MatchText.Problem(false, new ApiError(HttpStatusCode.Conflict, "request.removed_before", new Dictionary<string, string[]>())));
+
+    // Dilim 22: adsız +1 "Ahmet Y.'nin +1'i". Ek ünlü uyumuyla; kısaltma harfin adıyla okunur ("ye", "a").
+    [Theory]
+    [InlineData("Ahmet", "Ahmet'in")]
+    [InlineData("Ayşe", "Ayşe'nin")]
+    [InlineData("Burak", "Burak'ın")]
+    [InlineData("Oğuz", "Oğuz'un")]
+    [InlineData("Ömür", "Ömür'ün")]
+    [InlineData("Ali", "Ali'nin")]
+    [InlineData("Duru", "Duru'nun")]
+    [InlineData("Ahmet Y.", "Ahmet Y.'nin")]
+    [InlineData("Mert A.", "Mert A.'nın")]
+    [InlineData("Can Ö.", "Can Ö.'nün")]
+    [InlineData("Işık", "Işık'ın")]
+    public void Possessive_FollowsVowelHarmony(string name, string expected) => Assert.Equal(expected, MatchText.Possessive(name));
+
+    [Fact]
+    public void MvpName_MemberNamedPlusOneAndUnnamedPlusOne()
+    {
+        Assert.Equal("Mert K.", MatchText.MvpName("Mert K.", isGuest: false, "Ahmet Y."));
+        Assert.Equal("Eren E. (+1)", MatchText.MvpName("Eren E.", isGuest: true, "Ahmet Y."));
+        Assert.Equal("Ahmet Y.'nin +1'i", MatchText.MvpName(null, isGuest: true, "Ahmet Y."));
+    }
+
+    [Fact]
+    public void PlayedRole_IsLowerCaseTurkish()
+    {
+        Assert.Equal("defans · sağ", MatchText.PlayedRole(Halisaha.Web.Forms.Position.Defender, Halisaha.Web.Forms.PlayingSide.Right));
+        Assert.Equal("orta saha · orta", MatchText.PlayedRole(Halisaha.Web.Forms.Position.Midfielder, Halisaha.Web.Forms.PlayingSide.Center));
+    }
+
 }

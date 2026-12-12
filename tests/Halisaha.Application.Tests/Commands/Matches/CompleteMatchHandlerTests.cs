@@ -18,12 +18,16 @@ public class CompleteMatchHandlerTests
     private readonly CallLog _log = new();
     private readonly FakeUnitOfWork _unitOfWork;
     private readonly FakeMatchRepository _matches;
+    private readonly FakeMatchQueries _queries;
     private readonly Match _match = Match.Create(Ahmet, 7, MatchType.Mixed, StartsAt, 14, 2, null, StartsAt.AddDays(-1));
 
     public CompleteMatchHandlerTests()
     {
         _unitOfWork = new FakeUnitOfWork(_log);
         _matches = new FakeMatchRepository(_log, _unitOfWork) { Stored = _match };
+        _queries = new FakeMatchQueries { Log = _log };
+        _queries.PreferredPositions[Ahmet] = Position.Goalkeeper;
+        _queries.PreferredPositions[Mert] = Position.Forward;
         var request = RequestPolicy.Apply(_match, Mert, [], StartsAt.AddHours(-5));
         RequestPolicy.Accept(_match, request, Ahmet, StartsAt.AddHours(-4)); // Mert kadroda
     }
@@ -35,7 +39,8 @@ public class CompleteMatchHandlerTests
 
         await Handler(now).HandleAsync(new CompleteMatchCommand(Ahmet, _match.Id), CancellationToken.None);
 
-        Assert.Equal(["uow.begin", "matches.lock (in transaction)", "uow.commit"], _log.Calls);
+        // Dilim 22: pozisyonlar kilitten sonra okunur (kilit transaction'daki ilk okuma).
+        Assert.Equal(["uow.begin", "matches.lock (in transaction)", "queries.positions", "uow.commit"], _log.Calls);
         Assert.Equal((MatchStatus.Completed, now), (_match.Status, _match.CompletedAt));
         Assert.Equal(Attendance.Present, _match.ParticipationOf(Ahmet)!.Attendance);
         Assert.Equal(Attendance.NotRecorded, _match.ParticipationOf(Mert)!.Attendance); // Mert'i yoklama işaretler, tamamlama değil
@@ -77,5 +82,16 @@ public class CompleteMatchHandlerTests
         Assert.Equal("match.not_open", again.Code);
     }
 
-    private CompleteMatchHandler Handler(DateTimeOffset now) => new(_matches, _unitOfWork, new FixedTimeProvider(now));
+    // Dilim 22 (N22-1 A): tamamlanınca o anki saha oynanan kadro olarak kaydedilir; kural okunan pozisyonları kullanır.
+    [Fact]
+    public async Task Complete_RecordsThePlayedLineupFromThePreferredPositions()
+    {
+        await Handler(StartsAt.AddHours(2)).HandleAsync(new CompleteMatchCommand(Ahmet, _match.Id), CancellationToken.None);
+
+        Assert.Equal(PlayedLineupSource.Plan, _match.PlayedLineupSource);
+        Assert.Equal(Position.Goalkeeper, _match.ParticipationOf(Ahmet)!.PlayedLine);
+        Assert.Equal(Position.Forward, _match.ParticipationOf(Mert)!.PlayedLine);
+    }
+
+    private CompleteMatchHandler Handler(DateTimeOffset now) => new(_matches, _queries, _unitOfWork, new FixedTimeProvider(now));
 }

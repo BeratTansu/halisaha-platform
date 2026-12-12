@@ -20,14 +20,14 @@ public class RatingIndexTests(PostgresFixture fixture)
         await using (var context = fixture.CreateContext())
         {
             var match = await GraphBuilder.LoadMatchWithRosterAsync(context, scenario.MatchId);
-            context.Ratings.Add(RatingPolicy.Rate(match, scenario.OrganizerId, scenario.PlayerId, 4, [], TestClock.CompletedAt));
+            context.Ratings.Add(TestRatings.Rate(match, scenario.OrganizerId, scenario.PlayerId, 4, [], TestClock.CompletedAt));
             await context.SaveChangesAsync();
         }
 
         await using (var context = fixture.CreateContext())
         {
             var match = await GraphBuilder.LoadMatchWithRosterAsync(context, scenario.MatchId);
-            context.Ratings.Add(RatingPolicy.Rate(match, scenario.OrganizerId, scenario.PlayerId, 5, [], TestClock.CompletedAt));
+            context.Ratings.Add(TestRatings.Rate(match, scenario.OrganizerId, scenario.PlayerId, 5, [], TestClock.CompletedAt));
 
             await DbAssert.ThrowsUniqueViolationAsync(
                 () => context.SaveChangesAsync(), "IX_Ratings_MatchId_RaterId_RateeId");

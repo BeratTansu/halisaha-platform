@@ -44,15 +44,21 @@ public sealed record CompleteMatchCommand(Guid ActorId, Guid MatchId);
 /// 404 maç yok; 403 <c>match.not_organizer</c>; 409 <c>match.not_open</c> (iptal edilmiş ya da zaten tamamlanmış),
 /// <c>match.not_started</c>, <c>match.completion_window_closed</c>. Tamamlanınca kadro ve kapasite donar, yoklama
 /// (48 saat) ve puan (7 gün) pencereleri <c>CompletedAt</c>'ten başlar. Kilit: tamamlama, aynı anda gelen bir
-/// iptal ya da yoklamayla sıraya girer; ikinci gelen maçı son hâliyle okur.
+/// iptal ya da yoklamayla sıraya girer; ikinci gelen maçı son hâliyle okur. Dilim 22: o anki saha oynanan kadro olarak
+/// kaydedilir; kural tercih edilen pozisyonları ister, onlar kilitten sonra okunur (kadro artık değişmez).
 /// </summary>
-public sealed class CompleteMatchHandler(IMatchRepository matches, IUnitOfWork unitOfWork, TimeProvider timeProvider)
+public sealed class CompleteMatchHandler(
+    IMatchRepository matches, IMatchQueries queries, IUnitOfWork unitOfWork, TimeProvider timeProvider)
 {
     public Task HandleAsync(CompleteMatchCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
         return LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
-            match => match.Complete(command.ActorId, timeProvider.GetUtcNow()));
+            async (match, ct) =>
+            {
+                var positions = await queries.GetPreferredPositionsAsync(command.MatchId, ct);
+                match.Complete(command.ActorId, positions, timeProvider.GetUtcNow());
+            });
     }
 }
 

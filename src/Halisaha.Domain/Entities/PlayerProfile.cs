@@ -23,6 +23,12 @@ public class PlayerProfile
     /// <summary>İsteğe bağlı ikinci hat (N22-2); birinciyle aynı olamaz.</summary>
     public Position? SecondaryPosition { get; private set; }
 
+    /// <summary>
+    /// Kadroda "12 maç · 3 kez MVP" görünsün mü (Dilim 22, N22-8). Kişinin tercihi, varsayılan kapalı: sayılar ona ait ve
+    /// herkesin önüne çıkmayı kendisi seçer.
+    /// </summary>
+    public bool ShowMatchRecord { get; private set; }
+
     /// <summary>Profil sorularının son cevaplandığı an; <c>null</c> = hiç cevaplanmadı.</summary>
     public DateTimeOffset? AssessedAt { get; private set; }
 
@@ -131,6 +137,13 @@ public class PlayerProfile
         Recalculate();
     }
 
+    /// <summary>Kadroda maç ve MVP sayısını göster / gizle (Dilim 22).</summary>
+    public void SetMatchRecordVisibility(bool show)
+    {
+        EnsureNotDeleted();
+        ShowMatchRecord = show;
+    }
+
     /// <summary>
     /// Hesap silindi (Dilim 17, K6): kod düşer, an kaydedilir. Pozisyon, seviye ve ilçe kalır (FK; kimseye gösterilmez).
     /// Bir kez olur: ikinci çağrı 409.
@@ -144,6 +157,7 @@ public class PlayerProfile
         // Profil soruları kişinin beyanı (Dilim 22 veri envanteri): hesapla birlikte gider.
         _assessmentAnswers.Clear();
         AssessedAt = null;
+        ShowMatchRecord = false;
     }
 
     /// <summary>Seviyeyi yazan tek yer: cevaplar bugünkü hatlar için tamamsa hesaplanır, değilse geçici seviye kalır.</summary>

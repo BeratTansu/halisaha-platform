@@ -10,6 +10,8 @@ namespace Halisaha.Api.Contracts.Matches;
 /// Maç detayı: <c>{ id, type, state, startsAt, capacity, teamSize, missingPlayers, description, organizer: { displayName },
 /// venue: { ...saha cevabı }, viewer: { relation, requestId, actions } }</c>. <c>startsAt</c> UTC'dir (<c>+00:00</c>); yerel saate istemci çevirir. <c>state</c>
 /// saklanmaz, istek anında hesaplanır: Open, Full, Started, WithoutResult, Completed, Cancelled.
+/// Dilim 22: <c>mvp: { winners: [{ displayName, isGuest }] }</c> maçın oyuncusu açıklandıysa (boş liste: oy yetmedi; adsız +1'de
+/// <c>displayName</c> null), açıklanmadıysa <c>null</c>. Oy sayısı yok.
 /// </summary>
 public sealed record MatchResponse(
     Guid Id,
@@ -22,7 +24,8 @@ public sealed record MatchResponse(
     string? Description,
     OrganizerResponse Organizer,
     VenueResponse Venue,
-    ViewerResponse Viewer)
+    ViewerResponse Viewer,
+    MvpResponse? Mvp)
 {
     public static MatchResponse From(MatchDetailResult match) => new(
         match.Id,
@@ -35,8 +38,13 @@ public sealed record MatchResponse(
         match.Description,
         new OrganizerResponse(match.OrganizerDisplayName),
         VenueResponse.From(match.Venue),
-        new ViewerResponse(match.Viewer.Relation, match.Viewer.RequestId, match.Viewer.Actions));
+        new ViewerResponse(match.Viewer.Relation, match.Viewer.RequestId, match.Viewer.Actions),
+        match.Mvp is { } mvp ? new MvpResponse([.. mvp.Winners.Select(w => new MvpWinnerResponse(w.DisplayName, w.IsGuest))]) : null);
 }
+
+public sealed record MvpResponse(IReadOnlyList<MvpWinnerResponse> Winners);
+
+public sealed record MvpWinnerResponse(string? DisplayName, bool IsGuest);
 
 /// <summary>
 /// İsteyenin bu maçla ilişkisi ve şu an basabileceği düğmeler (Dilim 13). Düğmeleri sunucu hesaplar: istemcide istek

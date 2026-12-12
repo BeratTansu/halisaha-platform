@@ -73,6 +73,51 @@ public static class MatchText
         return $"{teamSize}{suffix} {teamSize}";
     }
 
+    /// <summary>
+    /// Dilim 22: bu maçtaki rol, puan kartında "Bu maçta: defans · sağ". Kalecide yalnızca "kaleci"; ortadakinde "orta".
+    /// </summary>
+    public static string PlayedRole(Forms.Position line, Forms.PlayingSide side) =>
+        Lower(Forms.AssessmentQuestions.LineText(line, side));
+
+    /// <summary>
+    /// MVP adayının adı (Dilim 22, N22-8): üye "Mert K.", adı olan +1 "Eren E. (+1)", adsız +1 "Ahmet Y.'nin +1'i".
+    /// </summary>
+    public static string MvpName(string? displayName, bool isGuest, string organizerName) =>
+        !isGuest ? displayName ?? ""
+        : displayName is { } named ? $"{named} (+1)"
+        : $"{Possessive(organizerName)} +1'i";
+
+    /// <summary>
+    /// Türkçe ilgi eki, kesme işaretiyle: "Ahmet'in", "Ayşe'nin", "Ahmet Y.'nin" (kısaltma harfin adıyla okunur: "ye").
+    /// Ünlü uyumu son ünlüye göre; ünlüyle biten sözcükte "n" kaynaştırması.
+    /// </summary>
+    public static string Possessive(string name)
+    {
+        var trimmed = name.Trim();
+        // "Y." gibi kısaltma: harfin adı. Ünlü harf kendisi okunur ("A" → a), ünsüzler "e"yle ("be", "ye").
+        var spoken = trimmed.EndsWith('.') && trimmed.Length >= 2
+            ? (Vowels.Contains(Lower(trimmed[^2..^1])[0]) ? Lower(trimmed[^2..^1]) : "e")
+            : Lower(trimmed);
+        var lastVowel = spoken.LastOrDefault(Vowels.Contains);
+        var suffix = lastVowel switch
+        {
+            'a' or 'ı' => "ın",
+            'o' or 'u' => "un",
+            'ö' or 'ü' => "ün",
+            _ => "in",
+        };
+        var buffer = spoken.Length > 0 && Vowels.Contains(spoken[^1]) ? "n" : "";
+        return $"{trimmed}'{buffer}{suffix}";
+    }
+
+    private const string Vowels = "aeıioöuü";
+
+    /// <summary>Türkçe küçük harf, kültür verisi olmadan (tarayıcıda kültür verisi yüklenmeyebilir): I → ı, İ → i.</summary>
+    private static string Lower(string text) => text.Replace('I', 'ı').Replace('İ', 'i').ToLowerInvariant();
+
+    /// <summary>Dilim 22: "12 maç · 3 kez MVP"; MVP yoksa yalnızca "12 maç".</summary>
+    public static string Record(int matches, int mvps) => mvps > 0 ? $"{matches} maç · {mvps} kez MVP" : $"{matches} maç";
+
     public static string Missing(int missingPlayers) => missingPlayers > 0 ? $"{missingPlayers} kişi eksik" : "Dolu";
 
     /// <summary>Öneri gerekçesinin etiketi (Dilim 20, karar 20-5). Oyuncuya "sen" diye konuşur.</summary>
@@ -183,6 +228,14 @@ public static class MatchText
         (_, "rating.rater_not_present") => "Puan verebilmek için organizatörün seni “geldi” işaretlemesi gerekir.",
         (_, "rating.ratee_not_present") => "Bu oyuncu maça gelmedi olarak işaretli.",
         (_, "rating.not_participant") => "Bu maçın kadrosunda değilsin.",
+        // Dilim 22: takım kuralı, özellikler ve maçın oyuncusu.
+        (_, "rating.not_teammate") => "Yalnızca kendi takımındakileri puanlayabilirsin.",
+        (_, "rating.invalid_attributes") => "Özellikler bu oyuncuya uymuyor. Sayfayı yenileyip tekrar dene.",
+        (_, "mvp.already_voted") => "Bu maçta zaten oy verdin.",
+        (_, "mvp.voting_closed") => "Maçın oyuncusu oylaması kapandı.",
+        (_, "mvp.voter_not_present") => "Oy verebilmek için organizatörün seni “geldi” işaretlemesi gerekir.",
+        (_, "mvp.candidate_not_present") => "Bu oyuncu maça gelmedi olarak işaretli.",
+        (_, "mvp.self_vote") => "Kendine oy veremezsin.",
         (_, "match.not_organizer" or "request.not_responder" or "request.not_creator") => "Bunu yalnızca maçın organizatörü yapabilir.",
         _ => "Bir şeyler ters gitti. Tekrar dene.",
     };

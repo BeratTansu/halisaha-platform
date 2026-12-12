@@ -294,4 +294,17 @@ public sealed class ProfilePageTests : PageTestContext
 
         Assert.Equal("/login?expired=true&returnUrl=%2Fme", CurrentPath);
     }
+
+    // Dilim 22: maç ve MVP sayısı profilde; kadroda görünüyorsa söylenir.
+    [Fact]
+    public void TheMatchRecord_IsOnTheProfile()
+    {
+        Api.On("GET api/me", HttpStatusCode.OK, MeJson.Replace(
+            "\"reliability\":null}", "\"reliability\":null,\"matchRecord\":{\"showOnRoster\":true,\"matches\":12,\"mvps\":3}}", StringComparison.Ordinal));
+
+        var page = Render<Halisaha.Web.Pages.Profile>();
+
+        page.WaitForAssertion(() => Assert.Equal("12 maç · 3 kez MVP · kadroda görünüyor", page.Find("[data-record]").TextContent));
+    }
+
 }

@@ -181,6 +181,7 @@ public sealed class MatchesController : ControllerBase
     /// Kendi puan sayfan: puan verebilir misin, ne zamana kadar, kime ve kime kaç verdin. Yalnızca kadrodaki oyuncu
     /// (403 <c>rating.not_participant</c>); 404 maç yok. Sana verilen puanlar burada yok (G4).
     /// </summary>
+    // (Dilim 22: "mvp" bloğu da burada; oy POST …/mvp-vote.)
     [HttpGet("{matchId:guid}/ratings/mine")]
     [ProducesResponseType<RatingSheetResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
@@ -189,6 +190,26 @@ public sealed class MatchesController : ControllerBase
     public async Task<ActionResult<RatingSheetResponse>> GetMyRatingSheet(
         Guid matchId, [FromServices] GetRatingSheetHandler handler, CancellationToken cancellationToken) =>
         RatingSheetResponse.From(await handler.HandleAsync(new GetRatingSheetQuery(User.GetActorId(), matchId), cancellationToken));
+
+    /// <summary>
+    /// Maçın oyuncusuna oy (Dilim 22, N22-8): <c>{ playerId }</c> ya da <c>{ guestId }</c>. 204. Herkes oy verince sonuç hemen
+    /// açıklanır (aynı istekte), yoksa 48 saat dolunca arka plan işi açıklar. 400 şekil, kendine oy (<c>mvp.self_vote</c>);
+    /// 403 kadroda değil; 404 maç yok; 409 tamamlanmamış, oylama kapalı (<c>mvp.voting_closed</c>), "geldi" değilsin, aday
+    /// "geldi" değil (<c>mvp.candidate_not_present</c>), zaten oy verdin (<c>mvp.already_voted</c>).
+    /// </summary>
+    [HttpPost("{matchId:guid}/mvp-vote")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> VoteMvp(
+        Guid matchId, MvpVoteRequest request, [FromServices] Halisaha.Application.Commands.Mvp.VoteMvpHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request.ToCommand(User.GetActorId(), matchId), cancellationToken);
+        return NoContent();
+    }
 
     /// <summary>
     /// Organizatör kapasiteyi değiştirir. 204. 400 şekil ya da kapasite kuralı; 403 organizatör değil; 404 maç yok;
@@ -224,6 +245,28 @@ public sealed class MatchesController : ControllerBase
         Guid matchId, ArrangeLineupRequest request, [FromServices] ArrangeLineupHandler handler, CancellationToken cancellationToken)
     {
         await handler.HandleAsync(request.ToCommand(User.GetActorId(), matchId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// "Böyle mi oynadınız?" (Dilim 22, N22-1 C): organizatör maç bitince oynanan kadroyu onaylar ya da düzeltir. Gövde yoksa
+    /// (ya da <c>placements</c> yoksa) "evet, böyle oynadık"; varsa <c>PUT …/lineup</c> ile aynı gövdede bütün kadro. 204.
+    /// 400 şekil ya da düzen kuralı (<c>lineup.played_incomplete</c>: herkesin yeri olmalı); 403 organizatör değil; 404 maç yok;
+    /// 409 tamamlanmamış, 48 saat geçmiş, fotoğrafı yok ya da kadroda olmayan biri var.
+    /// </summary>
+    [HttpPut("{matchId:guid}/played-lineup")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ConfirmPlayedLineup(
+        Guid matchId, ArrangeLineupRequest? request, [FromServices] ConfirmPlayedLineupHandler handler, CancellationToken cancellationToken)
+    {
+        var actorId = User.GetActorId();
+        var correction = request?.Placements is null ? null : request.ToCommand(actorId, matchId);
+        await handler.HandleAsync(new ConfirmPlayedLineupCommand(actorId, matchId, correction), cancellationToken);
         return NoContent();
     }
 

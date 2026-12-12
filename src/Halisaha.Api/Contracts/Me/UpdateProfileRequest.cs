@@ -6,7 +6,8 @@ namespace Halisaha.Api.Contracts.Me;
 /// <summary>
 /// <c>PUT /api/me/profile</c> gövdesi (Dilim 17). Alan adları kayıttakiyle aynı; kimlik token'dan, gövdede yok. E-posta
 /// ve telefon burada yok. Dilim 22: <c>skillLevel</c> yerine <c>side</c> (zorunlu) ve <c>secondaryPosition</c> (yoksa null);
-/// eski istemcinin gönderdiği <c>skillLevel</c> yok sayılır.
+/// eski istemcinin gönderdiği <c>skillLevel</c> yok sayılır. <c>showMatchRecord</c> (isteğe bağlı): kadroda "12 maç · 3 kez MVP";
+/// gelmezse değişmez.
 /// </summary>
 public sealed record UpdateProfileRequest(
     string FirstName,
@@ -14,10 +15,11 @@ public sealed record UpdateProfileRequest(
     Position? PreferredPosition,
     PlayingSide? Side,
     Position? SecondaryPosition,
-    int? PreferredDistrictId)
+    int? PreferredDistrictId,
+    bool? ShowMatchRecord = null)
 {
     public UpdateProfileCommand ToCommand(Guid actorId) =>
-        new(actorId, FirstName, LastName, PreferredPosition, Side, SecondaryPosition, PreferredDistrictId);
+        new(actorId, FirstName, LastName, PreferredPosition, Side, SecondaryPosition, PreferredDistrictId, ShowMatchRecord);
 
     // Kişi verisi ToString'de görünmez.
     private bool PrintMembers(System.Text.StringBuilder builder)

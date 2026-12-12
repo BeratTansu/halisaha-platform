@@ -5,9 +5,10 @@ namespace Halisaha.Domain.Rules;
 /// <summary>
 /// After a match is completed: may the organizer still record attendance, may players still rate? One place for both windows:
 /// the commands (<c>Match.IsAttendanceOpen</c>, <c>Match.IsRatingOpen</c>) and the match page's buttons (Dilim 14) read the
-/// same rule, so a button is never offered after its command has stopped accepting.
+/// same rule, so a button is never offered after its command has stopped accepting. Dilim 22: <paramref name="MvpVotingOpen"/>,
+/// the MVP vote's time window (it also closes once the result is announced: <c>Match.IsMvpVotingOpen</c>).
 /// </summary>
-public readonly record struct PostMatchWindows(bool AttendanceOpen, bool RatingOpen)
+public readonly record struct PostMatchWindows(bool AttendanceOpen, bool RatingOpen, bool MvpVotingOpen = false)
 {
     public static PostMatchWindows Closed => default;
 
@@ -20,6 +21,7 @@ public readonly record struct PostMatchWindows(bool AttendanceOpen, bool RatingO
 
         return new PostMatchWindows(
             now <= completed + MatchRules.AttendanceWindow,
-            now <= completed + MatchRules.RatingWindow);
+            now <= completed + MatchRules.RatingWindow,
+            now <= completed + MatchRules.MvpVotingWindow);
     }
 }

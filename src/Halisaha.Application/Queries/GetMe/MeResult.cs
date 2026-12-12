@@ -44,7 +44,17 @@ public sealed record PlayerProfileSummary(
     PlayingSide Side,
     Position? SecondaryPosition,
     IReadOnlyList<AssessmentAnswerRow> Answers,
-    ProfileAssessment? Assessment);
+    ProfileAssessment? Assessment)
+{
+    /// <summary>Dilim 22: geldiği tamamlanmış maç sayısı, MVP sayısı ve kadroda gösterme tercihi.</summary>
+    public MatchRecordSummary MatchRecord { get; init; } = new(false, 0, 0);
+}
+
+/// <summary>
+/// "12 maç · 3 kez MVP" (Dilim 22, N22-8): "geldi" işaretlendiği tamamlanmış maçlar ve maçın oyuncusu seçildiği maçlar.
+/// Hesaplanır, saklanmaz.
+/// </summary>
+public sealed record MatchRecordSummary(bool ShowOnRoster, int Matches, int Mvps);
 
 /// <summary>Bir profil sorusunun ham cevabı (Dilim 22), sorgudan.</summary>
 public sealed record AssessmentAnswerRow(AssessmentQuestion Question, int Answer);

@@ -138,6 +138,9 @@ public class DependencyInjectionTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Matches.GetAttendanceHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<UpdateMatchCapacityHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<ArrangeLineupHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<ConfirmPlayedLineupHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Mvp.VoteMvpHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Mvp.RevealDueMvpsHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<ResetLineupHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<RemoveFromRosterHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Requests.ListPendingApplicationsHandler>());
@@ -169,6 +172,7 @@ public class DependencyInjectionTests
         services.AddScoped<IMatchRequestQueries, FakeMatchRequestQueries>();
         services.AddScoped<IMatchQueries, FakeMatchQueries>();
         services.AddScoped<IRatingRepository, FakeRatingRepository>();
+        services.AddScoped<IMvpVoteRepository, FakeMvpVoteRepository>();
         services.AddScoped<IPlayerStatsQueries, FakePlayerStatsQueries>();
         services.AddScoped<ITeammateQueries, FakeTeammateQueries>();
         services.AddScoped<ISuggestionQueries, FakeSuggestionQueries>();

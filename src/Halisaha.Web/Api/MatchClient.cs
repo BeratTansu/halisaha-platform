@@ -53,7 +53,14 @@ public sealed record MatchDetail(
     string? Description,
     MatchOrganizer Organizer,
     MatchVenue Venue,
-    MatchViewer Viewer);
+    MatchViewer Viewer,
+    MatchMvp? Mvp = null);
+
+/// <summary>Dilim 22: açıklanmış maçın oyuncusu; <see cref="Winners"/> boşsa oy yetmedi. Oy sayısı gelmez.</summary>
+public sealed record MatchMvp(IReadOnlyList<MvpWinner> Winners);
+
+/// <summary>Kazanan: üyenin "Ad S."i ya da +1'in adı (adsız +1'de null; organizatörün adıyla yazılır).</summary>
+public sealed record MvpWinner(string? DisplayName, bool IsGuest);
 
 public sealed record MatchOrganizer(string DisplayName);
 
@@ -65,9 +72,11 @@ public sealed record MatchViewer(ViewerRelation Relation, Guid? RequestId, IRead
 /// <summary>
 /// <c>GET /api/matches/{id}/roster</c>: herkes "Ad S."; <see cref="RosterPlayer.IsMe"/> yalnızca benim satırım.
 /// <see cref="Lineup"/> (Dilim 15): sahadaki dizilişi sunucu hesaplar; gelmezse sayfa yalnızca listeyi gösterir.
+/// <see cref="PlayedLineup"/> (Dilim 22): doluysa maç tamamlanmış ve <see cref="Lineup"/> oynanan kadro.
 /// </summary>
 public sealed record MatchRoster(
-    IReadOnlyList<RosterPlayer> Players, int ExternalPlayerCount, Lineup? Lineup = null, IReadOnlyList<RosterGuest>? Guests = null)
+    IReadOnlyList<RosterPlayer> Players, int ExternalPlayerCount, Lineup? Lineup = null, IReadOnlyList<RosterGuest>? Guests = null,
+    PlayedLineupSource? PlayedLineup = null)
 {
     /// <summary>+1'ler (Dilim 17); eski cevapta liste yoksa sayı kadar adsız +1.</summary>
     public IReadOnlyList<RosterGuest> GuestList =>
@@ -95,7 +104,11 @@ public sealed record LineupSlot(Position Line, int? Player, bool External, int? 
 /// <see cref="Phone"/> (Dilim 14, G2): yalnızca sunucu izin verince dolu; çoğu zaman null. <see cref="PlayerId"/> (Dilim 16):
 /// yalnızca organizatöre dolu (düzeni kaydetmek ve kadrodan çıkarmak için).
 /// </summary>
-public sealed record RosterPlayer(string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone = null, Guid? PlayerId = null);
+public sealed record RosterPlayer(
+    string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone = null, Guid? PlayerId = null, RosterRecord? Record = null);
+
+/// <summary>Dilim 22: "12 maç · 3 kez MVP", yalnızca oyuncu kadroda göstermeyi seçtiyse gelir.</summary>
+public sealed record RosterRecord(int Matches, int Mvps);
 
 /// <summary>Kaydedilecek düzende bir oyuncunun yeri (Dilim 16): takım, hat, hattaki sıra (soldan, 0'dan).</summary>
 public sealed record LineupPlacement(Guid PlayerId, Team Team, Position Line, int Order);
@@ -141,11 +154,35 @@ public sealed record AttendanceSheet(DateTimeOffset? EditableUntil, IReadOnlyLis
 
 /// <summary>
 /// <c>GET /api/matches/{id}/ratings/mine</c> (Dilim 9): kime verebilirim, kime kaç verdim (yalnızca kendi verdiğim, G4).
-/// Puanlayan "geldi" değilse liste boş ve <see cref="CanRate"/> false.
+/// Puanlayan "geldi" değilse liste boş ve <see cref="CanRate"/> false. Dilim 22: liste yalnızca kendi takımın, "az puan alan"
+/// sırasıyla; <see cref="Mvp"/> maçın oyuncusu oylaması.
 /// </summary>
-public sealed record RatingSheet(bool CanRate, DateTimeOffset? RatableUntil, IReadOnlyList<RateablePlayer> Players);
+public sealed record RatingSheet(bool CanRate, DateTimeOffset? RatableUntil, IReadOnlyList<RateablePlayer> Players, MvpSheet? Mvp = null);
 
-public sealed record RateablePlayer(Guid PlayerId, string DisplayName, Position Position, bool IsOrganizer, int? MyScore);
+/// <summary>
+/// Dilim 22: bu maçtaki rolü (<see cref="PlayedLine"/>, <see cref="PlayedSide"/>; eski maçta null) ve puanlanacak özellikler
+/// (kaleciye yalnızca Kalecilik; eski maçta boş: yalnızca genel puan).
+/// </summary>
+public sealed record RateablePlayer(
+    Guid PlayerId, string DisplayName, Position Position, bool IsOrganizer, int? MyScore,
+    Position? PlayedLine = null, Forms.PlayingSide? PlayedSide = null, int? PlayedOrder = null, IReadOnlyList<Forms.PlayerAttribute>? Attributes = null);
+
+/// <summary>Bir özelliğe verilen değer (Dilim 22) ve genel puandan değiştirilip değiştirilmediği.</summary>
+public sealed record AttributeRating(Forms.PlayerAttribute Attribute, int Value, bool Changed);
+
+/// <summary>
+/// Maçın oyuncusu oylaması (Dilim 22, N22-8). Adaylar iki takımdan (sen hariç) ve +1'ler; adsız +1'in adı yok,
+/// <see cref="OrganizerName"/> ile yazılır. Yalnızca kendi oyun görünür.
+/// </summary>
+public sealed record MvpSheet(bool CanVote, DateTimeOffset? VotableUntil, MvpChoice? MyVote, string OrganizerName, IReadOnlyList<MvpCandidate> Candidates);
+
+/// <summary>Bir aday: üye (<see cref="PlayerId"/>) ya da +1 (<see cref="GuestId"/>).</summary>
+public sealed record MvpCandidate(Guid? PlayerId, Guid? GuestId, string? DisplayName)
+{
+    public bool Is(MvpChoice? choice) => choice is { } c && c.PlayerId == PlayerId && c.GuestId == GuestId;
+}
+
+public sealed record MvpChoice(Guid? PlayerId, Guid? GuestId);
 
 public sealed record AttendanceRow(Guid PlayerId, string DisplayName, Position Position, bool IsOrganizer, Attendance Attendance);
 
@@ -291,6 +328,17 @@ public sealed class MatchClient(HttpClient http)
     public Task<ApiResult> ResetLineupAsync(Guid matchId, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.DeleteAsync($"api/matches/{matchId}/lineup", ct), cancellationToken);
 
+    /// <summary>
+    /// "Böyle mi oynadınız?" (Dilim 22): <paramref name="correction"/> yoksa "evet, böyle oynadık" (gövdesiz); varsa bütün düzen,
+    /// <c>PUT …/lineup</c> ile aynı gövde.
+    /// </summary>
+    public Task<ApiResult> ConfirmPlayedLineupAsync(Guid matchId, Halisaha.Web.Matches.LineupSave? correction, CancellationToken cancellationToken = default) =>
+        correction is { } c
+            ? ApiCall.SendAsync(ct => http.PutAsJsonAsync($"api/matches/{matchId}/played-lineup",
+                new { formationA = c.FormationA, formationB = c.FormationB, placements = c.Placements, guestPlacements = c.GuestPlacements ?? [] },
+                ApiJson.Options, ct), cancellationToken)
+            : ApiCall.SendAsync(ct => http.PutAsync($"api/matches/{matchId}/played-lineup", content: null, ct), cancellationToken);
+
     public Task<ApiResult> RemoveFromRosterAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.DeleteAsync($"api/matches/{matchId}/participants/{playerId}", ct), cancellationToken);
 
@@ -315,9 +363,15 @@ public sealed class MatchClient(HttpClient http)
     public Task<ApiResult<RatingSheet>> RatingSheetAsync(Guid matchId, CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<RatingSheet>(ct => http.GetAsync($"api/matches/{matchId}/ratings/mine", ct), cancellationToken);
 
-    /// <summary>Puan bir kez verilir, değişmez (Dilim 9): ekran önce sorar.</summary>
-    public Task<ApiResult> RateAsync(Guid matchId, Guid rateeId, int score, CancellationToken cancellationToken = default) =>
-        ApiCall.SendAsync(ct => http.PostAsJsonAsync($"api/matches/{matchId}/ratings", new { rateeId, score }, ApiJson.Options, ct), cancellationToken);
+    /// <summary>Puan bir kez verilir, değişmez (Dilim 9). Dilim 22: özellikleriyle (eski maçta boş liste).</summary>
+    public Task<ApiResult> RateAsync(
+        Guid matchId, Guid rateeId, int score, IReadOnlyList<AttributeRating> attributes, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PostAsJsonAsync($"api/matches/{matchId}/ratings", new { rateeId, score, attributes }, ApiJson.Options, ct), cancellationToken);
+
+    /// <summary>Maçın oyuncusuna oy (Dilim 22): bir kez, değişmez.</summary>
+    public Task<ApiResult> VoteMvpAsync(Guid matchId, MvpCandidate candidate, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PostAsJsonAsync(
+            $"api/matches/{matchId}/mvp-vote", new { playerId = candidate.PlayerId, guestId = candidate.GuestId }, ApiJson.Options, ct), cancellationToken);
 
     private static Guid Required(Guid? requestId) =>
         requestId ?? throw new ArgumentException("This action needs the pending request's id.", nameof(requestId));

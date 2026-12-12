@@ -73,8 +73,22 @@ public sealed class EditProfilePageTests : PageTestContext
 
         page.WaitForAssertion(() => Assert.Equal("/me?saved=profile", CurrentPath));
         Assert.Equal(
-            """{"firstName":"Ahmet Can","lastName":"Kaya","preferredPosition":"Forward","side":"Right","secondaryPosition":null,"preferredDistrictId":440}""",
+            """{"firstName":"Ahmet Can","lastName":"Kaya","preferredPosition":"Forward","side":"Right","secondaryPosition":null,"preferredDistrictId":440,"showMatchRecord":false}""",
             Api.Requests.Single(r => r.Route == "PUT api/me/profile").Body);
+    }
+
+    // Dilim 22 (N22-8): kadroda "maç · MVP" kişinin tercihi; varsayılan kapalı, işaretlenince gider.
+    [Fact]
+    public void TheMatchRecordChoice_StartsOff_AndIsSent()
+    {
+        Api.On("PUT api/me/profile", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = OpenPage();
+
+        Assert.False(page.Find("#show-record").HasAttribute("checked"));
+        page.Find("#show-record").Change(true);
+        page.Find("form").Submit();
+
+        page.WaitForAssertion(() => Assert.Contains("\"showMatchRecord\":true", Api.Requests.Single(r => r.Route == "PUT api/me/profile").Body, StringComparison.Ordinal));
     }
 
     [Fact]

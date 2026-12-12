@@ -40,6 +40,8 @@ public static class TestApp
             // Bildirim temizliği (Dilim 21) kapalı: ileri alınmış saatli bir host, paylaşılan veritabanında başka testlerin satırlarını
             // "30 günden eski" sayıp silerdi. Temizliğin kendisi NotificationCleanupTests'te açılarak denenir.
             builder.UseSetting("Notifications:Cleanup:Enabled", "false");
+            // Dilim 22: MVP açıklama işi de; testler handler'ı kendi saatleriyle doğrudan çağırır.
+            builder.UseSetting("Mvp:Reveal:Enabled", "false");
             configure?.Invoke(builder);
         });
 }

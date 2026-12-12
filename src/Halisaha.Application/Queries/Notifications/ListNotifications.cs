@@ -11,7 +11,7 @@ public sealed record NotificationResult(
     Guid Id,
     NotificationType Type,
     Guid MatchId,
-    string ActorName,
+    string? ActorName,
     DateTimeOffset MatchStartsAt,
     string VenueName,
     DateTimeOffset CreatedAt,

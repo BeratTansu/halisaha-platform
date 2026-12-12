@@ -24,6 +24,8 @@ public static class NotificationText
             NotificationType.RemovedFromRoster => $"{actor} seni kadrodan çıkardı",
             NotificationType.PlayerLeft => $"{actor} maçından ayrıldı",
             NotificationType.MatchCancelled => "Maç iptal edildi",
+            // Dilim 22: aktörü yok; oylar seçti.
+            NotificationType.MvpAwarded => "Maçın oyuncusu seçildin",
             _ => "Maçında bir gelişme var",
         };
     }
@@ -31,7 +33,7 @@ public static class NotificationText
     /// <summary>Noktanın rengi, rozet ailesiyle aynı anlam: yeşil olumlu, mavi bilgi, kehribar dikkat, kırmızı olumsuz.</summary>
     public static string Tone(NotificationType type) => type switch
     {
-        NotificationType.ApplicationAccepted or NotificationType.InvitationAccepted => "ok",
+        NotificationType.ApplicationAccepted or NotificationType.InvitationAccepted or NotificationType.MvpAwarded => "ok",
         NotificationType.ApplicationReceived or NotificationType.InvitationReceived => "info",
         NotificationType.PlayerLeft => "warn",
         _ => "bad",

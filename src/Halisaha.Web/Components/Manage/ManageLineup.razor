@@ -9,8 +9,8 @@
    Kural sunucuda: kaydedince doğrular ve sahayı yeniden kurar; sayfa her işten sonra yeniden okur.
    Dilim 18 (18-V A): "Takımları dengele" → sunucunun önerisi aynı sahada taslak olarak açılır; üstte açıklama şeridi, altta +1
    seviyeleri (kaydedilmez), "Uygula" = Kaydet (aynı PUT), "Vazgeç" sunucudaki düzene döner. *@
-<section class="card lineup-editor">
-    <h2 class="section-title">Kadro düzeni</h2>
+<section class="@(Played ? "card lineup-editor played-editor" : "card lineup-editor")">
+    <h2 class="section-title">@(Played ? "Oynanan kadroyu düzelt" : "Kadro düzeni")</h2>
     @if (draft is { } d)
     {
         @if (preview is { } p)
@@ -57,7 +57,7 @@
                     <b>@chosen.Player.DisplayName</b> seçili · @PositionNames.Of(chosen.Line) @(d.HasOpponent ? "" : $"· {TeamName(chosen.Team)}")
                     <span class="muted">Bir yere dokun: boşsa oraya geçer, doluysa yer değiştirirler.</span>
                 </span>
-                @if (!chosen.Player.IsOrganizer && chosen.Player.PlayerId is not null)
+                @if (!Played && !chosen.Player.IsOrganizer && chosen.Player.PlayerId is not null)
                 {
                     <button type="button" class="danger-outline" data-remove disabled="@Busy" @onclick="() => removing = chosen.Player">Çıkar</button>
                 }
@@ -100,7 +100,11 @@
             }
             else
             {
-                @if (Roster.Lineup?.IsManual == true)
+                @if (Played)
+                {
+                    <button type="button" class="secondary" data-played-cancel disabled="@Busy" @onclick="() => OnCancel.InvokeAsync()">Vazgeç</button>
+                }
+                else if (Roster.Lineup?.IsManual == true)
                 {
                     <button type="button" class="secondary" data-reset disabled="@Busy" @onclick="() => OnReset.InvokeAsync()">Otomatiğe dön</button>
                 }
@@ -144,6 +148,16 @@
 
     [Parameter]
     public EventCallback OnReset { get; set; }
+
+    /// <summary>
+    /// Dilim 22: oynanan kadroyu düzeltme kipi ("Böyle mi oynadınız?" → Düzelt). Kadrodan çıkarma ve "Otomatiğe dön" yok (maç
+    /// oynandı); "Vazgeç" <see cref="OnCancel"/>'ı çağırır. Kaydetme yine <see cref="OnSave"/>: sayfa doğru uca gönderir.
+    /// </summary>
+    [Parameter]
+    public bool Played { get; set; }
+
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
 
     [Parameter]
     public EventCallback<RosterPlayer> OnRemove { get; set; }

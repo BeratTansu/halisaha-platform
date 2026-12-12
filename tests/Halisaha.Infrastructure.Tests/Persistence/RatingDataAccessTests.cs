@@ -81,7 +81,7 @@ public sealed class RatingDataAccessTests(PostgresFixture fixture) : IAsyncLifet
     {
         await using var context = fixture.CreateContext();
         var match = await GraphBuilder.LoadMatchWithRosterAsync(context, matchId);
-        context.Ratings.Add(RatingPolicy.Rate(match, raterId, rateeId, score, [], TestClock.CompletedAt));
+        context.Ratings.Add(TestRatings.Rate(match, raterId, rateeId, score, [], TestClock.CompletedAt));
         await context.SaveChangesAsync();
     }
 }

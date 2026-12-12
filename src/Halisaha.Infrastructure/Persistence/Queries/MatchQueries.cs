@@ -54,7 +54,18 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                  match.Participations.Any(p => p.PlayerId == viewerId && p.Attendance == Attendance.Present),
                  context.MatchRequests.Any(r => r.MatchId == match.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Removed)),
              context.PlayerProfiles.Any(p => p.UserId == viewerId && p.DeletedAt == null),
-             match.CompletedAt))
+             match.CompletedAt)
+         {
+             // Dilim 22: açıklanmış MVP'ler; üyenin adı kullanıcı tablosundan (silinmişse anonim), +1'inki maçtan.
+             MvpRevealedAt = match.MvpRevealedAt,
+             MvpWinners = match.Mvps
+                 .Select(x => new MvpWinnerResult(
+                     x.PlayerId != null
+                         ? context.Users.Where(u => u.Id == x.PlayerId).Select(u => u.ShortName).FirstOrDefault()
+                         : match.Guests.Where(g => g.Id == x.GuestId).Select(g => g.DisplayName).FirstOrDefault(),
+                     x.GuestId != null))
+                 .ToList(),
+         })
         .SingleOrDefaultAsync(cancellationToken);
 
     public Task<MatchRosterResult?> GetRosterAsync(Guid matchId, Guid viewerId, DateTimeOffset now, CancellationToken cancellationToken)
@@ -83,22 +94,41 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                          && player.ShowPhoneOnRoster
                          ? player.PhoneNumber
                          : null,
-                     participation.Team,
-                     participation.Line,
-                     participation.SlotOrder,
+                     // Dilim 22: fotoğrafı olan (tamamlanmış) maçta oynanan yerler; diğerlerinde organizatörün düzeni.
+                     m.PlayedLineupSource != null ? participation.PlayedTeam : participation.Team,
+                     m.PlayedLineupSource != null ? participation.PlayedLine : participation.Line,
+                     m.PlayedLineupSource != null ? participation.PlayedOrder : participation.SlotOrder,
                      // Dilim 16: Id yalnızca organizatöre (düzen ve kadrodan çıkarma onunla); diğerlerine veritabanından çıkmaz.
-                     viewerId == m.OrganizerUserId ? participation.PlayerId : null)).ToList(),
+                     viewerId == m.OrganizerUserId ? participation.PlayerId : null)
+                 {
+                     // Dilim 22: maç ve MVP sayısı yalnızca kişi seçtiyse (GetMe'deki sayımla aynı).
+                     Record = profile.ShowMatchRecord
+                         ? new RosterRecordResult(
+                             context.Matches.Count(other => other.Status == MatchStatus.Completed
+                                 && other.Participations.Any(p => p.PlayerId == participation.PlayerId && p.Attendance == Attendance.Present)),
+                             context.Matches.SelectMany(other => other.Mvps).Count(x => x.PlayerId == participation.PlayerId))
+                         : null,
+                 }).ToList(),
                 m.Guests.Count(),
                 m.Type,
                 m.Capacity,
-                m.FormationA,
-                m.FormationB,
+                m.PlayedLineupSource != null ? m.PlayedFormationA : m.FormationA,
+                m.PlayedLineupSource != null ? m.PlayedFormationB : m.FormationB,
                 // Dilim 17: +1'ler maçtaki sırasıyla; adları zaten kısa ("Eren E.") saklanıyor.
                 m.Guests.OrderBy(g => g.Ordinal)
-                    .Select(g => new RosterGuestResult(g.Id, g.DisplayName, g.Position, g.Team, g.Line, g.SlotOrder))
-                    .ToList()))
+                    .Select(g => m.PlayedLineupSource != null
+                        ? new RosterGuestResult(g.Id, g.DisplayName, g.Position, g.PlayedTeam, g.PlayedLine, g.PlayedOrder)
+                        : new RosterGuestResult(g.Id, g.DisplayName, g.Position, g.Team, g.Line, g.SlotOrder))
+                    .ToList(),
+                m.PlayedLineupSource))
             .SingleOrDefaultAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyDictionary<Guid, Position>> GetPreferredPositionsAsync(Guid matchId, CancellationToken cancellationToken) =>
+        await (from participation in context.Matches.Where(m => m.Id == matchId).SelectMany(m => m.Participations)
+               join profile in context.PlayerProfiles on participation.PlayerId equals profile.UserId
+               select new { participation.PlayerId, profile.PreferredPosition })
+            .ToDictionaryAsync(p => p.PlayerId, p => p.PreferredPosition, cancellationToken);
 
     public Task<MatchAttendanceSnapshot?> GetAttendanceAsync(Guid matchId, CancellationToken cancellationToken) =>
         context.Matches
@@ -139,7 +169,22 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                      context.Ratings
                          .Where(r => r.MatchId == m.Id && r.RaterId == raterId && r.RateeId == participation.PlayerId)
                          .Select(r => (int?)r.Score)
-                         .FirstOrDefault())).ToList()))
+                         .FirstOrDefault(),
+                     // Dilim 22: oynanan yeri ve "az puan alan" sırası için bu maçta kaç puan aldığı (sayı cevaba çıkmaz).
+                     participation.PlayedTeam,
+                     participation.PlayedLine,
+                     participation.PlayedOrder,
+                     context.Ratings.Count(r => r.MatchId == m.Id && r.RateeId == participation.PlayerId))).ToList(),
+                m.PlayedLineupSource != null,
+                m.PlayedFormationA,
+                m.PlayedFormationB)
+            {
+                // Dilim 22: MVP oylaması. Yalnızca bu puanlayanın oyu okunur (filtre SQL'de); başkalarının oyu veritabanından çıkmaz.
+                Guests = m.Guests.OrderBy(g => g.Ordinal).Select(g => new MvpGuestRow(g.Id, g.DisplayName)).ToList(),
+                MvpRevealedAt = m.MvpRevealedAt,
+                MyVotePlayerId = context.MvpVotes.Where(v => v.MatchId == m.Id && v.VoterId == raterId).Select(v => v.CandidatePlayerId).FirstOrDefault(),
+                MyVoteGuestId = context.MvpVotes.Where(v => v.MatchId == m.Id && v.VoterId == raterId).Select(v => v.CandidateGuestId).FirstOrDefault(),
+            })
             .SingleOrDefaultAsync(cancellationToken);
 
     /// <summary>Haversine'in kullandığı ortalama Dünya yarıçapı (km).</summary>

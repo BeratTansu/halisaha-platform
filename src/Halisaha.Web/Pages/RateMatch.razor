@@ -5,13 +5,15 @@
 @inject MatchClient Matches
 @inject TimeProvider Clock
 
-<PageTitle>Puan ver · Halısaha</PageTitle>
+<PageTitle>Maçı puanla · Halısaha</PageTitle>
 
-@* Puan ver (Dilim 14, karar 4A; kurallar Dilim 9). Kime verebileceğini sunucu söyler (yalnızca "geldi" olanlar, kendin hariç).
-   Puan bir kez verilir ve değişmez: önce seçilir, sonra sorulur. Başkalarının verdiği puan burada yok (G4). *@
+@* Maçı puanla (Dilim 22, N22-V2 A; kurallar Dilim 9). Üstte maçın oyuncusu (iki takımdan, bir oy), altta kendi takımın: kart
+   yerinde açılır, önce genel puan (yıldız), "Devam" ile özellikler genel puanla dolu gelir, oynatılır ya da direkt "Tamam"
+   (N22-4). Kaleciye yalnızca Kalecilik. Puan ve oy bir kez verilir, değişmez. Başkalarının verdiği puan ve oy burada yok (G4).
+   Kime, hangi özellikler, hangi sırayla: sunucu söyler. *@
 
 <BackLink Href="@($"/matches/{MatchId}")" Text="Maça dön" />
-<h1>Puan ver</h1>
+<h1>Maçı puanla</h1>
 
 @if (notFound)
 {
@@ -27,8 +29,6 @@ else if (sheet is null)
 }
 else
 {
-    <p class="hint">@IntroText</p>
-
     <div aria-live="polite">
         @if (actionProblem is not null)
         {
@@ -41,36 +41,117 @@ else
         }
     </div>
 
+    @if (sheet.Mvp is { } mvp && (mvp.MyVote is not null || mvp.Candidates.Count > 0))
+    {
+        <section class="card mvp-card" aria-labelledby="mvp-title">
+            <h2 id="mvp-title" class="eyebrow">Maçın oyuncusu kim?</h2>
+            @if (mvp.MyVote is { } vote)
+            {
+                <p data-mvp-voted>Oyun: <b>@VotedName(mvp, vote)</b> ✓</p>
+            }
+            else if (mvp.CanVote)
+            {
+                <div class="mvp-chips" role="group" aria-label="Maçın oyuncusu">
+                    @foreach (var (candidate, index) in mvp.Candidates.Select((c, i) => (c, i)))
+                    {
+                        var on = chosenMvp == index;
+                        <button type="button" class="chip@(on ? " on" : "")" aria-pressed="@(on ? "true" : "false")" data-mvp-candidate="@index"
+                                disabled="@busy" @onclick="() => chosenMvp = on ? null : index">@CandidateName(mvp, candidate)</button>
+                    }
+                </div>
+                <button type="button" class="primary wide" data-mvp-send disabled="@(busy || chosenMvp is null)" @onclick="() => VoteAsync(mvp)">Oyumu ver</button>
+            }
+            else
+            {
+                <p class="muted" data-mvp-closed>Oylama kapandı.</p>
+            }
+            <p class="hint">İki takımdan da seçebilirsin · oy değişmez · sonuç herkes oy verince ya da en geç 48 saatte</p>
+        </section>
+    }
+
+    <p class="hint">@IntroText</p>
+
     @if (sheet.Players.Count > 0)
     {
-        <ul class="roster ratings">
-            @foreach (var player in sheet.Players)
+        <div class="rate-head">
+            <h2 class="eyebrow">Takımın · @sheet.Players.Count</h2>
+            @if (sheet.Players.Any(p => p.PlayedLine is not null))
             {
-                <li data-player="@player.PlayerId">
-                    <span class="col">
-                        <span>@player.DisplayName@(player.IsOrganizer ? " · Organizatör" : "")</span>
-                        <span class="muted">@PositionNames.Of(player.Position)</span>
-                    </span>
-                    @if (player.MyScore is { } given)
-                    {
-                        <span class="muted" data-given>Verdiğin puan: @given</span>
-                    }
-                    else if (sheet.CanRate)
-                    {
-                        <span class="scores" role="group" aria-label="@($"{player.DisplayName} için puan")">
-                            @for (var score = 1; score <= 5; score++)
-                            {
-                                var value = score;
-                                var chosen = picked.TryGetValue(player.PlayerId, out var p) && p == value;
-                                <button type="button" class="score @(chosen ? "primary" : "secondary")" data-score="@value"
-                                        aria-pressed="@(chosen ? "true" : "false")" disabled="@busy"
-                                        @onclick="() => picked[player.PlayerId] = value">@value</button>
-                            }
-                            @if (picked.ContainsKey(player.PlayerId))
-                            {
-                                <button type="button" class="primary" data-send disabled="@busy" @onclick="() => confirming = player">Gönder</button>
-                            }
+                <span class="segmented" role="group" aria-label="Sıralama">
+                    <button type="button" class="@(byLine ? "" : "on")" aria-pressed="@(byLine ? "false" : "true")" data-order="least" @onclick="() => byLine = false">Az puan alan</button>
+                    <button type="button" class="@(byLine ? "on" : "")" aria-pressed="@(byLine ? "true" : "false")" data-order="line" @onclick="() => byLine = true">Mevkiye göre</button>
+                </span>
+            }
+        </div>
+
+        <ul class="rate-list">
+            @foreach (var player in Ordered)
+            {
+                var isOpen = open == player.PlayerId;
+                <li class="@(isOpen ? "card rate-card open" : "card rate-card")" data-player="@player.PlayerId">
+                    <div class="rate-row">
+                        <span class="col">
+                            <b>@player.DisplayName@(player.IsOrganizer ? " · Organizatör" : "")</b>
+                            <span class="muted" data-role>@RoleText(player)</span>
                         </span>
+                        @if (player.MyScore is { } given)
+                        {
+                            <span class="muted" data-given>Verdiğin puan: @given ✓</span>
+                        }
+                        else if (sheet.CanRate && !isOpen)
+                        {
+                            <button type="button" class="link-button" data-open disabled="@busy" @onclick="() => Open(player)">Puanla ›</button>
+                        }
+                    </div>
+
+                    @if (isOpen && player.MyScore is null && sheet.CanRate)
+                    {
+                        <div class="stars" role="group" aria-label="@($"{player.DisplayName} için genel puan")">
+                            @for (var star = 1; star <= 5; star++)
+                            {
+                                var value = star;
+                                var lit = score >= value;
+                                <button type="button" class="star@(lit ? " lit" : "")" data-score="@value" aria-label="@($"{value} yıldız")"
+                                        aria-pressed="@(score == value ? "true" : "false")" disabled="@busy" @onclick="() => SetScore(value)">
+                                    <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.1l1.5-7L2 9.3l7-.8z"></path></svg>
+                                </button>
+                            }
+                        </div>
+
+                        @if (score is { } general)
+                        {
+                            var attributes = player.Attributes ?? [];
+                            @if (attributes.Count > 0 && !attributesStep)
+                            {
+                                <button type="button" class="primary wide" data-next disabled="@busy" @onclick="() => attributesStep = true">Devam</button>
+                            }
+                            else
+                            {
+                                @if (attributes.Count > 0)
+                                {
+                                    <p class="hint">Genel puanla dolu geldi; istersen oynat.</p>
+                                    @foreach (var trait in attributes)
+                                    {
+                                        var value = ValueOf(trait, general);
+                                        var changed = value != general;
+                                        <div class="attribute-row@(changed ? " changed" : "")" data-attribute="@trait">
+                                            <span class="attribute-name">@AssessmentQuestions.AttributeName(trait)</span>
+                                            <span class="bar" aria-hidden="true"><span style="width:@(value * 20)%"></span></span>
+                                            <span class="stepper">
+                                                <button type="button" data-minus aria-label="@($"{AssessmentQuestions.AttributeName(trait)} azalt")"
+                                                        disabled="@(busy || value <= 1)" @onclick="() => Step(trait, general, -1)">−</button>
+                                                <b data-value>@value</b>
+                                                <button type="button" data-plus aria-label="@($"{AssessmentQuestions.AttributeName(trait)} artır")"
+                                                        disabled="@(busy || value >= 5)" @onclick="() => Step(trait, general, +1)">+</button>
+                                            </span>
+                                            <span class="changed-tag">@(changed ? "değişti" : "")</span>
+                                        </div>
+                                    }
+                                }
+                                <button type="button" class="primary wide" data-send disabled="@busy" @onclick="() => SendAsync(player, general)">Tamam</button>
+                            }
+                        }
+                        <button type="button" class="link-button" data-close disabled="@busy" @onclick="Close">Vazgeç</button>
                     }
                 </li>
             }
@@ -78,34 +159,26 @@ else
     }
 }
 
-@if (confirming is { } ratee && picked.TryGetValue(ratee.PlayerId, out var pickedScore))
-{
-    <div class="sheet-backdrop">
-        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rate-title">
-            <h2 id="rate-title">@ratee.DisplayName için @pickedScore puan verilsin mi?</h2>
-            <p>Puan sonradan değiştirilemez. Kimin kaç verdiği görünmez; yalnızca en az 3 puanın ortalaması gösterilir.</p>
-            <div class="actions">
-                <button type="button" class="secondary" @onclick="() => confirming = null">Vazgeç</button>
-                <button type="button" class="primary" @onclick="() => SendAsync(ratee, pickedScore)">Puanı ver</button>
-            </div>
-        </div>
-    </div>
-}
-
 @code {
     [Parameter]
     public Guid MatchId { get; set; }
 
     private readonly CancellationTokenSource disposed = new();
-    private readonly Dictionary<Guid, int> picked = [];
     private RatingSheet? sheet;
-    private RateablePlayer? confirming;
     private bool notFound;
     private bool busy;
     private string? problem;
     private string? actionProblem;
     private string? done;
     private int generation;
+
+    // Açık kart ve taslağı: genel puan, özellik adımı, oynatılan özellikler (genel puandan farklı olanlar; diğerleri onu izler).
+    private Guid? open;
+    private int? score;
+    private bool attributesStep;
+    private readonly Dictionary<PlayerAttribute, int> moved = [];
+    private bool byLine;
+    private int? chosenMvp;
 
     public void Dispose()
     {
@@ -123,10 +196,65 @@ else
     {
         { CanRate: false, Players.Count: 0 } => "Puan verebilmek için organizatörün seni “geldi” işaretlemesi gerekir.",
         { CanRate: false } => "Puan verme süresi doldu.",
-        { Players.Count: 0 } => "Puan verebileceğin, maça gelmiş başka oyuncu yok.",
-        { RatableUntil: { } until } => $"Maça gelen oyunculara 1–5 arası puan ver. {MatchText.When(until, Clock)} kadar.",
-        _ => "Maça gelen oyunculara 1–5 arası puan ver.",
+        { Players.Count: 0 } => "Puan verebileceğin, maça gelmiş takım arkadaşın yok.",
+        { RatableUntil: { } until } => $"Takım arkadaşlarına puan ver; hepsi isteğe bağlı. {MatchText.When(until, Clock)} kadar.",
+        _ => "Takım arkadaşlarına puan ver; hepsi isteğe bağlı.",
     };
+
+    /// <summary>"Az puan alan": sunucunun sırası. "Mevkiye göre": kaleden forvete, hatta soldan sağa.</summary>
+    private IEnumerable<RateablePlayer> Ordered => byLine
+        ? sheet!.Players.OrderBy(p => p.PlayedLine ?? p.Position).ThenBy(p => p.PlayedOrder ?? 0)
+        : sheet!.Players;
+
+    private static string RoleText(RateablePlayer player) => player switch
+    {
+        { PlayedLine: Position.Goalkeeper } => "Bu maçta: kaleci · yalnızca Kalecilik",
+        { PlayedLine: { } line, PlayedSide: { } side } => $"Bu maçta: {MatchText.PlayedRole(line, side)}",
+        _ => PositionNames.Of(player.Position),
+    };
+
+    private static string CandidateName(MvpSheet mvp, MvpCandidate candidate) =>
+        MatchText.MvpName(candidate.DisplayName, candidate.GuestId is not null, mvp.OrganizerName);
+
+    private static string VotedName(MvpSheet mvp, MvpChoice vote) =>
+        mvp.Candidates.FirstOrDefault(c => c.Is(vote)) is { } candidate ? CandidateName(mvp, candidate) : "verildi";
+
+    private int ValueOf(PlayerAttribute attribute, int general) => moved.GetValueOrDefault(attribute, general);
+
+    private void Step(PlayerAttribute attribute, int general, int by)
+    {
+        var next = Math.Clamp(ValueOf(attribute, general) + by, 1, 5);
+        if (next == general)
+        {
+            moved.Remove(attribute);
+        }
+        else
+        {
+            moved[attribute] = next;
+        }
+    }
+
+    /// <summary>Genel puan değişince oynatılmamış özellikler onu izler; oynatılmış olan yerinde kalır (genel puana eşitse izlemeye döner).</summary>
+    private void SetScore(int value)
+    {
+        score = value;
+        foreach (var attribute in moved.Where(m => m.Value == value).Select(m => m.Key).ToList())
+        {
+            moved.Remove(attribute);
+        }
+    }
+
+    private void Open(RateablePlayer player)
+    {
+        (open, score, attributesStep) = (player.PlayerId, null, false);
+        moved.Clear();
+    }
+
+    private void Close()
+    {
+        (open, score, attributesStep) = (null, null, false);
+        moved.Clear();
+    }
 
     private async Task LoadAsync()
     {
@@ -148,21 +276,44 @@ else
         problem = notFound ? null : MatchText.Problem(result);
     }
 
-    private async Task SendAsync(RateablePlayer ratee, int score)
+    private async Task SendAsync(RateablePlayer ratee, int general)
     {
-        confirming = null;
-        if (busy)
+        var attributes = (ratee.Attributes ?? [])
+            .Select(a => new AttributeRating(a, ValueOf(a, general), ValueOf(a, general) != general))
+            .ToList();
+        if (await RunAsync(ct => Matches.RateAsync(MatchId, ratee.PlayerId, general, attributes, ct), $"{ratee.DisplayName} için puanın kaydedildi."))
+        {
+            Close();
+        }
+    }
+
+    private async Task VoteAsync(MvpSheet mvp)
+    {
+        if (chosenMvp is not { } index || index >= mvp.Candidates.Count)
         {
             return;
         }
 
+        var candidate = mvp.Candidates[index];
+        if (await RunAsync(ct => Matches.VoteMvpAsync(MatchId, candidate, ct), $"Oyun kaydedildi: {CandidateName(mvp, candidate)}."))
+        {
+            chosenMvp = null;
+        }
+    }
+
+    private async Task<bool> RunAsync(Func<CancellationToken, Task<ApiResult>> call, string doneText)
+    {
+        if (busy)
+        {
+            return false;
+        }
+
         busy = true;
         (actionProblem, done) = (null, null);
-        var result = await Matches.RateAsync(MatchId, ratee.PlayerId, score, disposed.Token);
+        var result = await call(disposed.Token);
         if (result.Succeeded)
         {
-            done = $"{ratee.DisplayName} için puanın kaydedildi.";
-            picked.Remove(ratee.PlayerId);
+            done = doneText;
         }
         else
         {
@@ -175,5 +326,6 @@ else
         }
 
         busy = false;
+        return result.Succeeded;
     }
 }

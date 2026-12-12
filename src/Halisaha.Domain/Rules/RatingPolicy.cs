@@ -19,10 +19,16 @@ public static class RatingPolicy
     /// Every rating this rater has given in this match. A row for another match or rater is a
     /// programming error: <see cref="InvalidOperationException"/>.
     /// </param>
+    /// <param name="attributes">
+    /// Dilim 22 (N22-4): the ratee's attributes in this match, exactly <see cref="RatingAttributes.Expected"/> (the client
+    /// starts them at the general score). Empty for a match without a played lineup.
+    /// </param>
     public static Rating Rate(
-        Match match, Guid raterId, Guid rateeId, int score,
+        Match match, Guid raterId, Guid rateeId, int score, IReadOnlyList<AttributeRatingInput> attributes,
         IReadOnlyCollection<Rating> raterHistory, DateTimeOffset now)
     {
+        ArgumentNullException.ThrowIfNull(attributes);
+
         // Shape
         if (rateeId == Guid.Empty)
         {
@@ -37,6 +43,16 @@ public static class RatingPolicy
         if (raterId == rateeId)
         {
             throw RatingErrors.SelfRating();
+        }
+
+        if (attributes.Any(a => !Enum.IsDefined(a.Attribute) || a.Value is < MatchRules.MinScore or > MatchRules.MaxScore))
+        {
+            throw RatingErrors.InvalidAttributes($"Each attribute must be a known attribute between {MatchRules.MinScore} and {MatchRules.MaxScore}.");
+        }
+
+        if (attributes.Select(a => a.Attribute).Distinct().Count() != attributes.Count)
+        {
+            throw RatingErrors.InvalidAttributes("An attribute appears twice.");
         }
 
         // Who: only someone on this match's roster has any right to rate here.
@@ -61,9 +77,16 @@ public static class RatingPolicy
             throw RatingErrors.RaterNotPresent();
         }
 
-        if (match.ParticipationOf(rateeId)?.Attendance != Attendance.Present)
+        var ratee = match.ParticipationOf(rateeId);
+        if (ratee?.Attendance != Attendance.Present)
         {
             throw RatingErrors.RateeNotPresent();
+        }
+
+        // Dilim 22 (N22-7): oynanan kadrosu olan maçta yalnızca kendi takımı. Eski maçlarda (fotoğrafsız) eski kural.
+        if (match.HasPlayedLineup && rater.PlayedTeam != ratee.PlayedTeam)
+        {
+            throw RatingErrors.NotTeammate();
         }
 
         if (raterHistory.Any(rating => rating.RateeId == rateeId))
@@ -71,7 +94,16 @@ public static class RatingPolicy
             throw RatingErrors.AlreadyRated();
         }
 
-        return new Rating(match.Id, raterId, rateeId, score, now);
+        var expected = RatingAttributes.Expected(match, rateeId);
+        if (!attributes.Select(a => a.Attribute).Order().SequenceEqual(expected.Order()))
+        {
+            throw RatingErrors.InvalidAttributes(expected.Count == 0
+                ? "This match has no played lineup: rate with the general score only."
+                : $"Rate exactly these attributes: {string.Join(", ", expected)}.");
+        }
+
+        return new Rating(match.Id, raterId, rateeId, score,
+            attributes.Select(a => new RatingAttribute(a.Attribute, a.Value, a.Changed)), now);
     }
 
     private static void EnsureRaterHistory(Match match, Guid raterId, IReadOnlyCollection<Rating> raterHistory)

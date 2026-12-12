@@ -80,6 +80,12 @@ else
                 <dd>@profile.SkillLevel / 5@(profile.AssessmentPending ? " (geçici)" : "")</dd>
                 <dt>Bölge</dt>
                 <dd>@profile.District.Name, @profile.Province.Name</dd>
+                @if (profile.MatchRecord is { } record)
+                {
+                    @* Dilim 22: "geldi" olduğun tamamlanmış maçlar ve MVP; kadroda yalnızca sen seçtiysen görünür. *@
+                    <dt>Maçlar</dt>
+                    <dd data-record>@MatchText.Record(record.Matches, record.Mvps)@(record.ShowOnRoster ? " · kadroda görünüyor" : "")</dd>
+                }
             </dl>
             @* Özellikler (Dilim 22): yalnızca sen görürsün. Sorular cevaplanmadıysa hepsi seviyeye eşit, gösterilmez. *@
             @if (!profile.AssessmentPending && profile.Attributes is { Count: > 0 } attributes)

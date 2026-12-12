@@ -10,7 +10,8 @@ namespace Halisaha.Application.Commands.Me;
 /// <summary>
 /// <c>PUT /api/me/profile</c> (Dilim 17, K1): kendi ad, soyad, hatların (Dilim 22: birinci hat, taraf, isteğe bağlı ikinci hat)
 /// ve ilçen. Seviye yok: profil sorularından hesaplanır (<c>PUT /api/me/assessment</c>). Kimin olduğu token'dan
-/// (<paramref name="ActorId"/>). E-posta burada değişmez (doğrulamayla birlikte, Dilim 22); telefonun kendi ucu var.
+/// (<paramref name="ActorId"/>). Dilim 22: <paramref name="ShowMatchRecord"/> kadroda maç ve MVP sayısı; gelmezse değişmez.
+/// E-posta burada değişmez (doğrulamayla birlikte, Dilim 22); telefonun kendi ucu var.
 /// Zorunlu sayılar nullable: eksik alan varsayılan değere (0, ilk enum) dönmesin, doğrulama 400 versin.
 /// </summary>
 public sealed record UpdateProfileCommand(
@@ -20,7 +21,8 @@ public sealed record UpdateProfileCommand(
     Position? PreferredPosition,
     PlayingSide? Side,
     Position? SecondaryPosition,
-    int? PreferredDistrictId)
+    int? PreferredDistrictId,
+    bool? ShowMatchRecord = null)
 {
     public UpdateProfileCommand Normalize() => this with
     {
@@ -97,6 +99,10 @@ public sealed class UpdateProfileHandler(
             var profile = await profiles.GetAsync(normalized.ActorId, ct) ?? throw ProfileErrors.Required();
             profile.Update(
                 normalized.PreferredPosition!.Value, normalized.Side!.Value, normalized.SecondaryPosition, normalized.PreferredDistrictId.Value);
+            if (normalized.ShowMatchRecord is { } show)
+            {
+                profile.SetMatchRecordVisibility(show);
+            }
 
             if (!await accounts.UpdateNameAsync(normalized.ActorId, normalized.FirstName, normalized.LastName, ct))
             {

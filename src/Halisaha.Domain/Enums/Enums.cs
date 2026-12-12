@@ -31,6 +31,7 @@ public enum RequestStatus { Pending = 1, Accepted = 2, Rejected = 3, Withdrawn =
 /// What happened, from the recipient's side (Dilim 21, 21-3 B). Stored as a number: never renumber, only append.
 /// Player gets: ApplicationAccepted/Rejected, InvitationReceived, RemovedFromRoster, MatchCancelled.
 /// Organizer gets: ApplicationReceived, InvitationAccepted/Rejected, PlayerLeft.
+/// Dilim 22: MvpAwarded goes to a member chosen as the player of the match; it has no actor (the vote decided, nobody did it).
 /// </summary>
 public enum NotificationType
 {
@@ -43,9 +44,17 @@ public enum NotificationType
     RemovedFromRoster = 7,
     PlayerLeft = 8,
     MatchCancelled = 9,
+    MvpAwarded = 10,
 }
 
 public enum Team { A = 1, B = 2 }
+
+/// <summary>
+/// Where a completed match's played lineup came from (Dilim 22, N22-1). <c>Plan</c>: the lineup on the pitch when the organizer
+/// completed the match (arranged by hand or by the rule). <c>OrganizerConfirmed</c>: the organizer looked at it afterwards and
+/// said "we played like this", or corrected it. Stored as a number: never renumber.
+/// </summary>
+public enum PlayedLineupSource { Plan = 1, OrganizerConfirmed = 2 }
 
 public enum Attendance { NotRecorded = 0, Present = 1, Absent = 2 }
 

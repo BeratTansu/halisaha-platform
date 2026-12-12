@@ -153,7 +153,7 @@ public sealed class PlayerStatsQueriesTests(PostgresFixture fixture) : IAsyncLif
         }
 
         var completedAt = startsAt.AddHours(1);
-        match.Complete(organizerId, completedAt);
+        match.CompleteAsOneTeam(organizerId, completedAt);
         foreach (var (player, attendance) in players.Where(p => p.Attendance != Attendance.NotRecorded))
         {
             match.RecordAttendance(organizerId, player, attendance, completedAt);
@@ -185,7 +185,7 @@ public sealed class PlayerStatsQueriesTests(PostgresFixture fixture) : IAsyncLif
         var match = await GraphBuilder.LoadMatchWithRosterAsync(context, matchId);
         foreach (var (rater, ratee, score) in ratings)
         {
-            context.Ratings.Add(RatingPolicy.Rate(match, rater, ratee, score, [], match.CompletedAt!.Value.AddHours(1)));
+            context.Ratings.Add(TestRatings.Rate(match, rater, ratee, score, [], match.CompletedAt!.Value.AddHours(1)));
         }
 
         await context.SaveChangesAsync();

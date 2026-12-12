@@ -17,6 +17,12 @@ public sealed record RosterPlayerResult(
     string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone,
     Team? Team = null, Position? Line = null, int? Order = null, Guid? PlayerId = null)
 {
+    /// <summary>
+    /// Dilim 22 (N22-8): "12 maç · 3 kez MVP", yalnızca kişi kadroda göstermeyi seçtiyse; filtre SQL'de (telefon gibi):
+    /// seçmeyenin sayıları veritabanından çıkmaz.
+    /// </summary>
+    public RosterRecordResult? Record { get; init; }
+
     // Kişisel veri ToString'de görünmez.
     private bool PrintMembers(System.Text.StringBuilder builder)
     {
@@ -28,10 +34,12 @@ public sealed record RosterPlayerResult(
 /// <summary>
 /// Kadro: platform üyeleri ve adı olmayan dışarıdan gelenlerin sayısı. <paramref name="Type"/> ve <paramref name="Capacity"/>
 /// sahaya dizmek için (Dilim 15). <see cref="Lineup"/>'ı sorgu değil handler doldurur: kural domain'de (<see cref="Lineups"/>).
+/// Dilim 22: <paramref name="PlayedLineup"/> doluysa maç tamamlanmış ve fotoğrafı var; yerler ve dizilişler oynanan kadronun.
 /// </summary>
 public sealed record MatchRosterResult(
     IReadOnlyList<RosterPlayerResult> Players, int ExternalPlayerCount, MatchType Type, int Capacity,
-    Formation? FormationA = null, Formation? FormationB = null, IReadOnlyList<RosterGuestResult>? Guests = null)
+    Formation? FormationA = null, Formation? FormationB = null, IReadOnlyList<RosterGuestResult>? Guests = null,
+    PlayedLineupSource? PlayedLineup = null)
 {
     public Lineup? Lineup { get; init; }
 
@@ -78,3 +86,6 @@ public sealed class GetRosterHandler(IMatchQueries matches, TimeProvider timePro
         };
     }
 }
+
+/// <summary>Kadrodaki bir oyuncunun maç ve MVP sayısı (Dilim 22); <see cref="GetMe.MatchRecordSummary"/> ile aynı sayım.</summary>
+public sealed record RosterRecordResult(int Matches, int Mvps);

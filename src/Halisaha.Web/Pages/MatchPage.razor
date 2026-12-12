@@ -108,6 +108,22 @@ else
         }
     </section>
 
+    @if (match.Mvp is { } mvp)
+    {
+        @* Dilim 22 (N22-8): açıklanmış maçın oyuncusu; ad gösterilir, oy sayısı yok. Beraberlikte ortak. *@
+        <section class="card mvp-result" data-mvp>
+            <h2 class="eyebrow">Maçın oyuncusu</h2>
+            @if (mvp.Winners.Count == 0)
+            {
+                <p class="muted">Yeterli oy çıkmadı.</p>
+            }
+            else
+            {
+                <p class="mvp-names"><b>@string.Join(" · ", mvp.Winners.Select(w => MatchText.MvpName(w.DisplayName, w.IsGuest, match.Organizer.DisplayName)))</b>@(mvp.Winners.Count > 1 ? " (ortak)" : "")</p>
+            }
+        </section>
+    }
+
     <section>
         <h2 class="section-title">Kadro</h2>
         @if (roster is null)
@@ -133,7 +149,9 @@ else
                 @if (showPitch)
                 {
                     <LineupPitch Lineup="lineup" Players="roster.Players" Guests="roster.GuestList" />
-                    <p class="pitch-note">@(lineup.HasOpponent
+                    <p class="pitch-note" data-pitch-note>@(roster.PlayedLineup is not null
+                        ? "Maçta böyle oynandı. Sarı sensin."
+                        : lineup.HasOpponent
                         ? "Üst yarı rakip takımın. Herkes seçtiği pozisyonda; sarı sensin."
                         : "Takımlar maç günü kurulur; şimdilik herkes seçtiği pozisyonda. Sarı sensin.")</p>
                 }
@@ -150,6 +168,10 @@ else
                         <span class="roster-end">
                             <span class="roster-meta">
                                 <span class="muted">@PositionNames.Of(player.Position)</span>
+                                @if (player.Record is { } record)
+                                {
+                                    <span aria-hidden="true"> · </span><span class="muted" data-record>@MatchText.Record(record.Matches, record.Mvps)</span>
+                                }
                                 @if (player.Phone is not null && player.IsMe)
                                 {
                                     <span aria-hidden="true"> · </span><span class="muted" data-my-phone>numaran görünüyor</span>

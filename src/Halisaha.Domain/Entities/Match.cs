@@ -40,6 +40,28 @@ public class Match
 
     public Formation? FormationB { get; private set; }
 
+    /// <summary>
+    /// Oynanan kadronun dizilişleri ve kaynağı (Dilim 22, N22-1). Maç tamamlanınca o anki saha (Plan) kaydedilir; organizatör
+    /// "böyle oynadık" der ya da düzeltir (OrganizerConfirmed). Kaynak boşsa maç Dilim 22'den önce tamamlanmış, fotoğraf yok.
+    /// </summary>
+    public Formation? PlayedFormationA { get; private set; }
+
+    public Formation? PlayedFormationB { get; private set; }
+
+    public PlayedLineupSource? PlayedLineupSource { get; private set; }
+
+    public bool HasPlayedLineup => PlayedLineupSource is not null;
+
+    private readonly List<MatchMvp> _mvps = new();
+
+    /// <summary>
+    /// Maçın oyuncusu (Dilim 22, N22-8): açıklandığı an ve kazananlar (beraberlikte ortak). Açıklanma bir olay, bir kez saklanır;
+    /// <see cref="MvpRevealedAt"/> doluysa ve liste boşsa oy yetmedi, MVP yok.
+    /// </summary>
+    public DateTimeOffset? MvpRevealedAt { get; private set; }
+
+    public IReadOnlyCollection<MatchMvp> Mvps => _mvps;
+
     private Match() { } // EF Core
 
     /// <summary>Bir takımın kişi sayısı ("7'ye 7"); kapasiteden hesaplanır, saklanmaz (Dilim 16).</summary>
@@ -69,7 +91,7 @@ public class Match
     }
 
     /// <summary>Olayı yapan kendisine bildirim almaz (kendi işin, 21-3).</summary>
-    internal void Notify(NotificationType type, Guid recipientUserId, Guid actorUserId, DateTimeOffset now)
+    internal void Notify(NotificationType type, Guid recipientUserId, Guid? actorUserId, DateTimeOffset now)
     {
         if (recipientUserId != actorUserId)
         {
@@ -163,6 +185,43 @@ public class Match
     public bool IsAttendanceOpen(DateTimeOffset now) => PostMatchWindows.Of(Status, CompletedAt, now).AttendanceOpen;
 
     public bool IsRatingOpen(DateTimeOffset now) => PostMatchWindows.Of(Status, CompletedAt, now).RatingOpen;
+
+    /// <summary>MVP oyu (Dilim 22): tamamlanmış, 48 saat geçmemiş ve sonuç henüz açıklanmamış.</summary>
+    public bool IsMvpVotingOpen(DateTimeOffset now) =>
+        MvpRevealedAt is null && PostMatchWindows.Of(Status, CompletedAt, now).MvpVotingOpen;
+
+    /// <summary>
+    /// MVP sonucunu açıklar (Dilim 22, N22-8), zamanı geldiyse: herkes oy verdi ya da pencere kapandı. Bir kez olur: açıklanmışsa
+    /// ya da zamanı gelmediyse hiçbir şey yapmaz ve false döner. Kazanan üyeler bildirim alır (aktörsüz); +1'e bildirim yok.
+    /// </summary>
+    /// <param name="matchVotes">Bu maçın bütün oyları.</param>
+    public bool RevealMvp(IReadOnlyCollection<MvpVote> matchVotes, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(matchVotes);
+        MvpPolicy.EnsureVotesOf(this, matchVotes);
+
+        if (MvpRevealedAt is not null || Status != MatchStatus.Completed || CompletedAt is not { } completedAt)
+        {
+            return false;
+        }
+
+        if (now <= completedAt + MatchRules.MvpVotingWindow && !MvpPolicy.EveryoneVoted(this, matchVotes))
+        {
+            return false;
+        }
+
+        MvpRevealedAt = now;
+        foreach (var winner in MvpPolicy.Winners(this, matchVotes))
+        {
+            _mvps.Add(new MatchMvp(winner));
+            if (winner.PlayerId is { } playerId)
+            {
+                Notify(NotificationType.MvpAwarded, playerId, actorUserId: null, now);
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// "Kaça kaç?" değişir (Dilim 16). Sıra <see cref="UpdateCapacity"/> ile aynı: Kim → Ne zaman → Ne; büyüklüğün aralığı
@@ -278,6 +337,42 @@ public class Match
         EnsureOrganizer(actorId);
         EnsureOpenAndNotStarted(now);
 
+        var formations = Validate(plan);
+
+        FormationA = formations[Team.A];
+        FormationB = formations.GetValueOrDefault(Team.B);
+        foreach (var participation in _participations)
+        {
+            var placement = plan.Placements.FirstOrDefault(p => p.PlayerId == participation.PlayerId);
+            if (placement is null)
+            {
+                participation.ClearPlace();
+            }
+            else
+            {
+                participation.Place(placement.Team, placement.Line, placement.Order);
+            }
+        }
+
+        foreach (var guest in _guests)
+        {
+            if (plan.Guests.FirstOrDefault(p => p.GuestId == guest.Id) is { } placement)
+            {
+                guest.Place(placement.Team, placement.Line, placement.Order);
+            }
+            else
+            {
+                guest.ClearPlace();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Bir düzenin "Ne" kontrolleri (Dilim 16; Dilim 22'de oynanan kadro da kullanır): rakip yarısı, diziliş, aynı oyuncu iki kez,
+    /// kadroda olmayan (409), takım dolu, yer yok, aynı yer. Hiçbir şeyi değiştirmez; takım başına dizilişi verir.
+    /// </summary>
+    private Dictionary<Team, Formation> Validate(LineupPlan plan)
+    {
         var teams = Type == MatchType.WithOpponent ? new[] { Team.A } : [Team.A, Team.B];
         if (Type == MatchType.WithOpponent && (plan.FormationB is not null || plan.Placements.Any(p => p.Team != Team.A)))
         {
@@ -338,32 +433,7 @@ public class Match
             }
         }
 
-        FormationA = formations[Team.A];
-        FormationB = formations.GetValueOrDefault(Team.B);
-        foreach (var participation in _participations)
-        {
-            var placement = plan.Placements.FirstOrDefault(p => p.PlayerId == participation.PlayerId);
-            if (placement is null)
-            {
-                participation.ClearPlace();
-            }
-            else
-            {
-                participation.Place(placement.Team, placement.Line, placement.Order);
-            }
-        }
-
-        foreach (var guest in _guests)
-        {
-            if (plan.Guests.FirstOrDefault(p => p.GuestId == guest.Id) is { } placement)
-            {
-                guest.Place(placement.Team, placement.Line, placement.Order);
-            }
-            else
-            {
-                guest.ClearPlace();
-            }
-        }
+        return formations;
     }
 
     /// <summary>
@@ -450,8 +520,14 @@ public class Match
         }
     }
 
-    public void Complete(Guid actorId, DateTimeOffset now)
+    /// <summary>
+    /// Organizatör maçı tamamlar. Dilim 22 (N22-1 A): o anki saha (organizatörün düzeni ya da kuralın dizdiği; ekranda gördüğü)
+    /// oynanan kadro olarak kaydedilir, kaynağı Plan. Kural tercih edilen pozisyonları ister: profil maçın dışında, handler verir.
+    /// </summary>
+    /// <param name="preferredPositions">Kadrodaki her oyuncunun tercih ettiği pozisyon. Eksik oyuncu programlama hatası.</param>
+    public void Complete(Guid actorId, IReadOnlyDictionary<Guid, Position> preferredPositions, DateTimeOffset now)
     {
+        ArgumentNullException.ThrowIfNull(preferredPositions);
         EnsureOrganizer(actorId);
 
         if (Status != MatchStatus.Open)
@@ -473,10 +549,117 @@ public class Match
         var organizer = ParticipationOf(OrganizerUserId)
             ?? throw new InvalidOperationException($"Match {Id} has no participation for its organizer.");
 
+        var played = PlanAsShown(preferredPositions);
+
         Status = MatchStatus.Completed;
         CompletedAt = now;
         organizer.SetAttendance(Attendance.Present);
         // Completing the match declares the organizer's own attendance.
+
+        RecordPlayed(played, Enums.PlayedLineupSource.Plan);
+    }
+
+    /// <summary>
+    /// "Böyle mi oynadınız?" (Dilim 22, N22-1 C). <paramref name="correction"/> boşsa "evet, böyle oynadık": fotoğraf aynı kalır,
+    /// kaynağı OrganizerConfirmed olur. Doluysa düzeltme: aynı kurallarla (rakip yarısı, diziliş, yer) ve herkesin bir yeri olmalı.
+    /// Sıra: Kim (403) → Ne zaman (409: tamamlanmış, yoklama penceresi açık, fotoğraf var) → Ne (400 / 409).
+    /// Tekrar yapılabilir; son gelen geçerli.
+    /// </summary>
+    public void ConfirmPlayedLineup(Guid actorId, LineupPlan? correction, DateTimeOffset now)
+    {
+        EnsureOrganizer(actorId);
+
+        if (Status != MatchStatus.Completed)
+        {
+            throw LineupErrors.PlayedNotCompleted();
+        }
+
+        if (!IsAttendanceOpen(now))
+        {
+            throw LineupErrors.PlayedWindowClosed();
+        }
+
+        if (!HasPlayedLineup)
+        {
+            throw LineupErrors.PlayedMissing();
+        }
+
+        if (correction is not null)
+        {
+            var formations = Validate(correction);
+            if (_participations.Any(p => correction.Placements.All(c => c.PlayerId != p.PlayerId))
+                || _guests.Any(g => correction.Guests.All(c => c.GuestId != g.Id)))
+            {
+                throw LineupErrors.PlayedIncomplete();
+            }
+
+            RecordPlayed(correction with { FormationA = formations[Team.A], FormationB = formations.GetValueOrDefault(Team.B) },
+                Enums.PlayedLineupSource.OrganizerConfirmed);
+            return;
+        }
+
+        PlayedLineupSource = Enums.PlayedLineupSource.OrganizerConfirmed;
+    }
+
+    /// <summary>
+    /// Sahanın ekrandaki hâli, yer yer (Dilim 22): kadro okuma sorgusunun sırasıyla (<see cref="RosterOrder"/>) kurala verilir,
+    /// böylece fotoğraf organizatörün tamamlarken gördüğü sahanın aynısı olur.
+    /// </summary>
+    private LineupPlan PlanAsShown(IReadOnlyDictionary<Guid, Position> preferredPositions)
+    {
+        var roster = RosterOrder.Sort(_participations, OrganizerUserId);
+        var guests = _guests.OrderBy(g => g.Ordinal).ToList();
+        var players = roster.Select((p, i) => new LineupPlayer(
+                i,
+                preferredPositions.TryGetValue(p.PlayerId, out var position)
+                    ? position
+                    : throw new InvalidOperationException($"No preferred position for player {p.PlayerId} of match {Id}."),
+                p.Team, p.Line, p.SlotOrder))
+            .ToList();
+        var lineup = Lineups.Arrange(Type, Capacity,
+            [.. guests.Select((g, i) => new LineupGuest(i, g.Position, g.Team, g.Line, g.SlotOrder))], players, FormationA, FormationB);
+
+        var placements = new List<LineupPlacement>();
+        var guestPlacements = new List<GuestPlacement>();
+        foreach (var team in lineup.Teams)
+        {
+            foreach (var line in team.Slots.GroupBy(s => s.Line))
+            {
+                foreach (var (slot, order) in line.Select((s, i) => (s, i)))
+                {
+                    if (slot.PlayerIndex is { } player)
+                    {
+                        placements.Add(new LineupPlacement(roster[player].PlayerId, team.Team, slot.Line, order));
+                    }
+                    else if (slot.GuestIndex is { } guest)
+                    {
+                        guestPlacements.Add(new GuestPlacement(guests[guest].Id, team.Team, slot.Line, order));
+                    }
+                }
+            }
+        }
+
+        return new LineupPlan(
+            lineup.Teams[0].Formation,
+            lineup.HasOpponent ? null : lineup.Teams.Single(t => t.Team == Team.B).Formation,
+            placements,
+            guestPlacements);
+    }
+
+    private void RecordPlayed(LineupPlan plan, Enums.PlayedLineupSource source)
+    {
+        PlayedFormationA = plan.FormationA;
+        PlayedFormationB = plan.FormationB;
+        PlayedLineupSource = source;
+        foreach (var placement in plan.Placements)
+        {
+            ParticipationOf(placement.PlayerId)!.RecordPlayed(placement.Team, placement.Line, placement.Order);
+        }
+
+        foreach (var placement in plan.Guests)
+        {
+            _guests.Single(g => g.Id == placement.GuestId).RecordPlayed(placement.Team, placement.Line, placement.Order);
+        }
     }
 
     public void RecordAttendance(Guid actorId, Guid playerId, Attendance attendance, DateTimeOffset now)

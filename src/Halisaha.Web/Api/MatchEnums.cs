@@ -17,6 +17,11 @@ public enum ViewerAction { Apply = 1, Withdraw = 2, Leave = 3, AcceptInvitation 
 /// <summary>Sahadaki takım (Dilim 15): A alt yarı, B üst yarı.</summary>
 public enum Team { A = 1, B = 2 }
 
+/// <summary>
+/// Oynanan kadronun kaynağı (Dilim 22, N22-1): tamamlanırken ekrandaki plan, ya da organizatörün "böyle oynadık"ı / düzeltmesi.
+/// </summary>
+public enum PlayedLineupSource { Plan = 1, OrganizerConfirmed = 2 }
+
 // Bekleyen isteğin türü (Dilim 14, Yönet ekranı): başvuru oyuncudan, davet organizatörden.
 public enum RequestType { Application = 1, Invitation = 2 }
 
