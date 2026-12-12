@@ -12,6 +12,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Dilim 23a: e-posta (SMTP). System.Net.Mail.SmtpClient'ın yerine Microsoft'un önerdiği kütüphane. -->
+    <PackageReference Include="MailKit" Version="5.1.0" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <!-- JwtBearer 10.0.16'nın (Api) getirdiği sürümle aynı: projede tek IdentityModel sürümü olsun. -->
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.19.2" />

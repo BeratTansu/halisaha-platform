@@ -1,6 +1,10 @@
 using System.Security.Cryptography;
+using Halisaha.Infrastructure.Email;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Halisaha.Api.Tests.Fixtures;
 
@@ -42,6 +46,16 @@ public static class TestApp
             builder.UseSetting("Notifications:Cleanup:Enabled", "false");
             // Dilim 22: MVP açıklama işi de; testler handler'ı kendi saatleriyle doğrudan çağırır.
             builder.UseSetting("Mvp:Reveal:Enabled", "false");
+            // Dilim 23a: e-posta ayarları geçerli ama hiçbir yere gitmez; gönderilenler RecordingEmailTransport'ta (tek örnek, host'tan
+            // okunur: Factory.Services.GetRequiredService<RecordingEmailTransport>()).
+            builder.UseSetting("Email:PublicBaseUrl", "https://halisaha.test");
+            builder.UseSetting("Email:FromAddress", "no-reply@halisaha.test");
+            builder.UseSetting("Email:Smtp:Host", "smtp.unused.invalid");
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton<RecordingEmailTransport>();
+                services.Replace(ServiceDescriptor.Singleton<IEmailTransport>(sp => sp.GetRequiredService<RecordingEmailTransport>()));
+            });
             configure?.Invoke(builder);
         });
 }

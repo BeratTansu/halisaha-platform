@@ -1,0 +1,39 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using MimeKit;
+
+namespace Halisaha.Infrastructure.Email;
+
+public static class EmailRegistration
+{
+    /// <summary>
+    /// E-posta gönderimi (Dilim 23a): kuyruk, arka plan göndericisi, SMTP. Ayarların nereden geldiğini çağıran bilir (Api:
+    /// <c>Email</c> bölümü). <paramref name="allowInsecureSmtp"/> yalnızca Development'ta doğru: şifresiz SMTP (Mailpit).
+    /// Ayarlar uygulama açılırken doğrulanır.
+    /// </summary>
+    public static IServiceCollection AddEmail(
+        this IServiceCollection services, Action<EmailOptions> configure, bool allowInsecureSmtp = false)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+
+        services.AddOptions<EmailOptions>()
+            .Configure(configure)
+            .Validate(o => Uri.TryCreate(o.PublicBaseUrl, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp),
+                $"{EmailOptions.SectionName}:PublicBaseUrl must be an absolute http(s) address.")
+            .Validate(o => IsAddress(o.FromAddress), $"{EmailOptions.SectionName}:FromAddress must be an email address.")
+            .Validate(o => !string.IsNullOrWhiteSpace(o.Smtp.Host), $"{EmailOptions.SectionName}:Smtp:Host is required.")
+            .Validate(o => o.Smtp.Port is >= 1 and <= 65535, $"{EmailOptions.SectionName}:Smtp:Port must be between 1 and 65535.")
+            .Validate(o => o.Smtp.TimeoutSeconds is >= 1 and <= 120, $"{EmailOptions.SectionName}:Smtp:TimeoutSeconds must be between 1 and 120.")
+            .Validate(o => o.Smtp.Security is SmtpOptions.StartTls or SmtpOptions.SslOnConnect || (o.Smtp.Security is SmtpOptions.None && allowInsecureSmtp),
+                $"{EmailOptions.SectionName}:Smtp:Security must be StartTls or SslOnConnect (None is allowed only in Development).")
+            .ValidateOnStart();
+
+        services.AddSingleton<EmailQueue>();
+        services.AddSingleton<IEmailTransport, SmtpEmailTransport>();
+        services.AddHostedService<EmailDispatchService>();
+        return services;
+    }
+
+    private static bool IsAddress(string? value) =>
+        !string.IsNullOrWhiteSpace(value) && MailboxAddress.TryParse(value, out var address) && address.Address.Contains('@', StringComparison.Ordinal);
+}

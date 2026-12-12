@@ -11,5 +11,14 @@ services:
     volumes:
       - halisaha-pgdata:/var/lib/postgresql/data
 
+  # Dilim 23a: geliştirmede giden mailleri yakalayan sahte posta kutusu (hiçbir mail dışarı çıkmaz).
+  # Başlat: docker compose up -d mailpit; gelen kutusu: http://localhost:8025 (uygulama SMTP için 1025'e bağlanır).
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: halisaha-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
 volumes:
   halisaha-pgdata:

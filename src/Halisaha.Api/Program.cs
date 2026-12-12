@@ -8,6 +8,7 @@ using Halisaha.Application;
 using Halisaha.Infrastructure;
 using Halisaha.Infrastructure.Authentication;
 using Halisaha.Infrastructure.Authentication.RefreshTokens;
+using Halisaha.Infrastructure.Email;
 using Halisaha.Infrastructure.Listings;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -50,6 +51,12 @@ builder.Services.AddInfrastructure(
 builder.Services.AddListingParsing(
     ai => builder.Configuration.GetSection(ListingParsingOptions.SectionName).Bind(ai),
     allowFake: builder.Environment.IsDevelopment());
+
+// E-posta (Dilim 23a): SMTP ayarları Email bölümünden; kullanıcı adı ve parola repoda değil (Email__Smtp__Username/Password).
+// Development'ta Mailpit'e şifresiz gider (docker compose up -d mailpit, gelen kutusu http://localhost:8025). Eksik ayarla açılmaz.
+builder.Services.AddEmail(
+    email => builder.Configuration.GetSection(EmailOptions.SectionName).Bind(email),
+    allowInsecureSmtp: builder.Environment.IsDevelopment());
 
 // Uygulamanın saati (Karar 7): handler'lar "şimdi"yi buradan alır; testler sahte saat verebilir.
 builder.Services.AddSingleton(TimeProvider.System);
