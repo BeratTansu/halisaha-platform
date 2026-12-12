@@ -31,6 +31,11 @@ public sealed class JwtStartupValidationTests
     // Oturum süresi (Dilim 11): aynı fail-fast; 0 gün her yenilemeyi reddeder, çok büyük değer bitmeyen oturumdur.
     [InlineData("RefreshToken:SessionLifetimeDays", "0", "RefreshToken:SessionLifetimeDays must be between 1 and 90")]
     [InlineData("RefreshToken:SessionLifetimeDays", "91", "RefreshToken:SessionLifetimeDays must be between 1 and 90")]
+    // E-posta (Dilim 23a): aynı fail-fast; ayarsız uygulama "şifremi unuttum"da sessizce hiç mail göndermezdi. Şifresiz SMTP
+    // yalnızca Development'ta (test ortamı "Testing").
+    [InlineData("Email:Smtp:Host", "", "Email:Smtp:Host is required")]
+    [InlineData("Email:Smtp:Security", "None", "None is allowed only in Development")]
+    [InlineData("Email:PublicBaseUrl", "", "Email:PublicBaseUrl must be an absolute http(s) address")]
     public void InvalidSetting_AppDoesNotStart(string key, string value, string expectedMessage)
     {
         using var factory = TestApp.Create(TestApp.UnusedConnectionString, builder => builder.UseSetting(key, value));

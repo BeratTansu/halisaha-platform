@@ -33,6 +33,11 @@ public static class DependencyInjection
 
         services.AddScoped<Commands.Refresh.RefreshSessionHandler>();
         services.AddScoped<Commands.Logout.EndSessionHandler>();
+        // Dilim 23a: şifremi unuttum.
+        services.AddScoped<IValidator<Commands.PasswordReset.RequestPasswordResetCommand>, Commands.PasswordReset.RequestPasswordResetCommandValidator>();
+        services.AddScoped<Commands.PasswordReset.RequestPasswordResetHandler>();
+        services.AddScoped<IValidator<Commands.PasswordReset.ResetPasswordCommand>, Commands.PasswordReset.ResetPasswordCommandValidator>();
+        services.AddScoped<Commands.PasswordReset.ResetPasswordHandler>();
 
         services.AddScoped<GetMeHandler>();
 

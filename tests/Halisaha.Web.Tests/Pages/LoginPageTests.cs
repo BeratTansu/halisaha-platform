@@ -122,6 +122,22 @@ public sealed class LoginPageTests : PageTestContext
     }
 
     [Fact]
+    public void ForgottenPassword_HasALinkUnderThePasswordField()
+    {
+        var page = Open<Login>("/login");
+
+        Assert.Equal("/forgot-password", page.Find(".forgot a").GetAttribute("href"));
+    }
+
+    [Fact]
+    public void AfterAReset_SaysThePasswordChanged()
+    {
+        var page = Open<Login>("/login?reset=true");
+
+        Assert.Contains("Parolan değişti", page.Find("[role=status]").TextContent);
+    }
+
+    [Fact]
     public void AfterDeletingTheAccount_SaysItIsDeleted()
     {
         var page = Open<Login>("/login?deleted=true");
