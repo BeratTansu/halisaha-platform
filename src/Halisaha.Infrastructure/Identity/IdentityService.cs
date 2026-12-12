@@ -185,6 +185,57 @@ internal sealed class IdentityService(
         return new PasswordResetTicket(user.Id, user.Email!, user.FirstName, token);
     }
 
+    public async Task<PasswordResetResult> ResetPasswordAsync(Guid userId, string token, string newPassword)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        ArgumentNullException.ThrowIfNull(newPassword);
+
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null || user.PasswordHash is null)
+        {
+            return PasswordResetResult.InvalidToken; // hesap yok ya da silinmiş: bağlantı geçersiz, nedeni söylenmez
+        }
+
+        // Identity: önce token'ı doğrular (geçersizse hiçbir şey yazmaz), sonra yeni parolayı; ikisi de tamamsa hash'i ve
+        // SecurityStamp'ı yazar (kendi SaveChanges'i; açık transaction'ın içinde kalır). Damga değişince bu token tükenir.
+        var result = await userManager.ResetPasswordAsync(user, token, newPassword);
+        if (!result.Succeeded)
+        {
+            var codes = result.Errors.Select(e => e.Code).ToList();
+            if (codes.Contains(nameof(IdentityErrorDescriber.InvalidToken)))
+            {
+                return PasswordResetResult.InvalidToken;
+            }
+
+            var unexpected = codes.Where(code => !PasswordErrorCodes.Contains(code)).ToList();
+            if (unexpected.Count > 0)
+            {
+                throw new InvalidOperationException(
+                    $"Identity returned unexpected errors while resetting the password of user {userId}: {string.Join(", ", unexpected)}.");
+            }
+
+            return PasswordResetResult.Rejected([.. result.Errors.Select(e => e.Description)]);
+        }
+
+        // Adresinin sahibi olduğunu kanıtlayan kişi kilitte beklemesin; yanlış deneme sayacı da sıfırdan başlar.
+        if (await userManager.IsLockedOutAsync(user))
+        {
+            Ensure(await userManager.SetLockoutEndDateAsync(user, null), userId);
+        }
+
+        Ensure(await userManager.ResetAccessFailedCountAsync(user), userId);
+        return PasswordResetResult.Success;
+    }
+
+    private static void Ensure(IdentityResult result, Guid userId)
+    {
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(
+                $"Identity could not unlock user {userId} after a password reset: {string.Join(", ", result.Errors.Select(e => e.Code))}.");
+        }
+    }
+
     public async Task<bool> AnyUserInRoleAsync(string role)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(role);

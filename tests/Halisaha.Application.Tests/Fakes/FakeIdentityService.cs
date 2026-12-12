@@ -71,6 +71,17 @@ public sealed class FakeIdentityService(CallLog log, FakeUnitOfWork unitOfWork) 
         return Task.FromResult(ResetTicket);
     }
 
+    public PasswordResetResult PasswordReset { get; set; } = PasswordResetResult.Success;
+
+    public (Guid UserId, string Token, string New)? ResetPassword { get; private set; }
+
+    public Task<PasswordResetResult> ResetPasswordAsync(Guid userId, string token, string newPassword)
+    {
+        log.Record(unitOfWork.InTransaction ? "identity.reset_password (in transaction)" : "identity.reset_password (OUTSIDE transaction)");
+        ResetPassword = (userId, token, newPassword);
+        return Task.FromResult(PasswordReset);
+    }
+
     public Task<bool> AnyUserInRoleAsync(string role)
     {
         log.Record(unitOfWork.InTransaction ? "identity.any_in_role (in transaction)" : "identity.any_in_role (outside transaction)");

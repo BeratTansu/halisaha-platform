@@ -143,6 +143,26 @@ public sealed class AuthController : ControllerBase
     }
 
     /// <summary>
+    /// Maildeki bağlantıyla yeni parola (Dilim 23a, Karar 29). Anonim. 204; kullanıcının bütün oturumları kapanır (bu cihazda
+    /// da açık oturum yok: istemci giriş ister), hesap kilitliyse kilit açılır, bağlantı tükenir. 400 <c>validation.failed</c>
+    /// (boş alan, yeni parola politikaya uymuyor: <c>newPassword</c>; bağlantı geçerli kalır), <c>auth.invalid_reset_token</c>
+    /// (süresi dolmuş, kullanılmış, bozuk ya da başka bir hesabın: hangisi olduğu söylenmez). 429 <c>system.rate_limited</c>
+    /// (IP limiti login ile ortak: token tahminine karşı da).
+    /// </summary>
+    [HttpPost("password/reset")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthRateLimiting.PolicyName)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<IActionResult> ResetPassword(
+        ResetPasswordRequest request, [FromServices] ResetPasswordHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request.ToCommand(), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
     /// Çıkış (Dilim 11): çerezdeki oturum iptal edilir, çerez silinir, her zaman 204. Anonim: access token'ı süresi
     /// dolmuş kullanıcı da çıkabilmeli. Yalnızca bu cihazın oturumu biter. Kota yenilemeyle ortak (IP başına).
     /// </summary>

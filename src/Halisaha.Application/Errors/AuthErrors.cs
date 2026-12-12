@@ -39,6 +39,13 @@ public static class AuthErrors
     public static DomainException WrongPassword() =>
         DomainException.Validation("auth.wrong_password", "The current password is not correct.");
 
+    /// <summary>
+    /// Dilim 23a: sıfırlama bağlantısı geçersiz (süresi dolmuş, kullanılmış, bozuk ya da başka bir hesabın). 400: istek
+    /// bozuk; hangi nedenle olduğu söylenmez, istemci yeni bağlantı istemeyi önerir.
+    /// </summary>
+    public static DomainException InvalidResetToken() =>
+        DomainException.Validation("auth.invalid_reset_token", "This password reset link is invalid or has expired. Request a new one.");
+
     public static DomainException EmailTaken() =>
         DomainException.Conflict("auth.email_taken", "An account with this email address already exists.");
 

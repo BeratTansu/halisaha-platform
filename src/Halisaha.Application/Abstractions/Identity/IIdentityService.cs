@@ -46,6 +46,13 @@ public interface IIdentityService
     Task<PasswordResetTicket?> CreatePasswordResetAsync(string email);
 
     /// <summary>
+    /// Dilim 23a: maildeki token'la yeni parola koyar; güvenlik damgası yenilenir (token ve diğer bağlantılar tükenir) ve hesap
+    /// kilitliyse kilit açılır (kişi adresinin sahibi olduğunu kanıtladı). Bir <c>IUnitOfWork</c> transaction'ı içinde
+    /// çağrılmalıdır: oturumların kapanmasıyla birlikte commit ya da rollback olur.
+    /// </summary>
+    Task<PasswordResetResult> ResetPasswordAsync(Guid userId, string token, string newPassword);
+
+    /// <summary>
     /// Bu rolde en az bir kullanıcı var mı (Dilim 6, ilk admin komutu). Rol hiç oluşturulmamışsa <c>false</c>.
     /// Yalnızca okur; transaction gerektirmez.
     /// </summary>

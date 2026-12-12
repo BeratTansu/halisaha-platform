@@ -41,6 +41,7 @@ public class DependencyInjectionTests
         using var scope = provider.CreateScope();
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.PasswordReset.RequestPasswordResetHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.PasswordReset.ResetPasswordHandler>());
     }
 
     [Fact]
