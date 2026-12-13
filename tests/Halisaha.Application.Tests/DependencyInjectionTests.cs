@@ -160,6 +160,20 @@ public class DependencyInjectionTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Listings.ParseListingHandler>());
     }
 
+    [Fact]
+    public void AddApplication_RegistersTheFriendUseCases()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Friends.ListFriendsHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Friends.ListFriendRequestsHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Friends.SendFriendRequestHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Friends.RespondToFriendRequestHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Friends.WithdrawFriendRequestHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Friends.RemoveFriendHandler>());
+    }
+
     private static ServiceProvider BuildProvider()
     {
         // Port'lar Infrastructure'ın, TimeProvider composition root'un işi; burada sahteleriyle doldurulur.
@@ -192,6 +206,9 @@ public class DependencyInjectionTests
         services.AddScoped<IAccountStore, FakeAccountStore>();
         services.AddScoped<IAccountDeletionQueries, FakeAccountDeletionQueries>();
         services.AddScoped<INotificationStore, FakeNotificationStore>();
+        services.AddScoped<FakeFriendStore>();
+        services.AddScoped<IFriendRepository>(sp => sp.GetRequiredService<FakeFriendStore>());
+        services.AddScoped<IFriendQueries>(sp => sp.GetRequiredService<FakeFriendStore>());
         services.AddScoped<Halisaha.Application.Abstractions.Listings.IListingParser, FakeListingParser>();
         services.AddSingleton<Halisaha.Application.Abstractions.Listings.IListingParseBudget, FakeListingParseBudget>();
         services.AddSingleton<Halisaha.Application.Abstractions.Email.IPasswordResetThrottle, FakePasswordResetThrottle>();

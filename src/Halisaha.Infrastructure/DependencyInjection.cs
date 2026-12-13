@@ -57,6 +57,8 @@ public static class DependencyInjection
         services.AddScoped<ISuggestionQueries, SuggestionQueries>();
         services.AddScoped<IMyMatchQueries, MyMatchQueries>();
         services.AddScoped<INotificationStore, NotificationStore>();
+        services.AddScoped<IFriendRepository, FriendRepository>();
+        services.AddScoped<IFriendQueries, FriendQueries>();
 
         // AddIdentity değil AddIdentityCore: cookie kimlik doğrulaması eklemez (JWT kullanılır). AddEntityFrameworkStores
         // store'u scoped kaydeder ve DI'daki HalisahaDbContext'i verir: UserManager'ın yazmaları UnitOfWork'ün

@@ -131,6 +131,14 @@ public static class DependencyInjection
         services.AddScoped<Commands.Notifications.MarkNotificationsReadHandler>();
         services.AddScoped<Commands.Notifications.CleanUpNotificationsHandler>();
 
+        // Arkadaşlar (Dilim 26).
+        services.AddScoped<Queries.Friends.ListFriendsHandler>();
+        services.AddScoped<Queries.Friends.ListFriendRequestsHandler>();
+        services.AddScoped<Commands.Friends.SendFriendRequestHandler>();
+        services.AddScoped<Commands.Friends.RespondToFriendRequestHandler>();
+        services.AddScoped<Commands.Friends.WithdrawFriendRequestHandler>();
+        services.AddScoped<Commands.Friends.RemoveFriendHandler>();
+
         return services;
     }
 }
