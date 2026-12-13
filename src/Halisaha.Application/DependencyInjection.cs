@@ -144,6 +144,9 @@ public static class DependencyInjection
         services.AddScoped<Commands.Friends.RevokeFriendLinkHandler>();
         services.AddScoped<Commands.Friends.AcceptFriendLinkHandler>();
         services.AddScoped<Queries.Friends.GetFriendProfileHandler>();
+        services.AddScoped<Queries.Friends.ListBlocksHandler>();
+        services.AddScoped<Commands.Friends.BlockPlayerHandler>();
+        services.AddScoped<Commands.Friends.UnblockPlayerHandler>();
 
         return services;
     }

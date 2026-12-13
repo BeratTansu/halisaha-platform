@@ -30,6 +30,19 @@ public interface IFriendRepository
     /// <summary>Kişinin iptal edilmemiş bağlantılarını <paramref name="now"/> anıyla iptal eder (tek UPDATE, hemen).</summary>
     Task RevokeLinksAsync(Guid ownerId, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>Bu kişi ötekini engellemiş mi (tek yön).</summary>
+    Task<bool> IsBlockedByAsync(Guid blockerId, Guid blockedId, CancellationToken cancellationToken);
+
+    /// <summary>Engeli kaldırır (tek DELETE, hemen); kaldırılan satır sayısı.</summary>
+    Task<int> UnblockAsync(Guid blockerId, Guid blockedId, CancellationToken cancellationToken);
+
+    /// <summary>İkisi arasındaki bekleyen maç davetlerinin maçları (biri organizatör, öteki davetli); takip etmez, kilitten önce.</summary>
+    Task<IReadOnlyList<Guid>> ListPendingInvitationMatchIdsAsync(Guid first, Guid second, CancellationToken cancellationToken);
+
+    /// <summary>İkisi arasındaki bekleyen maç davetleri (takip edilir; maçlar kilitlendikten sonra).</summary>
+    Task<IReadOnlyList<MatchRequest>> GetPendingInvitationsAsync(Guid first, Guid second, CancellationToken cancellationToken);
+
+    void Add(UserBlock block);
     void Add(FriendLink link);
     void Add(FriendRequest request);
     void Add(Friendship friendship);
@@ -57,6 +70,12 @@ public interface IFriendQueries
 
     /// <summary>Bağlantının sahibi ve durumu (önizleme ve kilitten önce çifti bilmek için); yoksa <c>null</c>.</summary>
     Task<Queries.Friends.FriendLinkRow?> GetLinkAsync(Guid linkId, CancellationToken cancellationToken);
+
+    /// <summary>Arkadaşlar mı.</summary>
+    Task<bool> AreFriendsAsync(Guid first, Guid second, CancellationToken cancellationToken);
+
+    /// <summary>Engellediklerim, en yeni üstte ("Ad S.").</summary>
+    Task<IReadOnlyList<Queries.Friends.BlockedPlayerResult>> ListBlocksAsync(Guid blockerId, CancellationToken cancellationToken);
 
     /// <summary>İki kişiden biri ötekini engellemiş mi.</summary>
     Task<bool> IsBlockedAsync(Guid first, Guid second, CancellationToken cancellationToken);

@@ -5,7 +5,10 @@ using Halisaha.Domain.Rules;
 
 namespace Halisaha.Application.Queries.Suggestions;
 
-public sealed record SuggestInvitationsQuery(Guid ActorId, Guid MatchId);
+/// <summary>Aday havuzu (Dilim 26, A5): birlikte oynadıkların (Dilim 20) ya da arkadaşların ("Arkadaşlarım" sekmesi).</summary>
+public enum InvitePool { Teammates = 1, Friends = 2 }
+
+public sealed record SuggestInvitationsQuery(Guid ActorId, Guid MatchId, InvitePool Pool = InvitePool.Teammates);
 
 /// <summary>
 /// Davet edilebilecek bir oyuncu: birlikte oynadıklarındaki satırın aynısı ve organizatöre gösterilebilen gerekçeler
@@ -24,6 +27,7 @@ public sealed class SuggestInvitationsHandler(
     IMatchRepository matches,
     ISuggestionQueries suggestions,
     ITeammateQueries teammates,
+    IFriendQueries friends,
     IPlayerStatsQueries stats,
     TimeProvider timeProvider)
 {
@@ -41,7 +45,12 @@ public sealed class SuggestInvitationsHandler(
 
         var facts = await suggestions.GetMatchAsync(query.MatchId, cancellationToken) ?? throw MatchQueryErrors.NotFound();
         var blocked = await suggestions.ListUninvitableAsync(query.MatchId, cancellationToken);
-        var mates = (await teammates.ListAsync(query.ActorId, ListTeammatesHandler.MaxTeammates, cancellationToken))
+        // Dilim 26: arkadaşlar aynı satıra çevrilir; birlikte oynanan maç sayısı burada bilinmez (0), sıra eşitlikte ada kalır.
+        var pool = query.Pool == InvitePool.Friends
+            ? (await friends.ListAsync(query.ActorId, cancellationToken))
+                .Select(f => new TeammateResult(f.UserId, f.DisplayName, f.Position, 0, f.Since)).ToList()
+            : await teammates.ListAsync(query.ActorId, ListTeammatesHandler.MaxTeammates, cancellationToken);
+        var mates = pool
             .Where(t => !facts.RosterIds.Contains(t.PlayerId) && !blocked.Contains(t.PlayerId))
             .ToList();
         if (mates.Count == 0)
@@ -63,6 +72,7 @@ public sealed class SuggestInvitationsHandler(
             .OrderByDescending(x => x.Fit.Points)
             .ThenByDescending(x => x.Mate.MatchesTogether)
             .ThenByDescending(x => x.Mate.LastPlayedAt)
+            .ThenBy(x => x.Mate.DisplayName, StringComparer.Ordinal)
             .ThenBy(x => x.Mate.PlayerId)
             .Select(x => new InviteSuggestionResult(
                 x.Mate,

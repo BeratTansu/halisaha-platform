@@ -39,6 +39,9 @@ public static class FriendErrors
     public static DomainException NotFriend() =>
         DomainException.NotFound("friend.not_found", "This player is not your friend.");
 
+    public static DomainException BlockSelf() =>
+        DomainException.Validation("block.self", "You cannot block yourself.");
+
     /// <summary>Bağlantı yok, süresi doldu, iptal edildi ya da sahibi seni engelledi; hepsi aynı (A7).</summary>
     public static DomainException LinkInvalid() =>
         DomainException.NotFound("friend.link_invalid", "This invite link is no longer valid.");

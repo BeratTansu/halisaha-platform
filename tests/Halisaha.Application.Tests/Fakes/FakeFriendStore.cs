@@ -32,6 +32,27 @@ public sealed class FakeFriendStore(CallLog log) : IFriendRepository, IFriendQue
 
     public void Add(FriendLink link) => Links.Add(link);
 
+    public Task<bool> IsBlockedByAsync(Guid blockerId, Guid blockedId, CancellationToken cancellationToken) =>
+        Task.FromResult(Blocks.Contains((blockerId, blockedId)));
+
+    public Task<int> UnblockAsync(Guid blockerId, Guid blockedId, CancellationToken cancellationToken) =>
+        Task.FromResult(Blocks.Remove((blockerId, blockedId)) ? 1 : 0);
+
+    public Task<IReadOnlyList<Guid>> ListPendingInvitationMatchIdsAsync(Guid first, Guid second, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Guid>>([]);
+
+    public Task<IReadOnlyList<MatchRequest>> GetPendingInvitationsAsync(Guid first, Guid second, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<MatchRequest>>([]);
+
+    public void Add(UserBlock block) => Blocks.Add((block.BlockerId, block.BlockedId));
+
+    public Task<bool> AreFriendsAsync(Guid first, Guid second, CancellationToken cancellationToken) =>
+        Task.FromResult(Friendships.Any(f => f.Involves(first) && f.Involves(second)));
+
+    public Task<IReadOnlyList<BlockedPlayerResult>> ListBlocksAsync(Guid blockerId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<BlockedPlayerResult>>(
+            Blocks.Where(b => b.Blocker == blockerId).Select(b => new BlockedPlayerResult(b.Blocked, "Test O.", DateTimeOffset.UnixEpoch)).ToList());
+
     public Task<FriendLinkRow?> GetOwnLinkAsync(Guid ownerId, CancellationToken cancellationToken) =>
         Task.FromResult(Links.Where(l => l.OwnerId == ownerId && l.RevokedAt == null).Select(Row).SingleOrDefault());
 

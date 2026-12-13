@@ -39,7 +39,10 @@ public sealed class SuggestInvitationsHandlerTests
         _stats.Snapshots[Ahmet] = new PlayerStatsSnapshot(0, null, [], SkillLevel: 3);
     }
 
-    private SuggestInvitationsHandler Handler => new(_matches, _suggestions, _teammates, _stats, new FixedTimeProvider(Now));
+    private SuggestInvitationsHandler Handler => new(_matches, _suggestions, _teammates, _friends, _stats, new FixedTimeProvider(Now));
+
+    // Dilim 26: arkadaş havuzu (varsayılan boş).
+    private readonly FakeFriendStore _friends = new(new CallLog());
 
     private Task<IReadOnlyList<InviteSuggestionResult>> SuggestAsync(Guid? actor = null, Guid? matchId = null) =>
         Handler.HandleAsync(new SuggestInvitationsQuery(actor ?? Ahmet, matchId ?? _match.Id), CancellationToken.None);
@@ -73,7 +76,7 @@ public sealed class SuggestInvitationsHandlerTests
     [Fact]
     public async Task AStartedMatch_Is409()
     {
-        var late = new SuggestInvitationsHandler(_matches, _suggestions, _teammates, _stats, new FixedTimeProvider(_match.StartsAt));
+        var late = new SuggestInvitationsHandler(_matches, _suggestions, _teammates, _friends, _stats, new FixedTimeProvider(_match.StartsAt));
 
         var error = await Assert.ThrowsAsync<DomainException>(
             () => late.HandleAsync(new SuggestInvitationsQuery(Ahmet, _match.Id), CancellationToken.None));

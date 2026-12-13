@@ -40,7 +40,8 @@ public sealed class MatchRequestsController : ControllerBase
     /// Organizatör bir oyuncuyu davet eder (Dilim 10): <c>{ playerId }</c> birlikte oynadıklarından biri ya da
     /// <c>{ playerCode }</c> kodunu bildiğin biri. 201 <c>{ id }</c>. 400 şekil ya da kod biçimi; 403 organizatör değil ya da
     /// birlikte oynamadığın biri (Id ile); 404 maç ya da kod yok; 409 maç açık değil/başlamış, zaten kadroda, bekleyen
-    /// istek var, daha önce reddedildi, bekleyen davet sayısı boş yere ulaştı (<c>invitation.limit_reached</c>).
+    /// istek var, daha önce reddedildi, bekleyen davet sayısı boş yere ulaştı (<c>invitation.limit_reached</c>). Dilim 26: Id ile
+    /// arkadaşın da davet edilebilir; aranızda engel varsa (iki yönden biri) 409 <c>invitation.unavailable</c>.
     /// </summary>
     [HttpPost("invitations")]
     [ProducesResponseType<InvitationCreatedResponse>(StatusCodes.Status201Created)]
@@ -60,6 +61,7 @@ public sealed class MatchRequestsController : ControllerBase
     /// Davet önerisi (Dilim 20): organizatörün birlikte oynadıkları, kadroda olmayanlar ve şu an davet edilebilenler, bu maça
     /// uygunluğa göre; her birinde organizatöre gösterilebilen gerekçe. Hiçbir şey yazmaz; davet yine <c>POST …/invitations</c>.
     /// Yalnızca organizatör (403 <c>match.not_organizer</c>); 404 maç yok; 409 <c>match.not_open</c> ya da <c>match.started</c>.
+    /// Dilim 26: <c>?pool=Friends</c> aday havuzu arkadaşların ("Arkadaşlarım" sekmesi); varsayılan <c>Teammates</c>.
     /// </summary>
     [HttpGet("invite-suggestions")]
     [ProducesResponseType<IReadOnlyList<InviteSuggestionResponse>>(StatusCodes.Status200OK)]
@@ -68,9 +70,10 @@ public sealed class MatchRequestsController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<IReadOnlyList<InviteSuggestionResponse>>> InviteSuggestions(
-        Guid matchId, [FromServices] SuggestInvitationsHandler handler, CancellationToken cancellationToken)
+        Guid matchId, [FromServices] SuggestInvitationsHandler handler, CancellationToken cancellationToken,
+        [FromQuery] InvitePool pool = InvitePool.Teammates)
     {
-        var suggestions = await handler.HandleAsync(new SuggestInvitationsQuery(User.GetActorId(), matchId), cancellationToken);
+        var suggestions = await handler.HandleAsync(new SuggestInvitationsQuery(User.GetActorId(), matchId, pool), cancellationToken);
         return Ok(suggestions.Select(InviteSuggestionResponse.From).ToList());
     }
 

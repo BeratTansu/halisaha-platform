@@ -73,3 +73,12 @@ public sealed record AcceptFriendLinkResponse(Guid FriendId, string DisplayName,
 {
     public static AcceptFriendLinkResponse From(AcceptFriendLinkResult result) => new(result.FriendId, result.DisplayName, result.AlreadyFriends);
 }
+
+/// <summary><c>{ userId, displayName, blockedAt }</c>: "Engellediklerim"de bir kişi.</summary>
+public sealed record BlockedPlayerResponse(Guid UserId, string DisplayName, DateTimeOffset BlockedAt)
+{
+    public static BlockedPlayerResponse From(BlockedPlayerResult result) => new(result.UserId, result.DisplayName, result.BlockedAt);
+}
+
+/// <summary><c>{ userId }</c>: engellenecek oyuncu.</summary>
+public sealed record BlockPlayerRequest(Guid UserId);

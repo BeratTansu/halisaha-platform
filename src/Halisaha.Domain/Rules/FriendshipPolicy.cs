@@ -17,6 +17,12 @@ public sealed record FriendPair(Friendship? Friendship, bool Blocked, IReadOnlyC
 public sealed record FriendRequestOutcome(FriendRequest? Created, Friendship? Friendship, IReadOnlyList<FriendRequest> Removed);
 
 /// <summary>
+/// Engellemenin sonucu (B4): yeni engel satırı (zaten engelliyse <c>null</c>), biten arkadaşlık ve silinecek açık istekler. Maç
+/// davetlerinin geri çekilmesi maç kuralıyla (<see cref="RequestPolicy.WithdrawForBlock"/>).
+/// </summary>
+public sealed record BlockOutcome(UserBlock? Created, Friendship? EndedFriendship, IReadOnlyList<FriendRequest> RemovedRequests);
+
+/// <summary>
 /// Arkadaşlık kuralları (Dilim 26). Saf: sayıları ve çiftin durumunu handler verir. Sıra her yerde: kim (kendin mi) → engel →
 /// bugünkü durum (arkadaş mı, açık istek) → geçmiş (30 gün) → sınırlar.
 /// </summary>
@@ -36,6 +42,25 @@ public static class FriendshipPolicy
 
     /// <summary>Sonuçlanan istekten sonra aynı kişiye yeni istek için bekleme (B2).</summary>
     public static readonly TimeSpan Cooldown = TimeSpan.FromDays(30);
+
+    /// <summary>
+    /// Engelle (A7, B4). Arkadaşlık biter, iki yöndeki açık istekler silinir; hiçbirine bildirim gitmez. Tekrar engellemek zararsız.
+    /// Aynı maçta oynamaya dokunmaz.
+    /// </summary>
+    public static BlockOutcome Block(Guid blockerId, Guid blockedId, FriendPair pair, bool alreadyBlockedByMe, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(pair);
+        if (blockerId == blockedId)
+        {
+            throw FriendErrors.BlockSelf();
+        }
+
+        EnsurePair(pair, blockerId, blockedId);
+        return new BlockOutcome(
+            alreadyBlockedByMe ? null : new UserBlock(blockerId, blockedId, now),
+            pair.Friendship,
+            PendingRows(pair));
+    }
 
     /// <summary>Arkadaşın seviyesi bu kadar sayılan puandan sonra görünür (A6); öncesinde "Henüz belli değil".</summary>
     public const int MinRatingsForVisibleLevel = 3;

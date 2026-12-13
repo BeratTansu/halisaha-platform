@@ -55,6 +55,20 @@ internal sealed class FriendQueries(HalisahaDbContext context) : IFriendQueries
     public Task<FriendLinkRow?> GetLinkAsync(Guid linkId, CancellationToken cancellationToken) =>
         Links(l => l.Id == linkId).SingleOrDefaultAsync(cancellationToken);
 
+    public Task<bool> AreFriendsAsync(Guid first, Guid second, CancellationToken cancellationToken)
+    {
+        var (a, b) = Domain.Entities.Friendship.Order(first, second);
+        return context.Friendships.AnyAsync(f => f.UserAId == a && f.UserBId == b, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<BlockedPlayerResult>> ListBlocksAsync(Guid blockerId, CancellationToken cancellationToken) =>
+        await (from block in context.UserBlocks
+               where block.BlockerId == blockerId
+               join user in context.Users on block.BlockedId equals user.Id
+               orderby block.CreatedAt descending, block.BlockedId
+               select new BlockedPlayerResult(block.BlockedId, user.ShortName, block.CreatedAt))
+            .ToListAsync(cancellationToken);
+
     public Task<bool> IsBlockedAsync(Guid first, Guid second, CancellationToken cancellationToken) =>
         context.UserBlocks.AnyAsync(
             b => (b.BlockerId == first && b.BlockedId == second) || (b.BlockerId == second && b.BlockedId == first), cancellationToken);

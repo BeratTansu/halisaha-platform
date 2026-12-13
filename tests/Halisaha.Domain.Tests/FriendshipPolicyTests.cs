@@ -328,6 +328,48 @@ public class FriendshipPolicyTests
         }
     }
 
+    [Fact]
+    public void Block_EndsTheFriendship_AndRemovesOpenRequests_Silently()
+    {
+        var friendship = FriendshipPolicy.JoinByLink(new FriendLink(Ahmet, Now), Mert, Empty, 0, 0, Now)!;
+        friendship.TakeNotifications();
+        var open = Sent(Mert, Ahmet, Now);
+        var rejected = Rejected(Ahmet, Mert, Now, Now);
+
+        var outcome = FriendshipPolicy.Block(Ahmet, Mert, new FriendPair(friendship, false, [open, rejected]), alreadyBlockedByMe: false, Now);
+
+        Assert.Equal((Ahmet, Mert, Now), (outcome.Created!.BlockerId, outcome.Created.BlockedId, outcome.Created.CreatedAt));
+        Assert.Same(friendship, outcome.EndedFriendship);
+        Assert.Equal([open], outcome.RemovedRequests);
+        Assert.Empty(friendship.TakeNotifications());
+    }
+
+    [Fact]
+    public void Block_Twice_AddsNoRow_AndYourselfIsRefused()
+    {
+        Assert.Null(FriendshipPolicy.Block(Ahmet, Mert, new FriendPair(null, true, []), alreadyBlockedByMe: true, Now).Created);
+        // Karşı taraf seni engellemiş olsa da sen de engelleyebilirsin (iki ayrı satır).
+        Assert.NotNull(FriendshipPolicy.Block(Ahmet, Mert, new FriendPair(null, true, []), alreadyBlockedByMe: false, Now).Created);
+        Assert.Equal("block.self", Fails(() => FriendshipPolicy.Block(Ahmet, Ahmet, Empty, false, Now)).Code);
+    }
+
+    [Fact]
+    public void WithdrawForBlock_ClosesOnlyAPendingInvitationBetweenThePair()
+    {
+        var match = TestData.OpenMatch();
+        var invitation = RequestPolicy.Invite(match, Ahmet, Mert, [], 0, Now);
+        var application = RequestPolicy.Apply(match, Emre, [], Now);
+        match.TakeNotifications();
+
+        RequestPolicy.WithdrawForBlock(match, invitation, Mert, Ahmet, Now.AddMinutes(1));
+
+        Assert.Equal(RequestStatus.Withdrawn, invitation.Status);
+        Assert.Empty(match.TakeNotifications());
+        Assert.Throws<InvalidOperationException>(() => RequestPolicy.WithdrawForBlock(match, application, Ahmet, Mert, Now));
+        RequestPolicy.WithdrawForBlock(match, application, Ahmet, Emre, Now); // davet değil: dokunulmaz
+        Assert.Equal(RequestStatus.Pending, application.Status);
+    }
+
     [Theory]
     [InlineData(5, 1.0, 2, null)]
     [InlineData(5, 1.0, 3, 3)]   // (3 + 15) / 6 = 3

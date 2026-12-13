@@ -65,6 +65,29 @@ internal sealed class FriendRepository(HalisahaDbContext context) : IFriendRepos
             .Where(l => l.OwnerId == ownerId && l.RevokedAt == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(l => l.RevokedAt, now), cancellationToken);
 
+    public Task<bool> IsBlockedByAsync(Guid blockerId, Guid blockedId, CancellationToken cancellationToken) =>
+        context.UserBlocks.AnyAsync(b => b.BlockerId == blockerId && b.BlockedId == blockedId, cancellationToken);
+
+    public Task<int> UnblockAsync(Guid blockerId, Guid blockedId, CancellationToken cancellationToken) =>
+        context.UserBlocks.Where(b => b.BlockerId == blockerId && b.BlockedId == blockedId).ExecuteDeleteAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Guid>> ListPendingInvitationMatchIdsAsync(Guid first, Guid second, CancellationToken cancellationToken) =>
+        await PendingInvitationsBetween(first, second).AsNoTracking().Select(r => r.MatchId).Distinct().ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<MatchRequest>> GetPendingInvitationsAsync(Guid first, Guid second, CancellationToken cancellationToken) =>
+        await PendingInvitationsBetween(first, second).ToListAsync(cancellationToken);
+
+    private IQueryable<MatchRequest> PendingInvitationsBetween(Guid first, Guid second) =>
+        from request in context.MatchRequests
+        join match in context.Matches on request.MatchId equals match.Id
+        where request.Type == Domain.Enums.RequestType.Invitation
+              && request.Status == Domain.Enums.RequestStatus.Pending
+              && ((match.OrganizerUserId == first && request.PlayerId == second)
+                  || (match.OrganizerUserId == second && request.PlayerId == first))
+        select request;
+
+    public void Add(UserBlock block) => context.UserBlocks.Add(block);
+
     public void Add(FriendLink link) => context.FriendLinks.Add(link);
 
     public void Add(FriendRequest request) => context.FriendRequests.Add(request);

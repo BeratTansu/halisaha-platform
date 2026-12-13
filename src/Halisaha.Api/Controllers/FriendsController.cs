@@ -55,6 +55,43 @@ public sealed class FriendsController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>200: engellediklerim, en yeni üstte ("Ad S.").</summary>
+    [HttpGet("blocks")]
+    [ProducesResponseType<IReadOnlyList<BlockedPlayerResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<IReadOnlyList<BlockedPlayerResponse>>> Blocks(
+        [FromServices] ListBlocksHandler handler, CancellationToken cancellationToken)
+    {
+        var blocks = await handler.HandleAsync(new ListBlocksQuery(User.GetActorId()), cancellationToken);
+        return Ok(blocks.Select(BlockedPlayerResponse.From).ToList());
+    }
+
+    /// <summary>
+    /// 204: engellendi (A7, B4). Arkadaşlık biter, iki yöndeki açık istekler ve aranızdaki bekleyen maç davetleri kapanır; kimseye
+    /// bildirim gitmez. Tekrar engellemek zararsız. 400 <c>block.self</c>; 403 <c>profile.required</c>; 404 <c>player.not_found</c>.
+    /// </summary>
+    [HttpPost("blocks")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Block(BlockPlayerRequest request, [FromServices] BlockPlayerHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new BlockPlayerCommand(User.GetActorId(), request.UserId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>204: engel kalktı (arkadaşlık geri gelmez, B8). Engel yoksa da 204.</summary>
+    [HttpDelete("blocks/{userId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Unblock(Guid userId, [FromServices] UnblockPlayerHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new UnblockPlayerCommand(User.GetActorId(), userId), cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>
     /// 200 <c>{ incoming, outgoing }</c>: gelen açık istekler; gönderdiklerin (açık ya da 7 gündür "Sonuçlanmadı"). En yeni üstte.
     /// </summary>
