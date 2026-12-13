@@ -41,3 +41,21 @@ uzman tahminidir; sonuçlar bu varsayımlara bağlıdır.
 
 Deneyler ürünün iki iç kancasını kullanır (`GeneticOptions.Weights`, `GeneticOptions.Penalty`); ürün ikisini de kullanmaz.
 NSGA-II, Macar algoritması ve kesin yöntem yalnızca bu projede.
+
+## Sonuçlar (13 Aralık 2026, `results/`)
+
+Bulut sanal makinesi, 2 çekirdek, .NET 10, Release (`results/environment.txt`). Ayrıntı, grafikler ve yorum Dilim 24
+dokümanının "Deney sonuçları" bölümünde.
+
+- **D1:** 5'e 5'te tek koşu gerçek en iyiyi 200 koşunun %53,5'inde buldu (turnuva 3: %45); ürün (4 başlangıç) %92,5,
+  ortalama fark 0,07 puan, 43 ms. 3'e 3 ve 4'e 4'te ürün her koşuda en iyide.
+- **D2:** Ürün 7'ye 7'de ortalama 75 ms, 11'e 11'de 245 ms (en yavaş 320 ms). Bilinen en iyiye ortalama fark 0,1–0,8 puan.
+- **D3:** Toplam puan bugünkü yönteme göre 7'ye 7'de 79,7 → 92,0 (90 kadronun hepsinde GA önde). Güçte GA 1–2 puan geride
+  (7'ye 7'de 99,7 → 98,3); 5'e 5'te pozisyon uyumunda da 2,6 puan.
+- **D4:** 10 kadronun hiçbirinde NSGA-II cephesinden bir çözüm ağırlıklı GA'nın çözümüne baskın değil.
+- **D5 (tek koşu):** En büyük katkı yerel aramanın (yoksa ortalama fark 1,29 → 1,92 puan); onarım cezadan iyi (ceza ve
+  yerel arama yokken 4,55 puan).
+- **D6:** Hat eşleşmesi yokken kesin yöntem 7'ye 7'de 16 ms, 8'e 8'de 86 ms; ürün GA aynı sonucu 7'ye 7'de %70 buldu.
+  GA'nın gerekçesi hat eşleşmesi ve büyük kadrolar.
+- **D7:** Daha çok nesil kazandırmıyor, bağımsız başlangıç kazandırıyor: 7'ye 7'de ortalama fark tek koşuda 1,28, dört
+  başlangıçta 0,56 puan (72 ms). Ürün dört başlangıca geçti.
