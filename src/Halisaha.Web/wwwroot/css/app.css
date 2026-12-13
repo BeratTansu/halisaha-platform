@@ -1123,6 +1123,47 @@ form.code-row input {
     font-size: 0.8rem;
 }
 
+/* Dilim 25 (25-2 A): "Denge 92 / 100 ▾", dokununca beş ölçüt. */
+.lineup-editor .balance-score {
+    align-self: flex-start;
+    padding: 2px 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.95rem;
+    cursor: pointer;
+}
+
+.lineup-editor .balance-score b {
+    font-size: 1.1rem;
+}
+
+.lineup-editor .balance-criteria {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0 0 var(--space-1);
+    padding: 0;
+    list-style: none;
+}
+
+.lineup-editor .balance-criteria li {
+    display: flex;
+    gap: var(--space-2);
+    justify-content: space-between;
+}
+
+.lineup-editor .balance-criteria .value {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.lineup-editor .balance-criteria .drop {
+    color: var(--danger);
+    font-weight: 600;
+}
+
 .lineup-editor .guest-levels {
     display: flex;
     flex-direction: column;

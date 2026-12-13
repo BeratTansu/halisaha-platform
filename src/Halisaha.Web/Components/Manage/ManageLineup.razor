@@ -8,7 +8,9 @@
    dokun; değişiklikler taslak (LineupDraft), "Kaydet" tek istek. Seçili oyuncu kadrodan çıkarılabilir (onaylı, 16-2 A).
    Kural sunucuda: kaydedince doğrular ve sahayı yeniden kurar; sayfa her işten sonra yeniden okur.
    Dilim 18 (18-V A): "Takımları dengele" → sunucunun önerisi aynı sahada taslak olarak açılır; üstte açıklama şeridi, altta +1
-   seviyeleri (kaydedilmez), "Uygula" = Kaydet (aynı PUT), "Vazgeç" sunucudaki düzene döner. *@
+   seviyeleri (kaydedilmez), "Uygula" = Kaydet (aynı PUT), "Vazgeç" sunucudaki düzene döner.
+   Dilim 25 (25-2 A): şeritte "Denge 92 / 100 ▾"; dokununca beş ölçüt, önerininkinden düşenin yanında ↓. Öneri elle
+   değiştirilince puan sunucudan yeniden gelir (yazmaz). *@
 <section class="@(Played ? "card lineup-editor played-editor" : "card lineup-editor")">
     <h2 class="section-title">@(Played ? "Oynanan kadroyu düzelt" : "Kadro düzeni")</h2>
     @if (draft is { } d)
@@ -17,6 +19,30 @@
         {
             <div class="balance-strip" role="status" data-balance-strip>
                 <b>Öneri · henüz kaydedilmedi</b>
+                @if (score is { } sc)
+                {
+                    <button type="button" class="balance-score" data-balance-score aria-expanded="@(breakdownOpen ? "true" : "false")"
+                            aria-controls="balance-criteria" @onclick="() => breakdownOpen = !breakdownOpen">
+                        Denge <b>@sc.Total</b> / 100 <span aria-hidden="true">@(breakdownOpen ? "▴" : "▾")</span>
+                    </button>
+                    @if (breakdownOpen)
+                    {
+                        <ul id="balance-criteria" class="balance-criteria">
+                            @foreach (var criterion in sc.Criteria)
+                            {
+                                var dropped = Dropped(criterion);
+                                <li data-criterion="@criterion.Criterion">
+                                    <span>@MatchText.CriterionName(criterion.Criterion)</span>
+                                    <span class="value">@criterion.Score</span>
+                                    @if (dropped)
+                                    {
+                                        <span class="drop" data-dropped title="Öneriden düşük">↓<span class="visually-hidden"> öneriden düşük</span></span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                }
                 <span>@MatchText.BalanceSummary(p)</span>
                 <span class="muted">@MatchText.Moved(p.Moved)@(overwrites ? " Elle yaptığın düzen bu öneriyle değişecek." : "")</span>
             </div>
@@ -166,7 +192,19 @@
     [Parameter]
     public Func<IReadOnlyList<GuestLevel>, Task<ApiResult<BalancePreview>>>? Balance { get; set; }
 
+    /// <summary>
+    /// Dilim 25: taslağın denge puanını isteyen çağrı (öneri açıkken elle bir şey değişince). Yoksa puan önerinin puanı olarak kalır.
+    /// </summary>
+    [Parameter]
+    public Func<LineupSave, IReadOnlyList<GuestLevel>, Task<ApiResult<BalanceScore>>>? Score { get; set; }
+
     private BalancePreview? preview;
+
+    /// <summary>Gösterilen puan: önerinin ya da elle değişmiş taslağın (karar 25-2 A). Ölçüt önerininkinden düşükse ↓.</summary>
+    private BalanceScore? score;
+    private bool breakdownOpen;
+    private string? scoredKey;
+    private int scoreRequest;
     private readonly Dictionary<Guid, int> guestLevels = [];
     private bool balancing;
     private bool overwrites;
@@ -189,7 +227,7 @@
         {
             drawnFrom = Roster;
             draft = Roster.Lineup is { } lineup ? LineupDraft.From(lineup) : null;
-            (preview, balanceProblem) = (null, null); // uygulandı ya da kadro değişti: öneri eskidi
+            (preview, balanceProblem, score, scoredKey, breakdownOpen) = (null, null, null, null, false); // uygulandı ya da kadro değişti: öneri eskidi
             guestLevels.Clear();
         }
     }
@@ -206,7 +244,7 @@
 
     /// <summary>Sürükleyip bırakma (js/lineup-drag.js): dokun-dokun ile aynı taşıma.</summary>
     [JSInvokable]
-    public void Drop(string from, string to)
+    public async Task Drop(string from, string to)
     {
         if (Busy || draft is null || LineupPitch.ParseKey(from) is not { } a || LineupPitch.ParseKey(to) is not { } b)
         {
@@ -215,9 +253,59 @@
 
         draft.Move(a, b);
         StateHasChanged();
+        await RescoreAsync();
     }
 
-    private void Tap(SlotRef slot) => draft?.Tap(slot);
+    private Task Tap(SlotRef slot)
+    {
+        draft?.Tap(slot);
+        return RescoreAsync();
+    }
+
+    /// <summary>
+    /// Öneri açıkken taslak değiştiyse puanı yeniden ister (dokunup seçmek değiştirmez: anahtar aynı kalır). Sıra numarası: geç
+    /// gelen eski cevap yenisinin üstüne yazılmaz.
+    /// </summary>
+    private async Task RescoreAsync()
+    {
+        if (preview is null || Score is null || draft is not { } d || KeyOf(d) is var key && key == scoredKey)
+        {
+            return;
+        }
+
+        scoredKey = key;
+        var request = ++scoreRequest;
+        var result = await Score(SaveOf(d), [.. guestLevels.Select(l => new GuestLevel(l.Key, l.Value))]);
+        if (request != scoreRequest || preview is null)
+        {
+            return;
+        }
+
+        if (result.Value is { } value)
+        {
+            score = value;
+        }
+        else
+        {
+            balanceProblem = MatchText.ManageProblem(result);
+        }
+
+        StateHasChanged();
+    }
+
+    private bool Dropped(CriterionScore criterion) =>
+        preview?.Balance?.Criteria.FirstOrDefault(c => c.Criterion == criterion.Criterion) is { } proposed && criterion.Score < proposed.Score;
+
+    private LineupSave SaveOf(LineupDraft d) =>
+        new(d.FormationOf(Team.A), d.HasOpponent ? null : d.FormationOf(Team.B), d.Placements(Shown.Players), d.GuestPlacements(Shown.GuestList));
+
+    private string KeyOf(LineupDraft d)
+    {
+        var save = SaveOf(d);
+        return string.Join("|", new[] { save.FormationA, save.FormationB ?? "" }
+            .Concat(save.Placements.Select(p => $"{p.PlayerId}:{p.Team}:{p.Line}:{p.Order}"))
+            .Concat((save.GuestPlacements ?? []).Select(p => $"{p.GuestId}:{p.Team}:{p.Line}:{p.Order}")));
+    }
 
     /// <summary>Öneriyi ister; gelince taslak ondan kurulur (değişmiş sayılır). Elle düzen ya da kaydedilmemiş değişiklik varsa uyarır.</summary>
     private async Task PreviewAsync()
@@ -241,6 +329,8 @@
         {
             preview = value;
             draft = LineupDraft.From(lineup, dirty: true);
+            score = value.Balance;
+            scoredKey = KeyOf(draft);
         }
         else
         {
@@ -265,12 +355,16 @@
 
     private void CancelPreview()
     {
-        (preview, balanceProblem) = (null, null);
+        (preview, balanceProblem, score, scoredKey, breakdownOpen) = (null, null, null, null, false);
         guestLevels.Clear();
         draft = Roster.Lineup is { } lineup ? LineupDraft.From(lineup) : null;
     }
 
-    private void SetFormation((Team Team, string Formation) choice) => draft?.SetFormation(choice.Team, choice.Formation);
+    private Task SetFormation((Team Team, string Formation) choice)
+    {
+        draft?.SetFormation(choice.Team, choice.Formation);
+        return RescoreAsync();
+    }
 
     private async Task SaveAsync()
     {
@@ -279,8 +373,7 @@
             return;
         }
 
-        var formationB = d.HasOpponent ? null : d.FormationOf(Team.B);
-        await OnSave.InvokeAsync(new LineupSave(d.FormationOf(Team.A), formationB, d.Placements(Shown.Players), d.GuestPlacements(Shown.GuestList)));
+        await OnSave.InvokeAsync(SaveOf(d));
     }
 
     private async Task ConfirmRemoveAsync()
