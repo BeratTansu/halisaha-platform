@@ -8,6 +8,8 @@
 
 	<ItemGroup>
 		<InternalsVisibleTo Include="Halisaha.Domain.Tests" />
+		<InternalsVisibleTo Include="Halisaha.Experiments" />
+		<InternalsVisibleTo Include="Halisaha.Experiments.Tests" />
 	</ItemGroup>
 
 </Project>
