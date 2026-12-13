@@ -11,7 +11,8 @@ internal sealed class NotificationStore(HalisahaDbContext context) : INotificati
         Guid recipientUserId, DateTimeOffset since, int limit, CancellationToken cancellationToken) =>
         await (from notification in context.Notifications
                where notification.RecipientUserId == recipientUserId && notification.CreatedAt >= since
-               join match in context.Matches on notification.MatchId equals match.Id
+               // Dilim 26: arkadaşlık olaylarının maçı yok (sol birleşim).
+               from match in context.Matches.Where(m => m.Id == notification.MatchId).DefaultIfEmpty()
                // Dilim 22: MVP sonucunun aktörü yok (sol birleşim).
                from actor in context.Users.Where(u => u.Id == notification.ActorUserId).DefaultIfEmpty()
                // Aynı anda doğan iki bildirim (maç iptali) her okumada aynı sırada.
@@ -19,13 +20,15 @@ internal sealed class NotificationStore(HalisahaDbContext context) : INotificati
                select new NotificationResult(
                    notification.Id,
                    notification.Type,
-                   match.Id,
+                   notification.MatchId,
                    // G1: "Ad S."; silinmiş aktör anonim adıyla (Dilim 17), burada ayrıca bir şey yapılmaz.
                    actor != null ? actor.ShortName : null,
-                   match.StartsAt,
-                   match.Venue!.Name,
+                   match != null ? match.StartsAt : (DateTimeOffset?)null,
+                   match != null ? match.Venue!.Name : null,
                    notification.CreatedAt,
-                   notification.ReadAt != null))
+                   notification.ReadAt != null,
+                   // Arkadaşın profiline gitmek için; maç olaylarında aktörün Id'si istemciye çıkmaz (eskisi gibi).
+                   notification.MatchId == null ? notification.ActorUserId : null))
             .Take(limit)
             .ToListAsync(cancellationToken);
 

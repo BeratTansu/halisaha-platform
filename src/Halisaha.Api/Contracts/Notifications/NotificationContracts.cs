@@ -4,21 +4,25 @@ using Halisaha.Domain.Enums;
 namespace Halisaha.Api.Contracts.Notifications;
 
 /// <summary>
-/// <c>{ id, type, matchId, actorName, matchStartsAt, venueName, createdAt, isRead }</c>. <c>type</c> metin
-/// (ApplicationAccepted, MatchCancelled…); Türkçe cümleyi istemci kurar.
+/// <c>{ id, type, matchId, actorName, matchStartsAt, venueName, createdAt, isRead, actorId }</c>. <c>type</c> metin
+/// (ApplicationAccepted, MatchCancelled…); Türkçe cümleyi istemci kurar. Dilim 26: arkadaşlık olaylarında (FriendRequestReceived,
+/// FriendRequestAccepted, FriendLinkJoined) maç alanları <c>null</c>, <c>actorId</c> dolu (arkadaşın profili); diğerlerinde
+/// <c>actorId</c> <c>null</c>.
 /// </summary>
 public sealed record NotificationResponse(
     Guid Id,
     NotificationType Type,
-    Guid MatchId,
+    Guid? MatchId,
     string? ActorName,
-    DateTimeOffset MatchStartsAt,
-    string VenueName,
+    DateTimeOffset? MatchStartsAt,
+    string? VenueName,
     DateTimeOffset CreatedAt,
-    bool IsRead)
+    bool IsRead,
+    Guid? ActorId)
 {
     public static NotificationResponse From(NotificationResult result) =>
-        new(result.Id, result.Type, result.MatchId, result.ActorName, result.MatchStartsAt, result.VenueName, result.CreatedAt, result.IsRead);
+        new(result.Id, result.Type, result.MatchId, result.ActorName, result.MatchStartsAt, result.VenueName, result.CreatedAt,
+            result.IsRead, result.ActorId);
 }
 
 /// <summary><c>{ count }</c>: zil rozetindeki sayı.</summary>

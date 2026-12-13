@@ -45,7 +45,21 @@ public enum NotificationType
     PlayerLeft = 8,
     MatchCancelled = 9,
     MvpAwarded = 10,
+
+    // Dilim 26: arkadaşlık olayları. Maça bağlı değiller (MatchId boş); aktör hep var.
+    FriendRequestReceived = 11,
+    FriendRequestAccepted = 12,
+    FriendLinkJoined = 13,
 }
+
+/// <summary>Bir arkadaşlığın nasıl kurulduğu (Dilim 26): kodla gönderilen istek kabul edildi ya da davet bağlantısı. Sayı olarak saklanır.</summary>
+public enum FriendshipSource { Code = 1, Link = 2 }
+
+/// <summary>
+/// Arkadaşlık isteğinin saklanan durumu (Dilim 26). Kabul edilen ve geri çekilen istek satırı silinir (arkadaşlık kendisi kayıttır);
+/// süresi dolan istek <c>Pending</c> kalır, "doldu" hesaplanır (<c>FriendRequest.IsExpiredAt</c>). Sayı olarak saklanır.
+/// </summary>
+public enum FriendRequestStatus { Pending = 1, Rejected = 2 }
 
 public enum Team { A = 1, B = 2 }
 
