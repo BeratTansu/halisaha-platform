@@ -36,3 +36,18 @@ public sealed record FriendRequestsResponse(IReadOnlyList<IncomingFriendRequestR
         result.Incoming.Select(r => new IncomingFriendRequestResponse(r.Id, r.SenderId, r.SenderName, r.SenderPosition, r.SentAt)).ToList(),
         result.Outgoing.Select(r => new OutgoingFriendRequestResponse(r.Id, r.RecipientId, r.RecipientName, r.RecipientPosition, r.SentAt, r.State)).ToList());
 }
+
+/// <summary><c>{ token, expiresAt, joinedCount }</c>: paylaşılacak bağlantının belirteci (adres: <c>/f/{token}</c>).</summary>
+public sealed record FriendLinkResponse(string Token, DateTimeOffset ExpiresAt, int JoinedCount)
+{
+    public static FriendLinkResponse From(MyFriendLinkResult result) => new(result.Token, result.ExpiresAt, result.JoinedCount);
+}
+
+/// <summary><c>{ ownerName, expiresAt }</c>: bağlantı sayfasında "Ahmet Y. seni arkadaş olarak ekliyor". Sahibinin Id'si çıkmaz.</summary>
+public sealed record FriendLinkPreviewResponse(string OwnerName, DateTimeOffset ExpiresAt);
+
+/// <summary><c>{ friendId, displayName, alreadyFriends }</c>.</summary>
+public sealed record AcceptFriendLinkResponse(Guid FriendId, string DisplayName, bool AlreadyFriends)
+{
+    public static AcceptFriendLinkResponse From(AcceptFriendLinkResult result) => new(result.FriendId, result.DisplayName, result.AlreadyFriends);
+}

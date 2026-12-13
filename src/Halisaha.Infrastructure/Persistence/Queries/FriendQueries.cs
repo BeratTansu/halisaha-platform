@@ -26,6 +26,21 @@ internal sealed class FriendQueries(HalisahaDbContext context) : IFriendQueries
                select new FriendRequestRow(request, user.ShortName, profile.PreferredPosition))
             .ToListAsync(cancellationToken);
 
+    public Task<FriendLinkRow?> GetOwnLinkAsync(Guid ownerId, CancellationToken cancellationToken) =>
+        Links(l => l.OwnerId == ownerId && l.RevokedAt == null).SingleOrDefaultAsync(cancellationToken);
+
+    public Task<FriendLinkRow?> GetLinkAsync(Guid linkId, CancellationToken cancellationToken) =>
+        Links(l => l.Id == linkId).SingleOrDefaultAsync(cancellationToken);
+
+    public Task<bool> IsBlockedAsync(Guid first, Guid second, CancellationToken cancellationToken) =>
+        context.UserBlocks.AnyAsync(
+            b => (b.BlockerId == first && b.BlockedId == second) || (b.BlockerId == second && b.BlockedId == first), cancellationToken);
+
+    private IQueryable<FriendLinkRow> Links(System.Linq.Expressions.Expression<Func<Halisaha.Domain.Entities.FriendLink, bool>> filter) =>
+        from link in context.FriendLinks.Where(filter)
+        join owner in context.Users on link.OwnerId equals owner.Id
+        select new FriendLinkRow(link.Id, link.OwnerId, owner.ShortName, link.ExpiresAt, link.RevokedAt, link.JoinedCount);
+
     public async Task<(Guid SenderId, Guid RecipientId)?> GetRequestPairAsync(Guid requestId, CancellationToken cancellationToken)
     {
         var row = await context.FriendRequests

@@ -55,6 +55,18 @@ internal sealed class FriendRepository(HalisahaDbContext context) : IFriendRepos
     public Task<int> CountRequestsSentSinceAsync(Guid senderId, DateTimeOffset since, CancellationToken cancellationToken) =>
         context.FriendRequests.CountAsync(r => r.SenderId == senderId && r.CreatedAt >= since, cancellationToken);
 
+    public Task<FriendLink?> GetLinkAsync(Guid linkId, CancellationToken cancellationToken) =>
+        context.FriendLinks.SingleOrDefaultAsync(l => l.Id == linkId, cancellationToken);
+
+    // Tek UPDATE, hemen: aynı transaction'da eklenecek yeni bağlantıdan önce eskisi iptal edilmiş olur ("kişi başına tek etkin"
+    // index'i, ekleme ile güncellemenin SaveChanges'taki sırasına bırakılmaz).
+    public Task RevokeLinksAsync(Guid ownerId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        context.FriendLinks
+            .Where(l => l.OwnerId == ownerId && l.RevokedAt == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(l => l.RevokedAt, now), cancellationToken);
+
+    public void Add(FriendLink link) => context.FriendLinks.Add(link);
+
     public void Add(FriendRequest request) => context.FriendRequests.Add(request);
 
     public void Add(Friendship friendship) => context.Friendships.Add(friendship);

@@ -15,6 +15,29 @@ public sealed class FakeFriendStore(CallLog log) : IFriendRepository, IFriendQue
     public List<Friendship> Friendships { get; } = [];
     public List<FriendRequest> Requests { get; } = [];
     public HashSet<(Guid Blocker, Guid Blocked)> Blocks { get; } = [];
+    public List<FriendLink> Links { get; } = [];
+
+    Task<FriendLink?> IFriendRepository.GetLinkAsync(Guid linkId, CancellationToken cancellationToken) =>
+        Task.FromResult(Links.SingleOrDefault(l => l.Id == linkId));
+
+    public Task RevokeLinksAsync(Guid ownerId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        Links.Where(l => l.OwnerId == ownerId).ToList().ForEach(l => l.Revoke(now));
+        return Task.CompletedTask;
+    }
+
+    public void Add(FriendLink link) => Links.Add(link);
+
+    public Task<FriendLinkRow?> GetOwnLinkAsync(Guid ownerId, CancellationToken cancellationToken) =>
+        Task.FromResult(Links.Where(l => l.OwnerId == ownerId && l.RevokedAt == null).Select(Row).SingleOrDefault());
+
+    Task<FriendLinkRow?> IFriendQueries.GetLinkAsync(Guid linkId, CancellationToken cancellationToken) =>
+        Task.FromResult(Links.Where(l => l.Id == linkId).Select(Row).SingleOrDefault());
+
+    public Task<bool> IsBlockedAsync(Guid first, Guid second, CancellationToken cancellationToken) =>
+        Task.FromResult(Blocks.Contains((first, second)) || Blocks.Contains((second, first)));
+
+    private static FriendLinkRow? Row(FriendLink l) => new(l.Id, l.OwnerId, "Test O.", l.ExpiresAt, l.RevokedAt, l.JoinedCount);
 
     public Task<IReadOnlySet<Guid>> LockPlayersAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
     {

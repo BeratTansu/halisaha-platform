@@ -24,6 +24,13 @@ public interface IFriendRepository
     /// <summary>Kişinin <paramref name="since"/>'den beri gönderdiği istek (saatlik sınır; geri çekilenler silindiği için sayılmaz).</summary>
     Task<int> CountRequestsSentSinceAsync(Guid senderId, DateTimeOffset since, CancellationToken cancellationToken);
 
+    /// <summary>Bağlantı satırı (takip edilir); yoksa <c>null</c>.</summary>
+    Task<FriendLink?> GetLinkAsync(Guid linkId, CancellationToken cancellationToken);
+
+    /// <summary>Kişinin iptal edilmemiş bağlantılarını <paramref name="now"/> anıyla iptal eder (tek UPDATE, hemen).</summary>
+    Task RevokeLinksAsync(Guid ownerId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    void Add(FriendLink link);
     void Add(FriendRequest request);
     void Add(Friendship friendship);
     void Remove(FriendRequest request);
@@ -38,6 +45,15 @@ public interface IFriendQueries
 
     /// <summary>Kişiye gelen ve kişinin gönderdiği bütün istek satırları, karşı tarafın adı ve pozisyonuyla (süzme handler'da).</summary>
     Task<IReadOnlyList<Queries.Friends.FriendRequestRow>> ListRequestsAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>Kişinin iptal edilmemiş bağlantısı (süresi dolmuş olabilir); yoksa <c>null</c>.</summary>
+    Task<Queries.Friends.FriendLinkRow?> GetOwnLinkAsync(Guid ownerId, CancellationToken cancellationToken);
+
+    /// <summary>Bağlantının sahibi ve durumu (önizleme ve kilitten önce çifti bilmek için); yoksa <c>null</c>.</summary>
+    Task<Queries.Friends.FriendLinkRow?> GetLinkAsync(Guid linkId, CancellationToken cancellationToken);
+
+    /// <summary>İki kişiden biri ötekini engellemiş mi.</summary>
+    Task<bool> IsBlockedAsync(Guid first, Guid second, CancellationToken cancellationToken);
 
     /// <summary>Bir isteğin iki tarafı (kilitten önce çifti bilmek için); yoksa <c>null</c>.</summary>
     Task<(Guid SenderId, Guid RecipientId)?> GetRequestPairAsync(Guid requestId, CancellationToken cancellationToken);

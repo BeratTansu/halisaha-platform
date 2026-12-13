@@ -172,6 +172,11 @@ public class DependencyInjectionTests
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Friends.RespondToFriendRequestHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Friends.WithdrawFriendRequestHandler>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Friends.RemoveFriendHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Friends.GetMyFriendLinkHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Queries.Friends.PreviewFriendLinkHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Friends.CreateFriendLinkHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Friends.RevokeFriendLinkHandler>());
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Friends.AcceptFriendLinkHandler>());
     }
 
     private static ServiceProvider BuildProvider()
@@ -209,6 +214,7 @@ public class DependencyInjectionTests
         services.AddScoped<FakeFriendStore>();
         services.AddScoped<IFriendRepository>(sp => sp.GetRequiredService<FakeFriendStore>());
         services.AddScoped<IFriendQueries>(sp => sp.GetRequiredService<FakeFriendStore>());
+        services.AddSingleton<Halisaha.Application.Abstractions.Friends.IFriendLinkTokens, FakeFriendLinkTokens>();
         services.AddScoped<Halisaha.Application.Abstractions.Listings.IListingParser, FakeListingParser>();
         services.AddSingleton<Halisaha.Application.Abstractions.Listings.IListingParseBudget, FakeListingParseBudget>();
         services.AddSingleton<Halisaha.Application.Abstractions.Email.IPasswordResetThrottle, FakePasswordResetThrottle>();
