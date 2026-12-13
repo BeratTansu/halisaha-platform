@@ -6,6 +6,10 @@ namespace Halisaha.Domain.Rules;
 /// Genetik algoritmanın ayarları (Dilim 24'teki tasarım). Varsayılanlar literatürdeki yaygın değerler; Dilim 25 deneyleri
 /// (D1–D6) bunları karşılaştırır. Turnuva 2'li: 3'lü turnuva küçük problemlerde erken yakınsadı (tam aramayla karşılaştırmada
 /// 90 denemenin 17'sinde en iyiyi kaçırdı, 2'li hiçbirinde). <paramref name="LocalSearch"/>: en iyi çözümü sonunda yer değiştirmelerle cilalar (memetik).
+/// <paramref name="Starts"/>: kaç bağımsız başlangıç; en iyisi alınır. Tek koşu sık sık erken yakınsıyor (D1: 5'e 5'te gerçek en
+/// iyiyi koşuların %53,5'inde buldu); aynı süreyi daha büyük popülasyona ya da daha çok nesle vermek az kazandırıyor (D7). Dört
+/// başlangıç 5'e 5'te %92,5'e çıktı, 7'ye 7'de bilinen en iyiye ortalama farkı 1,3 puandan 0,6 puana indirdi; 11'e 11 yine
+/// saniyenin dörtte biri civarında (bulut, 2 çekirdek).
 /// Durma ölçütü saat değil nesil sayısı: aynı kadro her makinede aynı sonucu verir.
 /// </summary>
 public sealed record GeneticOptions(
@@ -15,7 +19,8 @@ public sealed record GeneticOptions(
     double MutationRate = 0.2,
     int Elites = 2,
     int TournamentSize = 2,
-    bool LocalSearch = true)
+    bool LocalSearch = true,
+    int Starts = 4)
 {
     public static GeneticOptions Default { get; } = new();
 
@@ -38,6 +43,7 @@ public sealed record GeneticOptions(
         ArgumentOutOfRangeException.ThrowIfNegative(Elites, nameof(Elites));
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(Elites, Population, nameof(Elites));
         ArgumentOutOfRangeException.ThrowIfLessThan(TournamentSize, 1, nameof(TournamentSize));
+        ArgumentOutOfRangeException.ThrowIfLessThan(Starts, 1, nameof(Starts));
         if (CrossoverRate is < 0 or > 1 || MutationRate is < 0 or > 1)
         {
             throw new ArgumentOutOfRangeException(nameof(CrossoverRate), "Rates are between 0 and 1.");
@@ -47,7 +53,7 @@ public sealed record GeneticOptions(
 
 /// <summary>
 /// Dengelemenin sonucu: diziliş ve yerler, puan, şu anki takımından kaç kişinin değiştiği ve deneyler için her neslin en iyi
-/// maliyeti (yakınsama eğrisi).
+/// maliyeti (yakınsama eğrisi; birden çok başlangıçta kazanan başlangıcınki).
 /// </summary>
 public sealed record BalanceResult(BalanceArrangement Arrangement, BalanceScore Score, int Moved, IReadOnlyList<double> BestCostByGeneration);
 
@@ -63,7 +69,8 @@ public sealed record BalanceResult(BalanceArrangement Arrangement, BalanceScore 
 /// <item>Seçim: k'lı turnuva. Çaprazlama: OX, dizilişler takım takım ebeveynlerden. Mutasyon: iki yeri değiştir, üç yeri döndür ya
 /// da bir takımın dizilişini değiştir. Seçkincilik: en iyi birkaç çözüm aynen geçer.</item>
 /// </list>
-/// Rastgelelik tohumlu: aynı problem ve tohum her zaman aynı sonucu verir (önizleme maç kimliğinden tohum alır).
+/// Rastgelelik tohumlu: aynı problem ve tohum her zaman aynı sonucu verir (önizleme maç kimliğinden tohum alır). Birden çok
+/// başlangıçta her başlangıcın tohumu bundan türetilir (<see cref="StartSeed"/>); ilki tohumun kendisi.
 /// </summary>
 public static class GeneticTeamBalancer
 {
@@ -86,11 +93,24 @@ public static class GeneticTeamBalancer
         options ??= GeneticOptions.Default;
         options.Validate();
         var compiled = CompiledProblem.Of(problem, options.Weights);
-        var search = new Search(compiled, options, new Random(seed));
-        var best = search.Run(out var history);
-        var arrangement = compiled.Decode(best.FormationA, best.FormationB, best.Slots);
+        Individual? best = null;
+        IReadOnlyList<double> history = [];
+        for (var start = 0; start < options.Starts; start++)
+        {
+            var candidate = new Search(compiled, options, new Random(StartSeed(seed, start))).Run(out var candidateHistory);
+            if (best is null || candidate.Cost < best.Cost - Epsilon)
+            {
+                best = candidate; // eşitlikte önceki başlangıç kalır
+                history = candidateHistory;
+            }
+        }
+
+        var arrangement = compiled.Decode(best!.FormationA, best.FormationB, best.Slots);
         return new BalanceResult(arrangement, compiled.Score(best.FormationA, best.FormationB, best.Slots), Moved(problem, arrangement), history);
     }
+
+    /// <summary>Bir başlangıcın tohumu: ilki verilen tohum, sonrakiler ondan büyük bir asal adımla (taşma bilerek serbest).</summary>
+    internal static int StartSeed(int seed, int start) => unchecked(seed + (start * 1_000_003));
 
     /// <summary>
     /// Sert kuralları sağlar, gerekirse yer değiştirerek. Bir şey değiştiyse <c>true</c>: değişmediyse çözüm zaten geçerliydi

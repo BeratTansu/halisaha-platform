@@ -24,6 +24,9 @@ public sealed class Experiments(string outputDirectory, bool quick, TextWriter l
 
     private static readonly double[] NoMatchup = [5, 4, 0, 2, 1];
 
+    /// <summary>Algoritmanın kendisi: tek başlangıç (ürün dört başlangıç kullanır, D7).</summary>
+    private static readonly GeneticOptions Single = GeneticOptions.Default with { Starts = 1 };
+
     private static readonly string[] CriterionColumns = ["strength", "position_fit", "line_matchup", "attribute_balance", "variety"];
 
     public void Run(string name)
@@ -44,17 +47,25 @@ public sealed class Experiments(string outputDirectory, bool quick, TextWriter l
         log.WriteLine($"{name}: {watch.Elapsed.TotalSeconds:0.0} s");
     }
 
-    /// <summary>D1: küçük kadrolarda gerçek en iyiye uzaklık; turnuva 2 (ürün) ile 3 karşılaştırması ve yakınsama eğrisi.</summary>
+    /// <summary>
+    /// D1: küçük kadrolarda gerçek en iyiye uzaklık. Tek koşuda turnuva 2 ile 3 (yakınsama eğrisi bunların) ve ürün (dört
+    /// bağımsız başlangıç, D7).
+    /// </summary>
     private void D1()
     {
         int[] sizes = quick ? [3] : [3, 4, 5];
         var rosters = quick ? 2 : 20;
         var seeds = quick ? 2 : 10;
-        int[] tournaments = [2, 3];
+        var variants = new (string Name, GeneticOptions Options)[]
+        {
+            ("tek-turnuva-2", Single),
+            ("tek-turnuva-3", Single with { TournamentSize = 3 }),
+            ("urun", GeneticOptions.Default),
+        };
 
-        var runs = new Csv("size", "roster", "tournament", "seed", "optimum", "cost", "gap_points", "gap_pct", "hit", "ms");
-        var summary = new Csv("size", "tournament", "runs", "hit_rate", "mean_gap_points", "max_gap_points", "mean_ms", "exhaustive_ms");
-        var convergence = new Csv("size", "tournament", "generation", "mean_gap_points", "share_at_optimum");
+        var runs = new Csv("size", "roster", "variant", "seed", "optimum", "cost", "gap_points", "gap_pct", "hit", "ms");
+        var summary = new Csv("size", "variant", "runs", "hit_rate", "mean_gap_points", "max_gap_points", "mean_ms", "exhaustive_ms");
+        var convergence = new Csv("size", "variant", "generation", "mean_gap_points", "share_at_optimum");
 
         foreach (var size in sizes)
         {
@@ -69,9 +80,8 @@ public sealed class Experiments(string outputDirectory, bool quick, TextWriter l
             });
 
             WarmUp(problems[0]);
-            foreach (var tournament in tournaments)
+            foreach (var (variant, options) in variants)
             {
-                var options = GeneticOptions.Default with { TournamentSize = tournament };
                 var gaps = new List<double>();
                 var hits = 0;
                 var times = new List<double>();
@@ -87,20 +97,20 @@ public sealed class Experiments(string outputDirectory, bool quick, TextWriter l
                         gaps.Add(100 * gap);
                         times.Add(ms);
                         curves.Add((result.BestCostByGeneration, optima[r]));
-                        runs.Row(size, r, tournament, seed, optima[r], result.Score.Cost, 100 * gap, Percent(gap, optima[r]), hit, ms);
+                        runs.Row(size, r, variant, seed, optima[r], result.Score.Cost, 100 * gap, Percent(gap, optima[r]), hit, ms);
                     }
                 }
 
-                summary.Row(size, tournament, gaps.Count, (double)hits / gaps.Count, gaps.Average(), gaps.Max(), times.Average(), exhaustiveMs.Average());
+                summary.Row(size, variant, gaps.Count, (double)hits / gaps.Count, gaps.Average(), gaps.Max(), times.Average(), exhaustiveMs.Average());
                 var length = curves[0].Curve.Count;
                 for (var g = 0; g < length; g++)
                 {
-                    convergence.Row(size, tournament, g,
+                    convergence.Row(size, variant, g,
                         curves.Average(c => 100 * (c.Curve[g] - c.Optimum)),
                         curves.Count(c => c.Curve[g] - c.Optimum < 1e-9) / (double)curves.Count);
                 }
 
-                log.WriteLine($"  D1 {Versus(size)}, turnuva {tournament}: en iyi %{100.0 * hits / gaps.Count:0.0}, ort. fark {gaps.Average():0.000} puan, en kötü {gaps.Max():0.000} puan, {times.Average():0} ms (tam arama {exhaustiveMs.Average():0} ms)");
+                log.WriteLine($"  D1 {Versus(size)}, {variant}: en iyi %{100.0 * hits / gaps.Count:0.0}, ort. fark {gaps.Average():0.000} puan, en kötü {gaps.Max():0.000} puan, {times.Average():0} ms (tam arama {exhaustiveMs.Average():0} ms)");
             }
         }
 
@@ -135,7 +145,7 @@ public sealed class Experiments(string outputDirectory, bool quick, TextWriter l
 
             var best = new double[rosters];
             Parallel.For(0, rosters, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, r =>
-                best[r] = Math.Min(GeneticTeamBalancer.Balance(problems[r], 7777, reference).Score.Cost, results.Where(x => x.Roster == r).Min(x => x.Result.Score.Cost)));
+                best[r] = Math.Min(GeneticTeamBalancer.Balance(problems[r], 7777, reference with { Starts = 1 }).Score.Cost, results.Where(x => x.Roster == r).Min(x => x.Result.Score.Cost)));
 
             foreach (var (roster, seed, result, ms) in results)
             {
@@ -239,7 +249,10 @@ public sealed class Experiments(string outputDirectory, bool quick, TextWriter l
         Save(weights, "d4-weights.csv");
     }
 
-    /// <summary>D5: parçaların katkısı. Ürün; cilasız; seçkinciliksiz; onarım yerine ceza; turnuva 3. 7'ye 7, iki +1'li kadrolar da.</summary>
+    /// <summary>
+    /// D5: parçaların katkısı, tek koşuda (başlangıç sayısının etkisi D7'de): tam; cilasız; seçkinciliksiz; onarım yerine ceza
+    /// (cilalı ve cilasız); turnuva 3. Karşılaştırma için ürün (dört başlangıç). 7'ye 7, kadroların yarısında iki +1.
+    /// </summary>
     private void D5()
     {
         const int size = 7;
@@ -247,12 +260,13 @@ public sealed class Experiments(string outputDirectory, bool quick, TextWriter l
         var seeds = quick ? 1 : 5;
         var variants = new (string Name, GeneticOptions Options)[]
         {
+            ("tek-tam", Single),
+            ("tek-cilasiz", Single with { LocalSearch = false }),
+            ("tek-seckinciliksiz", Single with { Elites = 0 }),
+            ("tek-ceza", Single with { Penalty = true }),
+            ("tek-ceza-cilasiz", Single with { Penalty = true, LocalSearch = false }),
+            ("tek-turnuva-3", Single with { TournamentSize = 3 }),
             ("urun", GeneticOptions.Default),
-            ("cilasiz", GeneticOptions.Default with { LocalSearch = false }),
-            ("seckinciliksiz", GeneticOptions.Default with { Elites = 0 }),
-            ("ceza", GeneticOptions.Default with { Penalty = true }),
-            ("ceza-cilasiz", GeneticOptions.Default with { Penalty = true, LocalSearch = false }),
-            ("turnuva-3", GeneticOptions.Default with { TournamentSize = 3 }),
         };
 
         var problems = Enumerable.Range(0, rosters)
@@ -337,25 +351,26 @@ public sealed class Experiments(string outputDirectory, bool quick, TextWriter l
     }
 
     /// <summary>
-    /// D7 (D1–D2'nin bulgusundan): emek ayarı. Ürün 11'e 11'de bile 1 saniyelik bütçenin çok altında; aynı süre bütçesinde daha
-    /// büyük popülasyon, daha çok nesil ya da birkaç bağımsız başlangıç kaliteyi ne kadar artırır? 5'e 5'te gerçek en iyiye, 7'ye 7
-    /// ve 11'e 11'de bilinen en iyiye (bütün koşular + çok uzun bir koşu) göre.
+    /// D7 (D1–D2'nin bulgusundan): emek ayarı. Tek koşu 11'e 11'de bile 1 saniyelik bütçenin çok altında; daha büyük popülasyon,
+    /// daha çok nesil ya da birkaç bağımsız başlangıç kaliteyi ne kadar artırır? 5'e 5'te gerçek en iyiye, 7'ye 7 ve 11'e 11'de
+    /// bilinen en iyiye (bütün koşular + çok uzun bir koşu) göre. Ürünün dört başlangıcı bu deneyle seçildi.
     /// </summary>
     private void D7()
     {
         int[] sizes = quick ? [4] : [5, 7, 11];
         var rosters = quick ? 2 : 10;
         var seeds = quick ? 1 : 3;
-        var variants = new (string Name, GeneticOptions Options, int Starts)[]
+        var variants = new (string Name, GeneticOptions Options)[]
         {
-            ("100x200", GeneticOptions.Default, 1),
-            ("200x400", GeneticOptions.Default with { Population = 200, Generations = 400 }, 1),
-            ("100x1000", GeneticOptions.Default with { Generations = 1000 }, 1),
-            ("4x(100x200)", GeneticOptions.Default, 4),
-            ("8x(100x200)", GeneticOptions.Default, 8),
-            ("4x(200x400)", GeneticOptions.Default with { Population = 200, Generations = 400 }, 4),
+            ("100x200", Single),
+            ("200x400", Single with { Population = 200, Generations = 400 }),
+            ("100x1000", Single with { Generations = 1000 }),
+            ("2x(100x200)", Single with { Starts = 2 }),
+            ("4x(100x200)", Single with { Starts = 4 }),
+            ("8x(100x200)", Single with { Starts = 8 }),
+            ("4x(200x400)", Single with { Population = 200, Generations = 400, Starts = 4 }),
         };
-        var reference = quick ? new GeneticOptions(Population: 50, Generations: 100) : new GeneticOptions(Population: 400, Generations: 2000);
+        var reference = quick ? new GeneticOptions(Population: 50, Generations: 100, Starts: 1) : new GeneticOptions(Population: 400, Generations: 2000, Starts: 1);
 
         var runs = new Csv("size", "variant", "roster", "seed", "cost", "best_known", "gap_points", "ms");
         var summary = new Csv("size", "variant", "runs", "share_at_best", "mean_gap_points", "p90_gap_points", "max_gap_points", "mean_ms", "p95_ms");
@@ -364,15 +379,14 @@ public sealed class Experiments(string outputDirectory, bool quick, TextWriter l
             var problems = Enumerable.Range(0, rosters).Select(r => SyntheticRosters.Create(7000 + (100 * size) + r, RosterSpec.Full(size))).ToList();
             WarmUp(problems[0]);
             var results = new List<(string Variant, int Roster, int Seed, double Cost, double Ms)>();
-            foreach (var (name, options, starts) in variants)
+            foreach (var (name, options) in variants)
             {
                 for (var r = 0; r < rosters; r++)
                 {
                     for (var seed = 0; seed < seeds; seed++)
                     {
-                        var (cost, ms) = Timed(() => Enumerable.Range(0, starts)
-                            .Min(start => GeneticTeamBalancer.Balance(problems[r], (seed * 1000) + start, options).Score.Cost));
-                        results.Add((name, r, seed, cost, ms));
+                        var (result, ms) = Timed(() => GeneticTeamBalancer.Balance(problems[r], seed, options));
+                        results.Add((name, r, seed, result.Score.Cost, ms));
                     }
                 }
             }
@@ -388,7 +402,7 @@ public sealed class Experiments(string outputDirectory, bool quick, TextWriter l
                 runs.Row(size, x.Variant, x.Roster, x.Seed, x.Cost, best[x.Roster], 100 * (x.Cost - best[x.Roster]), x.Ms);
             }
 
-            foreach (var (name, _, _) in variants)
+            foreach (var (name, _) in variants)
             {
                 var mine = results.Where(x => x.Variant == name).ToList();
                 var gaps = mine.Select(x => 100 * (x.Cost - best[x.Roster])).Order().ToList();

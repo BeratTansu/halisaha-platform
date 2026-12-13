@@ -226,6 +226,54 @@ public sealed class GeneticTeamBalancerTests(ITestOutputHelper output)
         Assert.Throws<ArgumentOutOfRangeException>(() => GeneticTeamBalancer.Balance(problem, 0, new GeneticOptions(Elites: 100)));
         Assert.Throws<ArgumentOutOfRangeException>(() => GeneticTeamBalancer.Balance(problem, 0, new GeneticOptions(MutationRate: 1.5)));
         Assert.Throws<ArgumentOutOfRangeException>(() => GeneticTeamBalancer.Balance(problem, 0, new GeneticOptions(TournamentSize: 0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => GeneticTeamBalancer.Balance(problem, 0, new GeneticOptions(Starts: 0)));
+    }
+
+    [Fact]
+    public void SeveralStarts_KeepTheBestStart_TheEarliestOnATie()
+    {
+        // Dört bağımsız başlangıç (D7): sonuç, tek başlangıçlı koşuların en iyisi; eşitlikte önceki başlangıç.
+        for (var roster = 0; roster < 6; roster++)
+        {
+            var problem = RandomProblem(400 + roster, 7, keepers: 2, fixedGuests: roster % 2);
+            const int seed = 17;
+            var single = new GeneticOptions(Population: 30, Generations: 30, Starts: 1);
+            var singles = Enumerable.Range(0, 4).Select(start => GeneticTeamBalancer.Balance(problem, GeneticTeamBalancer.StartSeed(seed, start), single)).ToList();
+            var winner = singles.First(r => r.Score.Cost <= singles.Min(x => x.Score.Cost) + 1e-12);
+
+            var result = GeneticTeamBalancer.Balance(problem, seed, single with { Starts = 4 });
+
+            Assert.Equal(winner.Score.Cost, result.Score.Cost, precision: 12);
+            Assert.Equal(winner.Arrangement.Slots, result.Arrangement.Slots);
+            Assert.Equal(winner.BestCostByGeneration, result.BestCostByGeneration);
+        }
+    }
+
+    [Fact]
+    public void OnATie_TheFirstStartWins()
+    {
+        // Altı ikiz orta saha: en iyi maliyet her başlangıçta aynı, ama ikizlerin yerleri başlangıçtan başlangıca değişir.
+        var problem = new BalanceProblem(3, [.. Enumerable.Range(0, 6).Select(_ => P(Position.Midfielder, 3))], []);
+        var single = new GeneticOptions(Population: 10, Generations: 5, Starts: 1);
+        var singles = Enumerable.Range(0, 4).Select(start => GeneticTeamBalancer.Balance(problem, GeneticTeamBalancer.StartSeed(8, start), single)).ToList();
+        Assert.All(singles, r => Assert.Equal(singles[0].Score.Cost, r.Score.Cost, precision: 12));
+        Assert.Contains(singles, r => !r.Arrangement.Slots.SequenceEqual(singles[0].Arrangement.Slots));
+
+        var result = GeneticTeamBalancer.Balance(problem, 8, single with { Starts = 4 });
+
+        Assert.Equal(singles[0].Arrangement.Slots, result.Arrangement.Slots);
+    }
+
+    [Fact]
+    public void TheFirstStart_UsesTheSeedItself()
+    {
+        var problem = RandomProblem(41, 6);
+        var options = new GeneticOptions(Population: 20, Generations: 10, Starts: 1);
+
+        Assert.Equal(5, GeneticTeamBalancer.StartSeed(5, 0));
+        Assert.NotEqual(GeneticTeamBalancer.StartSeed(5, 1), GeneticTeamBalancer.StartSeed(6, 0));
+        Assert.Equal(GeneticTeamBalancer.Balance(problem, 5, options).Arrangement.Slots, GeneticTeamBalancer.Balance(problem, GeneticTeamBalancer.StartSeed(5, 0), options).Arrangement.Slots);
+        Assert.Equal(4, GeneticOptions.Default.Starts);
     }
 
     [Fact]

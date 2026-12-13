@@ -49,6 +49,7 @@ public sealed class RunnerTests
             [
                 "d1-runs.csv", "d1-summary.csv", "d1-convergence.csv", "d2-runs.csv", "d2-summary.csv", "d3-runs.csv", "d3-summary.csv",
                 "d4-front.csv", "d4-summary.csv", "d4-weights.csv", "d5-runs.csv", "d5-summary.csv", "d6-runs.csv", "d6-summary.csv",
+                "d7-runs.csv", "d7-summary.csv",
             ];
             Assert.All(expected, file => Assert.True(File.ReadAllLines(Path.Combine(directory, file)).Length > 1, file));
             Assert.Contains("D6", log.ToString(), StringComparison.Ordinal);
