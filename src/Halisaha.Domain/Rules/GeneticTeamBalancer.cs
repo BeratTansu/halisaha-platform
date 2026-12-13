@@ -19,6 +19,18 @@ public sealed record GeneticOptions(
 {
     public static GeneticOptions Default { get; } = new();
 
+    /// <summary>
+    /// Yalnızca deneyler (Dilim 25 Parti 2): ölçütlerin başka ağırlıkları (ağırlık duyarlılığı; hat eşleşmesi kapalı). Boşsa
+    /// <see cref="BalanceCriteria.Weights"/>.
+    /// </summary>
+    internal IReadOnlyList<double>? Weights { get; init; }
+
+    /// <summary>
+    /// Yalnızca deneyler (D5): sert kuralları onarmak yerine cezalandırmak. Kuralı bozan çözüm aynen kalır, maliyetine onarımın
+    /// gerektirdiği her yer değişimi için <see cref="GeneticTeamBalancer.PenaltyPerSwap"/> eklenir; sonuç en sonda onarılır.
+    /// </summary>
+    internal bool Penalty { get; init; }
+
     internal void Validate()
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(Population, 2, nameof(Population));
@@ -59,6 +71,9 @@ public static class GeneticTeamBalancer
     private const double RotationMutationShare = 0.2;
     private const double Epsilon = 1e-12;
 
+    /// <summary>Ceza modunda (deney) bozuk kural başına eklenen maliyet: en kötü geçerli çözümün maliyeti (1) kadar.</summary>
+    internal const double PenaltyPerSwap = 1;
+
     /// <summary>Maç kimliğinden tohum: aynı maçta "Takımları dengele" her basışta aynı öneriyi verir.</summary>
     public static int SeedOf(Guid id)
     {
@@ -70,7 +85,7 @@ public static class GeneticTeamBalancer
     {
         options ??= GeneticOptions.Default;
         options.Validate();
-        var compiled = CompiledProblem.Of(problem);
+        var compiled = CompiledProblem.Of(problem, options.Weights);
         var search = new Search(compiled, options, new Random(seed));
         var best = search.Run(out var history);
         var arrangement = compiled.Decode(best.FormationA, best.FormationB, best.Slots);
@@ -81,9 +96,12 @@ public static class GeneticTeamBalancer
     /// Sert kuralları sağlar, gerekirse yer değiştirerek. Bir şey değiştiyse <c>true</c>: değişmediyse çözüm zaten geçerliydi
     /// (testlerdeki tam arama geçerli çözümleri böyle süzer).
     /// </summary>
-    internal static bool Repair(CompiledProblem problem, int[] slots)
+    internal static bool Repair(CompiledProblem problem, int[] slots) => RepairCount(problem, slots) > 0;
+
+    /// <summary>Onarım, kaç yer değişimi gerektiğiyle (ceza modunda bozukluğun ölçüsü). 0: çözüm zaten geçerliydi.</summary>
+    internal static int RepairCount(CompiledProblem problem, int[] slots)
     {
-        var changed = false;
+        var swaps = 0;
         var n = problem.TeamSize;
 
         int TeamOf(int slot) => slot < n ? 1 : 2;
@@ -103,7 +121,7 @@ public static class GeneticTeamBalancer
         void Swap(int i, int j)
         {
             (slots[i], slots[j]) = (slots[j], slots[i]);
-            changed = true;
+            swaps++;
         }
 
         // 1. Sabit takımı olan kendi takımına: o takımda boş ya da serbest bir yerle değişir (sondan, kale en son).
@@ -231,8 +249,12 @@ public static class GeneticTeamBalancer
             }
         }
 
-        return changed;
+        return swaps;
     }
+
+    /// <summary>Ceza modunun maliyeti: çözüm değiştirilmeden puanlanır, onarımın gerektirdiği her değişim için ceza eklenir.</summary>
+    internal static double PenalizedCost(CompiledProblem problem, int formationA, int formationB, int[] slots) =>
+        problem.Cost(formationA, formationB, slots) + (RepairCount(problem, (int[])slots.Clone()) * PenaltyPerSwap);
 
     private static int Moved(BalanceProblem problem, BalanceArrangement arrangement) =>
         problem.Players.Count(p => p.CurrentTeam is { } current && arrangement.TeamOf(p.Id) != current);
@@ -280,6 +302,12 @@ public static class GeneticTeamBalancer
             }
 
             var best = population.OrderBy(i => i.Cost).First();
+            if (options.Penalty)
+            {
+                Repair(problem, best.Slots); // ceza modunda en iyi bozuk kalmış olabilir: sonuç her zaman geçerli
+                best.Cost = problem.Cost(best.FormationA, best.FormationB, best.Slots);
+            }
+
             if (options.LocalSearch)
             {
                 Polish(best);
@@ -292,6 +320,12 @@ public static class GeneticTeamBalancer
 
         private Individual Evaluate(Individual individual)
         {
+            if (options.Penalty)
+            {
+                individual.Cost = PenalizedCost(problem, individual.FormationA, individual.FormationB, individual.Slots);
+                return individual;
+            }
+
             Repair(problem, individual.Slots);
             individual.Cost = problem.Cost(individual.FormationA, individual.FormationB, individual.Slots);
             return individual;

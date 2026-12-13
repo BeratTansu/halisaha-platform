@@ -243,10 +243,13 @@ public sealed class GeneticTeamBalancerTests(ITestOutputHelper output)
         Assert.False(GeneticTeamBalancer.Repair(compiled, slots)); // artık geçerli
     }
 
-    /// <summary>Bütün permütasyonlar ve dizilişler; yalnızca geçerli (onarımın değiştirmediği) çözümler.</summary>
-    private static double Exhaustive(BalanceProblem problem)
+    /// <summary>
+    /// Bütün permütasyonlar ve dizilişler; yalnızca geçerli (onarımın değiştirmediği) çözümler. <paramref name="weights"/>
+    /// boşsa ürünün ağırlıkları.
+    /// </summary>
+    internal static double Exhaustive(BalanceProblem problem, IReadOnlyList<double>? weights = null)
     {
-        var compiled = CompiledProblem.Of(problem);
+        var compiled = CompiledProblem.Of(problem, weights);
         var best = double.MaxValue;
         var slots = Enumerable.Range(0, compiled.SlotCount).ToArray();
         do
