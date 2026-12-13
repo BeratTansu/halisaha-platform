@@ -50,7 +50,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Ahmet\",\n  \"lastName\": \"Yılmaz\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Forward\",\n  \"preferredDistrictId\": {{districtId}}\n}",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Ahmet\",\n  \"lastName\": \"Yılmaz\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Forward\",\n  \"preferredDistrictId\": {{districtId}},\n  \"isAdult\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -97,7 +97,53 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Ahmet\",\n  \"lastName\": \"Yılmaz\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Forward\",\n  \"preferredDistrictId\": {{districtId}}\n}",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Ahmet\",\n  \"lastName\": \"Yılmaz\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Forward\",\n  \"preferredDistrictId\": {{districtId}},\n  \"isAdult\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "2a. Register, 18 yaş onayı yok → 400 validation.failed (Dilim 25)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 validation.failed: 18 yaş onayı (Karar 30-4)', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.code).to.eql('validation.failed');",
+                  "    pm.expect(Object.keys(json.errors)).to.eql(['isAdult']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Ahmet\",\n  \"lastName\": \"Yılmaz\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Forward\",\n  \"preferredDistrictId\": {{districtId}},\n  \"isAdult\": false\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1276,7 +1322,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{mertEmail}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Mert\",\n  \"lastName\": \"Kaya\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Defender\",\n  \"preferredDistrictId\": {{districtId}}\n}",
+              "raw": "{\n  \"email\": \"{{mertEmail}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Mert\",\n  \"lastName\": \"Kaya\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Defender\",\n  \"preferredDistrictId\": {{districtId}},\n  \"isAdult\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -5852,7 +5898,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{selinEmail}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Selin\",\n  \"lastName\": \"Ak\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Midfielder\",\n  \"preferredDistrictId\": {{districtId}}\n}",
+              "raw": "{\n  \"email\": \"{{selinEmail}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Selin\",\n  \"lastName\": \"Ak\",\n  \"phoneNumber\": null,\n  \"preferredPosition\": \"Midfielder\",\n  \"preferredDistrictId\": {{districtId}},\n  \"isAdult\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -8289,6 +8335,237 @@
           }
         },
         {
+          "name": "188a. Takımları dengele (Ahmet) → 200, genetik algoritma: diziliş, yer ve denge puanı",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, iki takım, beş ölçüt; taslak gövdesi sonraki isteğe', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const json = pm.response.json();",
+                  "    const teams = json.roster.lineup.teams;",
+                  "    pm.expect(teams.length).to.eql(2);",
+                  "    pm.expect(json.balance.total).to.be.within(0, 100);",
+                  "    pm.expect(json.balance.criteria.map(c => c.criterion)).to.eql(['Strength', 'PositionFit', 'LineMatchup', 'AttributeBalance', 'Variety']);",
+                  "    pm.expect(json.balance.criteria.map(c => c.weight)).to.eql([5, 4, 3, 2, 1]);",
+                  "    const ids = json.roster.players.map(p => p.playerId);",
+                  "    const placements = [];",
+                  "    teams.forEach(team => {",
+                  "        const orders = {};",
+                  "        team.slots.forEach(slot => {",
+                  "            const order = orders[slot.line] || 0;",
+                  "            orders[slot.line] = order + 1;",
+                  "            if (slot.player !== null) placements.push({ playerId: ids[slot.player], team: team.team, line: slot.line, order });",
+                  "        });",
+                  "    });",
+                  "    pm.expect(placements.length).to.eql(2);",
+                  "    pm.collectionVariables.set('balanceTotal', json.balance.total);",
+                  "    pm.collectionVariables.set('balanceDraft', JSON.stringify({ formationA: teams[0].formation, formationB: teams[1].formation, placements }));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{postMatchId}}/lineup/balance-preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{postMatchId}}",
+                "lineup",
+                "balance-preview"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "188b. Taslağın dengesi, öneri aynen → 200, aynı puan",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200, önizlemenin puanı', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().total).to.eql(Number(pm.collectionVariables.get('balanceTotal')));",
+                  "    pm.expect(pm.response.json().criteria.length).to.eql(5);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{postMatchId}}/lineup/balance-score",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{postMatchId}}",
+                "lineup",
+                "balance-score"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{balanceDraft}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "188c. Taslağın dengesi, aynı yere iki kişi → 400 lineup.slot_taken",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 lineup.slot_taken: PUT …/lineup ile aynı kural', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().code).to.eql('lineup.slot_taken');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{postMatchId}}/lineup/balance-score",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{postMatchId}}",
+                "lineup",
+                "balance-score"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"formationA\": \"2-1-1\",\n  \"formationB\": \"2-1-1\",\n  \"placements\": [\n    { \"playerId\": \"{{userId}}\", \"team\": \"A\", \"line\": \"Goalkeeper\", \"order\": 0 },\n    { \"playerId\": \"{{mertId}}\", \"team\": \"A\", \"line\": \"Goalkeeper\", \"order\": 0 }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "188d. Taslağın dengesi (Mert, organizatör değil) → 403 match.not_organizer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 match.not_organizer', () => {",
+                  "    pm.response.to.have.status(403);",
+                  "    pm.expect(pm.response.json().code).to.eql('match.not_organizer');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/{{postMatchId}}/lineup/balance-score",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "{{postMatchId}}",
+                "lineup",
+                "balance-score"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"formationA\": \"2-1-1\",\n  \"formationB\": \"2-1-1\",\n  \"placements\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mertToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
           "name": "189. Maçı iptal et (Ahmet) → 204",
           "event": [
             {
@@ -8736,6 +9013,14 @@
     },
     {
       "key": "postApplicationId",
+      "value": ""
+    },
+    {
+      "key": "balanceTotal",
+      "value": ""
+    },
+    {
+      "key": "balanceDraft",
       "value": ""
     }
   ]
