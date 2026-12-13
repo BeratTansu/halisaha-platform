@@ -84,6 +84,12 @@ internal sealed class AccountStore(HalisahaDbContext context) : IAccountStore
             .Where(b => b.BlockerId == userId || b.BlockedId == userId)
             .ExecuteDeleteAsync(cancellationToken);
 
+        // Bildirimler (A8, KVKK envanteri): yaptığı bildirim kalır ama kimin yaptığı gider; hakkındaki bildirim admin için 180 gün
+        // saklama süresine kadar kalır (bildirilen hesabını silerek kaydı silemez).
+        await context.Reports
+            .Where(r => r.ReporterId == userId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(r => r.ReporterId, (Guid?)null), cancellationToken);
+
         return true;
     }
 

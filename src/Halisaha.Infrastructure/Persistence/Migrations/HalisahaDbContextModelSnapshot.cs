@@ -498,6 +498,48 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.ToTable("Ratings", (string)null);
                 });
 
+            modelBuilder.Entity("Halisaha.Domain.Entities.Report", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(280)
+                        .HasColumnType("character varying(280)");
+
+                    b.Property<int>("Reason")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ReportedId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ReporterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportedId");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.HasIndex(new[] { "CreatedAt" }, "IX_Reports_CreatedAt");
+
+                    b.HasIndex(new[] { "ReporterId", "ReportedId" }, "IX_Reports_ReporterId_ReportedId_Open")
+                        .IsUnique()
+                        .HasFilter("\"ReviewedAt\" IS NULL");
+
+                    b.ToTable("Reports", (string)null);
+                });
+
             modelBuilder.Entity("Halisaha.Domain.Entities.UserBlock", b =>
                 {
                     b.Property<Guid>("BlockerId")
@@ -1104,6 +1146,25 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Attributes");
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.Report", b =>
+                {
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReportedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.UserBlock", b =>

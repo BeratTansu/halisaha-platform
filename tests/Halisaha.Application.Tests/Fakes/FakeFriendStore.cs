@@ -44,6 +44,10 @@ public sealed class FakeFriendStore(CallLog log) : IFriendRepository, IFriendQue
     public Task<IReadOnlyList<MatchRequest>> GetPendingInvitationsAsync(Guid first, Guid second, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<MatchRequest>>([]);
 
+    public Task<int> DeleteObsoleteAsync(
+        DateTimeOffset rejectedBefore, DateTimeOffset pendingCreatedBefore, DateTimeOffset linkEndedBefore, CancellationToken cancellationToken) =>
+        Task.FromResult(0);
+
     public void Add(UserBlock block) => Blocks.Add((block.BlockerId, block.BlockedId));
 
     public Task<bool> AreFriendsAsync(Guid first, Guid second, CancellationToken cancellationToken) =>

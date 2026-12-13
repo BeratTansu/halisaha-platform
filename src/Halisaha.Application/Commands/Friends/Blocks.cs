@@ -26,39 +26,7 @@ public sealed class BlockPlayerHandler(
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             await FriendLocks.LockPairAsync(friends, command.ActorId, command.PlayerId, PlayerErrors.NotFound, ct);
-
-            // Davetin maçı da kilitlenir: aynı anda kabul edilen davetle yarışmasın (kabul de maçı kilitler).
-            var matchIds = await friends.ListPendingInvitationMatchIdsAsync(command.ActorId, command.PlayerId, ct);
-            var locked = (await matches.GetManyForUpdateAsync(matchIds, ct)).ToDictionary(m => m.Id);
-
-            var now = timeProvider.GetUtcNow();
-            var pair = await friends.GetPairAsync(command.ActorId, command.PlayerId, ct);
-            var outcome = FriendshipPolicy.Block(
-                command.ActorId, command.PlayerId, pair, await friends.IsBlockedByAsync(command.ActorId, command.PlayerId, ct), now);
-
-            if (outcome.EndedFriendship is { } friendship)
-            {
-                friends.Remove(friendship);
-            }
-
-            foreach (var request in outcome.RemovedRequests)
-            {
-                friends.Remove(request);
-            }
-
-            if (outcome.Created is { } block)
-            {
-                friends.Add(block);
-            }
-
-            foreach (var invitation in await friends.GetPendingInvitationsAsync(command.ActorId, command.PlayerId, ct))
-            {
-                // Kilitten sonra gelen yeni bir davet kilitli listede olmayabilir; o maç kilitlenmediği için dokunulmaz.
-                if (locked.TryGetValue(invitation.MatchId, out var match))
-                {
-                    RequestPolicy.WithdrawForBlock(match, invitation, command.ActorId, command.PlayerId, now);
-                }
-            }
+            await BlockSteps.RunAsync(friends, matches, command.ActorId, command.PlayerId, timeProvider.GetUtcNow(), ct);
         }, cancellationToken);
     }
 }
@@ -72,5 +40,48 @@ public sealed class UnblockPlayerHandler(IFriendRepository friends, IUnitOfWork 
     {
         ArgumentNullException.ThrowIfNull(command);
         return unitOfWork.ExecuteInTransactionAsync(ct => friends.UnblockAsync(command.ActorId, command.PlayerId, ct), cancellationToken);
+    }
+}
+
+/// <summary>
+/// Engelin adımları (B4), çift kilitlendikten sonra; hem "Engelle" hem "Bildir" (A8: bildir = engelle) aynı adımları çalıştırır.
+/// Davetlerin maçları önce kilitlenir (GetManyForUpdateAsync takip edilen varlık yokken çağrılmalı: çift kilidinden hemen sonra,
+/// ya da arada yalnızca takipsiz sorgular).
+/// </summary>
+internal static class BlockSteps
+{
+    public static async Task RunAsync(
+        IFriendRepository friends, IMatchRepository matches, Guid blockerId, Guid blockedId, DateTimeOffset now, CancellationToken ct)
+    {
+        // Davetin maçı da kilitlenir: aynı anda kabul edilen davetle yarışmasın (kabul de maçı kilitler).
+        var matchIds = await friends.ListPendingInvitationMatchIdsAsync(blockerId, blockedId, ct);
+        var locked = (await matches.GetManyForUpdateAsync(matchIds, ct)).ToDictionary(m => m.Id);
+
+        var pair = await friends.GetPairAsync(blockerId, blockedId, ct);
+        var outcome = FriendshipPolicy.Block(blockerId, blockedId, pair, await friends.IsBlockedByAsync(blockerId, blockedId, ct), now);
+
+        if (outcome.EndedFriendship is { } friendship)
+        {
+            friends.Remove(friendship);
+        }
+
+        foreach (var request in outcome.RemovedRequests)
+        {
+            friends.Remove(request);
+        }
+
+        if (outcome.Created is { } block)
+        {
+            friends.Add(block);
+        }
+
+        foreach (var invitation in await friends.GetPendingInvitationsAsync(blockerId, blockedId, ct))
+        {
+            // Kilitten sonra gelen yeni bir davet kilitli listede olmayabilir; o maç kilitlenmediği için dokunulmaz.
+            if (locked.TryGetValue(invitation.MatchId, out var match))
+            {
+                RequestPolicy.WithdrawForBlock(match, invitation, blockerId, blockedId, now);
+            }
+        }
     }
 }

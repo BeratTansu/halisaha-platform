@@ -86,6 +86,19 @@ internal sealed class FriendRepository(HalisahaDbContext context) : IFriendRepos
                   || (match.OrganizerUserId == second && request.PlayerId == first))
         select request;
 
+    public async Task<int> DeleteObsoleteAsync(
+        DateTimeOffset rejectedBefore, DateTimeOffset pendingCreatedBefore, DateTimeOffset linkEndedBefore, CancellationToken cancellationToken)
+    {
+        var requests = await context.FriendRequests
+            .Where(r => (r.Status == Domain.Enums.FriendRequestStatus.Rejected && r.RespondedAt < rejectedBefore)
+                        || (r.Status == Domain.Enums.FriendRequestStatus.Pending && r.CreatedAt < pendingCreatedBefore))
+            .ExecuteDeleteAsync(cancellationToken);
+        var links = await context.FriendLinks
+            .Where(l => l.ExpiresAt < linkEndedBefore || l.RevokedAt < linkEndedBefore)
+            .ExecuteDeleteAsync(cancellationToken);
+        return requests + links;
+    }
+
     public void Add(UserBlock block) => context.UserBlocks.Add(block);
 
     public void Add(FriendLink link) => context.FriendLinks.Add(link);

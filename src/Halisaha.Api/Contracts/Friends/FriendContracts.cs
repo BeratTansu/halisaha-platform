@@ -82,3 +82,15 @@ public sealed record BlockedPlayerResponse(Guid UserId, string DisplayName, Date
 
 /// <summary><c>{ userId }</c>: engellenecek oyuncu.</summary>
 public sealed record BlockPlayerRequest(Guid UserId);
+
+/// <summary><c>{ userId, reason, note }</c>: sebep <c>Harassment</c>, <c>FakeAccount</c>, <c>NoShow</c>, <c>Other</c>; not isteğe bağlı (280).</summary>
+public sealed record ReportPlayerRequest(Guid UserId, ReportReason Reason, string? Note);
+
+/// <summary>Admin listesinde bir bildirim (B7).</summary>
+public sealed record AdminReportResponse(
+    Guid Id, string? ReporterName, Guid ReportedId, string ReportedName, ReportReason Reason, string? Note,
+    DateTimeOffset CreatedAt, DateTimeOffset? ReviewedAt)
+{
+    public static AdminReportResponse From(AdminReportResult r) =>
+        new(r.Id, r.ReporterName, r.ReportedId, r.ReportedName, r.Reason, r.Note, r.CreatedAt, r.ReviewedAt);
+}

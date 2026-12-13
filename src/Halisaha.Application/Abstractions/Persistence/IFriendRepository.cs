@@ -42,6 +42,14 @@ public interface IFriendRepository
     /// <summary>İkisi arasındaki bekleyen maç davetleri (takip edilir; maçlar kilitlendikten sonra).</summary>
     Task<IReadOnlyList<MatchRequest>> GetPendingInvitationsAsync(Guid first, Guid second, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Saklama (KVKK): bekleme süresi bitmiş istekleri (ret <paramref name="rejectedBefore"/>'den önce, açık istek
+    /// <paramref name="pendingCreatedBefore"/>'den önce gönderilmiş) ve <paramref name="linkEndedBefore"/>'den önce bitmiş
+    /// bağlantıları siler; silinen satır sayısı.
+    /// </summary>
+    Task<int> DeleteObsoleteAsync(
+        DateTimeOffset rejectedBefore, DateTimeOffset pendingCreatedBefore, DateTimeOffset linkEndedBefore, CancellationToken cancellationToken);
+
     void Add(UserBlock block);
     void Add(FriendLink link);
     void Add(FriendRequest request);

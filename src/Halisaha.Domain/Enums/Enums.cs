@@ -61,6 +61,9 @@ public enum FriendshipSource { Code = 1, Link = 2 }
 /// </summary>
 public enum FriendRequestStatus { Pending = 1, Rejected = 2 }
 
+/// <summary>Bildirme sebebi (Dilim 26, A8). Sayı olarak saklanır: yeniden numaralanmaz, yalnızca sona eklenir.</summary>
+public enum ReportReason { Harassment = 1, FakeAccount = 2, NoShow = 3, Other = 4 }
+
 public enum Team { A = 1, B = 2 }
 
 /// <summary>

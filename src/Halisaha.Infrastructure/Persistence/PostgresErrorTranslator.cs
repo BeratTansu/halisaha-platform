@@ -27,6 +27,8 @@ internal static class PostgresErrorTranslator
         // Dilim 26: çift kilidi varken tetiklenmesi beklenmez; kilitsiz bir yol (ya da hata) olursa yine doğru hata dönsün.
         ["PK_Friendships"] = FriendErrors.AlreadyFriends,
         ["IX_FriendRequests_SenderId_RecipientId_Pending"] = FriendErrors.RequestPending,
+        ["IX_Reports_ReporterId_ReportedId_Open"] = () =>
+            DomainException.Conflict("report.already_open", "You have already reported this player; it is waiting for review."),
     };
 
     /// <summary>

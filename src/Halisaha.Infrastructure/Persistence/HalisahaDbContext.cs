@@ -27,6 +27,7 @@ public class HalisahaDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     public DbSet<FriendRequest> FriendRequests => Set<FriendRequest>();
     public DbSet<FriendLink> FriendLinks => Set<FriendLink>();
     public DbSet<UserBlock> UserBlocks => Set<UserBlock>();
+    public DbSet<Report> Reports => Set<Report>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

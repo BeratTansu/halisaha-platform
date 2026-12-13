@@ -59,6 +59,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationStore, NotificationStore>();
         services.AddScoped<IFriendRepository, FriendRepository>();
         services.AddScoped<IFriendQueries, FriendQueries>();
+        services.AddScoped<IReportStore, ReportStore>();
         services.AddSingleton<Halisaha.Application.Abstractions.Friends.IFriendLinkTokens, Friends.FriendLinkTokens>();
 
         // AddIdentity değil AddIdentityCore: cookie kimlik doğrulaması eklemez (JWT kullanılır). AddEntityFrameworkStores
