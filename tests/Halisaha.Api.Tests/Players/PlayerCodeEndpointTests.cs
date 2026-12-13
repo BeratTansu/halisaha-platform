@@ -70,6 +70,7 @@ public sealed class PlayerCodeEndpointTests(ApiFixture fixture)
             preferredPosition = "Forward",
             skillLevel = 3,
             preferredDistrictId = fixture.SeededDistrictId,
+            isAdult = true,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

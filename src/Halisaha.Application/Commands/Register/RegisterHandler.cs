@@ -45,13 +45,16 @@ public sealed class RegisterHandler(
         var userId = Guid.NewGuid();
         var profile = new PlayerProfile(userId, normalized.PreferredPosition, normalized.PreferredDistrictId);
 
+        // Karar 30-4: onay anı saklanır (beyanın kanıtı); validator onaysız kaydı zaten reddetti.
+        var now = timeProvider.GetUtcNow();
         var newUser = new NewIdentityUser(
             userId,
             normalized.Email,
             normalized.FirstName,
             normalized.LastName,
             normalized.PhoneNumber,
-            timeProvider.GetUtcNow());
+            now,
+            AdultConfirmedAt: now);
 
         // 6. Tek transaction: Identity'nin kendi SaveChanges'i de bu transaction'ın içinde kalır; profil ve oturum
         //    (Dilim 11) eklendikten sonra UoW kaydeder ve commit eder. Herhangi bir hata üçünü birlikte geri alır:

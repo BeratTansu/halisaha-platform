@@ -38,6 +38,9 @@ public sealed class SignUpForm
 
     public int? DistrictId { get; set; }
 
+    /// <summary>"18 yaşından büyüğüm" (Dilim 25, Karar 30-4). İşaretlenmeden kayıt isteği gitmez.</summary>
+    public bool IsAdult { get; set; }
+
     /// <summary>Adım 1'in hataları, alan adı → Türkçe mesaj. Boşsa 2. adıma geçilir.</summary>
     public Dictionary<string, string> ValidateAccount()
     {
@@ -82,8 +85,15 @@ public sealed class SignUpForm
             errors[nameof(DistrictId)] = "İlçeni seç.";
         }
 
+        if (!IsAdult)
+        {
+            errors[nameof(IsAdult)] = AdultRule;
+        }
+
         return errors;
     }
+
+    public const string AdultRule = "Halısaha 18 yaş ve üstü içindir. Devam etmek için onayla.";
 
     public const string PasswordRule = "Parola en az 8 karakter olmalı; en az bir rakam ve bir küçük harf içermeli.";
 
@@ -96,6 +106,7 @@ public sealed class SignUpForm
         lastName = LastName.Trim(),
         preferredPosition = Position ?? throw new InvalidOperationException("Position is required."),
         preferredDistrictId = DistrictId ?? throw new InvalidOperationException("District is required."),
+        isAdult = IsAdult,
     };
 
     // Sunucudaki FluentValidation EmailAddress ile aynı gevşeklik: tek '@', önünde ve arkasında bir şey var.

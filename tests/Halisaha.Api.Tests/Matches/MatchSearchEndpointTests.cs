@@ -166,6 +166,7 @@ public sealed class MatchSearchEndpointTests(ApiFixture fixture) : IAsyncLifetim
             preferredPosition = "Forward",
             skillLevel = 3,
             preferredDistrictId = fixture.SeededDistrictId,
+            isAdult = true,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

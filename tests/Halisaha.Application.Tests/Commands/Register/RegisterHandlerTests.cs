@@ -128,6 +128,7 @@ public class RegisterHandlerTests
         Assert.Equal("Yılmaz", user.LastName);
         Assert.Null(user.PhoneNumber);
         Assert.Equal(Now, user.CreatedAt);                     // TimeProvider'dan, DB default'u değil
+        Assert.Equal(Now, user.AdultConfirmedAt);              // Karar 30-4: onay anı
         Assert.Equal(" halisaha1", _identity.ReceivedPassword); // parola olduğu gibi
     }
 

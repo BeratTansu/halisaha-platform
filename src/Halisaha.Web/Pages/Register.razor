@@ -81,6 +81,14 @@
             </select>
             <FieldError Message="@ErrorFor(nameof(SignUpForm.DistrictId))" Id="district-error" />
 
+            @* Dilim 25 (Karar 30-4): yalnızca beyan; doğum tarihi sorulmaz. *@
+            <label class="check adult">
+                <input id="adult" type="checkbox" checked="@form.IsAdult" @onchange="e => form.IsAdult = e.Value is true"
+                       aria-invalid="@Invalid(nameof(SignUpForm.IsAdult))" />
+                18 yaşından büyüğüm
+            </label>
+            <FieldError Message="@ErrorFor(nameof(SignUpForm.IsAdult))" Id="adult-error" />
+
             @if (formError is not null)
             {
                 <p class="form-error" role="alert">@formError</p>
@@ -230,6 +238,12 @@
         if (error.Status == HttpStatusCode.TooManyRequests)
         {
             formError = "Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.";
+            return;
+        }
+
+        if (error.HasFieldError("isAdult"))
+        {
+            errors = new() { [nameof(SignUpForm.IsAdult)] = SignUpForm.AdultRule };
             return;
         }
 

@@ -97,6 +97,7 @@ public sealed class SessionStartEndpointTests(ApiFixture fixture)
             preferredPosition = "Defender",
             skillLevel = 3,
             preferredDistrictId = fixture.SeededDistrictId,
+            isAdult = true,
         });
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);

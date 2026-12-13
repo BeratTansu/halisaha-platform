@@ -12,7 +12,8 @@ Content-Type: application/json
   "phoneNumber": "+90 555 123 45 67",
   "preferredPosition": "Goalkeeper",
   "skillLevel": 3,
-  "preferredDistrictId": 34001
+  "preferredDistrictId": 34001,
+  "isAdult": true
 }
 
 ###

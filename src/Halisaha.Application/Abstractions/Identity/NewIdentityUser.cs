@@ -12,4 +12,5 @@ public sealed record NewIdentityUser(
     string FirstName,
     string LastName,
     string? PhoneNumber,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? AdultConfirmedAt = null);

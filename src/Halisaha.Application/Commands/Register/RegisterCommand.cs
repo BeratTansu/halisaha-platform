@@ -15,7 +15,8 @@ public sealed record RegisterCommand(
     string LastName,
     string? PhoneNumber,
     Position PreferredPosition,
-    int PreferredDistrictId)
+    int PreferredDistrictId,
+    bool IsAdult)
 {
     /// <summary>
     /// Doğrulanacak ve saklanacak hali: metinler kırpılır, boş telefon null olur. Parolaya dokunulmaz (boşluk
@@ -38,7 +39,7 @@ public sealed record RegisterCommand(
     {
         builder.Append($"Email = {Email}, Password = ***, FirstName = {FirstName}, LastName = {LastName}, ");
         builder.Append($"PhoneNumber = {PhoneNumber}, PreferredPosition = {PreferredPosition}, ");
-        builder.Append($"PreferredDistrictId = {PreferredDistrictId}");
+        builder.Append($"PreferredDistrictId = {PreferredDistrictId}, IsAdult = {IsAdult}");
         return true;
     }
 

@@ -114,7 +114,7 @@ public sealed class SignUpFormTests
         var errors = new SignUpForm().ValidatePlayer();
 
         Assert.Equal(
-            [nameof(SignUpForm.DistrictId), nameof(SignUpForm.Position), nameof(SignUpForm.ProvinceId)],
+            [nameof(SignUpForm.DistrictId), nameof(SignUpForm.IsAdult), nameof(SignUpForm.Position), nameof(SignUpForm.ProvinceId)],
             errors.Keys.Order(StringComparer.Ordinal));
     }
 
@@ -127,12 +127,13 @@ public sealed class SignUpFormTests
         form.Position = Position.Forward;
         form.ProvinceId = 34;
         form.DistrictId = 439;
+        form.IsAdult = true;
 
         var json = JsonSerializer.Serialize(form.ToRequest(), ApiJson.Options);
 
         // İl gönderilmez (API ilçeden bilir); pozisyon metin olarak gider; telefon ve seviye (Dilim 22) kayıtta sorulmaz.
         Assert.Equal(
-            """{"email":"ahmet@example.com","password":"futbol12","firstName":"Ahmet","lastName":"Kaya","preferredPosition":"Forward","preferredDistrictId":439}""",
+            """{"email":"ahmet@example.com","password":"futbol12","firstName":"Ahmet","lastName":"Kaya","preferredPosition":"Forward","preferredDistrictId":439,"isAdult":true}""",
             json);
     }
 }

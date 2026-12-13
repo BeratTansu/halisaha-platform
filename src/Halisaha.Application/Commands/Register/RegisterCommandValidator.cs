@@ -49,5 +49,10 @@ public sealed class RegisterCommandValidator : AbstractValidator<RegisterCommand
             .MaximumLength(MaxPhoneNumberLength)
             .Matches(PhoneNumberPattern)
             .When(c => c.PhoneNumber is not null);
+
+        // Karar 30-4: platform yalnızca 18 yaş ve üstü için. Beyan bir onay kutusu; doğum tarihi alınmaz (veri minimizasyonu).
+        RuleFor(c => c.IsAdult)
+            .Equal(true)
+            .WithMessage("You must confirm that you are 18 or older.");
     }
 }

@@ -12,6 +12,14 @@ public class RegisterCommandValidatorTests
     private readonly RegisterCommandValidator _validator = new();
 
     [Fact]
+    public void WithoutConfirmingEighteen_IsRejectedOnIsAdult() // Karar 30-4
+    {
+        var result = _validator.Validate(RegisterCommands.Valid() with { IsAdult = false });
+
+        Assert.Equal(nameof(RegisterCommand.IsAdult), Assert.Single(result.Errors).PropertyName);
+    }
+
+    [Fact]
     public void ValidCommand_HasNoErrors()
     {
         Assert.True(_validator.Validate(RegisterCommands.Valid()).IsValid);
