@@ -266,8 +266,11 @@ internal sealed class CompiledProblem
 {
     private const int LineSideCount = 5 * 4; // hat 1..4 × taraf 0..3
 
-    private CompiledProblem(BalanceProblem problem)
+    private readonly double[] weights;
+
+    private CompiledProblem(BalanceProblem problem, double[] weights)
     {
+        this.weights = weights;
         Problem = problem;
         TeamSize = problem.TeamSize;
         var players = problem.Players;
@@ -345,7 +348,11 @@ internal sealed class CompiledProblem
 
     private Layout[] LayoutB { get; }
 
-    public static CompiledProblem Of(BalanceProblem problem)
+    /// <summary>
+    /// <paramref name="weights"/>: yalnızca deneyler için (Dilim 25 Parti 2: ağırlık duyarlılığı, hat eşleşmesi olmadan kesin
+    /// yöntemle karşılaştırma). Ürün hep <see cref="BalanceCriteria.Weights"/>'i kullanır.
+    /// </summary>
+    public static CompiledProblem Of(BalanceProblem problem, IReadOnlyList<double>? weights = null)
     {
         ArgumentNullException.ThrowIfNull(problem);
         ArgumentOutOfRangeException.ThrowIfLessThan(problem.TeamSize, 1);
@@ -378,7 +385,22 @@ internal sealed class CompiledProblem
             }
         }
 
-        return new CompiledProblem(problem);
+        return new CompiledProblem(problem, WeightsOf(weights));
+    }
+
+    private static double[] WeightsOf(IReadOnlyList<double>? weights)
+    {
+        if (weights is null)
+        {
+            return [.. BalanceCriteria.Weights.Select(w => (double)w.Weight)];
+        }
+
+        if (weights.Count != BalanceCriteria.Weights.Count || weights.Any(w => w < 0 || double.IsNaN(w) || double.IsInfinity(w)) || weights.Sum() <= 0)
+        {
+            throw new ArgumentException("One non-negative weight per criterion, not all zero.", nameof(weights));
+        }
+
+        return [.. weights];
     }
 
     public static int Key(Position line, PlayingSide side) => ((int)line * 4) + (int)side;
@@ -442,20 +464,21 @@ internal sealed class CompiledProblem
 
     public double Cost(int formationA, int formationB, int[] slots) => Total(Costs(formationA, formationB, slots));
 
-    private static double Total(double[] costs)
+    private double Total(double[] costs)
     {
         var sum = 0.0;
-        var weights = 0;
+        var total = 0.0;
         for (var i = 0; i < costs.Length; i++)
         {
-            sum += BalanceCriteria.Weights[i].Weight * costs[i];
-            weights += BalanceCriteria.Weights[i].Weight;
+            sum += weights[i] * costs[i];
+            total += weights[i];
         }
 
-        return sum / weights;
+        return sum / total;
     }
 
-    private double[] Costs(int formationA, int formationB, int[] slots)
+    /// <summary>Beş ölçütün maliyeti, önem sırasıyla (NSGA-II deneyi bunları ayrı amaçlar olarak kullanır).</summary>
+    public double[] Costs(int formationA, int formationB, int[] slots)
     {
         var n = TeamSize;
         var layoutA = LayoutA[formationA];
