@@ -16,6 +16,10 @@ public sealed class FakeFriendStore(CallLog log) : IFriendRepository, IFriendQue
     public List<FriendRequest> Requests { get; } = [];
     public HashSet<(Guid Blocker, Guid Blocked)> Blocks { get; } = [];
     public List<FriendLink> Links { get; } = [];
+    public Dictionary<(Guid Viewer, Guid Friend), FriendProfileRow> Profiles { get; } = [];
+
+    public Task<FriendProfileRow?> GetProfileAsync(Guid viewerId, Guid friendId, CancellationToken cancellationToken) =>
+        Task.FromResult(Profiles.GetValueOrDefault((viewerId, friendId)));
 
     Task<FriendLink?> IFriendRepository.GetLinkAsync(Guid linkId, CancellationToken cancellationToken) =>
         Task.FromResult(Links.SingleOrDefault(l => l.Id == linkId));

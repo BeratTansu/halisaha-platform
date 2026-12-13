@@ -28,6 +28,21 @@ public sealed class FriendsController : ControllerBase
         return Ok(friends.Select(FriendResponse.From).ToList());
     }
 
+    /// <summary>
+    /// 200: arkadaşın profili (A6): pozisyonlar, taraf, maç ve MVP sayısı, seviye (3 puandan sonra tam sayı). Gizlediyse yalnızca ad
+    /// (<c>hidden</c>). 404 <c>friend.not_found</c> arkadaşın değil (kim olduğu sızmaz).
+    /// </summary>
+    [HttpGet("friends/{friendId:guid}")]
+    [ProducesResponseType<FriendProfileResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<FriendProfileResponse>> Profile(
+        Guid friendId, [FromServices] GetFriendProfileHandler handler, CancellationToken cancellationToken)
+    {
+        var profile = await handler.HandleAsync(new GetFriendProfileQuery(User.GetActorId(), friendId), cancellationToken);
+        return Ok(FriendProfileResponse.From(profile));
+    }
+
     /// <summary>204: arkadaşlıktan çıktın (karşı tarafa söylenmez). 404 <c>friend.not_found</c> arkadaşın değil.</summary>
     [HttpDelete("friends/{friendId:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

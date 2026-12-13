@@ -10,6 +10,28 @@ public sealed record FriendResponse(Guid UserId, string DisplayName, Position Po
     public static FriendResponse From(FriendResult result) => new(result.UserId, result.DisplayName, result.Position, result.Since);
 }
 
+/// <summary>
+/// <c>{ userId, displayName, since, hidden, position, secondaryPosition, side, matches, mvps, level }</c>. <c>hidden</c> ise
+/// yalnızca ad ve tarih dolu ("Bu profil gizli"). <c>level</c> boş = "Henüz belli değil" (3 puandan önce); 1–5 tam sayı.
+/// </summary>
+public sealed record FriendProfileResponse(
+    Guid UserId,
+    string DisplayName,
+    DateTimeOffset Since,
+    bool Hidden,
+    Position? Position,
+    Position? SecondaryPosition,
+    PlayingSide? Side,
+    int? Matches,
+    int? Mvps,
+    int? Level)
+{
+    public static FriendProfileResponse From(FriendProfileResult result) => new(
+        result.UserId, result.DisplayName, result.Since, result.Details is null,
+        result.Details?.Position, result.Details?.SecondaryPosition, result.Details?.Side,
+        result.Details?.Matches, result.Details?.Mvps, result.Details?.Level);
+}
+
 /// <summary><c>{ code }</c>: arkadaş eklenecek oyuncunun kodu.</summary>
 public sealed record SendFriendRequestRequest(string? Code);
 

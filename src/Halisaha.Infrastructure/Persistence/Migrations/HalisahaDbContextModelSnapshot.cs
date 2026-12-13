@@ -427,6 +427,9 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<bool>("ShowMatchRecord")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("ShowProfileToFriends")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("Side")
                         .HasColumnType("integer");
 

@@ -37,6 +37,18 @@ public static class FriendshipPolicy
     /// <summary>Sonuçlanan istekten sonra aynı kişiye yeni istek için bekleme (B2).</summary>
     public static readonly TimeSpan Cooldown = TimeSpan.FromDays(30);
 
+    /// <summary>Arkadaşın seviyesi bu kadar sayılan puandan sonra görünür (A6); öncesinde "Henüz belli değil".</summary>
+    public const int MinRatingsForVisibleLevel = 3;
+
+    /// <summary>
+    /// Arkadaş profilinde görünen seviye (A6): en az 3 sayılan puandan sonra güç (seviye + puanlar, dengelemedeki formül), en yakın
+    /// tam sayı; öncesinde <c>null</c>. Ondalık, tek tek puanlar ve özellikler hiç görünmez.
+    /// </summary>
+    public static int? VisibleLevel(int skillLevel, double? ratingAverage, int ratingCount) =>
+        ratingCount >= MinRatingsForVisibleLevel
+            ? (int)Math.Round(PlayerStrength.Of(skillLevel, ratingAverage, ratingCount), MidpointRounding.AwayFromZero)
+            : null;
+
     /// <summary>Kodla istek gönder. Karşı taraf sana açık istek atmışsa ikisi birden kabul sayılır: arkadaş olursunuz.</summary>
     public static FriendRequestOutcome Send(
         Guid senderId, Guid recipientId, FriendPair pair, int senderFriends, int recipientFriends, int sentLastHour, DateTimeOffset now)

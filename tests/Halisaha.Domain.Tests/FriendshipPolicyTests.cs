@@ -328,6 +328,15 @@ public class FriendshipPolicyTests
         }
     }
 
+    [Theory]
+    [InlineData(5, 1.0, 2, null)]
+    [InlineData(5, 1.0, 3, 3)]   // (3 + 15) / 6 = 3
+    [InlineData(2, 5.0, 3, 4)]   // (15 + 6) / 6 = 3,5 → 4 (yarım yukarı)
+    [InlineData(1, 1.0, 50, 1)]
+    [InlineData(1, 4.0, 3, 3)]   // (12 + 3) / 6 = 2,5 → 3 (çifte yuvarlama 2 derdi)
+    public void VisibleLevel_AfterThreeRatings_RoundedStrength(int skillLevel, double average, int count, int? expected) =>
+        Assert.Equal(expected, FriendshipPolicy.VisibleLevel(skillLevel, average, count));
+
     [Fact]
     public void Notification_FriendTypesHaveNoMatch_OthersNeedOne()
     {

@@ -26,6 +26,29 @@ internal sealed class FriendQueries(HalisahaDbContext context) : IFriendQueries
                select new FriendRequestRow(request, user.ShortName, profile.PreferredPosition))
             .ToListAsync(cancellationToken);
 
+    public Task<FriendProfileRow?> GetProfileAsync(Guid viewerId, Guid friendId, CancellationToken cancellationToken)
+    {
+        var (a, b) = Domain.Entities.Friendship.Order(viewerId, friendId);
+        return (from friendship in context.Friendships
+                where friendship.UserAId == a && friendship.UserBId == b && viewerId != friendId
+                join user in context.Users on friendId equals user.Id
+                join profile in context.PlayerProfiles on friendId equals profile.UserId
+                select new FriendProfileRow(
+                    friendId,
+                    user.ShortName,
+                    friendship.CreatedAt,
+                    profile.ShowProfileToFriends,
+                    profile.PreferredPosition,
+                    profile.SecondaryPosition,
+                    profile.Side,
+                    profile.SkillLevel,
+                    // GetMe ve kadrodaki sayımla aynı (Dilim 22): "geldi" olduğu tamamlanmış maçlar, MVP seçildiği maçlar.
+                    context.Matches.Count(m => m.Status == Domain.Enums.MatchStatus.Completed
+                        && m.Participations.Any(p => p.PlayerId == friendId && p.Attendance == Domain.Enums.Attendance.Present)),
+                    context.Matches.SelectMany(m => m.Mvps).Count(x => x.PlayerId == friendId)))
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
     public Task<FriendLinkRow?> GetOwnLinkAsync(Guid ownerId, CancellationToken cancellationToken) =>
         Links(l => l.OwnerId == ownerId && l.RevokedAt == null).SingleOrDefaultAsync(cancellationToken);
 

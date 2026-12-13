@@ -46,6 +46,12 @@ public interface IFriendQueries
     /// <summary>Kişiye gelen ve kişinin gönderdiği bütün istek satırları, karşı tarafın adı ve pozisyonuyla (süzme handler'da).</summary>
     Task<IReadOnlyList<Queries.Friends.FriendRequestRow>> ListRequestsAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Arkadaşın profil satırı (A6): yalnızca <paramref name="viewerId"/> ile arkadaşsa; değilse <c>null</c>. Puan özeti burada
+    /// değil (<see cref="IPlayerStatsQueries"/>).
+    /// </summary>
+    Task<Queries.Friends.FriendProfileRow?> GetProfileAsync(Guid viewerId, Guid friendId, CancellationToken cancellationToken);
+
     /// <summary>Kişinin iptal edilmemiş bağlantısı (süresi dolmuş olabilir); yoksa <c>null</c>.</summary>
     Task<Queries.Friends.FriendLinkRow?> GetOwnLinkAsync(Guid ownerId, CancellationToken cancellationToken);
 

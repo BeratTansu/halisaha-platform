@@ -143,6 +143,7 @@ public static class DependencyInjection
         services.AddScoped<Commands.Friends.CreateFriendLinkHandler>();
         services.AddScoped<Commands.Friends.RevokeFriendLinkHandler>();
         services.AddScoped<Commands.Friends.AcceptFriendLinkHandler>();
+        services.AddScoped<Queries.Friends.GetFriendProfileHandler>();
 
         return services;
     }
