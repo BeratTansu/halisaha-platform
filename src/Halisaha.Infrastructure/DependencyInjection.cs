@@ -1,4 +1,4 @@
-﻿using Halisaha.Application.Abstractions.Email;
+using Halisaha.Application.Abstractions.Email;
 using Halisaha.Application.Abstractions.Identity;
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Infrastructure.Authentication;
@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<IRatingRepository, RatingRepository>();
         services.AddScoped<IMvpVoteRepository, MvpVoteRepository>();
         services.AddScoped<IPlayerStatsQueries, PlayerStatsQueries>();
+        services.AddScoped<IBalanceProfileQueries, BalanceProfileQueries>();
         services.AddScoped<ITeammateQueries, TeammateQueries>();
         services.AddScoped<ISuggestionQueries, SuggestionQueries>();
         services.AddScoped<IMyMatchQueries, MyMatchQueries>();

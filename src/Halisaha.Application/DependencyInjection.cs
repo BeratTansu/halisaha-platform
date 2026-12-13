@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 using Halisaha.Application.Commands.CreateAdmin;
 using Halisaha.Application.Commands.Login;
 using Halisaha.Application.Commands.Matches;
@@ -60,6 +60,9 @@ public static class DependencyInjection
         // Takım dengeleme önizlemesi (Dilim 18).
         services.AddScoped<IValidator<PreviewTeamBalanceQuery>, PreviewTeamBalanceQueryValidator>();
         services.AddScoped<PreviewTeamBalanceHandler>();
+        // Genetik algoritmayla dengeleme ve taslağın puanı (Dilim 25).
+        services.AddScoped<TeamBalanceInputs>();
+        services.AddScoped<ScoreTeamBalanceHandler>();
         // Telefon (Dilim 14, G2).
         services.AddScoped<IValidator<Commands.Me.UpdatePhoneCommand>, Commands.Me.UpdatePhoneCommandValidator>();
         services.AddScoped<Commands.Me.UpdatePhoneHandler>();

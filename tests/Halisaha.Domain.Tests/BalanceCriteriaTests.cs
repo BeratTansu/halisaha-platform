@@ -228,6 +228,30 @@ public sealed class BalanceCriteriaTests
     }
 
     [Fact]
+    public void Attributes_BlendTheProfileWithRatings_LikeStrength()
+    {
+        // Profil: hız 2, şut 4 (diğerleri 3). Hız 3 puanla 5 ortalamalı: (3·5 + 3·2) / 6 = 3,5. Şut puansız: 4 kalır.
+        AttributeScore[] assessed =
+        [
+            new(PlayerAttribute.Pace, 2, 0.2m), new(PlayerAttribute.Shooting, 4, 0.2m), new(PlayerAttribute.Passing, 3, 0.2m),
+            new(PlayerAttribute.Technique, 3, 0.2m), new(PlayerAttribute.Defending, 3, 0.2m),
+        ];
+
+        var blended = BalanceAttributes.Blend(assessed, [new AttributeEvidence(PlayerAttribute.Pace, 3, 5), new AttributeEvidence(PlayerAttribute.Defending, 0, 1)]);
+
+        Assert.Equal(new BalanceAttributes(3.5, 4, 3, 3, 3), blended);
+    }
+
+    [Fact]
+    public void Attributes_WithoutAProfileValue_UseTheProfileAverage()
+    {
+        var blended = BalanceAttributes.Blend([new AttributeScore(PlayerAttribute.Pace, 4, 1m), new AttributeScore(PlayerAttribute.Shooting, 2, 0m)], []);
+
+        Assert.Equal(new BalanceAttributes(4, 2, 3, 3, 3), blended);
+        Assert.Equal(BalanceAttributes.Uniform(MatchRules.ProvisionalSkillLevel), BalanceAttributes.Blend([], []));
+    }
+
+    [Fact]
     public void AProblemMustFitTheTeams()
     {
         var one = new Formation(1, 0, 0);

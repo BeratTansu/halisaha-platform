@@ -13,6 +13,30 @@ public sealed record BalanceAttributes(double Pace, double Shooting, double Pass
     /// <summary>Her özelliği aynı değerde: profil sorularını cevaplamamış oyuncu ya da +1 (özellikleri seviyesine eşit).</summary>
     public static BalanceAttributes Uniform(double value) => new(value, value, value, value, value);
 
+    /// <summary>
+    /// Profil sorularından gelen özellikler (<paramref name="assessed"/>; cevaplanmadıysa hepsi seviyeye eşit) ile maçlarda alınan
+    /// özellik puanlarının karışımı, gücün kuralıyla (<see cref="PlayerStrength"/>): <c>(n · ortalama + k · profil) / (n + k)</c>.
+    /// Hiç puanı olmayan özellik profildeki değerinde kalır; puan çoğaldıkça kanıt öne geçer.
+    /// </summary>
+    public static BalanceAttributes Blend(IReadOnlyList<AttributeScore> assessed, IReadOnlyList<AttributeEvidence> ratings)
+    {
+        ArgumentNullException.ThrowIfNull(assessed);
+        ArgumentNullException.ThrowIfNull(ratings);
+        var fallback = assessed.Count == 0 ? MatchRules.ProvisionalSkillLevel : assessed.Average(a => a.Value);
+
+        double Of(PlayerAttribute attribute)
+        {
+            var prior = assessed.FirstOrDefault(a => a.Attribute == attribute)?.Value ?? fallback;
+            var evidence = ratings.FirstOrDefault(r => r.Attribute == attribute);
+            return evidence is { Count: > 0 } e
+                ? ((e.Count * e.Average) + (PlayerStrength.PriorWeight * prior)) / (e.Count + PlayerStrength.PriorWeight)
+                : prior;
+        }
+
+        return new BalanceAttributes(
+            Of(PlayerAttribute.Pace), Of(PlayerAttribute.Shooting), Of(PlayerAttribute.Passing), Of(PlayerAttribute.Technique), Of(PlayerAttribute.Defending));
+    }
+
     internal double this[int index] => index switch
     {
         0 => Pace,
@@ -24,6 +48,9 @@ public sealed record BalanceAttributes(double Pace, double Shooting, double Pass
 
     internal const int Count = 5;
 }
+
+/// <summary>Bir özellik için maçlarda alınan puanlar: kaç tane ve ortalaması (Dilim 22'nin özellik puanları).</summary>
+public sealed record AttributeEvidence(PlayerAttribute Attribute, int Count, double Average);
 
 /// <summary>Oyuncunun yakın geçmişte oynadığı bir yer (oynanan dizilişten, Dilim 22): hat ve hattın hangi tarafı.</summary>
 public sealed record PlayedSpot(Position Line, PlayingSide Side);
@@ -71,6 +98,60 @@ public sealed record BalanceArrangement(Formation FormationA, Formation Formatio
         var index = Slots.ToList().IndexOf(playerId);
         return index < 0 ? throw new ArgumentException("The player is not placed.", nameof(playerId))
             : index < Slots.Count / 2 ? Team.A : Team.B;
+    }
+
+    /// <summary>Herkesin yeri, kadro düzeninin diliyle (takım, hat, hattaki sıra): önerinin sahası bundan kurulur.</summary>
+    public IReadOnlyList<(Guid Id, Team Team, Position Line, int Order)> Placements()
+    {
+        var teamSize = Slots.Count / 2;
+        var placements = new List<(Guid, Team, Position, int)>();
+        for (var s = 0; s < Slots.Count; s++)
+        {
+            if (Slots[s] is not { } id)
+            {
+                continue;
+            }
+
+            var team = s < teamSize ? Team.A : Team.B;
+            var (line, order) = SpotOf(team == Team.A ? FormationA : FormationB, s % teamSize);
+            placements.Add((id, team, line, order));
+        }
+
+        return placements;
+    }
+
+    /// <summary>
+    /// Kurulmuş bir sahadan çözüm (elle değiştirilmiş taslağı puanlamak için). <paramref name="idOf"/> yerdeki kişinin kimliği,
+    /// boş yer için <c>null</c>. Karma maçın iki takımı gerekir.
+    /// </summary>
+    public static BalanceArrangement From(Lineup lineup, Func<LineupSlot, Guid?> idOf)
+    {
+        ArgumentNullException.ThrowIfNull(lineup);
+        ArgumentNullException.ThrowIfNull(idOf);
+        var a = lineup.Teams.Single(t => t.Team == Team.A);
+        var b = lineup.Teams.Single(t => t.Team == Team.B);
+        return new BalanceArrangement(a.Formation, b.Formation, [.. a.Slots.Select(idOf), .. b.Slots.Select(idOf)]);
+    }
+
+    private static (Position Line, int Order) SpotOf(Formation formation, int index)
+    {
+        if (index == 0)
+        {
+            return (Position.Goalkeeper, 0);
+        }
+
+        index--;
+        foreach (var line in new[] { Position.Defender, Position.Midfielder, Position.Forward })
+        {
+            if (index < formation.SlotsFor(line))
+            {
+                return (line, index);
+            }
+
+            index -= formation.SlotsFor(line);
+        }
+
+        throw new ArgumentOutOfRangeException(nameof(index), "The formation has fewer slots.");
     }
 }
 
