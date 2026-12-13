@@ -55,6 +55,31 @@ internal sealed class FriendQueries(HalisahaDbContext context) : IFriendQueries
     public Task<FriendLinkRow?> GetLinkAsync(Guid linkId, CancellationToken cancellationToken) =>
         Links(l => l.Id == linkId).SingleOrDefaultAsync(cancellationToken);
 
+    public async Task<IReadOnlyDictionary<Guid, Halisaha.Application.Queries.Matches.FriendsInMatchResult>> FriendsInMatchesAsync(
+        Guid viewerId, IReadOnlyCollection<Guid> matchIds, CancellationToken cancellationToken)
+    {
+        var ids = matchIds.Distinct().ToList();
+        var rows = await (from participation in context.Set<Domain.Entities.MatchParticipation>()
+                          where ids.Contains(participation.MatchId) && participation.PlayerId != viewerId
+                                && context.Friendships.Any(f => (f.UserAId == viewerId && f.UserBId == participation.PlayerId)
+                                                             || (f.UserBId == viewerId && f.UserAId == participation.PlayerId))
+                          join user in context.Users on participation.PlayerId equals user.Id
+                          select new { participation.MatchId, user.ShortName })
+            .ToListAsync(cancellationToken);
+
+        return rows
+            .GroupBy(r => r.MatchId)
+            .ToDictionary(
+                g => g.Key,
+                g => new Halisaha.Application.Queries.Matches.FriendsInMatchResult(
+                    g.Select(r => r.ShortName).Order(StringComparer.Ordinal).First(), g.Count()));
+    }
+
+    public Task<int> CountOpenIncomingRequestsAsync(Guid recipientId, DateTimeOffset sentAfter, CancellationToken cancellationToken) =>
+        context.FriendRequests.CountAsync(
+            r => r.RecipientId == recipientId && r.Status == Domain.Enums.FriendRequestStatus.Pending && r.CreatedAt > sentAfter,
+            cancellationToken);
+
     public Task<bool> AreFriendsAsync(Guid first, Guid second, CancellationToken cancellationToken)
     {
         var (a, b) = Domain.Entities.Friendship.Order(first, second);

@@ -25,8 +25,11 @@ public sealed record NotificationResponse(
             result.IsRead, result.ActorId);
 }
 
-/// <summary><c>{ count }</c>: zil rozetindeki sayı.</summary>
-public sealed record UnreadCountResponse(int Count);
+/// <summary>
+/// <c>{ count, friendRequests }</c>: zil rozetindeki sayı; Dilim 26: "Arkadaşlar" sekmesinin rozeti (bana gelen açık istek). Tek
+/// istekte, çünkü istemci ikisini aynı dakikalık yenilemede sorar.
+/// </summary>
+public sealed record UnreadCountResponse(int Count, int FriendRequests);
 
 /// <summary><c>{ upTo }</c>: listede gösterilen en yeni bildirimin zamanı; boş ya da gövdesiz = şu an.</summary>
 public sealed record MarkNotificationsReadRequest(DateTimeOffset? UpTo);

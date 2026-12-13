@@ -53,7 +53,7 @@ public sealed class MatchSearchEndpointTests(ApiFixture fixture) : IAsyncLifetim
         Assert.Equal(["hasMore", "items", "page", "pageSize"], Names(root));
         Assert.Equal((1, 20, false), (root.GetProperty("page").GetInt32(), root.GetProperty("pageSize").GetInt32(), root.GetProperty("hasMore").GetBoolean()));
         var item = root.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == matchId);
-        Assert.Equal(["capacity", "distanceKm", "id", "missingPlayers", "myStatus", "startsAt", "teamSize", "type", "venue"], Names(item));
+        Assert.Equal(["capacity", "distanceKm", "friends", "id", "missingPlayers", "myStatus", "startsAt", "teamSize", "type", "venue"], Names(item));
         Assert.Equal(JsonValueKind.Null, item.GetProperty("myStatus").ValueKind); // Mert'in bu maçla ilişkisi yok: rozet yok
         Assert.Equal(11, item.GetProperty("missingPlayers").GetInt32()); // 14 - (2 + organizatör)
         Assert.Equal(1.1, item.GetProperty("distanceKm").GetDouble());

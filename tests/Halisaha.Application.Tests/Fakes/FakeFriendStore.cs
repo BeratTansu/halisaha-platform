@@ -50,6 +50,16 @@ public sealed class FakeFriendStore(CallLog log) : IFriendRepository, IFriendQue
 
     public void Add(UserBlock block) => Blocks.Add((block.BlockerId, block.BlockedId));
 
+    public Dictionary<Guid, Halisaha.Application.Queries.Matches.FriendsInMatchResult> InMatch { get; } = [];
+
+    public Task<IReadOnlyDictionary<Guid, Halisaha.Application.Queries.Matches.FriendsInMatchResult>> FriendsInMatchesAsync(
+        Guid viewerId, IReadOnlyCollection<Guid> matchIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, Halisaha.Application.Queries.Matches.FriendsInMatchResult>>(
+            InMatch.Where(x => matchIds.Contains(x.Key)).ToDictionary(x => x.Key, x => x.Value));
+
+    public Task<int> CountOpenIncomingRequestsAsync(Guid recipientId, DateTimeOffset sentAfter, CancellationToken cancellationToken) =>
+        Task.FromResult(Requests.Count(r => r.RecipientId == recipientId && r.Status == Domain.Enums.FriendRequestStatus.Pending && r.CreatedAt > sentAfter));
+
     public Task<bool> AreFriendsAsync(Guid first, Guid second, CancellationToken cancellationToken) =>
         Task.FromResult(Friendships.Any(f => f.Involves(first) && f.Involves(second)));
 

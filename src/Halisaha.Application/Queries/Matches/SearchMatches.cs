@@ -73,7 +73,17 @@ public sealed record MatchSummaryResult(
     string VenueName,
     string DistrictName,
     double? DistanceKm,
-    ViewerRelation? MyStatus);
+    ViewerRelation? MyStatus)
+{
+    /// <summary>Dilim 26 (A5, V5 A): bu maçın kadrosundaki arkadaşların; yoksa <c>null</c>.</summary>
+    public FriendsInMatchResult? Friends { get; init; }
+}
+
+/// <summary>
+/// "Mert bu maçta" / "Mert ve 2 arkadaşın bu maçta": ilk arkadaşın "Ad S." adı (ada göre ilk) ve kaç arkadaşın kadroda. Kadro zaten
+/// herkese açık (maç sayfası); yeni bir bilgi açılmaz.
+/// </summary>
+public sealed record FriendsInMatchResult(string FirstName, int Count);
 
 public sealed record MatchSearchResult(IReadOnlyList<MatchSummaryResult> Items, int Page, int PageSize, bool HasMore);
 
@@ -130,6 +140,7 @@ public sealed class SearchMatchesHandler(
     IValidator<SearchMatchesQuery> validator,
     IUserQueries users,
     IMatchQueries matches,
+    IFriendQueries friends,
     TimeProvider timeProvider)
 {
     public async Task<MatchSearchResult> HandleAsync(SearchMatchesQuery query, CancellationToken cancellationToken)
@@ -166,6 +177,12 @@ public sealed class SearchMatchesHandler(
             // 100 m hassasiyet yeter; virgülden sonraki 12 basamak bir şey anlatmaz.
             row.DistanceKm is { } km ? Math.Round(km, 1) : null,
             MyStatus(row.Viewer))).ToList();
+
+        if (items.Count > 0)
+        {
+            var inMatch = await friends.FriendsInMatchesAsync(query.ActorId, [.. items.Select(i => i.Id)], cancellationToken);
+            items = [.. items.Select(i => i with { Friends = inMatch.GetValueOrDefault(i.Id) })];
+        }
 
         return new MatchSearchResult(items, page, pageSize, HasMore: rows.Count > pageSize);
     }

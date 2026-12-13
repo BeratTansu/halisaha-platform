@@ -79,6 +79,16 @@ public interface IFriendQueries
     /// <summary>Bağlantının sahibi ve durumu (önizleme ve kilitten önce çifti bilmek için); yoksa <c>null</c>.</summary>
     Task<Queries.Friends.FriendLinkRow?> GetLinkAsync(Guid linkId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Dilim 26 (V5): verilen maçların kadrosundaki arkadaşlarım; maç başına ada göre ilk arkadaşın "Ad S." adı ve sayısı. Arkadaşı
+    /// olmayan maç sözlükte yok.
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, Queries.Matches.FriendsInMatchResult>> FriendsInMatchesAsync(
+        Guid viewerId, IReadOnlyCollection<Guid> matchIds, CancellationToken cancellationToken);
+
+    /// <summary>Kişiye gelen açık (süresi dolmamış) arkadaşlık isteği sayısı: sekmedeki rozet.</summary>
+    Task<int> CountOpenIncomingRequestsAsync(Guid recipientId, DateTimeOffset sentAfter, CancellationToken cancellationToken);
+
     /// <summary>Arkadaşlar mı.</summary>
     Task<bool> AreFriendsAsync(Guid first, Guid second, CancellationToken cancellationToken);
 

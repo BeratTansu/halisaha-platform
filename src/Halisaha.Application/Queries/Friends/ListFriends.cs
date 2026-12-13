@@ -63,3 +63,15 @@ public sealed class ListFriendRequestsHandler(IFriendQueries friends, TimeProvid
         return new FriendRequestsResult(incoming, outgoing);
     }
 }
+
+public sealed record CountOpenFriendRequestsQuery(Guid ActorId);
+
+/// <summary>Sekmedeki rozet (V1 B): bana gelen açık arkadaşlık isteği sayısı.</summary>
+public sealed class CountOpenFriendRequestsHandler(IFriendQueries friends, TimeProvider timeProvider)
+{
+    public Task<int> HandleAsync(CountOpenFriendRequestsQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return friends.CountOpenIncomingRequestsAsync(query.ActorId, timeProvider.GetUtcNow() - FriendshipPolicy.RequestLifetime, cancellationToken);
+    }
+}

@@ -151,6 +151,7 @@ public static class DependencyInjection
         services.AddScoped<Commands.Friends.ReviewReportHandler>();
         services.AddScoped<Commands.Friends.CleanUpFriendDataHandler>();
         services.AddScoped<Queries.Friends.ListReportsHandler>();
+        services.AddScoped<Queries.Friends.CountOpenFriendRequestsHandler>();
 
         return services;
     }

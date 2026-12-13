@@ -28,15 +28,20 @@ public sealed class NotificationsController : ControllerBase
         return Ok(notifications.Select(NotificationResponse.From).ToList());
     }
 
-    /// <summary>200 <c>{ count }</c>: okunmamış bildirim sayısı (son 30 gün). 401 token yok.</summary>
+    /// <summary>
+    /// 200 <c>{ count, friendRequests }</c>: okunmamış bildirim sayısı (son 30 gün) ve (Dilim 26) bana gelen açık arkadaşlık isteği.
+    /// 401 token yok.
+    /// </summary>
     [HttpGet("unread-count")]
     [ProducesResponseType<UnreadCountResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<UnreadCountResponse>> UnreadCount(
-        [FromServices] CountUnreadNotificationsHandler handler, CancellationToken cancellationToken)
+        [FromServices] CountUnreadNotificationsHandler handler, [FromServices] Halisaha.Application.Queries.Friends.CountOpenFriendRequestsHandler friendRequests,
+        CancellationToken cancellationToken)
     {
         var count = await handler.HandleAsync(new CountUnreadNotificationsQuery(User.GetActorId()), cancellationToken);
-        return Ok(new UnreadCountResponse(count));
+        var requests = await friendRequests.HandleAsync(new Halisaha.Application.Queries.Friends.CountOpenFriendRequestsQuery(User.GetActorId()), cancellationToken);
+        return Ok(new UnreadCountResponse(count, requests));
     }
 
     /// <summary>
