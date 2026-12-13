@@ -1,6 +1,6 @@
 # Postman collection
 
-`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları → maç sonrası: oynanan kadro, özellik puanı, maçın oyuncusu) ve hata durumlarını sırayla dener:
+`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları → maç sonrası: oynanan kadro, özellik puanı, maçın oyuncusu → arkadaşlar, engelle ve bildir) ve hata durumlarını sırayla dener:
 
 | # | İstek | Beklenen |
 |---|---|---|
@@ -164,8 +164,8 @@
 | 157 | Sana uygun maçlar (giriş yok) | 401 |
 | 158 | Davet önerisi (Mert, organizatör değil) | 403 `match.not_organizer` |
 | 159 | Davet önerisi (olmayan maç) | 404 `match.not_found` |
-| 160 | Bildirimlerim (Ahmet) | 200, en yeni üstte; Mert'in başvurusu `ApplicationReceived`, aktör "Mert K." (Dilim 21) |
-| 161 | Okunmamış sayısı (Ahmet) | 200 `{ count }`, en az 1 |
+| 160 | Bildirimlerim (Ahmet) | 200, en yeni üstte; Mert'in başvurusu `ApplicationReceived`, aktör "Mert K." (Dilim 21). `actorId` yalnızca arkadaşlık bildirimlerinde dolu, maç bildirimlerinde null (Dilim 26) |
+| 161 | Okunmamış sayısı (Ahmet) | 200 `{ count, friendRequests }`, `count` en az 1; `friendRequests` 0 (Dilim 26: Arkadaşlar sekmesinin rozeti) |
 | 162 | Okundu, `upTo` tarih değil | 400 `validation.failed` |
 | 163 | Okundu işaretle (Ahmet, listedeki en yeniye kadar) | 204 |
 | 164 | Okunmamış sayısı (Ahmet) | 0 |
@@ -203,6 +203,39 @@
 | 192 | Parolamı unuttum (kayıtsız adres) | 202, gövdesiz: 191 ile birebir aynı (hesap var mı söylemez), mail yok |
 | 193 | Yeni parola, geçersiz bağlantı | 400 `auth.invalid_reset_token` (süresi dolmuş, kullanılmış, bozuk: hangisi olduğu söylenmez) |
 | 194 | Yeni parola, token yok | 400 `validation.failed` |
+| 195 | Ahmet'in oyuncu kodu (Me) | 200; kod `ahmetCode` değişkenine yazılır (Dilim 26) |
+| 196 | Arkadaş isteği, kendi kodu | 400 `friend.self` |
+| 197 | Arkadaş isteği, bozuk kod | 400 `player.invalid_code` |
+| 198 | Ahmet Mert'e istek atar (kodla) | 201 `{ requestId, playerId, displayName: "Mert K.", becameFriends: false }` |
+| 199 | Tekrar istek | 409 `friend.request_pending` |
+| 200 | İsteklerim (Ahmet) | 200, `outgoing` tek istek `Pending`, `incoming` boş |
+| 201 | İsteklerim (Mert) | 200, `incoming` Ahmet'ten tek istek |
+| 202 | Okunmamış sayısı (Mert) | 200, `friendRequests: 1` (Arkadaşlar sekmesinin rozeti) |
+| 203 | Ahmet isteğini geri çeker | 204 |
+| 204 | Mert geri çekilen isteği kabul etmeye çalışır | 404 `friend.request_not_found` |
+| 205 | Mert Ahmet'e istek atar | 201 |
+| 206 | Ahmet kabul eder | 204; Mert'e `FriendRequestAccepted` bildirimi |
+| 207 | Arkadaşlarım (Ahmet) | 200, yalnızca Mert ("Mert K.") |
+| 208 | Arkadaş profili (Ahmet → Mert) | 200, `hidden: false`, pozisyon dolu, `level: null` (3 puandan önce); e-posta ve telefon yok |
+| 209 | Arkadaş profili, arkadaş değil | 404 `friend.not_found` (kim olduğu sızmaz) |
+| 210 | Arkadaşlık bağlantısı oluştur (Ahmet) | 201 `{ token, expiresAt, joinedCount: 0 }`; 7 gün geçerli, eskisi çalışmaz |
+| 211 | Bağlantı önizleme (anonim) | 200, yalnızca `{ ownerName, expiresAt }`: sahibinin Id'si çıkmaz |
+| 212 | Bağlantıyı kabul (Mert, zaten arkadaş) | 200, `alreadyFriends: true` |
+| 213 | Bağlantıyı kapat (Ahmet) | 204 |
+| 214 | Kapatılan bağlantı | 404 `friend.link_invalid` |
+| 215 | Mert'i engelle (Ahmet) | 204 |
+| 216 | Arkadaşlarım (Ahmet) | 200, boş: engel arkadaşlığı bitirir |
+| 217 | Engellediklerim (Ahmet) | 200, Mert listede |
+| 218 | Mert Ahmet'e istek atar | 409 `friend.request_unavailable`: engellendiği söylenmez (B3) |
+| 219 | Bildir, not 281 karakter | 400 `report.note_too_long` |
+| 220 | Bildir (Ahmet → Mert) | 204 (bildirim aynı zamanda engeldir; Mert öğrenmez) |
+| 221 | Tekrar bildir | 409 `report.already_open` |
+| 222 | Bildirimler (Mert, admin değil) | 403 |
+| 223 | Açık bildirimler (admin) | 200, Mert hakkındaki bildirim `Harassment`, notuyla, `reviewedAt: null` |
+| 224 | İncelendi (admin) | 204 |
+| 225 | Açık bildirimler (admin) | 200, incelenen listede yok |
+| 226 | Engeli kaldır (Ahmet) | 204 (arkadaşlık geri gelmez) |
+| 227 | Arkadaşlarım (giriş yok) | 401 |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -267,8 +300,12 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Her çalıştırma ikinci bir maç açar (42), Mert'i kabul eder ve sonunda iptal eder (54).
 - Her çalıştırma üçüncü bir maç (60) ve Mert'in bir maçını (73) açar, ikisini de sonunda iptal eder (79, 76).
 - Konum istekleri (88–90) anonim ve sınırsız: kayıt formu giriş yapmadan önce il ve ilçe listesini ister.
-- Kodla oyuncu arama IP başına dakikada 20 istekle sınırlı (register ve login'den ayrı kota). Bir çalıştırma 3
-  istek harcar (56–58); bir dakikada 6'dan fazla çalıştırırsan 429 `system.rate_limited` alırsın.
+- Kodla oyuncu arama IP başına dakikada 20 istekle sınırlı (register ve login'den ayrı kota). Dilim 26'dan beri arkadaş
+  isteği (kodla) de bu kotada. Bir çalıştırma 9 istek harcar (56–58, 196–199, 205, 218); bir dakikada 2'den fazla
+  çalıştırırsan 429 `system.rate_limited` alırsın.
+- Arkadaşlık bağlantısının önizlemesi ve kabulü IP başına dakikada 20 istekle sınırlı (ayrı kota); bir çalıştırma 3 istek
+  harcar (211, 212, 214).
+- Her çalıştırma admin listesine bir bildirim ekler (220) ve incelendi işaretler (224). Bildirimler 180 gün sonra silinir.
 - Arama istekleri (23–26) `POST`: konum URL'de değil gövdede gider, sunucu ve proxy loglarına yazılmaz.
 - Her çalıştırma ikinci bir oyuncu (`newman+<guid>@test.local`, "Mert Kaya") kaydeder ve 17. istekte açılan maçı
   sonunda iptal eder: iptal edilen maç aramada görünmez.
