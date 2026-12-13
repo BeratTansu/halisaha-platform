@@ -18,7 +18,7 @@ public sealed class AppLayoutTests : PageTestContext
     private static readonly RenderFragment Page = b => b.AddMarkupContent(0, "<p id='page'>sayfa</p>");
 
     [Fact]
-    public void SignedIn_ShowsThePage_AndTheFourTabs_MarkingTheCurrentOne()
+    public void SignedIn_ShowsThePage_AndTheFiveTabs_MarkingTheCurrentOne()
     {
         SignIn();
         Navigation.NavigateTo("/me/matches");
@@ -26,8 +26,8 @@ public sealed class AppLayoutTests : PageTestContext
         var layout = Render<AppLayout>(p => p.Add(x => x.Body, Page));
 
         Assert.NotNull(layout.Find("#page"));
-        Assert.Equal(["Ara", "Maçlarım", "Bildirimler", "Profil"], layout.FindAll(".tabs a").Select(a => a.TextContent));
-        Assert.Equal(["/search", "/me/matches", "/notifications", "/me"], layout.FindAll(".tabs a").Select(a => a.GetAttribute("href")));
+        Assert.Equal(["Ara", "Maçlarım", "Arkadaşlar", "Bildirimler", "Profil"], layout.FindAll(".tabs a").Select(a => a.TextContent));
+        Assert.Equal(["/search", "/me/matches", "/friends", "/notifications", "/me"], layout.FindAll(".tabs a").Select(a => a.GetAttribute("href")));
         // "/me" Maçlarım'ın ("/me/matches") öneki: Profil tam eşleşmeyle işaretlenir, iki sekme birden yanmaz.
         Assert.Equal(["Maçlarım"], layout.FindAll(".tabs a.active").Select(a => a.TextContent));
     }

@@ -5,7 +5,7 @@
 @inject NavigationManager Navigation
 @inject NotificationBadge Badge
 
-@* Giriş gerektiren sayfaların çerçevesi (Dilim 12, karar 2): içerik ve alttaki üç sekme. Oturum yoksa sayfa
+@* Giriş gerektiren sayfaların çerçevesi (Dilim 12, karar 2): içerik ve alttaki sekmeler (Dilim 26'dan beri beş). Oturum yoksa sayfa
    çizilmez, giriş sayfasına bu sayfanın adresiyle gidilir (karar 3B). Bu yalnızca arayüz: veriyi koruyan API'nin
    fallback policy'si, buradaki kontrol değil. *@
 
@@ -18,6 +18,8 @@
     <nav class="tabs" aria-label="Ana menü">
         <NavLink href="/search" Match="NavLinkMatch.Prefix"><Icon Name="search" />Ara</NavLink>
         <NavLink href="/me/matches" Match="NavLinkMatch.Prefix"><Icon Name="calendar" />Maçlarım</NavLink>
+        @* Dilim 26 (V1 B): beşinci sekme, bana gelen açık istek sayısıyla. *@
+        <NavLink href="/friends" Match="NavLinkMatch.Prefix" aria-label="@FriendsLabel"><span class="bell"><Icon Name="users" />@if (Badge.FriendRequests > 0) {<span class="bell-count" aria-hidden="true">@NotificationText.Count(Badge.FriendRequests)</span>}</span>Arkadaşlar</NavLink>
         @* Dilim 21 (21-8 A): dördüncü sekme, zil ve okunmamış sayısı. Sayı yoksa rozet hiç çizilmez. *@
         <NavLink href="/notifications" Match="NavLinkMatch.All" aria-label="@BellLabel"><span class="bell"><Icon Name="bell" />@if (Badge.Unread > 0) {<span class="bell-count" aria-hidden="true">@NotificationText.Count(Badge.Unread)</span>}</span>Bildirimler</NavLink>
         <NavLink href="/me" Match="NavLinkMatch.All"><Icon Name="user" />Profil</NavLink>
@@ -28,6 +30,8 @@
     // Dakikada bir (21-7 A). Gerçek zamanlı değil: bildirim en geç bir dakika ya da bir sayfa değişimi sonra görünür.
     private static readonly TimeSpan PollEvery = TimeSpan.FromMinutes(1);
     private readonly CancellationTokenSource stopped = new();
+
+    private string FriendsLabel => Badge.FriendRequests > 0 ? $"Arkadaşlar, {Badge.FriendRequests} yeni istek" : "Arkadaşlar";
 
     private string BellLabel => Badge.Unread > 0 ? $"Bildirimler, {Badge.Unread} okunmamış" : "Bildirimler";
 

@@ -1,0 +1,235 @@
+@page "/friends/{FriendId:guid}"
+@layout AppLayout
+@implements IDisposable
+@using Halisaha.Web.Forms
+@inject FriendClient FriendApi
+@inject MeClient MeApi
+@inject MatchClient MatchApi
+@inject NavigationManager Navigation
+
+<PageTitle>Arkadaş · Halısaha</PageTitle>
+
+@* Arkadaşın profili (Dilim 26, V2 A; A6): kimlik, üç kutu (seviye 3 puandan sonra, maç, MVP), pozisyonlar, "Maçıma davet et";
+   altta "Diğer": arkadaşlıktan çıkar ve "Engelle ya da bildir" (V4 B). Gizliyse yalnızca ad ve "Bu profil gizli" (B5). *@
+
+<BackLink Href="/friends" Text="Arkadaşlar" />
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (profile is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else
+{
+    <div class="friend-head">
+        <span class="avatar large" aria-hidden="true">@FriendText.Initials(profile.DisplayName)</span>
+        <span class="col">
+            <h1>@profile.DisplayName</h1>
+            <span class="muted">Arkadaşsınız · @FriendText.Since(profile.Since)</span>
+        </span>
+    </div>
+
+    @if (done is not null)
+    {
+        <p class="notice" role="status">@done</p>
+    }
+
+    @if (profile.Hidden)
+    {
+        <section class="card" data-hidden-profile>
+            <p class="muted">Bu profil gizli.</p>
+        </section>
+    }
+    else
+    {
+        <div class="stat-tiles">
+            <div class="stat-tile" data-level>
+                @if (profile.Level is { } level)
+                {
+                    <span class="stat-value">@level<small> / 5</small></span>
+                }
+                else
+                {
+                    <span class="stat-value small">Henüz belli değil</span>
+                }
+                <span class="stat-label">Seviye</span>
+            </div>
+            <div class="stat-tile"><span class="stat-value">@profile.Matches</span><span class="stat-label">Maç</span></div>
+            <div class="stat-tile"><span class="stat-value">@profile.Mvps</span><span class="stat-label">MVP</span></div>
+        </div>
+        <section class="card">
+            <dl>
+                <dt>Pozisyon</dt>
+                <dd>@(profile.Position is { } position ? PositionNames.Of(position) : "")</dd>
+                @if (profile.SecondaryPosition is { } second)
+                {
+                    <dt>İkinci pozisyon</dt>
+                    <dd>@PositionNames.Of(second)</dd>
+                }
+                @if (profile.Side is { } side and not PlayingSide.Any)
+                {
+                    <dt>Taraf</dt>
+                    <dd>@FriendText.Side(side)</dd>
+                }
+            </dl>
+        </section>
+    }
+
+    <button type="button" class="primary wide" data-invite-to-match @onclick="OpenInviteAsync">Maçıma davet et</button>
+
+    <h2 class="list-title">Diğer</h2>
+    <div class="more-actions">
+        <button type="button" class="link-button" data-remove-friend @onclick="() => confirmingRemove = true">Arkadaşlıktan çıkar</button>
+        <button type="button" class="link-button danger-text" data-block-or-report @onclick="() => blocking = true">Engelle ya da bildir</button>
+    </div>
+}
+
+@if (inviting && profile is not null)
+{
+    <div class="sheet-backdrop">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="invite-title">
+            <h2 id="invite-title">@profile.DisplayName hangi maça?</h2>
+            @if (myMatches is null)
+            {
+                <p class="muted">Yükleniyor…</p>
+            }
+            else if (myMatches.Count == 0)
+            {
+                <p class="muted" data-no-open-match>Açık bir maçın yok. Maç açınca buradan davet edebilirsin.</p>
+            }
+            else
+            {
+                <ul class="pick-list">
+                    @foreach (var match in myMatches)
+                    {
+                        <li>
+                            <button type="button" class="pick" data-pick-match="@match.Id" disabled="@busy" @onclick="() => InviteAsync(match)">
+                                <strong><When StartsAt="match.StartsAt" /></strong>
+                                <span class="muted">@match.VenueName · @MatchText.Missing(match.MissingPlayers)</span>
+                            </button>
+                        </li>
+                    }
+                </ul>
+            }
+            @if (sheetProblem is not null)
+            {
+                <p class="form-error" role="alert">@sheetProblem</p>
+            }
+            <div class="actions">
+                <button type="button" class="secondary" @onclick="() => inviting = false">Vazgeç</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (confirmingRemove && profile is not null)
+{
+    <div class="sheet-backdrop">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="remove-title">
+            <h2 id="remove-title">@profile.DisplayName arkadaşlıktan çıkarılsın mı?</h2>
+            <p>Ona söylenmez. Yeniden eklemek için yeni bir istek gerekir.</p>
+            @if (sheetProblem is not null)
+            {
+                <p class="form-error" role="alert">@sheetProblem</p>
+            }
+            <div class="actions">
+                <button type="button" class="secondary" @onclick="() => confirmingRemove = false">Vazgeç</button>
+                <button type="button" class="danger" data-confirm-remove disabled="@busy" @onclick="RemoveAsync">Çıkar</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (blocking && profile is not null)
+{
+    <BlockOrReportSheet PlayerId="profile.UserId" PlayerName="@profile.DisplayName" OnClose="() => blocking = false" OnDone="BlockedAsync" />
+}
+
+@code {
+    [Parameter]
+    public Guid FriendId { get; set; }
+
+    private readonly CancellationTokenSource disposed = new();
+    private FriendProfile? profile;
+    private List<MyMatchSummary>? myMatches;
+    private string? problem;
+    private string? sheetProblem;
+    private string? done;
+    private bool inviting;
+    private bool confirmingRemove;
+    private bool blocking;
+    private bool busy;
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        (problem, profile) = (null, null);
+        var result = await FriendApi.ProfileAsync(FriendId, disposed.Token);
+        if (result.Value is not { } found)
+        {
+            problem = FriendText.Of(result);
+            return;
+        }
+
+        profile = found;
+    }
+
+    private async Task OpenInviteAsync()
+    {
+        (inviting, sheetProblem, myMatches) = (true, null, null);
+        var result = await MeApi.MatchesAsync(past: false, page: 1, disposed.Token);
+        // Davet yalnızca açık maça ve organizatörden; dolu maçta yer yok.
+        myMatches = result.Value is { } page
+            ? [.. page.Items.Where(i => i.Kind == MyMatchKind.Organizer && i.Match.State == MatchState.Open).Select(i => i.Match)]
+            : [];
+        if (result.Value is null)
+        {
+            sheetProblem = FriendText.Of(result);
+        }
+    }
+
+    private async Task InviteAsync(MyMatchSummary match)
+    {
+        (busy, sheetProblem) = (true, null);
+        var result = await MatchApi.InviteFriendAsync(match.Id, FriendId, disposed.Token);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            sheetProblem = FriendText.Of(result);
+            return;
+        }
+
+        (inviting, done) = (false, $"{profile!.DisplayName} davet edildi.");
+    }
+
+    private async Task RemoveAsync()
+    {
+        busy = true;
+        var result = await FriendApi.RemoveAsync(FriendId, disposed.Token);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            sheetProblem = FriendText.Of(result);
+            return;
+        }
+
+        Navigation.NavigateTo("/friends?done=removed");
+    }
+
+    private Task BlockedAsync(string message)
+    {
+        blocking = false;
+        Navigation.NavigateTo(message.Contains("bildirildi", StringComparison.Ordinal) ? "/friends?done=reported" : "/friends?done=blocked");
+        return Task.CompletedTask;
+    }
+}

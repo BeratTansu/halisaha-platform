@@ -1,0 +1,103 @@
+@page "/admin/reports"
+@layout AppLayout
+@implements IDisposable
+@inject FriendClient FriendApi
+@inject TimeProvider Clock
+
+<PageTitle>Bildirimler (yönetici) · Halısaha</PageTitle>
+
+@* Yöneticinin bildirim listesi (Dilim 26, B7): kim kimi, sebep, not, ne zaman; "İncelendi". Askıya alma Parti 2'de. Erişimi API
+   korur (yalnızca Admin rolü); burada 403 gelirse yalnızca bir cümle görünür. *@
+
+<h1>Bildirimler</h1>
+
+<div class="segments" role="group" aria-label="Süzgeç">
+    <button type="button" class="segment" aria-pressed="@(openOnly ? "true" : "false")" data-filter="open" @onclick="() => SwitchAsync(true)">Açık</button>
+    <button type="button" class="segment" aria-pressed="@((!openOnly) ? "true" : "false")" data-filter="all" @onclick="() => SwitchAsync(false)">Tümü</button>
+</div>
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (reports is null)
+{
+    <LoadingSkeleton Rows="2" />
+}
+else if (reports.Count == 0)
+{
+    <EmptyState Title="Bildirim yok." Text="Oyuncuların bildirdikleri burada görünür. 180 gün saklanır." />
+}
+else
+{
+    @foreach (var report in reports)
+    {
+        <section class="card report" data-report="@report.Id">
+            <p><strong>@report.ReportedName</strong> · @FriendText.Reason(report.Reason)</p>
+            <p class="muted">Bildiren: @(report.ReporterName ?? "silinmiş hesap") · @NotificationText.Age(report.CreatedAt, Clock)</p>
+            @if (report.Note is { } note)
+            {
+                <p class="report-note">“@note”</p>
+            }
+            @if (report.ReviewedAt is null)
+            {
+                <button type="button" class="secondary" data-review disabled="@busy" @onclick="() => ReviewAsync(report)">İncelendi</button>
+            }
+            else
+            {
+                <span class="badge badge-gray">İncelendi</span>
+            }
+        </section>
+    }
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private List<AdminReport>? reports;
+    private string? problem;
+    private bool openOnly = true;
+    private bool busy;
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task SwitchAsync(bool open)
+    {
+        openOnly = open;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        (problem, reports) = (null, null);
+        var result = await FriendApi.AdminReportsAsync(openOnly, disposed.Token);
+        if (result.Value is not { } found)
+        {
+            problem = result.Error?.Status == System.Net.HttpStatusCode.Forbidden
+                ? "Bu sayfa yalnızca yöneticiler için."
+                : FriendText.Of(result);
+            return;
+        }
+
+        reports = found;
+    }
+
+    private async Task ReviewAsync(AdminReport report)
+    {
+        busy = true;
+        var result = await FriendApi.ReviewReportAsync(report.Id, disposed.Token);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            problem = FriendText.Of(result);
+            return;
+        }
+
+        await LoadAsync();
+    }
+}

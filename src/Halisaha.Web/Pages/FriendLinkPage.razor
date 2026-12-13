@@ -1,0 +1,89 @@
+@page "/f/{Token}"
+@implements IDisposable
+@inject FriendClient FriendApi
+@inject AccessTokenStore Tokens
+@inject NavigationManager Navigation
+
+<PageTitle>Arkadaş daveti · Halısaha</PageTitle>
+
+@* Davet bağlantısının açıldığı sayfa (Dilim 26, A3 + B1). Girişsiz de görünür: kim ekliyor. Giriş yapmışsa tek dokunuş
+   ("Ahmet Y. ile arkadaş ol"); yapmamışsa giriş ya da kayıt, sonra buraya dönülür. Tıklamak tek başına arkadaş yapmaz (B1). *@
+
+<div class="auth-card friend-invite">
+    <h1>Arkadaş daveti</h1>
+
+    @if (problem is not null)
+    {
+        <p class="form-error" role="alert" data-link-problem>@problem</p>
+        <a class="button secondary" href="/">Ana sayfaya dön</a>
+    }
+    else if (preview is null)
+    {
+        <p class="muted">Yükleniyor…</p>
+    }
+    else
+    {
+        <p class="invite-line"><strong>@preview.OwnerName</strong> seni Halısaha'da arkadaş olarak ekliyor.</p>
+        <p class="muted">Arkadaş olunca birbirinizin pozisyonunu, maç sayısını ve seviyesini görürsünüz; maça davet etmek kolaylaşır.</p>
+
+        @if (Tokens.IsSignedIn)
+        {
+            <button type="button" class="primary wide" data-accept-link disabled="@busy" @onclick="AcceptAsync">@preview.OwnerName ile arkadaş ol</button>
+            <a class="button secondary wide" href="/search">Şimdi değil</a>
+        }
+        else
+        {
+            <a class="button primary wide" href="@LoginLink" data-login>Giriş yap</a>
+            <a class="button secondary wide" href="@RegisterLink" data-register>Kaydol</a>
+            <p class="hint">Giriş yaptıktan sonra bu sayfaya dönersin; arkadaş olmak için bir kez daha dokunman gerekir.</p>
+        }
+    }
+</div>
+
+@code {
+    [Parameter]
+    public string Token { get; set; } = "";
+
+    private readonly CancellationTokenSource disposed = new();
+    private FriendLinkPreview? preview;
+    private string? problem;
+    private bool busy;
+
+    private string Here => $"/f/{Token}";
+
+    private string LoginLink => LoginAddress.For(Here);
+
+    private string RegisterLink => $"/register?returnUrl={Uri.EscapeDataString(Here)}";
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var result = await FriendApi.PreviewLinkAsync(Token, disposed.Token);
+        if (result.Value is not { } found)
+        {
+            problem = FriendText.Of(result);
+            return;
+        }
+
+        preview = found;
+    }
+
+    private async Task AcceptAsync()
+    {
+        busy = true;
+        var result = await FriendApi.AcceptLinkAsync(Token, disposed.Token);
+        busy = false;
+        if (result.Value is not { } accepted)
+        {
+            problem = FriendText.Of(result);
+            return;
+        }
+
+        Navigation.NavigateTo($"/friends/{accepted.FriendId}");
+    }
+}

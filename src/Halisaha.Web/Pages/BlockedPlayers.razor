@@ -1,0 +1,96 @@
+@page "/friends/blocked"
+@layout AppLayout
+@implements IDisposable
+@inject FriendClient FriendApi
+
+<PageTitle>Engellediklerim · Halısaha</PageTitle>
+
+@* Engellediklerim (Dilim 26, A7): engeli kaldır (arkadaşlık geri gelmez, B8) ya da (yeniden) bildir. *@
+
+<BackLink Href="/friends" Text="Arkadaşlar" />
+<h1>Engellediklerim</h1>
+
+@if (done is not null)
+{
+    <p class="notice" role="status">@done</p>
+}
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (blocks is null)
+{
+    <LoadingSkeleton Rows="2" />
+}
+else if (blocks.Count == 0)
+{
+    <EmptyState Title="Kimseyi engellemedin." Text="Engellediğin kişi sana istek gönderemez, seni maça davet edemez; engellendiğini bilmez." />
+}
+else
+{
+    <ul class="friend-list">
+        @foreach (var blocked in blocks)
+        {
+            <li class="request-row" data-blocked="@blocked.UserId">
+                <span class="avatar" aria-hidden="true">@FriendText.Initials(blocked.DisplayName)</span>
+                <span class="col">
+                    <span class="name">@blocked.DisplayName</span>
+                    <button type="button" class="link-button small" data-report @onclick="() => reporting = (blocked.UserId, blocked.DisplayName)">Bildir</button>
+                </span>
+                <button type="button" class="secondary" data-unblock disabled="@busy" @onclick="() => UnblockAsync(blocked)">Engeli kaldır</button>
+            </li>
+        }
+    </ul>
+    <p class="hint">Engeli kaldırmak arkadaşlığı geri getirmez.</p>
+}
+
+@if (reporting is { } target)
+{
+    <BlockOrReportSheet PlayerId="target.Id" PlayerName="@target.Name" StartWithReport="true" OnClose="() => reporting = null" OnDone="ReportedAsync" />
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private List<BlockedPlayer>? blocks;
+    private string? problem;
+    private string? done;
+    private bool busy;
+    private (Guid Id, string Name)? reporting;
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        problem = null;
+        var result = await FriendApi.BlocksAsync(disposed.Token);
+        if (result.Value is not { } found)
+        {
+            problem = FriendText.Of(result);
+            return;
+        }
+
+        blocks = found;
+    }
+
+    private async Task UnblockAsync(BlockedPlayer blocked)
+    {
+        busy = true;
+        var result = await FriendApi.UnblockAsync(blocked.UserId, disposed.Token);
+        busy = false;
+        done = result.Succeeded ? $"{blocked.DisplayName} için engel kalktı." : FriendText.Of(result);
+        await LoadAsync();
+    }
+
+    private Task ReportedAsync(string message)
+    {
+        (reporting, done) = (null, message);
+        return Task.CompletedTask;
+    }
+}

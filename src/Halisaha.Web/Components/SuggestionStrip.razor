@@ -23,6 +23,10 @@
                                 <span class="badge badge-blue" data-reason="@reason">@MatchText.Reason(reason)</span>
                             }
                         </span>
+                        @if (match.Friends is { } friends)
+                        {
+                            <span class="friends-in-match" data-friends-in-match>@FriendText.InMatch(friends.FirstName, friends.Count)</span>
+                        }
                     </a>
                 </li>
             }

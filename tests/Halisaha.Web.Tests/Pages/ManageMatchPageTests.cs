@@ -50,7 +50,7 @@ public sealed class ManageMatchPageTests : PageTestContext
         page.WaitForAssertion(() => Assert.Equal("Cevabını bekleyen başvurular (2)", page.Find(".applications .section-title").TextContent));
         Assert.Equal(["Emre D.", "Can T."], page.FindAll(".requests .request-name").Select(n => n.TextContent));
         Assert.Equal("Defans · Seviye 4/5 · Puan 4,2 (5) · Son 10 maçın 9 tanesine geldi", page.Find(".requests li .muted").TextContent);
-        Assert.Equal("Gönderdiğin davetler (1)", page.FindAll(".invite .list-title")[1].TextContent);
+        Assert.Equal("Gönderdiğin davetler (1)", page.FindAll(".invite .list-title")[0].TextContent);
         Assert.Contains("Burak S.", page.Find(".sent li").TextContent);
         Assert.Equal("Boş yer kadar davet gönderebilirsin: 1 davet hakkın kaldı.", page.Find(".invite > .hint").TextContent); // 2 boş − 1 davet
     }
@@ -151,7 +151,7 @@ public sealed class ManageMatchPageTests : PageTestContext
             $$"""{"playerId":"{{Guid.NewGuid()}}","displayName":"Selin E.","position":"Forward"}""");
         Api.On($"POST api/matches/{MatchId}/invitations", HttpStatusCode.Created, $$"""{"id":"{{Guid.NewGuid()}}"}""");
         var page = OpenManage();
-        page.WaitForElement("#invite-code");
+        ShowPool(page, "code");
 
         page.Find("#invite-code").Input(" HS-7K2Q-9MXA ");
         page.Find(".invite form").Submit();
@@ -171,7 +171,7 @@ public sealed class ManageMatchPageTests : PageTestContext
     {
         Api.On("GET api/players/by-code/HS-0000-0000", () => FakeApi.Problem(HttpStatusCode.NotFound, "player.not_found"));
         var page = OpenManage();
-        page.WaitForElement("#invite-code");
+        ShowPool(page, "code");
 
         page.Find("#invite-code").Input("HS-0000-0000");
         page.Find(".invite form").Submit();
@@ -186,7 +186,7 @@ public sealed class ManageMatchPageTests : PageTestContext
         var slow = new TaskCompletionSource<HttpResponseMessage>();
         Api.OnAsync("GET api/players/by-code/HS-AAAA-AAAA", () => slow.Task);
         var page = OpenManage();
-        page.WaitForElement("#invite-code");
+        ShowPool(page, "code");
         page.Find("#invite-code").Input("HS-AAAA-AAAA");
         page.Find(".invite form").Submit();
 
@@ -203,7 +203,7 @@ public sealed class ManageMatchPageTests : PageTestContext
     {
         // Dilim 20: liste maça özel (sıra ve gerekçe sunucudan); genel "birlikte oynadıklarım" artık istenmez.
         var page = OpenManage();
-        page.WaitForElement(".teammates");
+        ShowPool(page, "teammates");
 
         Assert.Equal("Kaleci lazım", page.Find(".teammates [data-reason='GoalkeeperNeeded']").TextContent);
         Assert.DoesNotContain("GET api/me/teammates", Api.Routes);
@@ -215,7 +215,7 @@ public sealed class ManageMatchPageTests : PageTestContext
     {
         Api.On($"POST api/matches/{MatchId}/invitations", HttpStatusCode.Created, $$"""{"id":"{{Guid.NewGuid()}}"}""");
         var page = OpenManage();
-        page.WaitForElement(".teammates");
+        ShowPool(page, "teammates");
 
         page.Find($"[data-invite-teammate='{MertId}']").Click();
 
@@ -229,7 +229,7 @@ public sealed class ManageMatchPageTests : PageTestContext
     {
         Api.On($"POST api/matches/{MatchId}/invitations", () => FakeApi.Problem(HttpStatusCode.Conflict, "match.already_participant"));
         var page = OpenManage();
-        page.WaitForElement(".teammates");
+        ShowPool(page, "teammates");
 
         page.Find($"[data-invite-teammate='{MertId}']").Click();
 
@@ -798,6 +798,23 @@ public sealed class ManageMatchPageTests : PageTestContext
             "Sen düzenlerken kadro değişti. Saha yeniden yüklendi; düzeni bir daha kaydet.", page.Find(".error-box p").TextContent));
     }
 
+    [Fact]
+    public void Invite_OpensOnFriends_AsksForTheFriendsPool_AndInvitesAFriendById()
+    {
+        // Dilim 26 (A5, V3): Arkadaşlarım varsayılan sekme; aynı uç, ?pool=Friends.
+        Api.On($"POST api/matches/{MatchId}/invitations", HttpStatusCode.Created, $$"""{"id":"{{Guid.NewGuid()}}"}""");
+        var page = OpenManage();
+
+        page.WaitForElement($"[data-invite-friend='{MertId}']");
+        Assert.Equal("true", page.Find("[data-pool='friends']").GetAttribute("aria-pressed"));
+        Assert.Contains("/api/matches/" + MatchId + "/invite-suggestions?pool=Friends", Api.Urls);
+        Assert.Empty(page.FindAll("#invite-code"));
+        page.Find($"[data-invite-friend='{MertId}']").Click();
+
+        page.WaitForAssertion(() => Assert.Contains($"POST api/matches/{MatchId}/invitations", Api.Routes));
+        Assert.Equal($$"""{"playerId":"{{MertId}}","source":"Suggestion"}""", Api.Requests.Last(r => r.Route == $"POST api/matches/{MatchId}/invitations").Body);
+    }
+
     private IRenderedComponent<ManageMatch> OpenManage()
     {
         Navigation.NavigateTo($"/matches/{MatchId}/manage");
@@ -901,4 +918,10 @@ public sealed class ManageMatchPageTests : PageTestContext
         Assert.Empty(old.FindAll(".played-lineup"));
     }
 
+    /// <summary>Dilim 26 (V3): Davet et'te sekme seçilir (varsayılan Arkadaşlarım).</summary>
+    private static void ShowPool(IRenderedComponent<ManageMatch> page, string pool)
+    {
+        page.WaitForElement($"[data-pool='{pool}']").Click();
+        page.WaitForElement(pool == "code" ? "#invite-code" : ".teammates");
+    }
 }

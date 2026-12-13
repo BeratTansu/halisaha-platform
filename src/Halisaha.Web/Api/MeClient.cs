@@ -8,7 +8,8 @@ namespace Halisaha.Web.Api;
 /// "kadroma göster" (Dilim 14, G2) Profil sayfasında düzenlenir.
 /// </summary>
 public sealed record Me(
-    Guid UserId, string Email, string FirstName, string LastName, string? PhoneNumber, bool ShowPhoneOnRoster, MeProfile? Profile);
+    Guid UserId, string Email, string FirstName, string LastName, string? PhoneNumber, bool ShowPhoneOnRoster, MeProfile? Profile,
+    bool IsAdmin = false);
 
 /// <summary>
 /// <c>Side</c>, <c>SecondaryPosition</c>, <c>AssessmentPending</c> ("Profilini tamamla") ve <c>Attributes</c> Dilim 22'den.
@@ -24,7 +25,8 @@ public sealed record MeProfile(
     Position? SecondaryPosition = null,
     bool AssessmentPending = false,
     IReadOnlyList<AttributeScore>? Attributes = null,
-    MatchRecord? MatchRecord = null);
+    MatchRecord? MatchRecord = null,
+    bool ShowProfileToFriends = true);
 
 /// <summary>Dilim 22: "geldi" olduğun tamamlanmış maçlar, MVP sayısı ve kadroda gösterme tercihi.</summary>
 public sealed record MatchRecord(bool ShowOnRoster, int Matches, int Mvps);

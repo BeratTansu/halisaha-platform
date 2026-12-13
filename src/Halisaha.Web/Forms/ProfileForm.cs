@@ -28,6 +28,9 @@ public sealed class ProfileForm
     /// <summary>Dilim 22: kadroda "12 maç · 3 kez MVP" görünsün mü.</summary>
     public bool ShowMatchRecord { get; set; }
 
+    /// <summary>Dilim 26 (A6): profilim arkadaşlarıma görünsün; varsayılan açık.</summary>
+    public bool ShowProfileToFriends { get; set; } = true;
+
     /// <summary>Sayfa açılırken kayıtlı pozisyon: değişirse kadrodaki yerle ilgili uyarı gösterilir (K2).</summary>
     public Position? SavedPosition { get; private set; }
 
@@ -58,6 +61,7 @@ public sealed class ProfileForm
             ProvinceId = profile.Province.Id,
             DistrictId = profile.District.Id,
             ShowMatchRecord = profile.MatchRecord?.ShowOnRoster ?? false,
+            ShowProfileToFriends = profile.ShowProfileToFriends,
         };
     }
 
@@ -96,6 +100,7 @@ public sealed class ProfileForm
         secondaryPosition = SecondaryPosition,
         preferredDistrictId = DistrictId ?? throw new InvalidOperationException("District is required."),
         showMatchRecord = ShowMatchRecord,
+        showProfileToFriends = ShowProfileToFriends,
     };
 
     private static void AddNameError(Dictionary<string, string> errors, string field, string value, string emptyMessage)

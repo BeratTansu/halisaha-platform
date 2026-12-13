@@ -13,7 +13,11 @@ public sealed record MatchSummary(
     int MissingPlayers,
     MatchVenueSummary Venue,
     double? DistanceKm,
-    ViewerRelation? MyStatus);
+    ViewerRelation? MyStatus,
+    FriendsInMatch? Friends = null);
+
+/// <summary>Dilim 26 (V5 A): kadrodaki ilk arkadaşın "Ad S." adı ve kaç arkadaşın var.</summary>
+public sealed record FriendsInMatch(string FirstName, int Count);
 
 public sealed record MatchVenueSummary(int Id, string Name, string District);
 
@@ -289,6 +293,10 @@ public sealed class MatchClient(HttpClient http)
     public Task<ApiResult<List<InviteSuggestion>>> InviteSuggestionsAsync(Guid matchId, CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<List<InviteSuggestion>>(ct => http.GetAsync($"api/matches/{matchId}/invite-suggestions", ct), cancellationToken);
 
+    /// <summary>Dilim 26 (A5, V3): "Arkadaşlarım" sekmesi; aynı sıra, aday havuzu arkadaşlar.</summary>
+    public Task<ApiResult<List<InviteSuggestion>>> FriendInviteSuggestionsAsync(Guid matchId, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<List<InviteSuggestion>>(ct => http.GetAsync($"api/matches/{matchId}/invite-suggestions?pool=Friends", ct), cancellationToken);
+
     /// <summary>Sana uygun maçlar (Dilim 20). Hiçbir şey yazmaz; profilsiz hesaba boş liste.</summary>
     public Task<ApiResult<List<MatchSuggestion>>> SuggestionsAsync(CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<List<MatchSuggestion>>(ct => http.GetAsync("api/me/match-suggestions", ct), cancellationToken);
@@ -297,6 +305,10 @@ public sealed class MatchClient(HttpClient http)
     /// Id ile davet: yalnızca birlikte oynadıklarına (sunucu kontrol eder, 403 <c>invitation.not_teammate</c>). Dilim 20'den beri
     /// bu liste maçın davet önerisi: kaynak <c>Suggestion</c>.
     /// </summary>
+    /// <summary>Dilim 26: arkadaşın profilinden "Maçıma davet et"; öneriden gelmediği için ölçüm kaynağı yok.</summary>
+    public Task<ApiResult> InviteFriendAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PostAsJsonAsync($"api/matches/{matchId}/invitations", new { playerId }, ApiJson.Options, ct), cancellationToken);
+
     public Task<ApiResult> InviteTeammateAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(
             ct => http.PostAsJsonAsync($"api/matches/{matchId}/invitations", new { playerId, source = RequestSource.Suggestion }, ApiJson.Options, ct),

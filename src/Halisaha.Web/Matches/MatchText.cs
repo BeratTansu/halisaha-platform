@@ -203,6 +203,7 @@ public static class MatchText
         (_, "match.not_participant") => "Kadroda değilsin.",
         (_, "request.not_found") => "Bu istek bulunamadı.",
         (_, "request.pending_exists") => "Bu maç için bekleyen bir isteğin var.",
+        (_, "invitation.unavailable") => "Bu oyuncu davet edilemiyor.",
         (_, "request.rejected_before") => "Bu maça başvurun daha önce kabul edilmedi.",
         (_, "request.removed_before") => "Organizatör seni bu maçın kadrosundan çıkardı; yeniden başvuramazsın.",
         (_, "request.not_pending") => "Bu istek artık beklemiyor.",

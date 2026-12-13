@@ -26,6 +26,10 @@ public static class NotificationText
             NotificationType.MatchCancelled => "Maç iptal edildi",
             // Dilim 22: aktörü yok; oylar seçti.
             NotificationType.MvpAwarded => "Maçın oyuncusu seçildin",
+            // Dilim 26: arkadaşlık olayları (maçsız).
+            NotificationType.FriendRequestReceived => $"{actor} sana arkadaşlık isteği gönderdi",
+            NotificationType.FriendRequestAccepted => $"{actor} arkadaşlık isteğini kabul etti",
+            NotificationType.FriendLinkJoined => $"{actor} davet bağlantınla arkadaşın oldu",
             _ => "Maçında bir gelişme var",
         };
     }
@@ -33,8 +37,9 @@ public static class NotificationText
     /// <summary>Noktanın rengi, rozet ailesiyle aynı anlam: yeşil olumlu, mavi bilgi, kehribar dikkat, kırmızı olumsuz.</summary>
     public static string Tone(NotificationType type) => type switch
     {
-        NotificationType.ApplicationAccepted or NotificationType.InvitationAccepted or NotificationType.MvpAwarded => "ok",
-        NotificationType.ApplicationReceived or NotificationType.InvitationReceived => "info",
+        NotificationType.ApplicationAccepted or NotificationType.InvitationAccepted or NotificationType.MvpAwarded
+            or NotificationType.FriendRequestAccepted or NotificationType.FriendLinkJoined => "ok",
+        NotificationType.ApplicationReceived or NotificationType.InvitationReceived or NotificationType.FriendRequestReceived => "info",
         NotificationType.PlayerLeft => "warn",
         _ => "bad",
     };
@@ -45,9 +50,14 @@ public static class NotificationText
     public static string Href(Notification notification)
     {
         ArgumentNullException.ThrowIfNull(notification);
-        return notification.Type == NotificationType.ApplicationReceived
-            ? $"/matches/{notification.MatchId}/manage"
-            : $"/matches/{notification.MatchId}";
+        return notification.Type switch
+        {
+            NotificationType.ApplicationReceived => $"/matches/{notification.MatchId}/manage",
+            // Dilim 26: gelen istek cevap bekler (Arkadaşlar > İstekler); kabul ve bağlantı arkadaşın profiline.
+            NotificationType.FriendRequestReceived => "/friends?tab=requests",
+            NotificationType.FriendRequestAccepted or NotificationType.FriendLinkJoined => $"/friends/{notification.ActorId}",
+            _ => $"/matches/{notification.MatchId}",
+        };
     }
 
     /// <summary>"az önce", "5 dk", "3 sa", "dün", "4 gün".</summary>
