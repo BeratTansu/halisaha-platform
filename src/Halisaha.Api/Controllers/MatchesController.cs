@@ -288,6 +288,22 @@ public sealed class MatchesController : ControllerBase
         BalancePreviewResponse.From(await handler.HandleAsync(
             (request ?? new BalancePreviewRequest(null)).ToQuery(User.GetActorId(), matchId), cancellationToken));
 
+    /// <summary>
+    /// Taslağın dengesi (Dilim 25): organizatör öneriyi elle değiştirdikçe puan. HİÇBİR ŞEY YAZILMAZ. Gövde <c>PUT …/lineup</c>'ınki
+    /// + isteğe bağlı <c>guestLevels</c>. 200 <c>{ total, criteria }</c>. 400 şekil ya da düzen kuralı (<c>lineup.*</c>); 403
+    /// organizatör değil; 404 maç yok; 409 önizlemedeki gibi ya da taslakta kadroda olmayan biri (<c>lineup.roster_changed</c>).
+    /// </summary>
+    [HttpPost("{matchId:guid}/lineup/balance-score")]
+    [ProducesResponseType<BalanceScoreResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<BalanceScoreResponse>> ScoreBalance(
+        Guid matchId, BalanceScoreRequest request, [FromServices] ScoreTeamBalanceHandler handler, CancellationToken cancellationToken) =>
+        BalanceScoreResponse.From(await handler.HandleAsync(request.ToQuery(User.GetActorId(), matchId), cancellationToken));
+
     /// <summary>"Otomatiğe dön" (Dilim 16): düzen silinir, sahayı kural kurar. 204. 403 organizatör değil; 404; 409 açık değil ya da başlamış.</summary>
     [HttpDelete("{matchId:guid}/lineup")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

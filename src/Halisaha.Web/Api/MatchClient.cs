@@ -121,9 +121,16 @@ public sealed record GuestLevel(Guid GuestId, int Level);
 
 /// <summary>
 /// Dilim 18: dengeleme önerisi. <see cref="Roster"/> önerinin kadrosu, <c>Lineup</c>'ı önerilen saha (yerler bu kadronun sırasını
-/// taşır). Açıklama takım düzeyinde: güç farkı yüzdesi, takım başına kaleci, takım değiştiren kişi sayısı.
+/// taşır). Açıklama takım düzeyinde: güç farkı yüzdesi, takım başına kaleci, takım değiştiren kişi sayısı. Dilim 25:
+/// <see cref="Balance"/> dengenin puanı ve beş ölçüt.
 /// </summary>
-public sealed record BalancePreview(MatchRoster Roster, int DifferencePercent, int GoalkeepersA, int GoalkeepersB, int Moved);
+public sealed record BalancePreview(MatchRoster Roster, int DifferencePercent, int GoalkeepersA, int GoalkeepersB, int Moved, BalanceScore? Balance = null);
+
+/// <summary>Dilim 25 (karar 25-2 A): dengenin puanı (0–100) ve ölçütleri önem sırasıyla.</summary>
+public sealed record BalanceScore(int Total, IReadOnlyList<CriterionScore> Criteria);
+
+/// <summary>Bir ölçüt: adı (<c>Strength</c>, <c>PositionFit</c>, <c>LineMatchup</c>, <c>AttributeBalance</c>, <c>Variety</c>), ağırlığı ve puanı.</summary>
+public sealed record CriterionScore(string Criterion, int Weight, int Score);
 
 /// <summary>Maç aç formundaki saha: <c>GET /api/venues?districtId=</c> elemanının kullanılan kısmı (yalnızca aktifler gelir).</summary>
 public sealed record VenueOption(int Id, string Name, string Address);
@@ -323,6 +330,18 @@ public sealed class MatchClient(HttpClient http)
         Guid matchId, IReadOnlyList<GuestLevel> guestLevels, CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<BalancePreview>(ct => http.PostAsJsonAsync(
             $"api/matches/{matchId}/lineup/balance-preview", new { guestLevels }, ApiJson.Options, ct), cancellationToken);
+
+    /// <summary>
+    /// Dilim 25: organizatörün taslağının denge puanı (öneriyi elle değiştirdikçe). Gövde kaydetmenin gövdesi + +1 seviyeleri;
+    /// sunucu hiçbir şey yazmaz.
+    /// </summary>
+    public Task<ApiResult<BalanceScore>> ScoreBalanceAsync(
+        Guid matchId, string formationA, string? formationB, IReadOnlyList<LineupPlacement> placements,
+        IReadOnlyList<GuestPlacement> guestPlacements, IReadOnlyList<GuestLevel> guestLevels, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<BalanceScore>(ct => http.PostAsJsonAsync(
+            $"api/matches/{matchId}/lineup/balance-score",
+            new { formationA, formationB, placements, guestPlacements, guestLevels },
+            ApiJson.Options, ct), cancellationToken);
 
     /// <summary>"Otomatiğe dön": düzen silinir, sahayı sunucunun kuralı kurar.</summary>
     public Task<ApiResult> ResetLineupAsync(Guid matchId, CancellationToken cancellationToken = default) =>

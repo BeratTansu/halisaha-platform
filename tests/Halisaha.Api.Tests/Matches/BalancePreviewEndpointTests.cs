@@ -53,9 +53,26 @@ public sealed class BalancePreviewEndpointTests(ApiFixture fixture) : IAsyncLife
         Assert.Equal(0, root.GetProperty("differencePercent").GetInt32());
         Assert.Equal((0, 0), (root.GetProperty("goalkeepersA").GetInt32(), root.GetProperty("goalkeepersB").GetInt32()));
         Assert.True(root.TryGetProperty("moved", out _));
-        Assert.False(root.ToString().Contains("strength", StringComparison.OrdinalIgnoreCase)); // oyuncu başına güç yok (18-6)
-
         var roster = root.GetProperty("roster");
+        Assert.DoesNotContain("strength", roster.ToString(), StringComparison.OrdinalIgnoreCase); // oyuncu başına güç yok (18-6)
+
+        // Dilim 25: dengenin puanı ve beş ölçüt, önem sırasıyla.
+        var balance = root.GetProperty("balance");
+        Assert.InRange(balance.GetProperty("total").GetInt32(), 0, 100);
+        Assert.Equal(
+            ["Strength", "PositionFit", "LineMatchup", "AttributeBalance", "Variety"],
+            balance.GetProperty("criteria").EnumerateArray().Select(c => c.GetProperty("criterion").GetString()));
+        Assert.Equal([5, 4, 3, 2, 1], balance.GetProperty("criteria").EnumerateArray().Select(c => c.GetProperty("weight").GetInt32()));
+        Assert.Equal(100, balance.GetProperty("criteria")[0].GetProperty("score").GetInt32()); // güçler eşit
+
+        // Taslağın puanı (elle değiştirmeden) önizlemenin puanı.
+        var score = await _scene.SendAsync("POST", ScoreUrl(matchId), _ahmet, PlanFrom(roster.GetProperty("lineup"), roster.GetProperty("players").EnumerateArray().Select(p => p.GetProperty("playerId").GetGuid()).ToList()));
+        Assert.Equal(HttpStatusCode.OK, score.StatusCode);
+        using (var scored = await MatchScenario.ReadJsonAsync(score))
+        {
+            Assert.Equal(balance.GetProperty("total").GetInt32(), scored.RootElement.GetProperty("total").GetInt32());
+        }
+
         var ids = roster.GetProperty("players").EnumerateArray().Select(p => p.GetProperty("playerId").GetGuid()).ToList();
         var teamOf = TeamsOf(roster.GetProperty("lineup"), ids);
         Assert.NotEqual(teamOf[_ahmetId], teamOf[_mertId]);
@@ -153,6 +170,70 @@ public sealed class BalancePreviewEndpointTests(ApiFixture fixture) : IAsyncLife
         _scene.Clock.Advance(TimeSpan.FromHours(2));
         await MatchScenario.AssertProblemAsync(await _scene.SendAsync("POST", Url(matchId), _ahmet, new { }), HttpStatusCode.Conflict, "match.started");
     }
+
+    [Fact]
+    public async Task TheScore_FollowsAManualEdit_AndWritesNothing()
+    {
+        // Ahmet ve Mert güçlü (5), Emre ve Deniz zayıf (1): ikisi bir takımda olunca güç ölçütü sıfır.
+        var matchId = await FourPlayerMatchAsync();
+        await SetLevelAsync(_ahmetId, 5);
+        await SetLevelAsync(_mertId, 5);
+        await SetLevelAsync(_emreId, 1);
+        await SetLevelAsync(_denizId, 1);
+
+        var stacked = await ScoreAsync(matchId, (_ahmetId, "A", "Goalkeeper"), (_mertId, "A", "Defender"), (_emreId, "B", "Goalkeeper"), (_denizId, "B", "Defender"));
+        var fair = await ScoreAsync(matchId, (_ahmetId, "A", "Goalkeeper"), (_emreId, "A", "Defender"), (_mertId, "B", "Goalkeeper"), (_denizId, "B", "Defender"));
+
+        Assert.Equal(0, stacked.GetProperty("criteria")[0].GetProperty("score").GetInt32());
+        Assert.Equal(100, fair.GetProperty("criteria")[0].GetProperty("score").GetInt32());
+        Assert.True(fair.GetProperty("total").GetInt32() > stacked.GetProperty("total").GetInt32());
+        using var roster = await RosterAsync(matchId);
+        Assert.False(roster.RootElement.GetProperty("lineup").GetProperty("isManual").GetBoolean());
+    }
+
+    [Fact]
+    public async Task TheScore_HasThePutRules_AndThePreviewChecks()
+    {
+        var matchId = await FourPlayerMatchAsync();
+        object Body(string formation, params object[] placements) => new { formationA = formation, formationB = "1-0-0", placements };
+
+        await MatchScenario.AssertProblemAsync(
+            await _scene.SendAsync("POST", ScoreUrl(matchId), _ahmet, new { formationA = "1-0-0", formationB = "1-0-0" }),
+            HttpStatusCode.BadRequest, "validation.failed");
+        await MatchScenario.AssertProblemAsync(
+            await _scene.SendAsync("POST", ScoreUrl(matchId), _ahmet, Body("2-2-1")), HttpStatusCode.BadRequest, "lineup.invalid_formation");
+        await MatchScenario.AssertProblemAsync(
+            await _scene.SendAsync("POST", ScoreUrl(matchId), _ahmet, Body("1-0-0",
+                new { playerId = _ahmetId, team = "A", line = "Goalkeeper", order = 0 }, new { playerId = _mertId, team = "A", line = "Goalkeeper", order = 0 })),
+            HttpStatusCode.BadRequest, "lineup.slot_taken");
+        await MatchScenario.AssertProblemAsync(
+            await _scene.SendAsync("POST", ScoreUrl(matchId), _ahmet, Body("1-0-0", new { playerId = Guid.NewGuid(), team = "A", line = "Goalkeeper", order = 0 })),
+            HttpStatusCode.Conflict, "lineup.roster_changed");
+        await MatchScenario.AssertProblemAsync(
+            await _scene.SendAsync("POST", ScoreUrl(matchId), _ahmet, new { formationA = "1-0-0", formationB = "1-0-0", placements = Array.Empty<object>(), guestLevels = new[] { new { guestId = Guid.NewGuid(), level = 9 } } }),
+            HttpStatusCode.BadRequest, "validation.failed");
+        await MatchScenario.AssertProblemAsync(await _scene.SendAsync("POST", ScoreUrl(matchId), null, Body("1-0-0")), HttpStatusCode.Unauthorized, "auth.unauthenticated");
+        await MatchScenario.AssertProblemAsync(await _scene.SendAsync("POST", ScoreUrl(matchId), _mert, Body("1-0-0")), HttpStatusCode.Forbidden, "match.not_organizer");
+        await MatchScenario.AssertProblemAsync(await _scene.SendAsync("POST", ScoreUrl(Guid.NewGuid()), _ahmet, Body("1-0-0")), HttpStatusCode.NotFound, "match.not_found");
+
+        var empty = await _scene.SendAsync("POST", ScoreUrl(matchId), _ahmet, Body("1-0-0")); // kimse yerleştirilmemiş: kural dizer
+        Assert.Equal(HttpStatusCode.OK, empty.StatusCode);
+    }
+
+    private async Task<JsonElement> ScoreAsync(Guid matchId, params (Guid Id, string Team, string Line)[] placements)
+    {
+        var response = await _scene.SendAsync("POST", ScoreUrl(matchId), _ahmet, new
+        {
+            formationA = "1-0-0",
+            formationB = "1-0-0",
+            placements = placements.Select(p => new { playerId = p.Id, team = p.Team, line = p.Line, order = 0 }).ToArray(),
+        });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = await MatchScenario.ReadJsonAsync(response);
+        return json.RootElement.Clone();
+    }
+
+    private static string ScoreUrl(Guid matchId) => $"/api/matches/{matchId}/lineup/balance-score";
 
     private async Task<Guid> FourPlayerMatchAsync()
     {

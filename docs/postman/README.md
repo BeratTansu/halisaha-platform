@@ -6,6 +6,7 @@
 |---|---|---|
 | 1 | Register | 201 `{ userId, accessToken, expiresIn }` (her çalıştırmada yeni e-posta; otomatik giriş) |
 | 2 | Register, aynı e-posta | 409 `auth.email_taken` |
+| 2a | Register, 18 yaş onayı yok | 400 `validation.failed`, `errors.isAdult` (Dilim 25, Karar 30-4: kayıt gövdesinde `isAdult: true` şart) |
 | 3 | Login | 200 `{ userId, accessToken, expiresIn }`; token `accessToken` değişkenine yazılır. Refresh token gövdede değil çerezde (`__Secure-halisaha_refresh`: HttpOnly, Secure, SameSite=Strict, Path=/api/auth); değeri `refreshCookie` değişkenine yazılır |
 | 4 | Login, yanlış parola | 401 `auth.invalid_credentials`, `WWW-Authenticate: Bearer` |
 | 5 | Me | 200, kendi bilgilerin ve profilin; `rating` ve `reliability` null (yeni oyuncu, eşiklerin altında) |
@@ -192,6 +193,10 @@
 | 186 | Profil: kadroda maç · MVP göster (Mert) | 204 (`showMatchRecord: true`) |
 | 187 | Me (Mert) | 200, `profile.matchRecord: { showOnRoster: true, matches: 0, mvps: 0 }` |
 | 188 | Kadro (Ahmet) | 200, `record` yalnızca Mert'in satırında; `playedLineup: null` (maç açık) |
+| 188a | Takımları dengele (Ahmet) | 200; genetik algoritma (Dilim 25): iki takımın dizilişi ve herkesin yeri, `balance: { total, criteria }` (beş ölçüt, ağırlık 5–1). Taslak gövdesi `balanceDraft` değişkenine |
+| 188b | Taslağın dengesi, öneri aynen | 200, `total` 188a'nınkiyle aynı (`POST …/lineup/balance-score`, hiçbir şey yazmaz) |
+| 188c | Taslağın dengesi, aynı yere iki kişi | 400 `lineup.slot_taken` (`PUT …/lineup` ile aynı kurallar) |
+| 188d | Taslağın dengesi (Mert, organizatör değil) | 403 `match.not_organizer` |
 | 189 | Maçı iptal et (Ahmet) | 204 |
 | 190 | Parolamı unuttum, e-posta değil | 400 `validation.failed` (Dilim 23a) |
 | 191 | Parolamı unuttum (Mert'in adresi) | 202, gövdesiz; mail arka planda (Development'ta Mailpit: http://localhost:8025) |

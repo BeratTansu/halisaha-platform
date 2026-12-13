@@ -1,8 +1,5 @@
 using FluentValidation;
-using Halisaha.Application.Abstractions.Persistence;
-using Halisaha.Application.Errors;
 using Halisaha.Domain.Enums;
-using Halisaha.Domain.Errors;
 using Halisaha.Domain.Rules;
 
 namespace Halisaha.Application.Queries.Matches;
@@ -16,10 +13,12 @@ public sealed record GuestLevelEntry(Guid GuestId, int? Level);
 public sealed record PreviewTeamBalanceQuery(Guid ActorId, Guid MatchId, IReadOnlyList<GuestLevelEntry?>? GuestLevels = null);
 
 /// <summary>
-/// Dengeleme önerisi: kadro, önerilen sahasıyla (<see cref="MatchRosterResult.Lineup"/>; yerler bu kadronun sırasını taşır) ve
-/// açıklama için takım düzeyindeki sayılar (karar 18-6: oyuncu başına güç yok).
+/// Dengeleme önerisi: kadro, önerilen sahasıyla (<see cref="MatchRosterResult.Lineup"/>; yerler bu kadronun sırasını taşır; iki
+/// takımın dizilişi sahada), dengenin puanı ve ölçütleri (Dilim 25, karar 25-2 A) ve takım düzeyindeki sayılar (karar 18-6:
+/// oyuncu başına güç yok).
 /// </summary>
-public sealed record TeamBalancePreview(MatchRosterResult Roster, int DifferencePercent, int GoalkeepersA, int GoalkeepersB, int Moved);
+public sealed record TeamBalancePreview(
+    MatchRosterResult Roster, int DifferencePercent, int GoalkeepersA, int GoalkeepersB, int Moved, BalanceScore Balance);
 
 /// <summary>Şekil: liste yoksa boş; her satırda +1 ve 1–5 seviye; aynı +1 iki kez yok.</summary>
 public sealed class PreviewTeamBalanceQueryValidator : AbstractValidator<PreviewTeamBalanceQuery>
@@ -42,25 +41,17 @@ public sealed class PreviewTeamBalanceQueryValidator : AbstractValidator<Preview
 }
 
 /// <summary>
-/// "Takımları dengele" (Dilim 18, kararlar 18-1…18-9). HİÇBİR ŞEY YAZMAZ: öneriyi hesaplar, organizatör "Uygula" deyince
-/// istemci onu mevcut <c>PUT …/lineup</c> ile kaydeder ("hesaplayan kapı yazmaz, yazan kapı tek olur"). Kadro arada değiştiyse
-/// o kapı 409 <c>lineup.roster_changed</c> der.
+/// "Takımları dengele" (Dilim 18; Dilim 25'ten beri genetik algoritmayla, karar 31). HİÇBİR ŞEY YAZMAZ: öneriyi hesaplar,
+/// organizatör "Uygula" deyince istemci onu mevcut <c>PUT …/lineup</c> ile kaydeder ("hesaplayan kapı yazmaz, yazan kapı tek
+/// olur"). Kadro arada değiştiyse o kapı 409 <c>lineup.roster_changed</c> der.
 /// <para>
-/// Sıra: şekil (400) → maç yok (404) → kim (403) → ne zaman / ne (409: açık değil, başladı, rakipli, iki üyeden az, seviyesi
-/// verilen +1 maçta yok). Üyenin gücü <see cref="PlayerStrength"/>; seviyesi verilmeyen +1 üyelerin ortalaması sayılır ve
-/// organizatör yerleştirdiyse takımında kalır, yerleştirmediyse algoritma koyar. Seviyesi verilen +1'i algoritma yerleştirir.
+/// Sıra: şekil (400) → <see cref="TeamBalanceInputs"/>. Dengeleme takımları, dizilişleri ve herkesin yerini birlikte seçer;
+/// organizatör bir diziliş seçmişse (ve bu büyüklüğe uyuyorsa) o diziliş kalır. Tohum maçın kimliği: aynı kadroda her basış aynı
+/// öneriyi verir.
 /// </para>
 /// </summary>
-public sealed class PreviewTeamBalanceHandler(
-    IValidator<PreviewTeamBalanceQuery> validator,
-    IMatchRepository matches,
-    IMatchQueries queries,
-    IPlayerStatsQueries stats,
-    TimeProvider timeProvider)
+public sealed class PreviewTeamBalanceHandler(IValidator<PreviewTeamBalanceQuery> validator, TeamBalanceInputs inputs)
 {
-    /// <summary>Seviyesi bilinmeyen üye (profil okunamadıysa): ölçeğin ortası.</summary>
-    private const int UnknownLevel = (MatchRules.MinSkillLevel + MatchRules.MaxSkillLevel) / 2;
-
     public async Task<TeamBalancePreview> HandleAsync(PreviewTeamBalanceQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -70,60 +61,33 @@ public sealed class PreviewTeamBalanceHandler(
         }
 
         await validator.ValidateAndThrowAsync(query, cancellationToken);
-        var now = timeProvider.GetUtcNow();
+        var setup = await inputs.LoadAsync(query.ActorId, query.MatchId, query.GuestLevels, cancellationToken);
+        var roster = setup.Roster;
 
-        // Kuralı maçın kendisi söyler; okuma kilitsiz, çünkü bir şey yazılmıyor.
-        var match = await matches.GetWithRosterAsync(query.MatchId, cancellationToken) ?? throw MatchQueryErrors.NotFound();
-        match.EnsureCanBalance(query.ActorId, now);
+        var chosenA = roster.FormationA is { } a && Formations.Fits(a, setup.TeamSize) ? a : null;
+        var chosenB = roster.FormationB is { } b && Formations.Fits(b, setup.TeamSize) ? b : null;
+        var problem = setup.Problem(chosenA, chosenB);
+        var result = GeneticTeamBalancer.Balance(problem, GeneticTeamBalancer.SeedOf(query.MatchId));
 
-        var levels = (query.GuestLevels ?? []).ToDictionary(l => l!.GuestId, l => l!.Level!.Value);
-        if (levels.Keys.Any(id => match.Guests.All(g => g.Id != id)))
-        {
-            throw LineupErrors.RosterChanged();
-        }
-
-        var roster = await queries.GetRosterAsync(query.MatchId, query.ActorId, now, cancellationToken) ?? throw MatchQueryErrors.NotFound();
+        // Önerinin sahası: herkesin takımı, hattı ve sırası algoritmanın; Lineups aynısını kurar (yer var ve boş).
+        var places = result.Arrangement.Placements().ToDictionary(p => p.Id);
         var guests = roster.GuestList;
-        if (roster.Players.Any(p => p.PlayerId is null) || guests.Any(g => g.Id == Guid.Empty))
-        {
-            throw new InvalidOperationException("The organizer's roster carries every player and guest id.");
-        }
-
-        // Şu anki saha: kimin hangi takımda olduğu (az kişiyi oynatan bölünme ve "kaç kişi takım değiştiriyor").
-        var current = Lineups.Arrange(roster.Type, roster.Capacity,
-            [.. guests.Select((g, i) => new LineupGuest(i, g.Position, g.Team, g.Line, g.Order))],
-            [.. roster.Players.Select((p, i) => new LineupPlayer(i, p.Position, p.Team, p.Line, p.Order))],
-            roster.FormationA, roster.FormationB);
-        var playerTeams = TeamsOf(current, slot => slot.PlayerIndex);
-        var guestTeams = TeamsOf(current, slot => slot.GuestIndex);
-
-        var snapshots = await stats.GetAsync([.. roster.Players.Select(p => p.PlayerId!.Value)], cancellationToken);
-        var strengths = roster.Players.Select(p => snapshots.TryGetValue(p.PlayerId!.Value, out var s)
-            ? PlayerStrength.Of(s.SkillLevel ?? UnknownLevel, s.RatingAverage, s.RatingCount)
-            : UnknownLevel).ToList();
-        var memberAverage = strengths.Average();
-
-        var candidates = roster.Players
-            .Select((p, i) => new BalanceCandidate(p.PlayerId!.Value, IsGuest: false, p.Position, strengths[i], playerTeams.GetValueOrDefault(i)))
-            .Concat(guests.Select((g, i) => levels.TryGetValue(g.Id, out var level)
-                ? new BalanceCandidate(g.Id, IsGuest: true, g.Position, level, guestTeams.GetValueOrDefault(i))
-                : new BalanceCandidate(g.Id, IsGuest: true, g.Position, memberAverage, guestTeams.GetValueOrDefault(i), FixedTeam: g.Team)))
-            .ToList();
-
-        var balance = TeamBalancer.Balance(MatchSizes.TeamSizeOf(roster.Type, roster.Capacity), candidates);
-
-        // Önerinin sahası: yalnızca takım verilir, hat ve sıra kuralın (karar 18-5); diziliş de kadroya göre yeniden seçilir.
         var proposed = Lineups.Arrange(roster.Type, roster.Capacity,
-            [.. guests.Select((g, i) => new LineupGuest(i, g.Position, balance.Teams[g.Id]))],
-            [.. roster.Players.Select((p, i) => new LineupPlayer(i, p.Position, balance.Teams[p.PlayerId!.Value]))]);
+            [.. guests.Select((g, i) => new LineupGuest(i, g.Position, places[g.Id].Team, places[g.Id].Line, places[g.Id].Order))],
+            [.. roster.Players.Select((p, i) => new LineupPlayer(
+                i, p.Position, places[p.PlayerId!.Value].Team, places[p.PlayerId!.Value].Line, places[p.PlayerId!.Value].Order))],
+            result.Arrangement.FormationA, result.Arrangement.FormationB);
+
+        var byId = problem.Players.ToDictionary(p => p.Id);
+        double StrengthOf(Team team) => places.Values.Where(p => p.Team == team).Sum(p => byId[p.Id].Strength);
+        int KeepersOf(Team team) => places.Values.Count(p => p.Team == team && byId[p.Id].Primary == Position.Goalkeeper);
 
         return new TeamBalancePreview(
-            roster with { Lineup = proposed }, balance.DifferencePercent, balance.GoalkeepersA, balance.GoalkeepersB, balance.Moved);
+            roster with { Lineup = proposed },
+            TeamBalance.PercentOf(StrengthOf(Team.A), StrengthOf(Team.B)),
+            KeepersOf(Team.A),
+            KeepersOf(Team.B),
+            result.Moved,
+            result.Score);
     }
-
-    private static Dictionary<int, Team?> TeamsOf(Lineup lineup, Func<LineupSlot, int?> index) =>
-        lineup.Teams
-            .SelectMany(team => team.Slots.Select(slot => (Index: index(slot), team.Team)))
-            .Where(x => x.Index is not null)
-            .ToDictionary(x => x.Index!.Value, x => (Team?)x.Team);
 }

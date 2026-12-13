@@ -200,6 +200,7 @@ public sealed class MeEndpointTests(ApiFixture fixture)
             preferredPosition = "Forward",
             skillLevel = 3,
             preferredDistrictId = fixture.SeededDistrictId,
+            isAdult = true,
         });
         Assert.Equal(HttpStatusCode.Created, register.StatusCode);
 

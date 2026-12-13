@@ -27,6 +27,7 @@ public sealed class PreviewTeamBalanceHandlerTests
     private readonly FakeMatchRepository _matches;
     private readonly FakeMatchQueries _queries = new();
     private readonly FakePlayerStatsQueries _stats = new();
+    private readonly FakeBalanceProfileQueries _profiles = new();
 
     public PreviewTeamBalanceHandlerTests()
     {
@@ -142,6 +143,52 @@ public sealed class PreviewTeamBalanceHandlerTests
     }
 
     [Fact]
+    public async Task TheOrganizersFormation_IsKept_TheOtherIsChosen()
+    {
+        // 7'ye 7: organizatör A için 3-1-2 seçmiş; B'ninkini seçmemiş, algoritma katalogdan seçer.
+        var match = Arrange(guests: []);
+        _queries.Roster = _queries.Roster! with { FormationA = new Formation(3, 1, 2) };
+
+        var preview = await Handler().HandleAsync(new PreviewTeamBalanceQuery(Ahmet, match.Id), CancellationToken.None);
+
+        var teams = preview.Roster.Lineup!.Teams;
+        Assert.Equal(new Formation(3, 1, 2), teams.Single(t => t.Team == Team.A).Formation);
+        Assert.Contains(teams.Single(t => t.Team == Team.B).Formation, Formations.For(7));
+    }
+
+    [Fact]
+    public async Task TheProfile_DecidesTheLine_AndTheScoreComesWithIt()
+    {
+        // Kadro listesinde herkes forvet görünür; profilde Mert kaleci, Emre defans. Öneri onları kendi yerlerine koyar.
+        var match = Arrange(guests: [], capacity: 4);
+        Profile(Mert, Position.Goalkeeper);
+        Profile(Emre, Position.Defender);
+
+        var preview = await Handler().HandleAsync(new PreviewTeamBalanceQuery(Ahmet, match.Id), CancellationToken.None);
+
+        Assert.Equal(Position.Goalkeeper, LineOf(preview, Mert));
+        Assert.Equal(Position.Defender, LineOf(preview, Emre));
+        Assert.Equal(5, preview.Balance.Criteria.Count);
+        Assert.InRange(preview.Balance.Total, 0, 100);
+    }
+
+    [Fact]
+    public async Task TheSameRoster_GetsTheSameProposal()
+    {
+        var match = Arrange(guests: [new GuestEntry(null, null, Position.Midfielder)]);
+        Stats(Ahmet, 5);
+        Stats(Mert, 2);
+        Stats(Emre, 4);
+        Stats(Deniz, 3);
+
+        var first = await Handler().HandleAsync(new PreviewTeamBalanceQuery(Ahmet, match.Id), CancellationToken.None);
+        var second = await Handler().HandleAsync(new PreviewTeamBalanceQuery(Ahmet, match.Id), CancellationToken.None);
+
+        Assert.Equal(first.Roster.Lineup!.Teams.SelectMany(t => t.Slots), second.Roster.Lineup!.Teams.SelectMany(t => t.Slots));
+        Assert.Equal(first.Balance.Cost, second.Balance.Cost);
+    }
+
+    [Fact]
     public async Task ALevelForAGuestNotInTheMatch_Is409RosterChanged()
     {
         var match = Arrange(guests: []);
@@ -162,6 +209,7 @@ public sealed class PreviewTeamBalanceHandlerTests
 
         Assert.Equal("match.not_organizer", error.Code);
         Assert.Equal(0, _stats.Calls);
+        Assert.Equal(0, _profiles.Calls);
     }
 
     [Fact]
@@ -215,9 +263,17 @@ public sealed class PreviewTeamBalanceHandlerTests
             .SelectMany(t => t.Slots.Where(s => s.PlayerIndex is not null).Select(s => (preview.Roster.Players[s.PlayerIndex!.Value].PlayerId!.Value, t.Team)))
             .ToDictionary(x => x.Item1, x => x.Team);
 
+    private void Profile(Guid id, Position primary) =>
+        _profiles.Profiles[id] = new BalanceProfileSnapshot(
+            primary, null, PlayingSide.Any, PlayerAssessment.Provisional(3, primary, null), [], []);
+
+    private static Position LineOf(TeamBalancePreview preview, Guid id) =>
+        preview.Roster.Lineup!.Teams.SelectMany(t => t.Slots)
+            .Single(s => s.PlayerIndex is { } i && preview.Roster.Players[i].PlayerId == id).Line;
+
     private static Team GuestTeam(TeamBalancePreview preview, int guestIndex) =>
         preview.Roster.Lineup!.Teams.Single(t => t.Slots.Any(s => s.GuestIndex == guestIndex)).Team;
 
     private PreviewTeamBalanceHandler Handler() =>
-        new(new PreviewTeamBalanceQueryValidator(), _matches, _queries, _stats, new FixedTimeProvider(Now));
+        new(new PreviewTeamBalanceQueryValidator(), new TeamBalanceInputs(_matches, _queries, _stats, _profiles, new FixedTimeProvider(Now)));
 }

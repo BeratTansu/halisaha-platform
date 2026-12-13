@@ -30,6 +30,7 @@ public static class SessionCookies
             preferredPosition = "Forward",
             skillLevel = 3,
             preferredDistrictId = districtId,
+            isAdult = true,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var userId = (await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("userId").GetGuid();

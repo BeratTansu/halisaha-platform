@@ -284,6 +284,17 @@ public static class MatchText
         return $"Güç farkı %{preview.DifferencePercent} · {keepers}{lines}";
     }
 
+    /// <summary>Dilim 25: dengenin bir ölçütünün ekrandaki adı (sunucu adı değişirse olduğu gibi görünür).</summary>
+    public static string CriterionName(string criterion) => criterion switch
+    {
+        "Strength" => "Güç dengesi",
+        "PositionFit" => "Pozisyon uyumu",
+        "LineMatchup" => "Hat eşleşmesi",
+        "AttributeBalance" => "Özellik dengesi",
+        "Variety" => "Çeşitlilik",
+        _ => criterion,
+    };
+
     /// <summary>Kaç kişi takım değiştiriyor (Dilim 18): sıfırsa takımlar zaten dengeli.</summary>
     public static string Moved(int moved) =>
         moved == 0 ? "Kimse takım değiştirmiyor: takımlar zaten dengeli." : $"{moved} kişi takım değiştiriyor.";

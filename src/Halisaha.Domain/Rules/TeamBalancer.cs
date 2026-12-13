@@ -44,13 +44,13 @@ public sealed record TeamBalance(
     IReadOnlyDictionary<Guid, Team> Teams, double StrengthA, double StrengthB, int GoalkeepersA, int GoalkeepersB, int Moved)
 {
     /// <summary>İki takımın gücü arasındaki fark, güçlü takımın yüzdesi olarak, tam sayıya yuvarlanmış.</summary>
-    public int DifferencePercent
+    public int DifferencePercent => PercentOf(StrengthA, StrengthB);
+
+    /// <summary>İki gücün farkı, güçlü olanın yüzdesi olarak, tam sayıya yuvarlanmış (Dilim 25'te önizleme de kullanır).</summary>
+    public static int PercentOf(double strengthA, double strengthB)
     {
-        get
-        {
-            var stronger = Math.Max(StrengthA, StrengthB);
-            return stronger <= 0 ? 0 : (int)Math.Round(Math.Abs(StrengthA - StrengthB) / stronger * 100, MidpointRounding.AwayFromZero);
-        }
+        var stronger = Math.Max(strengthA, strengthB);
+        return stronger <= 0 ? 0 : (int)Math.Round(Math.Abs(strengthA - strengthB) / stronger * 100, MidpointRounding.AwayFromZero);
     }
 }
 
@@ -66,6 +66,10 @@ public sealed record TeamBalance(
 /// </para>
 /// <para>
 /// Takımların büyüklüğü olabildiğince eşit (fark en fazla bir); <see cref="BalanceCandidate.FixedTeam"/>'i olan takımında kalır.
+/// </para>
+/// <para>
+/// Dilim 25'ten beri önizleme <see cref="GeneticTeamBalancer"/>'ı kullanır; bu tam arama deneylerde karşılaştırma tabanı olarak
+/// kalır (yalnızca güçle bölme, yer ve diziliş yok).
 /// </para>
 /// </summary>
 public static class TeamBalancer

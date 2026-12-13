@@ -236,6 +236,7 @@ public sealed class VenueEndpointTests(ApiFixture fixture) : IAsyncLifetime
             preferredPosition = "Forward",
             skillLevel = 3,
             preferredDistrictId = fixture.SeededDistrictId,
+            isAdult = true,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         using var json = await ReadJsonAsync(response);

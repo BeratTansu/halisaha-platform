@@ -161,6 +161,7 @@ public sealed class AccountDeletionEndpointTests(ApiFixture fixture) : IAsyncLif
         {
             email, password = "halisaha1", firstName = "Mert", lastName = "Kaya", preferredPosition = "Forward", skillLevel = 3,
             preferredDistrictId = fixture.SeededDistrictId,
+            isAdult = true,
         });
 
         Assert.Equal(HttpStatusCode.Created, again.StatusCode);

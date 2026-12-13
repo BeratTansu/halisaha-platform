@@ -69,7 +69,9 @@ else
         {
             <div class="manage-section" tabindex="-1" @ref="lineupSection">
                 <ManageLineup Roster="shown" Busy="busy" OnSave="SaveLineupAsync" OnReset="ResetLineupAsync" OnRemove="RemoveAsync"
-                              Balance="levels => Matches.PreviewBalanceAsync(MatchId, levels, disposed.Token)" />
+                              Balance="levels => Matches.PreviewBalanceAsync(MatchId, levels, disposed.Token)"
+                              Score="(draft, levels) => Matches.ScoreBalanceAsync(
+                                  MatchId, draft.FormationA, draft.FormationB, draft.Placements, draft.GuestPlacements ?? [], levels, disposed.Token)" />
             </div>
         }
 

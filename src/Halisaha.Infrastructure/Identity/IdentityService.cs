@@ -43,6 +43,7 @@ internal sealed class IdentityService(
             LastName = user.LastName,
             PhoneNumber = user.PhoneNumber,
             CreatedAt = user.CreatedAt,
+            AdultConfirmedAt = user.AdultConfirmedAt,
         };
 
         // Sıra (Identity 10.0.14 kaynağında doğrulandı): parola doğrulama + hash -> kullanıcı doğrulama

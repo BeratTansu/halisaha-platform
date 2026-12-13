@@ -438,7 +438,7 @@ public sealed class ManageMatchPageTests : PageTestContext
     /// Önerinin sahası: Ahmet B'nin kalesine, Mert A'nın kalesine geçer (2 kişi takım değiştirir). Önerinin kadrosu başka sırada
     /// (Mert önce): yerler onun sırasını taşır, "Uygula" eski kadronun sırasını kullanırsa yanlış kişiyi yerleştirir.
     /// </summary>
-    private static string PreviewJson(string? guestsField = null) => $$$"""
+    private static string PreviewJson(string? guestsField = null, string? balance = null) => $$$"""
         {"roster":{"players":[{"displayName":"Mert K.","position":"Goalkeeper","isOrganizer":false,"isMe":false,"phone":null,"playerId":"{{{MertId}}}"},
                     {"displayName":"Ahmet Y.","position":"Midfielder","isOrganizer":true,"isMe":true,"phone":null,"playerId":"{{{AhmetId}}}"}],
          "externalPlayerCount":1,{{{guestsField ?? ""}}}
@@ -447,8 +447,63 @@ public sealed class ManageMatchPageTests : PageTestContext
              {"line":"Defender","player":null,"external":false},{"line":"Midfielder","player":null,"external":true,"guest":0},{"line":"Forward","player":null,"external":false}]},
            {"team":"B","formation":"1-2-1","slots":[{"line":"Goalkeeper","player":1,"external":false},{"line":"Defender","player":null,"external":false},
              {"line":"Midfielder","player":null,"external":false},{"line":"Midfielder","player":null,"external":false},{"line":"Forward","player":null,"external":false}]}]}},
-         "differencePercent":4,"goalkeepersA":1,"goalkeepersB":1,"moved":2}
+         "differencePercent":4,"goalkeepersA":1,"goalkeepersB":1,"moved":2{{{(balance is null ? "" : $",\"balance\":{balance}")}}}}
         """;
+
+    private static readonly string ScoreRoute = $"POST api/matches/{MatchId}/lineup/balance-score";
+
+    /// <summary>Dilim 25: puan ve beş ölçüt; <paramref name="fit"/> pozisyon uyumu (elle değişince düşen).</summary>
+    private static string ScoreJson(int total, int fit) => $$$"""
+        {"total":{{{total}}},"criteria":[{"criterion":"Strength","weight":5,"score":96},{"criterion":"PositionFit","weight":4,"score":{{{fit}}}},
+          {"criterion":"LineMatchup","weight":3,"score":90},{"criterion":"AttributeBalance","weight":2,"score":85},{"criterion":"Variety","weight":1,"score":70}]}
+        """;
+
+    [Fact]
+    public void Balance_ShowsTheScore_AndTheFiveCriteriaOnTap()
+    {
+        Api.On(BalanceRoute, HttpStatusCode.OK, PreviewJson(balance: ScoreJson(88, 80)));
+        var page = OpenLineup();
+
+        page.Find("[data-balance]").Click();
+
+        page.WaitForElement("[data-balance-score]");
+        Assert.Equal("Denge 88 / 100 ▾", page.Find("[data-balance-score]").TextContent.Trim());
+        Assert.Equal("false", page.Find("[data-balance-score]").GetAttribute("aria-expanded"));
+        Assert.Empty(page.FindAll(".balance-criteria"));
+
+        page.Find("[data-balance-score]").Click();
+
+        Assert.Equal("true", page.Find("[data-balance-score]").GetAttribute("aria-expanded"));
+        Assert.Equal(
+            ["Güç dengesi 96", "Pozisyon uyumu 80", "Hat eşleşmesi 90", "Özellik dengesi 85", "Çeşitlilik 70"],
+            page.FindAll(".balance-criteria li").Select(li => string.Join(" ", li.QuerySelectorAll("span:not(.drop)").Select(x => x.TextContent.Trim()))));
+        Assert.Empty(page.FindAll("[data-dropped]"));
+        Assert.DoesNotContain(Api.Requests, r => r.Route == ScoreRoute); // öneri kendi puanıyla gelir
+    }
+
+    [Fact]
+    public void AManualChange_RescoresTheDraft_AndMarksWhatDropped()
+    {
+        Api.On(BalanceRoute, HttpStatusCode.OK, PreviewJson(balance: ScoreJson(88, 80)));
+        Api.On(ScoreRoute, HttpStatusCode.OK, ScoreJson(81, 55));
+        var page = OpenLineup();
+        page.Find("[data-balance]").Click();
+        page.WaitForElement("[data-balance-score]");
+        page.Find("[data-balance-score]").Click();
+
+        page.Find("[data-slot='A:0']").Click(); // yalnızca seçmek: taslak değişmedi, puan istenmez
+        Assert.DoesNotContain(Api.Requests, r => r.Route == ScoreRoute);
+        page.Find("[data-slot='A:1']").Click(); // Mert kaleden defansa
+
+        page.WaitForAssertion(() => Assert.Equal("Denge 81 / 100 ▴", page.Find("[data-balance-score]").TextContent.Trim()));
+        Assert.Equal(["PositionFit"], page.FindAll("[data-dropped]").Select(d => d.Closest("li")!.GetAttribute("data-criterion")));
+        using var body = System.Text.Json.JsonDocument.Parse(Api.Requests.Single(r => r.Route == ScoreRoute).Body!);
+        Assert.Equal(("2-1-1", "1-2-1"), (body.RootElement.GetProperty("formationA").GetString(), body.RootElement.GetProperty("formationB").GetString()));
+        Assert.Contains($"{MertId} A Defender 0", body.RootElement.GetProperty("placements").EnumerateArray().Select(p =>
+            $"{p.GetProperty("playerId").GetGuid()} {p.GetProperty("team").GetString()} {p.GetProperty("line").GetString()} {p.GetProperty("order").GetInt32()}"));
+        Assert.Equal(0, body.RootElement.GetProperty("guestLevels").GetArrayLength());
+        Assert.Equal("Uygula", page.Find("[data-save]").TextContent); // hâlâ öneri; kaydetmek yine PUT
+    }
 
     [Fact]
     public void Balance_ShowsTheProposalOnThePitch_WithTheStrip_AndApplySendsItWithTheExistingPut()

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Bunit;
+using Halisaha.Web.Forms;
 using Halisaha.Web.Pages;
 using Halisaha.Web.Tests.TestDoubles;
 
@@ -84,6 +85,7 @@ public sealed class RegisterPageTests : PageTestContext
         Assert.Equal("Forward", body.GetProperty("preferredPosition").GetString());
         Assert.False(body.TryGetProperty("skillLevel", out _));
         Assert.Equal(439, body.GetProperty("preferredDistrictId").GetInt32());
+        Assert.True(body.GetProperty("isAdult").GetBoolean());
     }
 
     [Fact]
@@ -145,6 +147,7 @@ public sealed class RegisterPageTests : PageTestContext
         page.WaitForElement("#district option[value='439']");
         page.Find("#position").Change("Forward");
         page.Find("#district").Change("439");
+        page.Find("#adult").Change(true);
         Api.Offline = true;
 
         page.Find("form").Submit();
@@ -177,6 +180,35 @@ public sealed class RegisterPageTests : PageTestContext
         Assert.Empty(Api.Requests);
     }
 
+    [Fact]
+    public void WithoutConfirmingEighteen_SendsNothing() // Karar 30-4
+    {
+        var page = Open<Register>("/register");
+        FillAccount(page);
+        page.WaitForElement("#province option[value='34']");
+        page.Find("#position").Change("Forward");
+        page.Find("#province").Change("34");
+        page.WaitForElement("#district option[value='439']");
+        page.Find("#district").Change("439");
+
+        page.Find("form").Submit();
+
+        Assert.Equal(SignUpForm.AdultRule, page.Find("#adult-error").TextContent);
+        Assert.Equal("true", page.Find("#adult").GetAttribute("aria-invalid"));
+        Assert.DoesNotContain(Api.Requests, r => r.Route == RegisterRoute);
+    }
+
+    [Fact]
+    public void TheServerRefusingTheAge_MarksTheBox()
+    {
+        Api.On(RegisterRoute, () => FakeApi.Problem(HttpStatusCode.BadRequest, "validation.failed", """{"isAdult":["You must confirm that you are 18 or older."]}"""));
+        var page = Open<Register>("/register");
+        FillAccount(page);
+        FillPlayer(page);
+
+        page.WaitForAssertion(() => Assert.Equal(SignUpForm.AdultRule, page.Find("#adult-error").TextContent));
+    }
+
     private static void FillAccount(IRenderedComponent<Register> page)
     {
         page.Find("#email").Change("ahmet@example.com");
@@ -193,6 +225,7 @@ public sealed class RegisterPageTests : PageTestContext
         page.Find("#province").Change("34");
         page.WaitForElement("#district option[value='439']");
         page.Find("#district").Change("439");
+        page.Find("#adult").Change(true);
         page.Find("form").Submit();
     }
 }

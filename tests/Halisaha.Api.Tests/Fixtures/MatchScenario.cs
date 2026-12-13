@@ -44,6 +44,7 @@ public sealed class MatchScenario : IAsyncDisposable
             preferredPosition = "Forward",
             skillLevel = 3,
             preferredDistrictId = _fixture.SeededDistrictId,
+            isAdult = true,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         using var json = await ReadJsonAsync(response);

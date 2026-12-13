@@ -107,6 +107,7 @@ public sealed class InviteSuggestionsEndpointTests(ApiFixture fixture) : IAsyncL
             preferredPosition = position,
             skillLevel = 3,
             preferredDistrictId = fixture.SeededDistrictId,
+            isAdult = true,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         using var json = await MatchScenario.ReadJsonAsync(response);

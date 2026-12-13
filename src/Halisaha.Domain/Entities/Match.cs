@@ -1,4 +1,4 @@
-﻿using Halisaha.Domain.Common;
+using Halisaha.Domain.Common;
 using Halisaha.Domain.Enums;
 using Halisaha.Domain.Errors;
 using Halisaha.Domain.Rules;
@@ -365,6 +365,16 @@ public class Match
                 guest.ClearPlace();
             }
         }
+    }
+
+    /// <summary>
+    /// Taslak bir düzenin kaydedilmeden kontrolü (Dilim 25: elle değiştirilen taslağın denge puanı). <c>PUT …/lineup</c>'ın
+    /// reddettiğini aynı hatayla reddeder; kim ve ne zaman kontrolleri çağıranın (<see cref="EnsureCanBalance"/>).
+    /// </summary>
+    public void EnsureValidLineup(LineupPlan plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        _ = Validate(plan);
     }
 
     /// <summary>

@@ -141,6 +141,7 @@ public sealed class CreateAdminCommandLineTests(ApiFixture fixture)
             preferredPosition = "Forward",
             skillLevel = 3,
             preferredDistrictId = districtId,
+            isAdult = true,
         });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }

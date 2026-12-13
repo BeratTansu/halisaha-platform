@@ -67,6 +67,19 @@ public sealed class RegisterEndpointTests(ApiFixture fixture)
         Assert.Equal(Position.Midfielder, profile.PreferredPosition);
         Assert.Equal(3, profile.SkillLevel);                // Dilim 22: gönderilen 4 yok sayıldı, geçici seviye
         Assert.Equal(fixture.SeededDistrictId, profile.PreferredDistrictId);
+        Assert.Equal(user.CreatedAt, user.AdultConfirmedAt); // Karar 30-4: onayın anı, kayıtla aynı an
+    }
+
+    [Fact]
+    public async Task WithoutConfirmingEighteen_IsRefused_AndNothingIsWritten() // Karar 30-4
+    {
+        var email = UniqueEmail();
+
+        var response = await _client.PostAsJsonAsync(Url, ValidBody(email) with { IsAdult = false });
+
+        using var json = await AssertValidationProblemAsync(response);
+        Assert.Equal(["isAdult"], ErrorKeys(json));
+        Assert.False(await fixture.QueryAsync(db => db.Users.AnyAsync(u => u.Email == email)));
     }
 
     [Theory]
@@ -258,7 +271,7 @@ public sealed class RegisterEndpointTests(ApiFixture fixture)
     /// <summary>JSON gövdesi istemcinin göreceği gibi: pozisyon metin, alan adları camelCase.</summary>
     private sealed record Body(
         string? Email, string? Password, string? FirstName, string? LastName, string? PhoneNumber,
-        string PreferredPosition, int SkillLevel, int PreferredDistrictId);
+        string PreferredPosition, int SkillLevel, int PreferredDistrictId, bool IsAdult = true);
 
     private Body ValidBody(string? email = null) => new(
         email ?? UniqueEmail(), ValidPassword, "Ahmet", "Yılmaz", null, "Goalkeeper", 3, fixture.SeededDistrictId);
