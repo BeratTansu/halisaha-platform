@@ -15,7 +15,14 @@ public sealed record AdminReportResult(
     ReportReason Reason,
     string? Note,
     DateTimeOffset CreatedAt,
-    DateTimeOffset? ReviewedAt);
+    DateTimeOffset? ReviewedAt)
+{
+    /// <summary>Parti 2 (V1 A): bildirilen hakkındaki açık bildirim sayısı ("3 açık bildirim").</summary>
+    public int ReportedOpenReports { get; init; }
+
+    /// <summary>Parti 2: bildirilen şu an askıda mı (kartta "Askıya al" yerine "Askıda").</summary>
+    public bool ReportedSuspended { get; init; }
+}
 
 public sealed record ListReportsQuery(bool OpenOnly);
 

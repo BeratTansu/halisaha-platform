@@ -43,7 +43,11 @@ internal sealed class ReportStore(HalisahaDbContext context) : IReportStore
                    report.Reason,
                    report.Note,
                    report.CreatedAt,
-                   report.ReviewedAt))
+                   report.ReviewedAt)
+               {
+                   ReportedOpenReports = context.Reports.Count(r => r.ReportedId == report.ReportedId && r.ReviewedAt == null),
+                   ReportedSuspended = context.PlayerProfiles.Any(p => p.UserId == report.ReportedId && p.SuspendedAt != null),
+               })
             .Take(take)
             .ToListAsync(cancellationToken);
 

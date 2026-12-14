@@ -27,6 +27,9 @@ public sealed record RosterResponse(
         [.. roster.Players.Select(p => new RosterPlayerResponse(p.DisplayName, p.Position, p.IsOrganizer, p.IsMe, p.Phone, p.PlayerId)
         {
             Record = p.Record is { } r ? new RosterRecordResponse(r.Matches, r.Mvps) : null,
+            ParticipationId = p.ParticipationId,
+            FriendId = p.FriendId,
+            FriendRequestSent = p.FriendRequestSent,
         })],
         roster.ExternalPlayerCount,
         LineupResponse.From(roster.Lineup ?? throw new InvalidOperationException("The roster handler sets the lineup.")),
@@ -67,6 +70,18 @@ public sealed record RosterPlayerResponse(string DisplayName, Position Position,
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public RosterRecordResponse? Record { get; init; }
+
+    /// <summary>
+    /// Dilim 26 Parti 2 (kadro kartı): yalnızca sen de kadrodaysan ve satır senin değilse. Kart bununla açılır; istek ve bildir bu katılım
+    /// üzerinden (<c>/api/matches/{matchId}/participants/{participationId}/…</c>).
+    /// </summary>
+    public Guid? ParticipationId { get; init; }
+
+    /// <summary>Kart: arkadaşınsa Id'si ("Profilini gör" → <c>/friends/{id}</c>).</summary>
+    public Guid? FriendId { get; init; }
+
+    /// <summary>Kart: bu kişiye bekleyen isteğin var.</summary>
+    public bool FriendRequestSent { get; init; }
 
     // Kişisel veri ToString'de görünmez.
     private bool PrintMembers(System.Text.StringBuilder builder)
