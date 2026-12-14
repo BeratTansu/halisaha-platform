@@ -39,6 +39,9 @@ public sealed class MatchSuggestionsEndpointTests(ApiFixture fixture) : IAsyncLi
 
         var keeperless = await CreateMatchInAsync(mert.Token, home, hoursFromNow: 3);
         var withKeeper = await CreateMatchInAsync(emre.Token, home, hoursFromNow: 2);
+        // Dilim 27: karma maçın iki kalesi var; ikinci kaleci de gelince kaleci açığı kapanır.
+        var deniz = await RegisterInAsync("Deniz", home, "Goalkeeper");
+        await _scene.JoinAsync(withKeeper, emre.Token, deniz.Token);
         var nextDoor = await CreateMatchInAsync(mert.Token, neighbour, hoursFromNow: 4);
         var abroad = await CreateMatchInAsync(mert.Token, foreign, hoursFromNow: 2);
         var own = await CreateMatchInAsync(ahmet.Token, home, hoursFromNow: 2);

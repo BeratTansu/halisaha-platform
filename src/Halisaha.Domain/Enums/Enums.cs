@@ -18,8 +18,10 @@ public enum RequestType { Application = 1, Invitation = 2 }
 /// Where a request was sent from (Dilim 20, decision 20-7): <c>Suggestion</c> from a recommendation ("Sana uygun" or the ranked
 /// teammates under "Davet et"), <c>Search</c> from the search list. <c>null</c> on the request = anywhere else (a shared link, an
 /// invitation by code) or older than this field. Kept only to measure whether recommendations are used; never shown.
+/// Dilim 27: <c>Pool</c> an invitation from the "Müsait" tab; besides measuring (how many pool invitations are accepted) it carries
+/// the pool limits (one in 24 hours per organizer, seven days after a rejection).
 /// </summary>
-public enum RequestSource { Search = 1, Suggestion = 2 }
+public enum RequestSource { Search = 1, Suggestion = 2, Pool = 3 }
 
 /// <summary>
 /// <c>Removed</c> (Dilim 16): kabul edilmiş istek, organizatör oyuncuyu kadrodan çıkarınca. Bu çiftte yeni başvuruyu kapatır;
@@ -116,3 +118,53 @@ public enum AssessmentQuestion
     Frequency = 7,
     TeamHistory = 8,
 }
+
+/// <summary>
+/// Days of the week a player is available (Dilim 27, D1). A bit per day; the form only offers the next seven days, so a day
+/// name picks exactly one date (and the same day every week when it repeats). Stored as a number: never renumber.
+/// </summary>
+[Flags]
+public enum Weekdays
+{
+    None = 0,
+    Sunday = 1,
+    Monday = 2,
+    Tuesday = 4,
+    Wednesday = 8,
+    Thursday = 16,
+    Friday = 32,
+    Saturday = 64,
+    All = 127,
+}
+
+/// <summary>
+/// Parts of the day a player is available (Dilim 27, D1), in Turkish time: day 06–17, evening 17–21, night 21–06 (the night of
+/// Thursday ends Friday 06:00). <c>Any</c> = "fark etmez". Stored as a number: never renumber.
+/// </summary>
+[Flags]
+public enum AvailabilitySlots
+{
+    None = 0,
+    Day = 1,
+    Evening = 2,
+    Night = 4,
+    Any = 7,
+}
+
+/// <summary>Lines a player is available for (Dilim 27, D3). <c>Any</c> = "fark etmez". Stored as a number: never renumber.</summary>
+[Flags]
+public enum PositionSet
+{
+    None = 0,
+    Goalkeeper = 1,
+    Defender = 2,
+    Midfielder = 4,
+    Forward = 8,
+    Any = 15,
+}
+
+/// <summary>
+/// Who can find an available player in the pool (Dilim 27, D4): every organizer in his province, or only those he knows (friends
+/// and people he played with). Stored as a number: never renumber.
+/// </summary>
+public enum AvailabilityVisibility { Everyone = 1, KnownOnly = 2 }

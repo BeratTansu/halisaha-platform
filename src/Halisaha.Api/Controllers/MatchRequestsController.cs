@@ -1,10 +1,12 @@
 using Halisaha.Api.Authentication;
 using Halisaha.Api.Contracts.Requests;
+using Halisaha.Api.RateLimiting;
 using Halisaha.Application.Commands.Requests;
 using Halisaha.Application.Queries.Requests;
 using Halisaha.Application.Queries.Suggestions;
 using Halisaha.Domain.Enums;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Halisaha.Api.Controllers;
 
@@ -41,7 +43,9 @@ public sealed class MatchRequestsController : ControllerBase
     /// <c>{ playerCode }</c> kodunu bildiğin biri. 201 <c>{ id }</c>. 400 şekil ya da kod biçimi; 403 organizatör değil ya da
     /// birlikte oynamadığın biri (Id ile); 404 maç ya da kod yok; 409 maç açık değil/başlamış, zaten kadroda, bekleyen
     /// istek var, daha önce reddedildi, bekleyen davet sayısı boş yere ulaştı (<c>invitation.limit_reached</c>). Dilim 26: Id ile
-    /// arkadaşın da davet edilebilir; aranızda engel varsa (iki yönden biri) 409 <c>invitation.unavailable</c>.
+    /// arkadaşın da davet edilebilir; aranızda engel varsa (iki yönden biri) 409 <c>invitation.unavailable</c>. Dilim 27:
+    /// <c>source: "Pool"</c> ile tanımadığın biri de, bu maçın havuzunda görünüyorsa; görünmüyorsa 404 <c>player.not_found</c>, aynı
+    /// müsait oyuncuya 24 saatte ikinci havuz davetin 409 <c>invitation.pool_limit</c>.
     /// </summary>
     [HttpPost("invitations")]
     [ProducesResponseType<InvitationCreatedResponse>(StatusCodes.Status201Created)]
@@ -75,6 +79,25 @@ public sealed class MatchRequestsController : ControllerBase
     {
         var suggestions = await handler.HandleAsync(new SuggestInvitationsQuery(User.GetActorId(), matchId, pool), cancellationToken);
         return Ok(suggestions.Select(InviteSuggestionResponse.From).ToList());
+    }
+
+    /// <summary>
+    /// Dilim 27 (V2 A, "Müsait" sekmesi): bu maçın havuzu, önce "Önerilen"ler (ilin toplu ataması), sonra uyum sırası. Hiçbir şey
+    /// yazmaz. Yalnızca organizatör (403 <c>match.not_organizer</c>); 404 maç yok; 409 <c>match.not_open</c> ya da <c>match.started</c>.
+    /// Dakikada 30 (müsaitlik uçlarıyla aynı kota).
+    /// </summary>
+    [HttpGet("pool-suggestions")]
+    [EnableRateLimiting(AvailabilityRateLimiting.PolicyName)]
+    [ProducesResponseType<IReadOnlyList<PoolSuggestionResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<IReadOnlyList<PoolSuggestionResponse>>> PoolSuggestions(
+        Guid matchId, [FromServices] SuggestPoolHandler handler, CancellationToken cancellationToken)
+    {
+        var suggestions = await handler.HandleAsync(new SuggestPoolQuery(User.GetActorId(), matchId), cancellationToken);
+        return Ok(suggestions.Select(PoolSuggestionResponse.From).ToList());
     }
 
     /// <summary>

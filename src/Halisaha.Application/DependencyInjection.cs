@@ -157,6 +157,13 @@ public static class DependencyInjection
         services.AddScoped<Queries.Admin.ListSuspensionsHandler>();
         services.AddScoped<Commands.Friends.ReviewReportHandler>();
         services.AddScoped<Commands.Friends.CleanUpFriendDataHandler>();
+        services.AddScoped<Commands.Availability.CleanUpAvailabilityHandler>();
+        services.AddScoped<IValidator<Commands.Availability.SetAvailabilityCommand>, Commands.Availability.SetAvailabilityCommandValidator>();
+        services.AddScoped<Commands.Availability.SetAvailabilityHandler>();
+        services.AddScoped<Commands.Availability.ExtendAvailabilityHandler>();
+        services.AddScoped<Commands.Availability.ClearAvailabilityHandler>();
+        services.AddScoped<Queries.Availability.GetMyAvailabilityHandler>();
+        services.AddScoped<Queries.Suggestions.SuggestPoolHandler>();
         services.AddScoped<Queries.Friends.ListReportsHandler>();
         services.AddScoped<Queries.Friends.CountOpenFriendRequestsHandler>();
 

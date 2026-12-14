@@ -16,6 +16,13 @@ public static class InvitationErrors
     public static DomainException Unavailable() =>
         DomainException.Conflict("invitation.unavailable", "This player cannot be invited.");
 
+    /// <summary>
+    /// Dilim 27 (D7): bu organizatör bu müsait oyuncuya son 24 saatte bir havuz daveti gönderdi. Arkadaşa ve birlikte oynanana
+    /// uygulanmaz.
+    /// </summary>
+    public static DomainException PoolLimit() =>
+        DomainException.Conflict("invitation.pool_limit", "You already invited this available player from the pool in the last 24 hours.");
+
     public static DomainException NotTeammate() =>
         DomainException.Forbidden("invitation.not_teammate", "You can invite players you have played with, or anyone by their player code.");
 }

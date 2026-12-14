@@ -35,4 +35,13 @@ public sealed class FakeLocationQueries(CallLog log, FakeUnitOfWork unitOfWork) 
         ReceivedProvinceId = provinceId;
         return Task.FromResult(Districts);
     }
+
+    /// <summary>Dilim 27: bilinen ilçeler ve illeri; verilenlerden burada olanlar döner.</summary>
+    public List<DistrictInfo> KnownDistricts { get; } = [];
+
+    public Task<IReadOnlyList<DistrictInfo>> GetDistrictsAsync(IReadOnlyCollection<int> districtIds, CancellationToken cancellationToken)
+    {
+        log.Record("locations.get_districts");
+        return Task.FromResult<IReadOnlyList<DistrictInfo>>([.. KnownDistricts.Where(d => districtIds.Contains(d.Id))]);
+    }
 }

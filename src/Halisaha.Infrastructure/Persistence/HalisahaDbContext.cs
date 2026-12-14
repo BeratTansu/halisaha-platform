@@ -29,6 +29,7 @@ public class HalisahaDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     public DbSet<UserBlock> UserBlocks => Set<UserBlock>();
     public DbSet<Report> Reports => Set<Report>();
     public DbSet<Suspension> Suspensions => Set<Suspension>();
+    public DbSet<PlayerAvailability> PlayerAvailabilities => Set<PlayerAvailability>();
 
     /// <summary>
     /// "Etkin profil" (Dilim 26 Parti 2): silinmemiş ve askıda değil (<see cref="PlayerProfile.IsActive"/>'in SQL'i). Profil gerektiren

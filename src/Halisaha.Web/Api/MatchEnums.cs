@@ -37,7 +37,11 @@ public enum FitReason
     UsualTime = 5,
     AlmostFull = 6,
     SameProvince = 7,
+    DefenderNeeded = 8,
+    MidfielderNeeded = 9,
+    ForwardNeeded = 10,
+    Available = 11,
 }
 
 /// <summary>Başvurunun ya da davetin nereden gönderildiği (Dilim 20, karar 20-7). Yalnızca ölçüm; ekranda görünmez.</summary>
-public enum RequestSource { Search = 1, Suggestion = 2 }
+public enum RequestSource { Search = 1, Suggestion = 2, Pool = 3 }

@@ -19,6 +19,8 @@ public sealed record MatchSuggestionResult(MatchSummaryResult Match, IReadOnlyLi
 /// </summary>
 public sealed class SuggestMatchesHandler(
     ISuggestionQueries suggestions,
+    IAvailabilityRepository availability,
+    IPoolQueries pool,
     ITeammateQueries teammates,
     IFriendQueries friends,
     IPlayerStatsQueries stats,
@@ -42,8 +44,9 @@ public sealed class SuggestMatchesHandler(
         }
 
         var me = players[0];
+        var now = timeProvider.GetUtcNow();
         var candidates = await suggestions.ListCandidatesAsync(
-            me.PlayerId, me.ProvinceId, timeProvider.GetUtcNow(), MaxCandidates, cancellationToken);
+            me.PlayerId, me.ProvinceId, now, MaxCandidates, cancellationToken);
         if (candidates.Count == 0)
         {
             return [];
@@ -57,10 +60,24 @@ public sealed class SuggestMatchesHandler(
 
         var player = MatchFitInputs.Player(me, snapshots);
 
+        // Dilim 27 (D9): müsaitlik filtre değil sinyal: günü ve dilimi kapsayan maç "Müsait olduğun saatte" alır.
+        // D10: o gün o dilimde kadrosunda başka maç varsa o saatte müsait sayılmaz.
+        var zone = Commands.Availability.AvailabilityClock.Zone;
+        var mine = await availability.GetAsync(me.PlayerId, cancellationToken);
+        HashSet<(DateOnly, Halisaha.Domain.Enums.AvailabilitySlots)> busy = mine is null
+            ? []
+            : (await pool.ListBusyAsync([me.PlayerId], now.AddDays(-1), cancellationToken)).GetValueOrDefault(me.PlayerId, [])
+                .Select(start => AvailabilityWindow.WhenOf(TimeZoneInfo.ConvertTime(start, zone)))
+                .ToHashSet();
+        bool Available(SuggestionMatchRow match) =>
+            mine is not null && mine.IsActive(now) && mine.Covers(match.StartsAt, zone)
+            && !busy.Contains(AvailabilityWindow.WhenOf(TimeZoneInfo.ConvertTime(match.StartsAt, zone)));
+
         var suggested = candidates
             .Select(candidate => (
                 Candidate: candidate,
-                Fit: MatchFit.Score(player, MatchFitInputs.Match(candidate, snapshots, candidate.RosterIds.Count(mates.Contains)))))
+                Fit: MatchFit.Score(
+                    player, MatchFitInputs.Match(candidate, snapshots, candidate.RosterIds.Count(mates.Contains)), Available(candidate))))
             .Where(x => x.Fit.Points >= MatchFit.Threshold)
             .OrderByDescending(x => x.Fit.Points)
             .ThenBy(x => x.Candidate.StartsAt)

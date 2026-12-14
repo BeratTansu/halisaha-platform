@@ -54,13 +54,16 @@ public static class DependencyInjection
         services.AddScoped<IPlayerStatsQueries, PlayerStatsQueries>();
         services.AddScoped<IBalanceProfileQueries, BalanceProfileQueries>();
         services.AddScoped<ITeammateQueries, TeammateQueries>();
-        services.AddScoped<ISuggestionQueries, SuggestionQueries>();
+        services.AddScoped<SuggestionQueries>();
+        services.AddScoped<ISuggestionQueries>(sp => sp.GetRequiredService<SuggestionQueries>());
+        services.AddScoped<IPoolQueries, PoolQueries>();
         services.AddScoped<IMyMatchQueries, MyMatchQueries>();
         services.AddScoped<INotificationStore, NotificationStore>();
         services.AddScoped<IFriendRepository, FriendRepository>();
         services.AddScoped<IFriendQueries, FriendQueries>();
         services.AddScoped<IReportStore, ReportStore>();
         services.AddScoped<ISuspensionStore, SuspensionStore>();
+        services.AddScoped<IAvailabilityRepository, AvailabilityRepository>();
         services.AddSingleton<Halisaha.Application.Abstractions.Friends.IFriendLinkTokens, Friends.FriendLinkTokens>();
 
         // AddIdentity değil AddIdentityCore: cookie kimlik doğrulaması eklemez (JWT kullanılır). AddEntityFrameworkStores

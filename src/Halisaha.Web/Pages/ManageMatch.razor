@@ -84,6 +84,8 @@ else
             <div class="segments invite-tabs" role="group" aria-label="Kimi davet edeceksin">
                 <button type="button" class="segment" aria-pressed="@((pool == InvitePool.Friends) ? "true" : "false")" data-pool="friends" @onclick="() => pool = InvitePool.Friends">Arkadaşlarım</button>
                 <button type="button" class="segment" aria-pressed="@((pool == InvitePool.Teammates) ? "true" : "false")" data-pool="teammates" @onclick="() => pool = InvitePool.Teammates">Oynadıklarım</button>
+                @* Dilim 27 (V2 A): dördüncü sekme; sayı havuzdakiler. *@
+                <button type="button" class="segment" aria-pressed="@((pool == InvitePool.Available) ? "true" : "false")" data-pool="available" @onclick="() => pool = InvitePool.Available">Müsait@(available.Count > 0 ? $" {available.Count}" : "")</button>
                 <button type="button" class="segment" aria-pressed="@((pool == InvitePool.Code) ? "true" : "false")" data-pool="code" @onclick="() => pool = InvitePool.Code">Kodla</button>
             </div>
 
@@ -106,6 +108,50 @@ else
                         <span>@player.DisplayName · @PositionNames.Of(player.Position)</span>
                         <button type="button" class="primary" data-invite-code disabled="@busy" @onclick="InviteFoundAsync">Davet et</button>
                     </div>
+                }
+            }
+            else if (pool == InvitePool.Available)
+            {
+                <p class="hint">Bu maçın saatinde ve ilçesinde müsait olanlar. "Önerilen" rozeti: sistem bu kişiyi en çok bu maça yakıştırdı.</p>
+                @if (availableProblem is not null)
+                {
+                    <p class="form-error" role="alert">@availableProblem</p>
+                }
+                else if (available.Count == 0)
+                {
+                    <p class="muted" data-no-available>Şu an bu maçın saatinde ve ilçesinde müsait olan yok. Biri "Müsaitim" deyince burada görünür.</p>
+                }
+                else
+                {
+                    <ul class="roster teammates pool">
+                        @foreach (var player in available)
+                        {
+                            <li data-pool-player="@player.PlayerId">
+                                <span class="col">
+                                    <span>@player.DisplayName</span>
+                                    <span class="muted">@string.Join(", ", player.Positions.Select(AvailabilityText.Position))</span>
+                                    <span class="badges">
+                                        @if (player.Recommended)
+                                        {
+                                            <span class="badge badge-amber" data-recommended>Önerilen</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge badge-green" data-available-badge>Müsait</span>
+                                        }
+                                        @foreach (var reason in player.Reasons ?? [])
+                                        {
+                                            <span class="badge badge-blue" data-reason="@reason">@MatchText.Reason(reason)</span>
+                                        }
+                                    </span>
+                                </span>
+                                <button type="button" class="link-button" data-invite-pool="@player.PlayerId" disabled="@busy"
+                                        @onclick="() => InviteFromPoolAsync(player)">
+                                    Davet et
+                                </button>
+                            </li>
+                        }
+                    </ul>
                 }
             }
             else if (pool == InvitePool.Teammates)
@@ -312,11 +358,13 @@ else
     private List<InviteSuggestion> teammates = [];
 
     // Dilim 26 (V3): Yönet > Davet et sekmeleri.
-    private enum InvitePool { Friends, Teammates, Code }
+    private enum InvitePool { Friends, Teammates, Available, Code }
 
     private InvitePool pool = InvitePool.Friends;
     private List<InviteSuggestion> friends = [];
     private string? friendsProblem;
+    private List<PoolSuggestion> available = [];
+    private string? availableProblem;
     private PlayerLookup? found;
     private PendingRequest? rejecting;
     private string code = "";
@@ -478,6 +526,8 @@ else
         var rosterTask = Matches.GetRosterAsync(MatchId, disposed.Token);
         // Dilim 26: arkadaşların (aynı sıra). Gelmezse yalnızca o sekme hata der; sayfanın geri kalanı çalışır.
         var friendsTask = Matches.FriendInviteSuggestionsAsync(MatchId, disposed.Token);
+        // Dilim 27: havuz ("Müsait"); gelmezse yalnızca o sekme hata der.
+        var availableTask = Matches.PoolSuggestionsAsync(MatchId, disposed.Token);
         var pending = await requestsTask;
         var mates = await teammatesTask;
         var players = await rosterTask;
@@ -496,6 +546,9 @@ else
         var friendList = await friendsTask;
         friends = friendList.Value ?? [];
         friendsProblem = friendList.Value is null ? MatchText.Problem(friendList) : null;
+        var poolList = await availableTask;
+        available = poolList.Value ?? [];
+        availableProblem = poolList.Value is null ? MatchText.Problem(poolList) : null;
         (match, requests, teammates, roster, attendance) = (loaded, pending.Value, mates.Value, players.Value, null);
     }
 
@@ -543,6 +596,27 @@ else
 
     private Task InviteTeammateAsync(InviteSuggestion teammate) =>
         RunAsync(ct => Matches.InviteTeammateAsync(MatchId, teammate.PlayerId, ct), $"{teammate.DisplayName} davet edildi.");
+
+    /// <summary>
+    /// Dilim 27: havuzdan davet. 404 burada "artık havuzda değil" demek (müsaitliğini kapattı, başka maça girdi ya da görünmez oldu);
+    /// liste yeniden okunur.
+    /// </summary>
+    private async Task InviteFromPoolAsync(PoolSuggestion player)
+    {
+        ApiError? error = null;
+        await RunAsync(
+            async ct =>
+            {
+                var result = await Matches.InviteFromPoolAsync(MatchId, player.PlayerId, ct);
+                error = result.Error;
+                return result;
+            },
+            $"{player.DisplayName} davet edildi.");
+        if (error?.Code == "player.not_found")
+        {
+            actionProblem = $"{player.DisplayName} artık müsait değil; liste yenilendi.";
+        }
+    }
 
     private Task WithdrawAsync(PendingRequest invitation) =>
         RunAsync(ct => Matches.RespondAsync(MatchId, invitation.Id, RequestResponse.Withdraw, ct), $"{invitation.Player.DisplayName} davetini geri aldın.");

@@ -55,6 +55,8 @@ public static class TestApp
             builder.UseSetting("Email:Smtp:Host", "smtp.unused.invalid");
             // Şifremi unuttum da tek kovaya düşer; limitin kendisi ForgotPasswordEndpointTests'te düşük limitle denenir.
             builder.UseSetting("RateLimiting:PasswordReset:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            // Dilim 27: müsaitlik ve havuz da; limitin kendisi AvailabilityEndpointTests'te düşük limitle denenir.
+            builder.UseSetting("RateLimiting:Availability:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton<RecordingEmailTransport>();

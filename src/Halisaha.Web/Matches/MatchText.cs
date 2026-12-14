@@ -130,6 +130,10 @@ public static class MatchText
         FitReason.UsualTime => "Genelde bu saatte",
         FitReason.AlmostFull => "Dolmak üzere",
         FitReason.SameProvince => "Senin ilinde",
+        FitReason.DefenderNeeded => "Defans lazım",
+        FitReason.MidfielderNeeded => "Orta saha lazım",
+        FitReason.ForwardNeeded => "Forvet lazım",
+        FitReason.Available => "Müsait olduğun saatte",
         _ => reason.ToString(),
     };
 
@@ -210,6 +214,11 @@ public static class MatchText
         (_, "match.player_profile_required") => "Bunun için oyuncu profilin olmalı.",
         (_, "match.search_area_required") => "Aramak için bir ilçe seç.",
         (_, "system.concurrency_conflict") => "Aynı anda başka bir işlem yapıldı. Tekrar dene.",
+        // Dilim 27: müsaitlik ve havuz.
+        (_, "availability.profile_required") => "Müsait olmak için oyuncu profilin olmalı.",
+        (_, "availability.not_repeating") => "Yalnızca haftalık müsaitlik uzatılabilir.",
+        (_, "availability.not_found") => "Müsaitliğin bitmiş. Yeniden müsait olabilirsin.",
+        (_, "invitation.pool_limit") => "Bu oyuncuya son 24 saatte havuzdan davet gönderdin. Yarın tekrar deneyebilirsin.",
         // Organizatör ekranları (Dilim 14).
         (_, "invitation.limit_reached") => "Boş yer kadar davet gönderebilirsin. Bir daveti geri al ya da yer aç.",
         (_, "invitation.not_teammate") => "Bu oyuncuyu yalnızca oyuncu koduyla davet edebilirsin.",

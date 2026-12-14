@@ -10,7 +10,7 @@ namespace Halisaha.Experiments;
 /// </summary>
 public sealed class Experiments(string outputDirectory, bool quick, TextWriter log)
 {
-    public static readonly string[] Names = ["d1", "d2", "d3", "d4", "d5", "d6", "d7"];
+    public static readonly string[] Names = ["d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8"];
 
     /// <summary>D4'ün ağırlık takımları (ölçüt sırası: güç, pozisyon, hat, özellik, çeşitlilik).</summary>
     public static readonly IReadOnlyList<(string Name, double[] Weights)> WeightSets =
@@ -41,6 +41,7 @@ public sealed class Experiments(string outputDirectory, bool quick, TextWriter l
             case "d5": D5(); break;
             case "d6": D6(); break;
             case "d7": D7(); break;
+            case "d8": D8(); break;
             default: throw new ArgumentException($"Unknown experiment '{name}'.", nameof(name));
         }
 
@@ -415,6 +416,115 @@ public sealed class Experiments(string outputDirectory, bool quick, TextWriter l
 
         Save(runs, "d7-runs.csv");
         Save(summary, "d7-summary.csv");
+    }
+
+    /// <summary>
+    /// D8 (Dilim 27): havuz ataması. Bir ilin müsait oyuncuları × açık maçları büyüdükçe kesin çözüm (en düşük maliyetli akış) ne kadar
+    /// sürer, açgözlü sıralama ne kadar kaybeder (toplam uyum, kalecisiz kalan maç)? Ürünün <see cref="PoolAssignment.ExactLimit"/>'i
+    /// buradan. Küçük boyutlarda düğüm çoğaltmalı Macar'ın aynı oyuncuyu aynı maça kaç kez iki kez koyduğu da sayılır.
+    /// Maç sayısı oyuncuların dörtte biri.
+    /// </summary>
+    private void D8()
+    {
+        int[] sizes = quick ? [20, 40] : [25, 50, 100, 200, 400, 500, 600, 700, 800, 1000, 1600, 3200];
+        var seeds = quick ? 1 : 5;
+        var runs = new Csv(
+            "players", "matches", "seed", "edges", "largest_component_edges", "exact_ms", "greedy_ms", "exact_fit", "greedy_fit",
+            "greedy_loss_pct", "keeperless", "keeperless_left_exact", "keeperless_left_greedy", "duplicated_hungarian_double_picks");
+        var summary = new Csv(
+            "players", "runs", "mean_edges", "mean_largest_component_edges", "mean_exact_ms", "p95_exact_ms", "max_exact_ms", "mean_greedy_ms",
+            "mean_greedy_loss_pct", "max_greedy_loss_pct", "mean_keeperless_left_exact", "mean_keeperless_left_greedy");
+        var warm = SyntheticPool.Create(1, 50, 12);
+        PoolAssignment.Assign(warm.Matches, warm.Players, warm.Edges, int.MaxValue);
+        foreach (var size in sizes)
+        {
+            var rows = new List<(int Edges, int Largest, double ExactMs, double GreedyMs, double Loss, int LeftExact, int LeftGreedy)>();
+            for (var seed = 0; seed < seeds; seed++)
+            {
+                var pool = SyntheticPool.Create(8000 + (10 * size) + seed, size, Math.Max(1, size / 4));
+                var (exact, exactMs) = Timed(() => PoolAssignment.Assign(pool.Matches, pool.Players, pool.Edges, int.MaxValue));
+                var (greedy, greedyMs) = Timed(() => PoolAssignment.Assign(pool.Matches, pool.Players, pool.Edges, exactLimit: 0));
+                var (exactFit, greedyFit) = (PoolAssignment.TotalFit(exact, pool.Edges), PoolAssignment.TotalFit(greedy, pool.Edges));
+                if (greedyFit > exactFit)
+                {
+                    throw new InvalidOperationException("Greedy beat the exact assignment: the exact method is wrong.");
+                }
+
+                var loss = exactFit == 0 ? 0 : 100.0 * (exactFit - greedyFit) / exactFit;
+                var largest = LargestComponent(pool.Edges);
+                var doubles = size <= 200 ? DuplicatedHungarianDoublePicks(pool) : -1;
+                var (leftExact, leftGreedy) = (KeeperlessLeft(pool, exact), KeeperlessLeft(pool, greedy));
+                runs.Row(size, pool.Matches.Count, seed, pool.Edges.Count, largest, exactMs, greedyMs, exactFit, greedyFit, loss,
+                    pool.KeeperlessMatches.Count, leftExact, leftGreedy, doubles);
+                rows.Add((pool.Edges.Count, largest, exactMs, greedyMs, loss, leftExact, leftGreedy));
+            }
+
+            var times = rows.Select(r => r.ExactMs).Order().ToList();
+            summary.Row(size, rows.Count, rows.Average(r => r.Edges), rows.Average(r => r.Largest), times.Average(), Percentile(times, 0.95), times.Max(),
+                rows.Average(r => r.GreedyMs), rows.Average(r => r.Loss), rows.Max(r => r.Loss), rows.Average(r => r.LeftExact), rows.Average(r => r.LeftGreedy));
+            log.WriteLine($"  D8 {size} oyuncu: {rows.Average(r => r.Edges):0} kenar (en büyük bileşen {rows.Average(r => r.Largest):0}), kesin {times.Average():0.0} ms (p95 {Percentile(times, 0.95):0.0}), açgözlü {rows.Average(r => r.GreedyMs):0.0} ms, açgözlü kaybı %{rows.Average(r => r.Loss):0.00} (en çok %{rows.Max(r => r.Loss):0.00}), kalecisiz kalan {rows.Average(r => r.LeftExact):0.0} / {rows.Average(r => r.LeftGreedy):0.0}");
+        }
+
+        Save(runs, "d8-runs.csv");
+        Save(summary, "d8-summary.csv");
+    }
+
+    /// <summary>En büyük bağlantılı bileşenin kenar sayısı.</summary>
+    internal static int LargestComponent(IReadOnlyList<PoolEdge> edges)
+    {
+        var parent = new Dictionary<Guid, Guid>();
+        Guid Find(Guid x)
+        {
+            while (parent.TryGetValue(x, out var up) && up != x)
+            {
+                x = up;
+            }
+
+            return x;
+        }
+
+        foreach (var e in edges)
+        {
+            parent.TryAdd(e.PlayerId, e.PlayerId);
+            parent.TryAdd(e.MatchId, e.MatchId);
+            var (a, b) = (Find(e.PlayerId), Find(e.MatchId));
+            if (a != b)
+            {
+                parent[a] = b;
+            }
+        }
+
+        return edges.Count == 0 ? 0 : edges.GroupBy(e => Find(e.PlayerId)).Max(g => g.Count());
+    }
+
+    /// <summary>Kalecisi eksik olup "Önerilen"leri arasında kaleci olmayan maç sayısı.</summary>
+    internal static int KeeperlessLeft(PoolInstance pool, IReadOnlyDictionary<Guid, IReadOnlySet<Guid>> assignment) =>
+        pool.KeeperlessMatches.Count(m => !assignment.TryGetValue(m, out var set) || !set.Any(pool.Keepers.Contains));
+
+    /// <summary>
+    /// Düğüm çoğaltmalı Macar: oyuncu 2 kopya, maç eksiği kadar kopya, kare olsun diye sıfır maliyetli boş satır/sütun. Kaç oyuncunun
+    /// iki kopyası aynı maça düştü (ürünün neden en düşük maliyetli akış kullandığının ölçümü)?
+    /// </summary>
+    internal static int DuplicatedHungarianDoublePicks(PoolInstance pool)
+    {
+        var rows = pool.Players.SelectMany(p => Enumerable.Repeat(p.Id, PoolAssignment.MaxRecommendationsPerPlayer)).ToList();
+        var columns = pool.Matches.SelectMany(m => Enumerable.Repeat(m.Id, Math.Max(0, m.Missing))).ToList();
+        var n = Math.Max(rows.Count, columns.Count);
+        var fit = pool.Edges.ToDictionary(e => (e.PlayerId, e.MatchId), e => e.Fit);
+        var cost = new double[n, n];
+        for (var i = 0; i < rows.Count; i++)
+        {
+            for (var j = 0; j < columns.Count; j++)
+            {
+                cost[i, j] = -fit.GetValueOrDefault((rows[i], columns[j]));
+            }
+        }
+
+        var (_, assignment) = Hungarian.Solve(cost);
+        return Enumerable.Range(0, rows.Count)
+            .Where(i => assignment[i] < columns.Count && fit.ContainsKey((rows[i], columns[assignment[i]])))
+            .GroupBy(i => (rows[i], columns[assignment[i]]))
+            .Count(g => g.Count() > 1);
     }
 
     /// <summary>"7'ye 7" (Türkçe ek, sayının okunuşuna göre).</summary>

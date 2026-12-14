@@ -25,8 +25,13 @@ internal static class MatchFitInputs
             ? PlayerStrength.Of(player.SkillLevel, snapshot.RatingAverage, snapshot.RatingCount)
             : player.SkillLevel;
 
+    /// <summary>Oyuncu, oynadığı tek hatla (Dilim 27, D9: son oynadığı maçlardaki yerinden, yoksa profilinden).</summary>
     public static FitPlayer Player(SuggestionPlayerRow player, IReadOnlyDictionary<Guid, PlayerStatsSnapshot> stats) =>
-        new(player.DistrictId, player.ProvinceId, player.Position, StrengthOf(player, stats), [.. player.RecentStarts.Select(SlotOf)]);
+        PlayerWithLines(player, stats, [MatchFit.LineOf(player.RecentLines, player.Position)]);
+
+    /// <summary>Oyuncu, verilen hatlarla (havuzda: müsaitlikte seçtiği pozisyonlar).</summary>
+    public static FitPlayer PlayerWithLines(SuggestionPlayerRow player, IReadOnlyDictionary<Guid, PlayerStatsSnapshot> stats, IReadOnlyList<Halisaha.Domain.Enums.Position> lines) =>
+        new(player.DistrictId, player.ProvinceId, lines, StrengthOf(player, stats), [.. player.RecentStarts.Select(SlotOf)]);
 
     /// <summary>
     /// Maçın tarafı. Kadronun ortalama gücü, seviyesi okunabilen üyelerden (silinmiş hesap sayılmaz); kimse yoksa bilinmiyor.
@@ -45,7 +50,7 @@ internal static class MatchFitInputs
             match.ProvinceId,
             SlotOf(match.StartsAt),
             Domain.Entities.Match.CountMissing(match.Capacity, match.ExternalPlayerCount, match.RosterIds.Count),
-            match.HasGoalkeeper,
+            LineGaps.Of(match.Type, match.Capacity, match.FormationA, match.FormationB, match.RosterLines),
             strengths.Count == 0 ? null : strengths.Average(),
             knownPlayers);
     }

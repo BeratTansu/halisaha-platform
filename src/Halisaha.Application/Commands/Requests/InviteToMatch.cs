@@ -34,13 +34,16 @@ public sealed class InviteToMatchCommandValidator : AbstractValidator<InviteToMa
 /// <c>invitation.not_teammate</c>; ikisi de bu maça ait değişebilir veri değil) → kilit + maç (404) → çiftin geçmişi ve
 /// bekleyen davet sayısı → RequestPolicy.Invite (403 organizatör değil; 409 maç açık değil/başlamış, zaten kadroda,
 /// bekleyen istek, daha önce reddedildi, davet sınırı) → ekle. Var olmayan bir Id de 403 alır: Id tahmin eden biri
-/// "bu kişi var mı" öğrenemez.
+/// "bu kişi var mı" öğrenemez. Dilim 27: <c>source=Pool</c> ile tanımadığı biri de davet edilebilir, yalnızca bu maçın havuzunda
+/// görünüyorsa (değilse 404, 24 saat sınırı 409; <see cref="EnsureInvitableFromPoolAsync"/>).
 /// </summary>
 public sealed class InviteToMatchHandler(
     IValidator<InviteToMatchCommand> validator,
     IUserQueries users,
     ITeammateQueries teammates,
     IFriendQueries friends,
+    ISuggestionQueries suggestions,
+    IPoolQueries pool,
     IMatchRepository matches,
     IMatchRequestRepository requests,
     IUnitOfWork unitOfWork,
@@ -94,7 +97,12 @@ public sealed class InviteToMatchHandler(
                 && !await teammates.PlayedTogetherAsync(command.ActorId, playerId, cancellationToken)
                 && !await friends.AreFriendsAsync(command.ActorId, playerId, cancellationToken))
             {
-                throw InvitationErrors.NotTeammate();
+                if (command.Source != Halisaha.Domain.Enums.RequestSource.Pool)
+                {
+                    throw InvitationErrors.NotTeammate();
+                }
+
+                await EnsureInvitableFromPoolAsync(command, playerId, cancellationToken);
             }
 
             // Parti 2: arkadaşlık askıda da kalır (D3); askıdaki arkadaş Id'siyle davet edilemez (kodla aramada zaten bulunmaz).
@@ -113,5 +121,37 @@ public sealed class InviteToMatchHandler(
 
         var player = await users.FindPlayerByCodeAsync(code, cancellationToken) ?? throw PlayerErrors.NotFound();
         return player.PlayerId;
+    }
+
+    /// <summary>
+    /// Dilim 27: tanımadığı birini "Müsait" sekmesinden davet. Oyuncu bu maçın havuzunda görünmüyorsa (artık müsait değil, zamanı,
+    /// ilçesi ya da pozisyonu tutmuyor, meşgul, engel, yalnızca tanıdıklarına açık, 7 günlük ret penceresi) 404 <c>player.not_found</c>:
+    /// neden görünmediği sızmaz. Görünüyor ama bu organizatör son 24 saatte ona havuz daveti gönderdiyse 409 <c>invitation.pool_limit</c>.
+    /// Maçla ilişkisi (kadroda, bekleyen istek, ret) burada sorulmaz: RequestPolicy'nin 409'ları kilitten sonra. Kilitten önce: aynı
+    /// organizatörün iki maçından eşzamanlı iki havuz daveti ikisi de geçebilir (kabul edilen risk).
+    /// </summary>
+    private async Task EnsureInvitableFromPoolAsync(InviteToMatchCommand command, Guid playerId, CancellationToken cancellationToken)
+    {
+        var row = await suggestions.GetMatchAsync(command.MatchId, cancellationToken) ?? throw MatchQueryErrors.NotFound();
+        var facts = await pool.GetAsync(
+            row.ProvinceId, timeProvider.GetUtcNow(), Queries.Suggestions.PoolGraph.MaxMatches, playerId, cancellationToken);
+        var match = facts.Matches.FirstOrDefault(m => m.Match.Id == command.MatchId);
+        var player = facts.Players.FirstOrDefault(p => p.PlayerId == playerId);
+        if (match is null || player is null || match.OrganizerId != command.ActorId)
+        {
+            throw PlayerErrors.NotFound();
+        }
+
+        var gaps = LineGaps.Of(row.Type, row.Capacity, row.FormationA, row.FormationB, row.RosterLines);
+        var pair = Queries.Suggestions.PoolGraph.PairOf(facts, match, player, gaps) with { Related = false };
+        if (!PoolRules.IsEdge(pair with { PoolInvitedLast24Hours = false }))
+        {
+            throw PlayerErrors.NotFound();
+        }
+
+        if (pair.PoolInvitedLast24Hours)
+        {
+            throw InvitationErrors.PoolLimit();
+        }
     }
 }

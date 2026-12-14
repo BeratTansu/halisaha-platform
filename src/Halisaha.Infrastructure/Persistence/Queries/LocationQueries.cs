@@ -29,4 +29,14 @@ internal sealed class LocationQueries(HalisahaDbContext context) : ILocationQuer
             .Select(d => new LocationOption(d.Id, d.Name))
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<DistrictInfo>> GetDistrictsAsync(
+        IReadOnlyCollection<int> districtIds, CancellationToken cancellationToken)
+    {
+        var ids = districtIds.Distinct().ToList();
+        return await context.Districts
+            .Where(d => ids.Contains(d.Id))
+            .Select(d => new DistrictInfo(d.Id, d.Name, d.ProvinceId))
+            .ToListAsync(cancellationToken);
+    }
 }
