@@ -92,6 +92,23 @@ public class RosterCardHandlerTests
         Assert.Equal("participant.not_found", error.Code);
     }
 
+    private BlockParticipantHandler Block => new(
+        _matches, new BlockPlayerHandler(_friends, new FakeMatchRepository(_log, new FakeUnitOfWork(_log)), new FakeUnitOfWork(_log), new FixedTimeProvider(Now)));
+
+    [Fact]
+    public async Task Block_FromTheSpot_BlocksWithoutAReport_OutsidersGet404()
+    {
+        var outsider = await Assert.ThrowsAsync<DomainException>(() =>
+            Block.HandleAsync(new BlockParticipantCommand(Emre, MatchId, MertsSpot), CancellationToken.None));
+        Assert.Equal("participant.not_found", outsider.Code);
+        Assert.False(await _friends.IsBlockedByAsync(Emre, Mert, CancellationToken.None));
+
+        await Block.HandleAsync(new BlockParticipantCommand(Ahmet, MatchId, MertsSpot), CancellationToken.None);
+
+        Assert.True(await _friends.IsBlockedByAsync(Ahmet, Mert, CancellationToken.None));
+        Assert.Empty(_reports.Reports);
+    }
+
     [Fact]
     public async Task Report_FindsThePlayerFromTheSpot_ThenRunsTheUsualReport()
     {

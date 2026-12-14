@@ -71,6 +71,25 @@ public sealed class RosterCardEndpointTests(ApiFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FromTheRosterCard_BlockingIsSilent_AndTheyStayOnTheRoster()
+    {
+        var ahmet = await _scene.RegisterAsync("Ahmet", "Yılmaz");
+        var mert = await _scene.RegisterAsync("Mert", "Kaya");
+        var emre = await _scene.RegisterAsync("Emre", "Can");
+        var matchId = await _scene.CreateMatchAsync(ahmet.Token);
+        await _scene.JoinAsync(matchId, ahmet.Token, mert.Token);
+        var spot = (await RowAsync(matchId, ahmet.Token, 1)).GetProperty("participationId").GetGuid();
+
+        await MatchScenario.AssertProblemAsync(
+            await _scene.SendAsync("POST", $"/api/matches/{matchId}/participants/{spot}/block", emre.Token), HttpStatusCode.NotFound, "participant.not_found");
+        Assert.Equal(HttpStatusCode.NoContent, (await _scene.SendAsync("POST", $"/api/matches/{matchId}/participants/{spot}/block", ahmet.Token)).StatusCode);
+
+        using var blocks = await MatchScenario.ReadJsonAsync(await _scene.SendAsync("GET", "/api/me/blocks", ahmet.Token));
+        Assert.Equal(mert.UserId, blocks.RootElement[0].GetProperty("userId").GetGuid());
+        Assert.Equal("Mert K.", (await RowAsync(matchId, ahmet.Token, 1)).GetProperty("displayName").GetString()); // kadroda kalır (A7)
+    }
+
+    [Fact]
     public async Task ReportingFromAnOldMatch_Is403()
     {
         var ahmet = await _scene.RegisterAsync("Ahmet", "Yılmaz");

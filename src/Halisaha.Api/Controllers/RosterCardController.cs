@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Halisaha.Api.Controllers;
 
 /// <summary>
-/// Kadro kartı (Dilim 26 Parti 2, V3 B): kadrodaki biri başka bir satıra dokunur, arkadaşlık isteği gönderir ya da bildirir. Kişi Id'siyle
+/// Kadro kartı (Dilim 26 Parti 2, V3 B): kadrodaki biri başka bir satıra dokunur; arkadaşlık isteği gönderir, engeller ya da bildirir. Kişi Id'siyle
 /// değil, bu maçtaki katılımıyla: kimin olduğunu sunucu bulur. Yalnızca aynı kadrodakiler; değilse 404 <c>participant.not_found</c>.
 /// Giriş gerekir (fallback policy).
 /// </summary>
@@ -35,6 +35,23 @@ public sealed class RosterCardController : ControllerBase
         var result = await handler.HandleAsync(new SendFriendRequestToParticipantCommand(User.GetActorId(), matchId, participationId), cancellationToken);
         var body = new SendFriendRequestToParticipantResponse(result.DisplayName, result.BecameFriends);
         return result.BecameFriends ? Ok(body) : StatusCode(StatusCodes.Status201Created, body);
+    }
+
+    /// <summary>
+    /// 204: engellendi (bildirimsiz; karşı taraf öğrenmez, aynı maçta oynamaya devam edersiniz). Tekrar engellemek zararsız. 400
+    /// <c>block.self</c>; 403 <c>profile.required</c>; 404 <c>participant.not_found</c>.
+    /// </summary>
+    [HttpPost("block")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Block(
+        Guid matchId, Guid participationId, [FromServices] BlockParticipantHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new BlockParticipantCommand(User.GetActorId(), matchId, participationId), cancellationToken);
+        return NoContent();
     }
 
     /// <summary>
