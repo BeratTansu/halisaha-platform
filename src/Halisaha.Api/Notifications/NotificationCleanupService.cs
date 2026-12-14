@@ -3,7 +3,8 @@
 namespace Halisaha.Api.Notifications;
 
 /// <summary>
-/// 30 günden eski bildirimleri (Dilim 26'dan beri saklama süresi dolan arkadaşlık verisini de) silen arka plan işi (Dilim 21, 21-6 A): uygulama açılınca bir kez, sonra 6 saatte bir.
+/// 30 günden eski bildirimleri (Dilim 26'dan beri saklama süresi dolan arkadaşlık verisini, Dilim 27'den beri süresi dolan
+/// müsaitlikleri de) silen arka plan işi (Dilim 21, 21-6 A): uygulama açılınca bir kez, sonra 6 saatte bir.
 /// Ayrı bir zamanlayıcı servisi yok: tek sorgu, tek uygulama. Birden çok kopya çalışsa da zararsız (aynı DELETE).
 /// Hata uygulamayı durdurmaz: loglanır, bir sonraki turda yeniden denenir. <c>Notifications:Cleanup:Enabled=false</c> kapatır
 /// (testler kendi saatleriyle paylaşılan veritabanını temizlemesin diye).
@@ -42,6 +43,14 @@ public sealed class NotificationCleanupService(IServiceScopeFactory scopes, ILog
             if (friendData > 0)
             {
                 logger.LogInformation("Deleted {Count} friend requests, links and reports past their retention.", friendData);
+            }
+
+            // Dilim 27: süresi dolan müsaitlikler (geçmiş tutulmaz). Log'a yalnızca sayı; ilçe ya da kişi yazılmaz.
+            var availability = await scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Availability.CleanUpAvailabilityHandler>()
+                .HandleAsync(cancellationToken);
+            if (availability > 0)
+            {
+                logger.LogInformation("Deleted {Count} expired availabilities.", availability);
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
