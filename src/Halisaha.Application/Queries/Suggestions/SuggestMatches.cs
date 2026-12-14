@@ -19,6 +19,7 @@ public sealed record MatchSuggestionResult(MatchSummaryResult Match, IReadOnlyLi
 /// </summary>
 public sealed class SuggestMatchesHandler(
     ISuggestionQueries suggestions,
+    IAvailabilityRepository availability,
     ITeammateQueries teammates,
     IFriendQueries friends,
     IPlayerStatsQueries stats,
@@ -42,8 +43,9 @@ public sealed class SuggestMatchesHandler(
         }
 
         var me = players[0];
+        var now = timeProvider.GetUtcNow();
         var candidates = await suggestions.ListCandidatesAsync(
-            me.PlayerId, me.ProvinceId, timeProvider.GetUtcNow(), MaxCandidates, cancellationToken);
+            me.PlayerId, me.ProvinceId, now, MaxCandidates, cancellationToken);
         if (candidates.Count == 0)
         {
             return [];
@@ -57,10 +59,16 @@ public sealed class SuggestMatchesHandler(
 
         var player = MatchFitInputs.Player(me, snapshots);
 
+        // Dilim 27 (D9): müsaitlik filtre değil sinyal: günü ve dilimi kapsayan maç "Müsait olduğun saatte" alır.
+        var mine = await availability.GetAsync(me.PlayerId, cancellationToken);
+        bool Available(SuggestionMatchRow match) =>
+            mine is not null && mine.IsActive(now) && mine.Covers(match.StartsAt, Commands.Availability.AvailabilityClock.Zone);
+
         var suggested = candidates
             .Select(candidate => (
                 Candidate: candidate,
-                Fit: MatchFit.Score(player, MatchFitInputs.Match(candidate, snapshots, candidate.RosterIds.Count(mates.Contains)))))
+                Fit: MatchFit.Score(
+                    player, MatchFitInputs.Match(candidate, snapshots, candidate.RosterIds.Count(mates.Contains)), Available(candidate))))
             .Where(x => x.Fit.Points >= MatchFit.Threshold)
             .OrderByDescending(x => x.Fit.Points)
             .ThenBy(x => x.Candidate.StartsAt)

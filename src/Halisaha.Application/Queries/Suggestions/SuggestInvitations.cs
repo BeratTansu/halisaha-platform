@@ -67,7 +67,8 @@ public sealed class SuggestInvitationsHandler(
             .Select(mate => (
                 Mate: mate,
                 Fit: players.TryGetValue(mate.PlayerId, out var player)
-                    ? MatchFit.Score(MatchFitInputs.Player(player, snapshots), fitMatch)
+                    // Bu sekmelerde müsaitlik hesaplanmaz (havuz sekmesinin işi, Dilim 27).
+                    ? MatchFit.Score(MatchFitInputs.Player(player, snapshots), fitMatch, available: false)
                     : new FitScore(0, [])))
             .OrderByDescending(x => x.Fit.Points)
             .ThenByDescending(x => x.Mate.MatchesTogether)

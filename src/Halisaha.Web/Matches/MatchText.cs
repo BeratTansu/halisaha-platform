@@ -130,6 +130,10 @@ public static class MatchText
         FitReason.UsualTime => "Genelde bu saatte",
         FitReason.AlmostFull => "Dolmak üzere",
         FitReason.SameProvince => "Senin ilinde",
+        FitReason.DefenderNeeded => "Defans lazım",
+        FitReason.MidfielderNeeded => "Orta saha lazım",
+        FitReason.ForwardNeeded => "Forvet lazım",
+        FitReason.Available => "Müsait olduğun saatte",
         _ => reason.ToString(),
     };
 

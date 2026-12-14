@@ -35,7 +35,10 @@ public sealed class SuggestInvitationsHandlerTests
         _match = Match.Create(Ahmet, 7, MatchType.Mixed, Now.AddDays(1), 14, 0, null, Now.AddDays(-1));
         _matches.Stored = _match;
         _suggestions.Matches[_match.Id] = new SuggestionMatchRow(
-            _match.Id, MatchType.Mixed, _match.StartsAt, 14, 0, [Ahmet], HasGoalkeeper: false, 1, "Saha", Kadikoy, "Kadıköy", Istanbul);
+            _match.Id, MatchType.Mixed, _match.StartsAt, 14, 0, [Ahmet], null, null,
+            // Dilim 27: dış hatlar dolu (iki takım 3-2-1), iki kale boş: yalnızca kaleci sorusu açık.
+            [.. Enumerable.Repeat(Position.Defender, 6), .. Enumerable.Repeat(Position.Midfielder, 4), .. Enumerable.Repeat(Position.Forward, 2)],
+            1, "Saha", Kadikoy, "Kadıköy", Istanbul);
         _stats.Snapshots[Ahmet] = new PlayerStatsSnapshot(0, null, [], SkillLevel: 3);
     }
 
@@ -51,7 +54,7 @@ public sealed class SuggestInvitationsHandlerTests
     {
         var id = Guid.NewGuid();
         _teammates.Teammates.Add(new TeammateResult(id, name, position, together, Now.AddDays(-daysAgo)));
-        _suggestions.Players.Add(new SuggestionPlayerRow(id, district, Istanbul, position, level, []));
+        _suggestions.Players.Add(new SuggestionPlayerRow(id, district, Istanbul, position, level, [], []));
         return id;
     }
 
@@ -98,6 +101,20 @@ public sealed class SuggestInvitationsHandlerTests
         Assert.Equal([FitReason.GoalkeeperNeeded], suggestions[0].Reasons);
         // Mert'in puanında ilçe ve tanıdık var; organizatöre ikisi de gösterilmez.
         Assert.Empty(suggestions[1].Reasons);
+    }
+
+    [Fact]
+    public async Task TheLine_ComesFromWhereHePlayedLately_NotFromHisProfile()
+    {
+        // Dilim 27 (D9): Can'ın profili forvet ama son maçlarında kalede durdu: kaleci açığı onu öne çıkarır.
+        var can = Mate("Can", Position.Forward);
+        _suggestions.Players[^1] = _suggestions.Players[^1] with { RecentLines = [Position.Goalkeeper, Position.Goalkeeper, Position.Forward] };
+        var mert = Mate("Mert", Position.Forward);
+
+        var suggestions = await SuggestAsync();
+
+        Assert.Equal([can, mert], suggestions.Select(s => s.Teammate.PlayerId));
+        Assert.Equal([FitReason.GoalkeeperNeeded], suggestions[0].Reasons);
     }
 
     [Fact]

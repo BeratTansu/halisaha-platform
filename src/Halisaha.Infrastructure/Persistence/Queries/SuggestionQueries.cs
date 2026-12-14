@@ -32,11 +32,20 @@ internal sealed class SuggestionQueries(HalisahaDbContext context) : ISuggestion
                                 && match.Status == MatchStatus.Completed
                           orderby match.StartsAt descending
                           select match.StartsAt).Take(recentMatches).ToList(),
+                // Dilim 27 (D9): oynadığı hat, oynanan kadro fotoğrafından (Dilim 22), en yeniden; fotoğrafı olmayan maç sayılmaz.
+                Lines = (from mine in participations
+                         join match in context.Matches on mine.MatchId equals match.Id
+                         where mine.PlayerId == p.UserId
+                               && mine.Attendance == Attendance.Present
+                               && match.Status == MatchStatus.Completed
+                               && mine.PlayedLine != null
+                         orderby match.StartsAt descending, match.Id
+                         select mine.PlayedLine!.Value).Take(Domain.Rules.MatchFit.LineHistoryMatches).ToList(),
             })
             .ToListAsync(cancellationToken);
 
         return [.. rows.Select(r => new SuggestionPlayerRow(
-            r.UserId, r.PreferredDistrictId, r.ProvinceId, r.PreferredPosition, r.SkillLevel, r.Recent))];
+            r.UserId, r.PreferredDistrictId, r.ProvinceId, r.PreferredPosition, r.SkillLevel, r.Recent, r.Lines))];
     }
 
     public async Task<IReadOnlyList<SuggestionMatchRow>> ListCandidatesAsync(
@@ -87,10 +96,14 @@ internal sealed class SuggestionQueries(HalisahaDbContext context) : ISuggestion
                 m.Capacity,
                 Guests = m.Guests.Count(),
                 RosterIds = m.Participations.OrderBy(p => p.JoinedAt).Select(p => p.PlayerId).ToList(),
-                // Kaleci: organizatörün kaleye koyduğu biri, kalecilik tercih eden bir üye ya da kaleci +1.
-                HasGoalkeeper = m.Guests.Any(g => g.Position == Position.Goalkeeper || g.Line == Position.Goalkeeper)
-                                || m.Participations.Any(p => p.Line == Position.Goalkeeper
-                                    || context.PlayerProfiles.Any(pp => pp.UserId == p.PlayerId && pp.PreferredPosition == Position.Goalkeeper)),
+                m.FormationA,
+                m.FormationB,
+                // Dilim 27: kadronun hatları. Üye: organizatörün koyduğu hat, yoksa tercih ettiği pozisyon. +1: koyulan hat, yoksa yazılan
+                // pozisyon; ikisi de yoksa hiçbir hattı doldurmaz (null, aşağıda atılır).
+                MemberLines = m.Participations
+                    .Select(p => p.Line ?? context.PlayerProfiles.Where(pp => pp.UserId == p.PlayerId).Select(pp => (Position?)pp.PreferredPosition).FirstOrDefault())
+                    .ToList(),
+                GuestLines = m.Guests.Select(g => g.Line ?? g.Position).ToList(),
                 VenueId = m.Venue!.Id,
                 VenueName = m.Venue.Name,
                 m.Venue.DistrictId,
@@ -100,7 +113,8 @@ internal sealed class SuggestionQueries(HalisahaDbContext context) : ISuggestion
             .ToListAsync(cancellationToken);
 
         return [.. rows.Select(r => new SuggestionMatchRow(
-            r.Id, r.Type, r.StartsAt, r.Capacity, r.Guests, r.RosterIds, r.HasGoalkeeper,
+            r.Id, r.Type, r.StartsAt, r.Capacity, r.Guests, r.RosterIds, r.FormationA, r.FormationB,
+            [.. r.MemberLines.Concat(r.GuestLines).OfType<Position>()],
             r.VenueId, r.VenueName, r.DistrictId, r.DistrictName, r.ProvinceId))];
     }
 }

@@ -20,7 +20,7 @@ public sealed class InviteSuggestionsEndpointTests(ApiFixture fixture) : IAsyncL
     public async Task DisposeAsync() => await _scene.DisposeAsync();
 
     [Fact]
-    public async Task AfterAPlayedMatch_AhmetSeesTheKeeperFirst_WithoutThePendingOne_AndOnlyTheKeeperReason()
+    public async Task AfterAPlayedMatch_AhmetSeesTheKeeperFirst_WithoutThePendingOne_AndOnlyTheLineReasons()
     {
         var (ahmet, mert, emre, can) = await PlayOneMatchAsync();
         var next = await _scene.CreateMatchAsync(ahmet.Token);
@@ -33,7 +33,8 @@ public sealed class InviteSuggestionsEndpointTests(ApiFixture fixture) : IAsyncL
         var items = json.RootElement.EnumerateArray().ToList();
         Assert.Equal([emre.UserId, mert.UserId], items.Select(i => i.GetProperty("playerId").GetGuid()));
         Assert.Equal(["GoalkeeperNeeded"], items[0].GetProperty("reasons").EnumerateArray().Select(r => r.GetString()!));
-        Assert.Empty(items[1].GetProperty("reasons").EnumerateArray());
+        // Dilim 27: kaleci sinyali hat açığına genişledi; yeni maçta Ahmet tek forvet, karma 7'ye 7'nin iki forvet yeri var.
+        Assert.Equal(["ForwardNeeded"], items[1].GetProperty("reasons").EnumerateArray().Select(r => r.GetString()!));
         // Biçim: birlikte oynadıklarım satırı + gerekçe; seviye, ilçe, puan yok.
         Assert.Equal(
             ["displayName", "lastPlayedAt", "matchesTogether", "playerId", "position", "reasons"],

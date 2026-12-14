@@ -25,13 +25,19 @@ public sealed class SuggestMatchesHandlerTests
 
     private readonly FakeFriendStore _friends = new(new CallLog());
 
-    private SuggestMatchesHandler Handler => new(_suggestions, _teammates, _friends, _stats, new FixedTimeProvider(Now));
+    private readonly FakeAvailabilityRepository _availability = new();
+
+    private SuggestMatchesHandler Handler => new(_suggestions, _availability, _teammates, _friends, _stats, new FixedTimeProvider(Now));
 
     private Task<IReadOnlyList<MatchSuggestionResult>> SuggestAsync() =>
         Handler.HandleAsync(new SuggestMatchesQuery(_ahmet), CancellationToken.None);
 
     private void AhmetIs(Position position = Position.Midfielder, int level = 3, int district = Kadikoy, params DateTimeOffset[] recent) =>
-        _suggestions.Players.Add(new SuggestionPlayerRow(_ahmet, district, Istanbul, position, level, recent));
+        _suggestions.Players.Add(new SuggestionPlayerRow(_ahmet, district, Istanbul, position, level, recent, []));
+
+    // Dilim 27: karma 7'ye 7'nin varsayılan dizilişi (3-2-1) iki takım için dolu; yalnızca kaleci sorusu açık kalır.
+    private static readonly List<Position> FullOutfield =
+        [.. Enumerable.Repeat(Position.Defender, 6), .. Enumerable.Repeat(Position.Midfielder, 4), .. Enumerable.Repeat(Position.Forward, 2)];
 
     // Akşam 20:00 Türkiye = 17:00 UTC.
     private static DateTimeOffset Evening(int day) => new(2026, 12, day, 17, 0, 0, TimeSpan.Zero);
@@ -42,9 +48,45 @@ public sealed class SuggestMatchesHandlerTests
     {
         var row = new SuggestionMatchRow(
             Guid.NewGuid(), MatchType.Mixed, startsAt ?? Evening(12), capacity, 0,
-            roster.Length == 0 ? [Guid.NewGuid()] : roster, hasGoalkeeper, 1, "Saha", district, "İlçe", Istanbul);
+            roster.Length == 0 ? [Guid.NewGuid()] : roster, null, null,
+            hasGoalkeeper ? FullOutfield.Append(Position.Goalkeeper).Append(Position.Goalkeeper).ToList() : FullOutfield,
+            1, "Saha", district, "İlçe", Istanbul);
         _suggestions.Candidates.Add(row);
         return row;
+    }
+
+    [Fact]
+    public async Task AvailabilityThatCoversTheMatch_PutsItFirst_WithTheAvailableReason()
+    {
+        // Dilim 27 (D9): Ahmet perşembe akşamı müsait; aynı ilçede iki eş maç, biri perşembe 20:00 (Türkiye), biri cumartesi.
+        AhmetIs(district: Kadikoy);
+        var turkey = Halisaha.Application.Commands.Availability.AvailabilityClock.Zone;
+        _availability.Add(new Halisaha.Domain.Entities.PlayerAvailability(
+            _ahmet,
+            new Halisaha.Domain.Entities.AvailabilityChoice(
+                [new DateOnly(2026, 12, 17)], AvailabilitySlots.Evening, PositionSet.Any, [Kadikoy], AvailabilityVisibility.Everyone, false),
+            new DateOnly(2026, 12, 11), turkey, Now.AddDays(-1)));
+        var saturday = Candidate(Kadikoy, Evening(12));
+        var thursday = Candidate(Kadikoy, Evening(17));
+
+        var suggestions = await SuggestAsync();
+
+        Assert.Equal([thursday.Id, saturday.Id], suggestions.Select(s => s.Match.Id));
+        Assert.Equal([FitReason.SameDistrict, FitReason.Available], suggestions[0].Reasons);
+    }
+
+    [Fact]
+    public async Task AnExpiredAvailability_GivesNoSignal()
+    {
+        AhmetIs(district: Kadikoy);
+        _availability.Add(new Halisaha.Domain.Entities.PlayerAvailability(
+            _ahmet,
+            new Halisaha.Domain.Entities.AvailabilityChoice(
+                [new DateOnly(2026, 12, 10)], AvailabilitySlots.Any, PositionSet.Any, [Kadikoy], AvailabilityVisibility.Everyone, true),
+            new DateOnly(2026, 12, 10), Halisaha.Application.Commands.Availability.AvailabilityClock.Zone, Now.AddDays(-29)));
+        Candidate(Kadikoy, Evening(17));
+
+        Assert.DoesNotContain(FitReason.Available, Assert.Single(await SuggestAsync()).Reasons);
     }
 
     [Fact]

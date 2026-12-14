@@ -5,14 +5,22 @@ namespace Halisaha.Application.Abstractions.Persistence;
 
 /// <summary>
 /// Önerinin oyuncu tarafının ham hâli (Dilim 20): profilin ilçesi/ili, pozisyonu, seviyesi ve son oynadığı maçların başlama
-/// saatleri (tamamlanmış, "geldi"). Saat alışkanlığı bunlardan hesaplanır, saklanmaz.
+/// saatleri (tamamlanmış, "geldi"). Saat alışkanlığı bunlardan hesaplanır, saklanmaz. Dilim 27: <paramref name="RecentLines"/>
+/// son oynanan maçlarda gerçekten oynadığı hatlar (oynanan kadro fotoğrafı), en yeniden; oynadığı hat bunlardan hesaplanır.
 /// </summary>
 public sealed record SuggestionPlayerRow(
-    Guid PlayerId, int DistrictId, int ProvinceId, Position Position, int SkillLevel, IReadOnlyList<DateTimeOffset> RecentStarts);
+    Guid PlayerId,
+    int DistrictId,
+    int ProvinceId,
+    Position Position,
+    int SkillLevel,
+    IReadOnlyList<DateTimeOffset> RecentStarts,
+    IReadOnlyList<Position> RecentLines);
 
 /// <summary>
-/// Önerinin maç tarafının ham hâli: kim kadroda (Id'ler, güç ve tanıdık hesabı için), kadroda ya da +1'lerde kaleci var mı,
-/// saha ve ilçesi/ili. Eksik oyuncu domain formülüyle hesaplanır.
+/// Önerinin maç tarafının ham hâli: kim kadroda (Id'ler, güç ve tanıdık hesabı için), saha ve ilçesi/ili. Eksik oyuncu domain
+/// formülüyle hesaplanır. Dilim 27: kaleci var mı yerine hat açığının girdileri: organizatörün dizilişleri ve kadronun (üyeler ve
+/// +1'ler) hatları; açık domain'de (<see cref="Domain.Rules.LineGaps"/>).
 /// </summary>
 public sealed record SuggestionMatchRow(
     Guid Id,
@@ -21,7 +29,9 @@ public sealed record SuggestionMatchRow(
     int Capacity,
     int ExternalPlayerCount,
     IReadOnlyList<Guid> RosterIds,
-    bool HasGoalkeeper,
+    Domain.Rules.Formation? FormationA,
+    Domain.Rules.Formation? FormationB,
+    IReadOnlyList<Position> RosterLines,
     int VenueId,
     string VenueName,
     int DistrictId,
