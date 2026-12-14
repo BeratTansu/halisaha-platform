@@ -16,4 +16,7 @@ public interface ILocationQueries
 
     /// <summary>İlin ilçeleri, sırasız; il yoksa <c>null</c> (ilçesi olmayan il ile olmayan il ayrılır).</summary>
     Task<IReadOnlyList<LocationOption>?> ListDistrictsAsync(int provinceId, CancellationToken cancellationToken);
+
+    /// <summary>Verilen ilçelerden var olanlar, illeriyle (Dilim 27); olmayan Id listede yoktur. Sırasız.</summary>
+    Task<IReadOnlyList<DistrictInfo>> GetDistrictsAsync(IReadOnlyCollection<int> districtIds, CancellationToken cancellationToken);
 }

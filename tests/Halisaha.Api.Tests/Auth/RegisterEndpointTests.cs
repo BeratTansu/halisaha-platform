@@ -317,5 +317,8 @@ public sealed class RegisterEndpointTests(ApiFixture fixture)
 
         public Task<IReadOnlyList<Halisaha.Application.Queries.Locations.LocationOption>?> ListDistrictsAsync(int provinceId, CancellationToken cancellationToken) =>
             Task.FromException<IReadOnlyList<Halisaha.Application.Queries.Locations.LocationOption>?>(exception);
+
+        public Task<IReadOnlyList<Halisaha.Application.Queries.Locations.DistrictInfo>> GetDistrictsAsync(IReadOnlyCollection<int> districtIds, CancellationToken cancellationToken) =>
+            Task.FromException<IReadOnlyList<Halisaha.Application.Queries.Locations.DistrictInfo>>(exception);
     }
 }

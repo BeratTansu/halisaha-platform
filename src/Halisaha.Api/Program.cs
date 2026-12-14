@@ -100,6 +100,8 @@ builder.Services.AddAuthRateLimiting();
 builder.Services.AddPlayerCodeRateLimiting();
 // Arkadaş davet bağlantısı (Dilim 26): önizleme girişsiz; IP başına ayrı kota.
 builder.Services.AddFriendLinkRateLimiting();
+// Müsaitlik ve havuz uçları (Dilim 27).
+builder.Services.AddAvailabilityRateLimiting();
 // Oturum yenileme ve çıkış (Dilim 11): IP başına ayrı kota.
 builder.Services.AddRefreshRateLimiting();
 // İlan çözümleme (Dilim 19): IP başına ayrı kota; uygulama çapındaki günlük tavan Ai:DailyLimit.
