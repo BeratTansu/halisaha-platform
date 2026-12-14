@@ -163,6 +163,7 @@ public static class DependencyInjection
         services.AddScoped<Commands.Availability.ExtendAvailabilityHandler>();
         services.AddScoped<Commands.Availability.ClearAvailabilityHandler>();
         services.AddScoped<Queries.Availability.GetMyAvailabilityHandler>();
+        services.AddScoped<Queries.Suggestions.SuggestPoolHandler>();
         services.AddScoped<Queries.Friends.ListReportsHandler>();
         services.AddScoped<Queries.Friends.CountOpenFriendRequestsHandler>();
 

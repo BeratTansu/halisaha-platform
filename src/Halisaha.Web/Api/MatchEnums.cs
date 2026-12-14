@@ -44,4 +44,4 @@ public enum FitReason
 }
 
 /// <summary>Başvurunun ya da davetin nereden gönderildiği (Dilim 20, karar 20-7). Yalnızca ölçüm; ekranda görünmez.</summary>
-public enum RequestSource { Search = 1, Suggestion = 2 }
+public enum RequestSource { Search = 1, Suggestion = 2, Pool = 3 }

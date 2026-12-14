@@ -18,8 +18,10 @@ public enum RequestType { Application = 1, Invitation = 2 }
 /// Where a request was sent from (Dilim 20, decision 20-7): <c>Suggestion</c> from a recommendation ("Sana uygun" or the ranked
 /// teammates under "Davet et"), <c>Search</c> from the search list. <c>null</c> on the request = anywhere else (a shared link, an
 /// invitation by code) or older than this field. Kept only to measure whether recommendations are used; never shown.
+/// Dilim 27: <c>Pool</c> an invitation from the "Müsait" tab; besides measuring (how many pool invitations are accepted) it carries
+/// the pool limits (one in 24 hours per organizer, seven days after a rejection).
 /// </summary>
-public enum RequestSource { Search = 1, Suggestion = 2 }
+public enum RequestSource { Search = 1, Suggestion = 2, Pool = 3 }
 
 /// <summary>
 /// <c>Removed</c> (Dilim 16): kabul edilmiş istek, organizatör oyuncuyu kadrodan çıkarınca. Bu çiftte yeni başvuruyu kapatır;

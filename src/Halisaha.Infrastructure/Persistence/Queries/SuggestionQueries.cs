@@ -84,8 +84,10 @@ internal sealed class SuggestionQueries(HalisahaDbContext context) : ISuggestion
         return ids.ToHashSet();
     }
 
-    /// <summary>Maç satırından öneri bilgisine tek projeksiyon: aday listesi ve tek maç aynı tanımı kullanır.</summary>
-    private async Task<IReadOnlyList<SuggestionMatchRow>> ProjectAsync(IQueryable<Match> matches, CancellationToken cancellationToken)
+    /// <summary>
+    /// Maç satırından öneri bilgisine tek projeksiyon: aday listesi, tek maç ve (Dilim 27) havuzun maçları aynı tanımı kullanır.
+    /// </summary>
+    internal async Task<IReadOnlyList<SuggestionMatchRow>> ProjectAsync(IQueryable<Match> matches, CancellationToken cancellationToken)
     {
         var rows = await matches
             .Select(m => new

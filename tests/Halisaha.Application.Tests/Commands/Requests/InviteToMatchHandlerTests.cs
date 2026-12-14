@@ -136,6 +136,6 @@ public class InviteToMatchHandlerTests
     private FakeFriendStore Friends { get; } = new(new CallLog());
 
     private Task<Guid> Handle(InviteToMatchCommand command) =>
-        new InviteToMatchHandler(new InviteToMatchCommandValidator(), _users, _teammates, Friends, _matches, _requests, _unitOfWork, new FixedTimeProvider(Now))
+        new InviteToMatchHandler(new InviteToMatchCommandValidator(), _users, _teammates, Friends, new FakeSuggestionQueries(), new FakePoolQueries(), _matches, _requests, _unitOfWork, new FixedTimeProvider(Now))
             .HandleAsync(command, CancellationToken.None);
 }

@@ -26,8 +26,9 @@ public sealed class SuggestMatchesHandlerTests
     private readonly FakeFriendStore _friends = new(new CallLog());
 
     private readonly FakeAvailabilityRepository _availability = new();
+    private readonly FakePoolQueries _pool = new();
 
-    private SuggestMatchesHandler Handler => new(_suggestions, _availability, _teammates, _friends, _stats, new FixedTimeProvider(Now));
+    private SuggestMatchesHandler Handler => new(_suggestions, _availability, _pool, _teammates, _friends, _stats, new FixedTimeProvider(Now));
 
     private Task<IReadOnlyList<MatchSuggestionResult>> SuggestAsync() =>
         Handler.HandleAsync(new SuggestMatchesQuery(_ahmet), CancellationToken.None);
@@ -73,6 +74,22 @@ public sealed class SuggestMatchesHandlerTests
 
         Assert.Equal([thursday.Id, saturday.Id], suggestions.Select(s => s.Match.Id));
         Assert.Equal([FitReason.SameDistrict, FitReason.Available], suggestions[0].Reasons);
+    }
+
+    [Fact]
+    public async Task BusyAtThatTime_GivesNoAvailableSignal()
+    {
+        // D10: Ahmet perşembe akşamı başka bir maçın kadrosunda (perşembe 19:00 Türkiye).
+        AhmetIs(district: Kadikoy);
+        _availability.Add(new Halisaha.Domain.Entities.PlayerAvailability(
+            _ahmet,
+            new Halisaha.Domain.Entities.AvailabilityChoice(
+                [new DateOnly(2026, 12, 17)], AvailabilitySlots.Evening, PositionSet.Any, [Kadikoy], AvailabilityVisibility.Everyone, false),
+            new DateOnly(2026, 12, 11), Halisaha.Application.Commands.Availability.AvailabilityClock.Zone, Now));
+        _pool.Busy[_ahmet] = [new DateTimeOffset(2026, 12, 17, 16, 0, 0, TimeSpan.Zero)];
+        Candidate(Kadikoy, Evening(17));
+
+        Assert.DoesNotContain(FitReason.Available, Assert.Single(await SuggestAsync()).Reasons);
     }
 
     [Fact]
