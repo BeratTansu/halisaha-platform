@@ -17,7 +17,8 @@ internal sealed class TeammateQueries(HalisahaDbContext context) : ITeammateQuer
                    join match in context.Matches on mine.MatchId equals match.Id
                    join other in participations on match.Id equals other.MatchId
                    join user in context.Users on other.PlayerId equals user.Id
-                   join profile in context.PlayerProfiles on other.PlayerId equals profile.UserId
+                   // Dilim 17: silinmiş hesap davet listesinde görünmez, davet edilemez; Parti 2'den beri askıdaki de (etkin profil).
+                   join profile in context.ActivePlayerProfiles on other.PlayerId equals profile.UserId
                    where mine.PlayerId == playerId
                          && mine.Attendance == Attendance.Present
                          // Yedek: "geldi" yalnızca tamamlanmış maçta yazılabilir (RecordAttendance ve Complete), bu satır o
@@ -25,8 +26,6 @@ internal sealed class TeammateQueries(HalisahaDbContext context) : ITeammateQuer
                          && match.Status == MatchStatus.Completed
                          && other.PlayerId != playerId
                          && other.Attendance == Attendance.Present
-                         // Dilim 17: silinmiş hesap davet listesinde görünmez, davet edilemez.
-                         && profile.DeletedAt == null
                          // Dilim 26 (B4): aralarında engel olan (iki yönden biri) listede görünmez.
                          && !context.UserBlocks.Any(b => (b.BlockerId == playerId && b.BlockedId == other.PlayerId)
                                                        || (b.BlockerId == other.PlayerId && b.BlockedId == playerId))
@@ -56,9 +55,8 @@ internal sealed class TeammateQueries(HalisahaDbContext context) : ITeammateQuer
         return (from mine in participations
                 join match in context.Matches on mine.MatchId equals match.Id
                 join other in participations on match.Id equals other.MatchId
-                join profile in context.PlayerProfiles on other.PlayerId equals profile.UserId
+                join profile in context.ActivePlayerProfiles on other.PlayerId equals profile.UserId
                 where mine.PlayerId == playerId
-                      && profile.DeletedAt == null
                       && mine.Attendance == Attendance.Present
                       && match.Status == MatchStatus.Completed
                       && other.PlayerId == otherId

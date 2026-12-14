@@ -27,14 +27,14 @@ internal sealed class FriendRepository(HalisahaDbContext context) : IFriendRepos
 
         var ids = userIds.Distinct().Order().ToArray();
 
-        // Id sırasıyla: aynı iki oyuncuyu kilitleyen iki komut karşılıklı beklemez (maç kilidindeki kural). Silinmiş profil de
-        // kilitlenir (sıra bozulmasın) ama dönmez.
+        // Id sırasıyla: aynı iki oyuncuyu kilitleyen iki komut karşılıklı beklemez (maç kilidindeki kural). Silinmiş ya da askıdaki
+        // profil de kilitlenir (sıra bozulmasın) ama dönmez: etkin profil (ActivePlayerProfiles ile aynı tanım).
         var rows = await context.Database
             .SqlQuery<LockedProfile>(
-                $"SELECT \"UserId\", \"DeletedAt\" IS NOT NULL AS \"IsDeleted\" FROM \"PlayerProfiles\" WHERE \"UserId\" = ANY({ids}) ORDER BY \"UserId\" FOR NO KEY UPDATE")
+                $"SELECT \"UserId\", (\"DeletedAt\" IS NULL AND \"SuspendedAt\" IS NULL) AS \"IsActive\" FROM \"PlayerProfiles\" WHERE \"UserId\" = ANY({ids}) ORDER BY \"UserId\" FOR NO KEY UPDATE")
             .ToListAsync(cancellationToken);
 
-        return rows.Where(r => !r.IsDeleted).Select(r => r.UserId).ToHashSet();
+        return rows.Where(r => r.IsActive).Select(r => r.UserId).ToHashSet();
     }
 
     public async Task<FriendPair> GetPairAsync(Guid first, Guid second, CancellationToken cancellationToken)
@@ -111,5 +111,5 @@ internal sealed class FriendRepository(HalisahaDbContext context) : IFriendRepos
 
     public void Remove(Friendship friendship) => context.Friendships.Remove(friendship);
 
-    private sealed record LockedProfile(Guid UserId, bool IsDeleted);
+    private sealed record LockedProfile(Guid UserId, bool IsActive);
 }

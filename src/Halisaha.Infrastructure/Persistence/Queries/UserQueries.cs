@@ -59,11 +59,11 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
                  }))
         .SingleOrDefaultAsync(cancellationToken);
 
-    // Dilim 22: silinmiş hesabın profili yok sayılır (cevapları da zaten silindi).
+    // Dilim 22: silinmiş hesabın profili yok sayılır (cevapları da zaten silindi); Parti 2'den beri askıdakinin de.
     public async Task<AssessmentSnapshot?> GetAssessmentAsync(Guid userId, CancellationToken cancellationToken)
     {
-        var row = await context.PlayerProfiles
-            .Where(p => p.UserId == userId && p.DeletedAt == null)
+        var row = await context.ActivePlayerProfiles
+            .Where(p => p.UserId == userId)
             .Select(p => new
             {
                 p.PreferredPosition,
@@ -83,7 +83,8 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
     }
 
     public Task<PlayerLookupResult?> FindPlayerByCodeAsync(string code, CancellationToken cancellationToken) =>
-        (from profile in context.PlayerProfiles
+        // Parti 2: askıdakinin kodu durur (kaldırınca geri gelir) ama aramada bulunmaz; silinmişin kodu zaten yok.
+        (from profile in context.ActivePlayerProfiles
          join user in context.Users on profile.UserId equals user.Id
          where profile.Code == code
          select new PlayerLookupResult(
@@ -93,9 +94,9 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
              profile.PreferredPosition))
         .SingleOrDefaultAsync(cancellationToken);
 
-    // AnyAsync entity yüklemez (SELECT EXISTS).
+    // AnyAsync entity yüklemez (SELECT EXISTS). Parti 2: "etkin profil" (silinmemiş ve askıda değil).
     public Task<bool> HasPlayerProfileAsync(Guid userId, CancellationToken cancellationToken) =>
-        context.PlayerProfiles.AnyAsync(p => p.UserId == userId && p.DeletedAt == null, cancellationToken);
+        context.ActivePlayerProfiles.AnyAsync(p => p.UserId == userId, cancellationToken);
 
     // Nullable'a projeksiyon: profil yoksa SingleOrDefault 0 değil null döner.
     public Task<int?> GetPreferredDistrictIdAsync(Guid userId, CancellationToken cancellationToken) =>

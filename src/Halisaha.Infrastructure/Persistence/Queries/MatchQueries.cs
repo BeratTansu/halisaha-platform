@@ -53,7 +53,7 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                      && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected),
                  match.Participations.Any(p => p.PlayerId == viewerId && p.Attendance == Attendance.Present),
                  context.MatchRequests.Any(r => r.MatchId == match.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Removed)),
-             context.PlayerProfiles.Any(p => p.UserId == viewerId && p.DeletedAt == null),
+             context.ActivePlayerProfiles.Any(p => p.UserId == viewerId),
              match.CompletedAt)
          {
              // Dilim 22: açıklanmış MVP'ler; üyenin adı kullanıcı tablosundan (silinmişse anonim), +1'inki maçtan.

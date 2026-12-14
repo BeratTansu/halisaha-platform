@@ -97,6 +97,12 @@ public sealed class InviteToMatchHandler(
                 throw InvitationErrors.NotTeammate();
             }
 
+            // Parti 2: arkadaşlık askıda da kalır (D3); askıdaki arkadaş Id'siyle davet edilemez (kodla aramada zaten bulunmaz).
+            if (playerId != command.ActorId && !await users.HasPlayerProfileAsync(playerId, cancellationToken))
+            {
+                throw PlayerErrors.NotFound();
+            }
+
             return playerId;
         }
 

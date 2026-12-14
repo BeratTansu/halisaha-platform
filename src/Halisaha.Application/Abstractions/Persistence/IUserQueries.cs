@@ -12,8 +12,8 @@ public interface IUserQueries
     Task<MeResult?> GetMeAsync(Guid userId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Kullanıcının oyuncu profili var mı. Karar 2: oyuncu olmanın göstergesi rol değil profildir; maç açmak gibi
-    /// profil gerektiren işlemler bunu sorar (admin'in profili yoktur).
+    /// Kullanıcının etkin oyuncu profili var mı (Dilim 26 Parti 2: silinmemiş ve askıda değil). Karar 2: oyuncu olmanın göstergesi
+    /// rol değil profildir; maç açmak gibi profil gerektiren işlemler bunu sorar (admin'in profili yoktur).
     /// </summary>
     Task<bool> HasPlayerProfileAsync(Guid userId, CancellationToken cancellationToken);
 

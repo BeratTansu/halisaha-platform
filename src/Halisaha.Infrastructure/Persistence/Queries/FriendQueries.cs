@@ -12,7 +12,8 @@ internal sealed class FriendQueries(HalisahaDbContext context) : IFriendQueries
                where friendship.UserAId == userId || friendship.UserBId == userId
                let friendId = friendship.UserAId == userId ? friendship.UserBId : friendship.UserAId
                join user in context.Users on friendId equals user.Id
-               join profile in context.PlayerProfiles on friendId equals profile.UserId
+               // Parti 2 (D3): askıdaki arkadaş listeden sessizce düşer; arkadaşlık satırı kalır, askı kalkınca geri gelir.
+               join profile in context.ActivePlayerProfiles on friendId equals profile.UserId
                orderby user.ShortName, friendId
                select new FriendResult(friendId, user.ShortName, profile.PreferredPosition, friendship.CreatedAt))
             .ToListAsync(cancellationToken);
@@ -22,7 +23,8 @@ internal sealed class FriendQueries(HalisahaDbContext context) : IFriendQueries
                where request.SenderId == userId || request.RecipientId == userId
                let otherId = request.SenderId == userId ? request.RecipientId : request.SenderId
                join user in context.Users on otherId equals user.Id
-               join profile in context.PlayerProfiles on otherId equals profile.UserId
+               // Parti 2 (D7): askıdakiyle bekleyen istekler görünmez ama silinmez; askı kalkınca döner.
+               join profile in context.ActivePlayerProfiles on otherId equals profile.UserId
                select new FriendRequestRow(request, user.ShortName, profile.PreferredPosition))
             .ToListAsync(cancellationToken);
 
@@ -32,7 +34,8 @@ internal sealed class FriendQueries(HalisahaDbContext context) : IFriendQueries
         return (from friendship in context.Friendships
                 where friendship.UserAId == a && friendship.UserBId == b && viewerId != friendId
                 join user in context.Users on friendId equals user.Id
-                join profile in context.PlayerProfiles on friendId equals profile.UserId
+                // Parti 2: askıdaki arkadaşın profili 404 (arkadaşın değilmiş gibi; askıda olduğu söylenmez, D4).
+                join profile in context.ActivePlayerProfiles on friendId equals profile.UserId
                 select new FriendProfileRow(
                     friendId,
                     user.ShortName,
@@ -63,6 +66,7 @@ internal sealed class FriendQueries(HalisahaDbContext context) : IFriendQueries
                           where ids.Contains(participation.MatchId) && participation.PlayerId != viewerId
                                 && context.Friendships.Any(f => (f.UserAId == viewerId && f.UserBId == participation.PlayerId)
                                                              || (f.UserBId == viewerId && f.UserAId == participation.PlayerId))
+                                && context.ActivePlayerProfiles.Any(p => p.UserId == participation.PlayerId)
                           join user in context.Users on participation.PlayerId equals user.Id
                           select new { participation.MatchId, user.ShortName })
             .ToListAsync(cancellationToken);
@@ -77,7 +81,8 @@ internal sealed class FriendQueries(HalisahaDbContext context) : IFriendQueries
 
     public Task<int> CountOpenIncomingRequestsAsync(Guid recipientId, DateTimeOffset sentAfter, CancellationToken cancellationToken) =>
         context.FriendRequests.CountAsync(
-            r => r.RecipientId == recipientId && r.Status == Domain.Enums.FriendRequestStatus.Pending && r.CreatedAt > sentAfter,
+            r => r.RecipientId == recipientId && r.Status == Domain.Enums.FriendRequestStatus.Pending && r.CreatedAt > sentAfter
+                 && context.ActivePlayerProfiles.Any(p => p.UserId == r.SenderId),
             cancellationToken);
 
     public Task<bool> AreFriendsAsync(Guid first, Guid second, CancellationToken cancellationToken)
@@ -101,6 +106,8 @@ internal sealed class FriendQueries(HalisahaDbContext context) : IFriendQueries
     private IQueryable<FriendLinkRow> Links(System.Linq.Expressions.Expression<Func<Halisaha.Domain.Entities.FriendLink, bool>> filter) =>
         from link in context.FriendLinks.Where(filter)
         join owner in context.Users on link.OwnerId equals owner.Id
+        // Parti 2: askıdakinin bağlantısı geçersiz görünür (404 friend.link_invalid); satır kalır, askı kalkınca yeniden çalışır.
+        where context.ActivePlayerProfiles.Any(p => p.UserId == link.OwnerId)
         select new FriendLinkRow(link.Id, link.OwnerId, owner.ShortName, link.ExpiresAt, link.RevokedAt, link.JoinedCount);
 
     public async Task<(Guid SenderId, Guid RecipientId)?> GetRequestPairAsync(Guid requestId, CancellationToken cancellationToken)
