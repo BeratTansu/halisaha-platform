@@ -25,7 +25,7 @@ public sealed class DeleteAccountCommandValidator : AbstractValidator<DeleteAcco
 /// <summary>
 /// 204. Sıra: şekil (400) → kim: silinmemiş oyuncu profili (403 <c>profile.required</c>; admin kendini silemez, son admin
 /// kilitlenmesin) → parola, transaction DIŞINDA (login'in sayacı; 400 <c>auth.wrong_password</c>, 429
-/// <c>auth.locked_out</c>) → önizleme (hangi maçlar) → transaction: maçlar Id sırasıyla kilitlenir (ilk okuma), bekleyen
+/// <c>auth.locked_out</c>) → önizleme (hangi maçlar) → transaction: profil kilitlenir (ilk okuma; Parti 2), maçlar Id sırasıyla kilitlenir, bekleyen
 /// istekler okunur, <see cref="AccountDeletion"/> kuralları (geri çek, reddet, iptal, ayrıl), profil silinmiş işaretlenir,
 /// kişi verisi temizlenir, bütün oturumlar kapanır. Hepsi ya birlikte olur ya hiçbiri: yarısı silinmiş hesap kalmaz.
 /// Elde kalan access token en çok 15 dk geçerli; profil gerektiren her işlem "silinmemiş profil" sorar (kabul edilen risk).
@@ -77,6 +77,13 @@ public sealed class DeleteAccountHandler(
 
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
+            // Dilim 26 Parti 2: önce profil, sonra maçlar (askıya alma ve engel ile aynı kilit sırası). Bu arada askıya alındıysa
+            // ya da başka bir sekmede silindiyse profil artık etkin değil: 403, hiçbir şey değişmez.
+            if (await profiles.LockAsync(normalized.ActorId, ct) != ProfileLockState.Active)
+            {
+                throw ProfileErrors.Required();
+            }
+
             var locked = await matches.GetManyForUpdateAsync(plan.MatchIdsToLock, ct);
             var pending = await requests.GetPendingOfPlayerAsync(normalized.ActorId, plan.MatchIdsToLock, ct);
             AccountDeletion.Apply(normalized.ActorId, locked, pending, now);

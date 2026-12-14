@@ -22,6 +22,9 @@ public interface IReportStore
     /// <summary>İncelemek için (takip edilir).</summary>
     Task<Report?> GetAsync(Guid reportId, CancellationToken cancellationToken);
 
+    /// <summary>Parti 2: kişi hakkındaki incelenmemiş bildirimler (takip edilir); askıyla birlikte incelendi olurlar.</summary>
+    Task<IReadOnlyList<Report>> GetOpenAboutAsync(Guid reportedId, CancellationToken cancellationToken);
+
     void Add(Report report);
 
     /// <summary>Saklama: <paramref name="cutoff"/>'tan eski bütün bildirimleri siler; silinen sayı.</summary>

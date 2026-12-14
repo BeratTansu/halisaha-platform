@@ -12,10 +12,11 @@ namespace Halisaha.Domain.Rules;
 /// <item>Organizatörü olduğu maç: iptal edilir. Kadrosunda olduğu maç: ayrılır, yeri boşalır.</item>
 /// </list>
 /// Başlamış, tamamlanmış ya da iptal edilmiş maçlara dokunulmaz: kadro, yoklama ve puanlar geçmiş olarak kalır (K9).
+/// Dilim 26 Parti 2: askıya alma da aynı kuralı uygular (D2); dönen sayılar admin'e "N maç iptal, M maçtan çıktı" der.
 /// </summary>
 public static class AccountDeletion
 {
-    public static void Apply(
+    public static AccountDeletionOutcome Apply(
         Guid playerId, IReadOnlyCollection<Match> matches, IReadOnlyCollection<MatchRequest> pendingRequests, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(matches);
@@ -48,18 +49,26 @@ public static class AccountDeletion
             }
         }
 
+        var (cancelled, left) = (0, 0);
         foreach (var match in matches.Where(m => IsUpcoming(m, now)))
         {
             if (match.IsOrganizer(playerId))
             {
                 match.Cancel(playerId, now);
+                cancelled++;
             }
             else if (match.IsParticipant(playerId))
             {
                 match.Withdraw(playerId, now);
+                left++;
             }
         }
+
+        return new AccountDeletionOutcome(cancelled, left);
     }
 
     private static bool IsUpcoming(Match match, DateTimeOffset now) => match.Status == MatchStatus.Open && !match.HasStarted(now);
 }
+
+/// <summary>Kuralın sonucu: iptal edilen maç (organizatörüydü) ve ayrıldığı maç (kadrodaydı) sayısı.</summary>
+public sealed record AccountDeletionOutcome(int CancelledMatches, int LeftMatches);

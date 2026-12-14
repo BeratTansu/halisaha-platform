@@ -148,6 +148,8 @@ public static class DependencyInjection
         services.AddScoped<Commands.Friends.BlockPlayerHandler>();
         services.AddScoped<Commands.Friends.UnblockPlayerHandler>();
         services.AddScoped<Commands.Friends.ReportPlayerHandler>();
+        services.AddScoped<Commands.Admin.GetSuspensionPreviewHandler>();
+        services.AddScoped<Commands.Admin.SuspendUserHandler>();
         services.AddScoped<Commands.Friends.ReviewReportHandler>();
         services.AddScoped<Commands.Friends.CleanUpFriendDataHandler>();
         services.AddScoped<Queries.Friends.ListReportsHandler>();

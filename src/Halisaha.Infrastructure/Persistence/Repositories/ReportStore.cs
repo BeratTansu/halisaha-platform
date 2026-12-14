@@ -50,6 +50,9 @@ internal sealed class ReportStore(HalisahaDbContext context) : IReportStore
     public Task<Report?> GetAsync(Guid reportId, CancellationToken cancellationToken) =>
         context.Reports.SingleOrDefaultAsync(r => r.Id == reportId, cancellationToken);
 
+    public async Task<IReadOnlyList<Report>> GetOpenAboutAsync(Guid reportedId, CancellationToken cancellationToken) =>
+        await context.Reports.Where(r => r.ReportedId == reportedId && r.ReviewedAt == null).OrderBy(r => r.Id).ToListAsync(cancellationToken);
+
     public void Add(Report report) => context.Reports.Add(report);
 
     public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) =>

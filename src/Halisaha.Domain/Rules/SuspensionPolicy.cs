@@ -24,13 +24,7 @@ public static class SuspensionPolicy
         ArgumentNullException.ThrowIfNull(profile);
         ArgumentNullException.ThrowIfNull(openReports);
 
-        var cleaned = ReportPolicy.CleanNote(note)
-            ?? throw DomainException.Validation("suspension.note_required", "Write an internal note: why is this account suspended?");
-        if (cleaned.Length > MaxNoteLength)
-        {
-            throw DomainException.Validation("suspension.note_too_long", $"The note can have at most {MaxNoteLength} characters.");
-        }
-
+        var cleaned = CleanNote(note);
         if (profile.IsDeleted)
         {
             throw DomainException.Conflict("profile.deleted", "The account has been deleted.");
@@ -53,6 +47,19 @@ public static class SuspensionPolicy
 
         profile.MarkSuspended(now);
         return new Suspension(profile.UserId, adminId, cleaned, [.. openReports.Select(r => r.Id).Order()], now);
+    }
+
+    /// <summary>
+    /// İç not: kontrol karakterleri boşluğa, kenar boşlukları atılır (bildirim notuyla aynı). Boşsa 400 <c>suspension.note_required</c>,
+    /// uzunsa 400 <c>suspension.note_too_long</c>. Komut kilitten önce de çağırır: 400, 404 ve 409'dan önce gelir.
+    /// </summary>
+    public static string CleanNote(string? note)
+    {
+        var cleaned = ReportPolicy.CleanNote(note)
+            ?? throw DomainException.Validation("suspension.note_required", "Write an internal note: why is this account suspended?");
+        return cleaned.Length > MaxNoteLength
+            ? throw DomainException.Validation("suspension.note_too_long", $"The note can have at most {MaxNoteLength} characters.")
+            : cleaned;
     }
 
     /// <summary>

@@ -42,6 +42,20 @@ public class AccountDeletionTests
     }
 
     [Fact]
+    public void TheOutcome_CountsCancelledAndLeftMatches_NotThePastOnes() // Parti 2: askı önizlemesi ve sonucu bunu gösterir
+    {
+        var mine = OrganizedBy(Mert);
+        var emres = OrganizedBy(Emre);
+        emres.AddParticipant(Mert, Now);
+        var other = OrganizedBy(TestData.Organizer);
+        other.AddParticipant(Mert, Now);
+        var later = TestData.StartsAt.AddMinutes(1); // hepsi başladı: hiçbirine dokunulmaz
+
+        Assert.Equal(new AccountDeletionOutcome(0, 0), AccountDeletion.Apply(Mert, [mine, emres, other], [], later));
+        Assert.Equal(new AccountDeletionOutcome(1, 2), AccountDeletion.Apply(Mert, [mine, emres, other], [], Now));
+    }
+
+    [Fact]
     public void PendingApplication_IsWithdrawn_PendingInvitation_IsRejected()
     {
         var first = OrganizedBy(Emre);

@@ -221,6 +221,7 @@ public class DependencyInjectionTests
         services.AddScoped<IFriendQueries>(sp => sp.GetRequiredService<FakeFriendStore>());
         services.AddSingleton<Halisaha.Application.Abstractions.Friends.IFriendLinkTokens, FakeFriendLinkTokens>();
         services.AddScoped<IReportStore, FakeReportStore>();
+        services.AddScoped<ISuspensionStore, FakeSuspensionStore>();
         services.AddScoped<Halisaha.Application.Abstractions.Listings.IListingParser, FakeListingParser>();
         services.AddSingleton<Halisaha.Application.Abstractions.Listings.IListingParseBudget, FakeListingParseBudget>();
         services.AddSingleton<Halisaha.Application.Abstractions.Email.IPasswordResetThrottle, FakePasswordResetThrottle>();
