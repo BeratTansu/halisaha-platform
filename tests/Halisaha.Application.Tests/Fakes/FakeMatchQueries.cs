@@ -10,6 +10,17 @@ public sealed class FakeMatchQueries : IMatchQueries
 
     public Dictionary<Guid, Halisaha.Domain.Enums.Position> PreferredPositions { get; } = [];
 
+    /// <summary>Parti 2: (maç, katılım) → oyuncu; <see cref="Members"/> (maç, oyuncu) kadrodakiler.</summary>
+    public Dictionary<(Guid MatchId, Guid ParticipationId), RosterMate> RosterMates { get; } = [];
+
+    public HashSet<(Guid MatchId, Guid PlayerId)> Members { get; } = [];
+
+    public Task<RosterMate?> FindRosterMateAsync(Guid matchId, Guid participationId, Guid actorId, CancellationToken cancellationToken)
+    {
+        Log?.Record("queries.roster_mate");
+        return Task.FromResult(Members.Contains((matchId, actorId)) ? RosterMates.GetValueOrDefault((matchId, participationId)) : null);
+    }
+
     public Task<IReadOnlyDictionary<Guid, Halisaha.Domain.Enums.Position>> GetPreferredPositionsAsync(Guid matchId, CancellationToken cancellationToken)
     {
         Log?.Record("queries.positions");

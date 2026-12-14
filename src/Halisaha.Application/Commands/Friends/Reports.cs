@@ -44,6 +44,25 @@ public sealed class ReportPlayerHandler(
     }
 }
 
+/// <summary>Kadrodan bildir (Dilim 26 Parti 2, D6): kişi Id'siyle değil, bu maçtaki katılımıyla.</summary>
+public sealed record ReportParticipantCommand(Guid ActorId, Guid MatchId, Guid ParticipationId, ReportReason Reason, string? Note);
+
+/// <summary>
+/// Sıra: katılımın oyuncusu (bu maçta yoksa ya da sen kadroda değilsen 404 <c>participant.not_found</c>) → sonra bildirmenin bütün
+/// kuralları (<see cref="ReportPlayerHandler"/>: kendin 400, son 30 günde aynı maçta değilse 403, açık bildirim 409, günde 10 429) ve
+/// engel. Maç 30 günden eskiyse B6 tutmaz: 403.
+/// </summary>
+public sealed class ReportParticipantHandler(IMatchQueries matches, ReportPlayerHandler reports)
+{
+    public async Task HandleAsync(ReportParticipantCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var mate = await matches.FindRosterMateAsync(command.MatchId, command.ParticipationId, command.ActorId, cancellationToken)
+            ?? throw RosterErrors.ParticipantNotFound();
+        await reports.HandleAsync(new ReportPlayerCommand(command.ActorId, mate.PlayerId, command.Reason, command.Note), cancellationToken);
+    }
+}
+
 public sealed record ReviewReportCommand(Guid AdminId, Guid ReportId);
 
 /// <summary>Admin bildirime baktı (B7). Yoksa 404 <c>report.not_found</c>; tekrar çağrılabilir.</summary>

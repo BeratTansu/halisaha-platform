@@ -124,6 +124,15 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
             .SingleOrDefaultAsync(cancellationToken);
     }
 
+    public Task<RosterMate?> FindRosterMateAsync(Guid matchId, Guid participationId, Guid actorId, CancellationToken cancellationToken) =>
+        (from participation in context.Set<MatchParticipation>()
+         join user in context.Users on participation.PlayerId equals user.Id
+         where participation.Id == participationId
+               && participation.MatchId == matchId
+               && context.Set<MatchParticipation>().Any(p => p.MatchId == matchId && p.PlayerId == actorId)
+         select new RosterMate(participation.PlayerId, user.ShortName))
+        .SingleOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyDictionary<Guid, Position>> GetPreferredPositionsAsync(Guid matchId, CancellationToken cancellationToken) =>
         await (from participation in context.Matches.Where(m => m.Id == matchId).SelectMany(m => m.Participations)
                join profile in context.PlayerProfiles on participation.PlayerId equals profile.UserId
