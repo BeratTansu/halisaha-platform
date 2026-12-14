@@ -1,0 +1,238 @@
+@implements IDisposable
+@inject AvailabilityClient Availability
+@inject LocationClient Locations
+@inject TimeProvider Clock
+
+@* "Müsait ol" formu (Dilim 27, V1 A). Gün çipleri önümüzdeki 7 gün; dilim; en çok 3 ilçe (profil ilçesi seçili gelir, profil ilinden);
+   pozisyon (profildeki seçili gelir); "Her hafta tekrarla" ve "Yalnızca tanıdıklarım görsün". Organizatör yalnızca ad, pozisyon ve
+   "Müsait" görür (D4). Kurallar sunucuda; burada yalnızca gönderilebilir mi. *@
+<div class="sheet-backdrop">
+    <div class="sheet avail-sheet" role="dialog" aria-modal="true" aria-labelledby="avail-title">
+        <h2 id="avail-title">Müsaitim</h2>
+        <p class="hint">Organizatörler seni davet edebilir. Organizatör yalnızca adını, pozisyonunu ve "Müsait" etiketini görür.</p>
+
+        <h3 class="avail-label" id="avail-days">Hangi günler · önümüzdeki 7 gün</h3>
+        <div class="avail-chips" role="group" aria-labelledby="avail-days">
+            @foreach (var day in Week)
+            {
+                <button type="button" class="chip @(days.Contains(day) ? "on" : "")" aria-pressed="@Pressed(days.Contains(day))"
+                        data-day="@day.ToString("yyyy-MM-dd")" @onclick="() => Toggle(days, day)">
+                    @AvailabilityText.DayChip(day, Today)
+                </button>
+            }
+        </div>
+
+        <h3 class="avail-label" id="avail-slots">Saat</h3>
+        <div class="avail-chips" role="group" aria-labelledby="avail-slots">
+            @foreach (var slot in new[] { AvailabilitySlot.Day, AvailabilitySlot.Evening, AvailabilitySlot.Night, AvailabilitySlot.Any })
+            {
+                <button type="button" class="chip @(slots.Contains(slot) ? "on" : "")" aria-pressed="@Pressed(slots.Contains(slot))"
+                        data-slot="@slot" @onclick="() => ToggleExclusive(slots, slot, AvailabilitySlot.Any)">
+                    @AvailabilityText.Slot(slot)
+                </button>
+            }
+        </div>
+
+        <h3 class="avail-label" id="avail-districts">Nerede · en çok 3 ilçe</h3>
+        <div class="avail-chips" role="group" aria-labelledby="avail-districts">
+            @foreach (var district in districts)
+            {
+                <button type="button" class="chip on" aria-pressed="true" aria-label="@($"{district.Name}, kaldır")"
+                        data-district="@district.Id" @onclick="() => districts.Remove(district)">
+                    @district.Name ✓
+                </button>
+            }
+            @if (districts.Count < MaxDistricts && !adding)
+            {
+                <button type="button" class="chip" data-add-district @onclick="StartAddingAsync">+ İlçe ekle</button>
+            }
+        </div>
+        @if (adding)
+        {
+            <label for="avail-district-select" class="visually-hidden">Eklenecek ilçe</label>
+            <select id="avail-district-select" data-district-select @onchange="AddDistrict">
+                <option value="">İlçe seç</option>
+                @foreach (var option in provinceDistricts.Where(o => districts.All(d => d.Id != o.Id)))
+                {
+                    <option value="@option.Id">@option.Name</option>
+                }
+            </select>
+        }
+
+        <h3 class="avail-label" id="avail-positions">Pozisyon</h3>
+        <div class="avail-chips" role="group" aria-labelledby="avail-positions">
+            @foreach (var position in new[] { PositionChoice.Goalkeeper, PositionChoice.Defender, PositionChoice.Midfielder, PositionChoice.Forward, PositionChoice.Any })
+            {
+                <button type="button" class="chip @(positions.Contains(position) ? "on" : "")" aria-pressed="@Pressed(positions.Contains(position))"
+                        data-position="@position" @onclick="() => ToggleExclusive(positions, position, PositionChoice.Any)">
+                    @(position == PositionChoice.Midfielder ? "Orta" : AvailabilityText.Position(position))
+                </button>
+            }
+        </div>
+
+        <div class="avail-switch">
+            <span class="col">
+                <span class="name">Her hafta tekrarla</span>
+                <span class="hint">@(repeats ? "4 hafta boyunca, sonra uzatabilirsin" : "Seçtiğin günlerden sonra kendiliğinden biter")</span>
+            </span>
+            <button type="button" role="switch" class="switch-toggle" aria-checked="@Pressed(repeats)" aria-label="Her hafta tekrarla"
+                    data-repeats @onclick="() => repeats = !repeats"><span></span></button>
+        </div>
+        <div class="avail-switch">
+            <span class="col">
+                <span class="name">Yalnızca tanıdıklarım görsün</span>
+                <span class="hint">@(knownOnly ? "Yalnızca arkadaşların ve birlikte oynadıkların" : "Kapalıyken ilindeki organizatörler de görür")</span>
+            </span>
+            <button type="button" role="switch" class="switch-toggle" aria-checked="@Pressed(knownOnly)" aria-label="Yalnızca tanıdıklarım görsün"
+                    data-known-only @onclick="() => knownOnly = !knownOnly"><span></span></button>
+        </div>
+
+        @if (problem is not null)
+        {
+            <p class="form-error" role="alert">@problem</p>
+        }
+
+        <div class="actions">
+            <button type="button" class="secondary" @onclick="OnClose">Vazgeç</button>
+            <button type="button" class="primary" data-submit-availability disabled="@(!CanSubmit || busy)" @onclick="SubmitAsync">
+                @(busy ? "Kaydediliyor…" : Current is null ? "Müsait ol" : "Kaydet")
+            </button>
+        </div>
+    </div>
+</div>
+
+@code {
+    private const int MaxDistricts = 3;
+
+    [Parameter, EditorRequired]
+    public MeProfile Profile { get; set; } = null!;
+
+    /// <summary>Düzenlemede şu anki müsaitlik (form dolu açılır); yeni kayıtta boş.</summary>
+    [Parameter]
+    public MyAvailability? Current { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback OnSaved { get; set; }
+
+    private readonly CancellationTokenSource disposed = new();
+    private readonly HashSet<DateOnly> days = [];
+    private readonly HashSet<AvailabilitySlot> slots = [];
+    private readonly HashSet<PositionChoice> positions = [];
+    private List<LocationOption> districts = [];
+    private IReadOnlyList<LocationOption> provinceDistricts = [];
+    private bool repeats;
+    private bool knownOnly;
+    private bool adding;
+    private bool busy;
+    private string? problem;
+
+    private DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Clock.GetUtcNow(), Clock.LocalTimeZone).DateTime);
+
+    private IEnumerable<DateOnly> Week => Enumerable.Range(0, 7).Select(Today.AddDays);
+
+    private bool CanSubmit => days.Count > 0 && slots.Count > 0 && positions.Count > 0 && districts.Count > 0;
+
+    private static string Pressed(bool on) => on ? "true" : "false";
+
+    protected override void OnInitialized()
+    {
+        if (Current is { } current)
+        {
+            days.UnionWith(current.Days.Where(d => d >= Today));
+            slots.UnionWith(current.Slots);
+            positions.UnionWith(current.Positions);
+            districts = [.. current.Districts];
+            repeats = current.Repeats;
+            knownOnly = current.Visibility == AvailabilityVisibility.KnownOnly;
+        }
+        else
+        {
+            // D2, D3: profil ilçesi ve pozisyonu seçili gelir.
+            districts = [Profile.District];
+            positions.Add(AvailabilityText.Of(Profile.PreferredPosition));
+        }
+    }
+
+    private static void Toggle<T>(HashSet<T> set, T value)
+    {
+        if (!set.Remove(value))
+        {
+            set.Add(value);
+        }
+    }
+
+    /// <summary>"Fark etmez" ötekilerle birlikte seçilmez: biri seçilince öteki bırakılır.</summary>
+    private static void ToggleExclusive<T>(HashSet<T> set, T value, T any)
+        where T : struct, Enum
+    {
+        if (set.Remove(value))
+        {
+            return;
+        }
+
+        if (value.Equals(any))
+        {
+            set.Clear();
+        }
+        else
+        {
+            set.Remove(any);
+        }
+
+        set.Add(value);
+    }
+
+    private async Task StartAddingAsync()
+    {
+        adding = true;
+        if (provinceDistricts.Count == 0)
+        {
+            provinceDistricts = [.. (await Locations.DistrictsAsync(Profile.Province.Id, disposed.Token) ?? []).OrderBy(d => d.Name, StringComparer.Ordinal)];
+        }
+    }
+
+    private void AddDistrict(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var id) && provinceDistricts.FirstOrDefault(d => d.Id == id) is { } district
+            && districts.Count < MaxDistricts && districts.All(d => d.Id != id))
+        {
+            districts.Add(district);
+        }
+
+        adding = false;
+    }
+
+    private async Task SubmitAsync()
+    {
+        busy = true;
+        problem = null;
+        var result = await Availability.SetAsync(
+            new AvailabilityRequest(
+                [.. days.Order()],
+                [.. slots.Order()],
+                [.. positions.Order()],
+                [.. districts.Select(d => d.Id)],
+                knownOnly ? AvailabilityVisibility.KnownOnly : AvailabilityVisibility.Everyone,
+                repeats),
+            disposed.Token);
+        busy = false;
+        if (result.Succeeded)
+        {
+            await OnSaved.InvokeAsync();
+            return;
+        }
+
+        problem = result.Error?.Code == "validation.failed"
+            ? "Seçimlerden biri artık geçerli değil (geçmiş bir gün ya da ilinin dışında bir ilçe). Kontrol edip tekrar dene."
+            : MatchText.Problem(result);
+    }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+}

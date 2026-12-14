@@ -54,10 +54,12 @@
     <p class="notice" role="status">@notice</p>
 }
 
-@* Öneri (Dilim 20): yalnızca oyuncu profili olana; bölge değişince yeniden istenmez (il çapında, bölgeden bağımsız). *@
-@if (me?.Profile is not null)
+@* Öneri (Dilim 20): yalnızca oyuncu profili olana; bölge değişince yeniden istenmez (il çapında, bölgeden bağımsız).
+   Dilim 27: üstünde "Müsaitim" kartı ya da durum şeridi; müsaitlik değişince şerit yeniden okunur ("Müsait olduğun saatte"). *@
+@if (me?.Profile is { } profile)
 {
-    <SuggestionStrip />
+    <AvailabilityPanel Profile="profile" OnChanged="() => suggestionsVersion++" />
+    <SuggestionStrip @key="suggestionsVersion" />
 }
 
 @if (needsDistrict)
@@ -124,6 +126,7 @@ else
     private IReadOnlyList<LocationOption> provinces = [];
     private IReadOnlyList<LocationOption> districts = [];
     private int generation;
+    private int suggestionsVersion;
 
     private string DistrictLabel => DistrictId is not null && DistrictName is not null
         ? $"İlçe: {DistrictName}"

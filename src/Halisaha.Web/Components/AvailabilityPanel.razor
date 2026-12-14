@@ -1,0 +1,112 @@
+@implements IDisposable
+@inject AvailabilityClient Availability
+@inject TimeProvider Clock
+
+@* "Müsaitim" (Dilim 27). Müsait değilken Ara'nın üstünde kart (V1 A), müsaitken yeşil durum şeridi (V3 A). Okunamazsa hiç görünmez:
+   bir ek, aramayı bozmaz. Form alt sayfada (AvailabilitySheet). *@
+@if (loaded && state is null)
+{
+    <section class="avail-card" data-availability-card aria-labelledby="avail-card-title">
+        <h2 id="avail-card-title">Oynamak istiyorsun ama ilan aramaya vaktin yok mu?</h2>
+        <p>Ne zaman ve nerede boş olduğunu söyle, eksik oyuncu arayanlar seni bulsun.</p>
+        <button type="button" class="primary wide" data-open-availability @onclick="OpenSheet">Müsaitim</button>
+    </section>
+}
+else if (state is { } mine)
+{
+    <section class="avail-strip" data-availability-strip aria-label="Müsaitliğin">
+        <div class="avail-strip-head">
+            <span class="avail-dot" aria-hidden="true"></span>
+            <span class="avail-strip-text">
+                <span class="avail-strip-title">@AvailabilityText.Title(mine)</span>
+                <span class="avail-strip-details">@AvailabilityText.Details(mine, Clock.GetUtcNow())</span>
+            </span>
+            <button type="button" class="link-button" data-edit-availability @onclick="OpenSheet">Düzenle</button>
+        </div>
+        <div class="avail-strip-actions">
+            @if (mine.Repeats)
+            {
+                <button type="button" class="secondary" data-extend-availability disabled="@busy" @onclick="ExtendAsync">Uzat · 4 hafta</button>
+            }
+            <button type="button" class="secondary" data-clear-availability disabled="@busy" @onclick="ClearAsync">Müsait değilim</button>
+        </div>
+        @if (problem is not null)
+        {
+            <p class="form-error" role="alert">@problem</p>
+        }
+    </section>
+}
+
+@if (sheetOpen)
+{
+    <AvailabilitySheet Profile="Profile" Current="state" OnClose="CloseSheet" OnSaved="SavedAsync" />
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public MeProfile Profile { get; set; } = null!;
+
+    /// <summary>Müsaitlik değişti: "Sana uygun" şeridi yeniden okunsun ("Müsait olduğun saatte").</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private readonly CancellationTokenSource disposed = new();
+    private bool loaded;
+    private MyAvailability? state;
+    private bool sheetOpen;
+    private bool busy;
+    private string? problem;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var result = await Availability.GetAsync(disposed.Token);
+        if (result.Value is { } value)
+        {
+            state = value.Value;
+            loaded = true;
+        }
+    }
+
+    private void OpenSheet() => sheetOpen = true;
+
+    private void CloseSheet() => sheetOpen = false;
+
+    private async Task SavedAsync()
+    {
+        sheetOpen = false;
+        problem = null;
+        await LoadAsync();
+        await OnChanged.InvokeAsync();
+    }
+
+    private async Task ExtendAsync()
+    {
+        busy = true;
+        var result = await Availability.ExtendAsync(disposed.Token);
+        problem = result.Succeeded ? null : MatchText.Problem(result);
+        await LoadAsync();
+        busy = false;
+    }
+
+    private async Task ClearAsync()
+    {
+        busy = true;
+        var result = await Availability.ClearAsync(disposed.Token);
+        problem = result.Succeeded ? null : MatchText.Problem(result);
+        if (result.Succeeded)
+        {
+            await LoadAsync();
+            await OnChanged.InvokeAsync();
+        }
+
+        busy = false;
+    }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+}

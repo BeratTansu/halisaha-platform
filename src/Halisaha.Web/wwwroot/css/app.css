@@ -2606,3 +2606,184 @@ form > .button.wide {
     width: 100%;
     box-sizing: border-box;
 }
+
+/* ---------- Dilim 27: "Müsaitim" kartı (V1 A), durum şeridi (V3 A), form ---------- */
+.avail-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: var(--space-3) 0;
+    padding: var(--space-3) 14px;
+    border-radius: var(--radius-card);
+    background: var(--amber-soft);
+    border: 1px solid rgba(255, 176, 32, 0.4);
+}
+
+.avail-card h2 {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: 0.95rem;
+    font-weight: 800;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.avail-card p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.4;
+}
+
+.avail-strip {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: var(--space-3) 0;
+    padding: var(--space-3);
+    border-radius: var(--radius-card);
+    background: var(--turf-soft);
+    border: 1px solid rgba(63, 184, 106, 0.45);
+}
+
+.avail-strip-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.avail-dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--turf);
+    box-shadow: 0 0 0 4px rgba(63, 184, 106, 0.25);
+}
+
+.avail-strip-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.avail-strip-title {
+    font-weight: 800;
+    color: var(--turf-text);
+}
+
+.avail-strip-details {
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.avail-strip-actions {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.avail-strip-actions button {
+    flex: 1;
+    min-height: var(--touch);
+}
+
+.avail-sheet {
+    max-height: 92vh;
+    overflow-y: auto;
+}
+
+.avail-sheet .avail-label {
+    margin: var(--space-3) 0 6px;
+    font-family: var(--font-body);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.avail-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.avail-chips .chip {
+    min-height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: none;
+    color: var(--ink);
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.avail-chips .chip.on {
+    border-color: var(--amber);
+    background: var(--amber);
+    color: var(--amber-ink);
+}
+
+.avail-sheet select {
+    margin-top: var(--space-2);
+}
+
+.avail-switch {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--touch-main);
+    margin-top: var(--space-2);
+}
+
+.avail-switch .col {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.avail-switch .name {
+    font-weight: 700;
+}
+
+.avail-switch .hint {
+    margin: 0;
+}
+
+.switch-toggle {
+    flex: none;
+    width: 46px;
+    min-height: 28px;
+    height: 28px;
+    padding: 0 3px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--line);
+    display: inline-flex;
+    align-items: center;
+}
+
+.switch-toggle span {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: transform 0.15s;
+}
+
+.switch-toggle[aria-checked="true"] {
+    background: var(--amber);
+}
+
+.switch-toggle[aria-checked="true"] span {
+    background: var(--amber-ink);
+    transform: translateX(18px);
+}
