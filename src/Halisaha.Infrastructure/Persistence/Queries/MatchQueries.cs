@@ -108,6 +108,21 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                                  && other.Participations.Any(p => p.PlayerId == participation.PlayerId && p.Attendance == Attendance.Present)),
                              context.Matches.SelectMany(other => other.Mvps).Count(x => x.PlayerId == participation.PlayerId))
                          : null,
+                     // Dilim 26 Parti 2 (kadro kartı): yalnızca kadrodaki biri başkasının satırında görür; filtre SQL'de.
+                     ParticipationId = participation.PlayerId != viewerId && m.Participations.Any(p => p.PlayerId == viewerId)
+                         ? participation.Id
+                         : null,
+                     FriendId = participation.PlayerId != viewerId
+                                && m.Participations.Any(p => p.PlayerId == viewerId)
+                                && context.Friendships.Any(f => (f.UserAId == viewerId && f.UserBId == participation.PlayerId)
+                                                             || (f.UserAId == participation.PlayerId && f.UserBId == viewerId))
+                                && context.ActivePlayerProfiles.Any(p => p.UserId == participation.PlayerId)
+                         ? participation.PlayerId
+                         : null,
+                     FriendRequestSent = participation.PlayerId != viewerId
+                                         && m.Participations.Any(p => p.PlayerId == viewerId)
+                                         && context.FriendRequests.Any(r => r.SenderId == viewerId && r.RecipientId == participation.PlayerId
+                                                                           && r.Status == FriendRequestStatus.Pending),
                  }).ToList(),
                 m.Guests.Count(),
                 m.Type,

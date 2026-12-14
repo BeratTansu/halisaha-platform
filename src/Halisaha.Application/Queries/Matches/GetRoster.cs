@@ -23,6 +23,18 @@ public sealed record RosterPlayerResult(
     /// </summary>
     public RosterRecordResult? Record { get; init; }
 
+    /// <summary>
+    /// Dilim 26 Parti 2 (V3 B, kadro kartı): bu satırın katılımı; yalnızca soran da kadrodaysa ve satır onun değilse. Kart buna göre
+    /// açılır; kişinin Id'si istemciye verilmez, işlemler katılım üzerinden.
+    /// </summary>
+    public Guid? ParticipationId { get; init; }
+
+    /// <summary>Kart: soranın (etkin) arkadaşıysa Id'si ("Profilini gör"); değilse <c>null</c>. Yalnızca <see cref="ParticipationId"/> doluyken.</summary>
+    public Guid? FriendId { get; init; }
+
+    /// <summary>Kart: soranın bu kişiye bekleyen arkadaşlık isteği var ("İstek gönderildi").</summary>
+    public bool FriendRequestSent { get; init; }
+
     // Kişisel veri ToString'de görünmez.
     private bool PrintMembers(System.Text.StringBuilder builder)
     {

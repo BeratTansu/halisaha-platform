@@ -39,6 +39,59 @@ public class RosterCardHandlerTests
         _matches,
         new ReportPlayerHandler(_friends, new FakeMatchRepository(_log, new FakeUnitOfWork(_log)), _reports, new FakeUnitOfWork(_log), new FixedTimeProvider(Now)));
 
+    private SendFriendRequestToParticipantHandler Send => new(
+        _matches, new SendFriendRequestHandler(new FakeUserQueries(), _friends, new FakeUnitOfWork(_log), new FixedTimeProvider(Now)));
+
+    private Task<SendFriendRequestResult> SendTo(Guid actor, Guid spot, Guid? match = null) =>
+        Send.HandleAsync(new SendFriendRequestToParticipantCommand(actor, match ?? MatchId, spot), CancellationToken.None);
+
+    [Fact]
+    public async Task FriendRequest_FromTheSpot_SendsTheUsualRequest()
+    {
+        var result = await SendTo(Ahmet, MertsSpot);
+
+        var request = Assert.Single(_friends.Requests);
+        Assert.Equal((Ahmet, Mert), (request.SenderId, request.RecipientId));
+        Assert.Equal(("Mert K.", false), (result.DisplayName, result.BecameFriends));
+        Assert.Equal(["queries.roster_mate", "uow.begin", "friends.lock", "uow.commit"], _log.Calls);
+    }
+
+    [Fact]
+    public async Task FriendRequest_WhenMertHadAlreadyAsked_TheyBecomeFriends()
+    {
+        await SendTo(Mert, AhmetsSpot);
+
+        var result = await SendTo(Ahmet, MertsSpot);
+
+        Assert.True(result.BecameFriends);
+        Assert.Single(_friends.Friendships);
+    }
+
+    [Fact]
+    public async Task FriendRequest_FromOutside_Is404_OwnSpot_Is400_Blocked_IsTheUsualUnavailable()
+    {
+        var outsider = await Assert.ThrowsAsync<DomainException>(() => SendTo(Emre, MertsSpot));
+        Assert.Equal(["queries.roster_mate"], _log.Calls); // kadroda olmayan için transaction bile açılmaz
+        var self = await Assert.ThrowsAsync<DomainException>(() => SendTo(Ahmet, AhmetsSpot));
+        _friends.Blocks.Add((Mert, Ahmet)); // Mert, Ahmet'i engellemiş: Ahmet bunu öğrenmez
+        var blocked = await Assert.ThrowsAsync<DomainException>(() => SendTo(Ahmet, MertsSpot));
+
+        Assert.Equal(
+            (("participant.not_found", DomainErrorKind.NotFound), "friend.self", "friend.request_unavailable"),
+            ((outsider.Code, outsider.Kind), self.Code, blocked.Code));
+        Assert.Empty(_friends.Requests);
+    }
+
+    [Fact]
+    public async Task FriendRequest_ToAPlayerWhoIsNoLongerActive_Is404()
+    {
+        _friends.Players.Remove(Mert); // askıda ya da silinmiş: kilitte etkin değil
+
+        var error = await Assert.ThrowsAsync<DomainException>(() => SendTo(Ahmet, MertsSpot));
+
+        Assert.Equal("participant.not_found", error.Code);
+    }
+
     [Fact]
     public async Task Report_FindsThePlayerFromTheSpot_ThenRunsTheUsualReport()
     {
