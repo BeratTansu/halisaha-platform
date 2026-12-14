@@ -2598,3 +2598,11 @@ form > .button.wide {
     flex-direction: column;
     gap: var(--space-2);
 }
+
+/* e2e (Dilim 26 Parti 2): askı alt sayfasında iç not alanı tam genişlik (alt sayfa form değil, alanlar blok akışta). */
+.suspend-sheet label,
+.suspend-sheet textarea {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+}
