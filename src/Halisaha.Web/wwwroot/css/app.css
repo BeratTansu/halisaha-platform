@@ -2228,6 +2228,17 @@ form > .button.wide {
     font-size: 0.85rem;
 }
 
+/* Dilim 27: dört sekme 390 px'e sığsın. */
+.invite-tabs {
+    gap: 6px;
+}
+
+.invite-tabs .segment {
+    min-width: 0;
+    padding: 0 4px;
+    font-size: 0.78rem;
+}
+
 .friend-list {
     margin: 0;
     padding: 0;

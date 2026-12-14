@@ -24,6 +24,13 @@ public sealed record MatchVenueSummary(int Id, string Name, string District);
 public sealed record MatchSearchPage(IReadOnlyList<MatchSummary> Items, int Page, int PageSize, bool HasMore);
 
 /// <summary>"Sana uygun" (Dilim 20): arama satırının aynısı ve en fazla iki gerekçe. Puan gelmez.</summary>
+/// <summary>
+/// Dilim 27: havuzdan biri, organizatörün gördüğü kadarıyla: kısa ad, seçtiği pozisyonlar, "Önerilen" mi, "X lazım" gerekçeleri.
+/// Günler ve ilçeler gelmez.
+/// </summary>
+public sealed record PoolSuggestion(
+    Guid PlayerId, string DisplayName, IReadOnlyList<PositionChoice> Positions, bool Recommended, IReadOnlyList<FitReason>? Reasons);
+
 public sealed record MatchSuggestion(MatchSummary Match, IReadOnlyList<FitReason>? Reasons);
 
 /// <summary>
@@ -306,6 +313,16 @@ public sealed class MatchClient(HttpClient http)
     /// <summary>Dilim 26 (A5, V3): "Arkadaşlarım" sekmesi; aynı sıra, aday havuzu arkadaşlar.</summary>
     public Task<ApiResult<List<InviteSuggestion>>> FriendInviteSuggestionsAsync(Guid matchId, CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<List<InviteSuggestion>>(ct => http.GetAsync($"api/matches/{matchId}/invite-suggestions?pool=Friends", ct), cancellationToken);
+
+    /// <summary>Dilim 27 (V2 A): "Müsait" sekmesi; önce "Önerilen"ler, sonra uyum sırası. Yalnızca organizatör.</summary>
+    public Task<ApiResult<List<PoolSuggestion>>> PoolSuggestionsAsync(Guid matchId, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<List<PoolSuggestion>>(ct => http.GetAsync($"api/matches/{matchId}/pool-suggestions", ct), cancellationToken);
+
+    /// <summary>Dilim 27: havuzdan davet (kaynak <c>Pool</c>); tanımadığın biri de, bu maçın havuzunda görünüyorsa.</summary>
+    public Task<ApiResult> InviteFromPoolAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(
+            ct => http.PostAsJsonAsync($"api/matches/{matchId}/invitations", new { playerId, source = RequestSource.Pool }, ApiJson.Options, ct),
+            cancellationToken);
 
     /// <summary>Sana uygun maçlar (Dilim 20). Hiçbir şey yazmaz; profilsiz hesaba boş liste.</summary>
     public Task<ApiResult<List<MatchSuggestion>>> SuggestionsAsync(CancellationToken cancellationToken = default) =>
