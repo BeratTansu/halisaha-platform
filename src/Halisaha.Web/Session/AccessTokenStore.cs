@@ -24,6 +24,13 @@ public sealed class AccessTokenStore
 
     public bool IsSignedIn => AccessToken is not null;
 
+    /// <summary>
+    /// Dilim 26 Parti 2: token'daki "role" Admin mi. Yalnızca yönlendirme ve hangi çerçevenin çizileceği için (girişten sonra
+    /// <c>/admin</c>, oyuncu sekmeleri gizli); koruma API'de, rol orada her istekte imzalı token'dan okunur. İmza burada
+    /// doğrulanmaz: elle değiştirilmiş bir token yalnızca yanlış ekranı açar, API 401 ya da 403 verir.
+    /// </summary>
+    public bool IsAdmin { get; private set; }
+
     /// <summary>Giriş, çıkış ya da oturumun düşmesi: arayüz kendini buna göre çizer.</summary>
     public event Action? Changed;
 
@@ -32,6 +39,7 @@ public sealed class AccessTokenStore
         ArgumentNullException.ThrowIfNull(response);
         AccessToken = response.AccessToken;
         UserId = response.UserId;
+        IsAdmin = TokenRoles.Contains(response.AccessToken, "Admin");
         Changed?.Invoke();
     }
 
@@ -44,6 +52,7 @@ public sealed class AccessTokenStore
 
         AccessToken = null;
         UserId = null;
+        IsAdmin = false;
         Changed?.Invoke();
     }
 }

@@ -12,6 +12,9 @@ namespace Halisaha.Web.Api;
 /// </summary>
 public sealed record ApiError(HttpStatusCode Status, string? Code, IReadOnlyDictionary<string, string[]> Errors)
 {
+    /// <summary>Dilim 26 Parti 2: askıdaki hesabın girişinde (403 <c>account.suspended</c>) itiraz adresi.</summary>
+    public string? SupportEmail { get; init; }
+
     public bool HasFieldError(string field) => Errors.ContainsKey(field);
 
     public static async Task<ApiError> ReadAsync(HttpResponseMessage response, CancellationToken cancellationToken = default)
@@ -30,10 +33,13 @@ public sealed record ApiError(HttpStatusCode Status, string? Code, IReadOnlyDict
         return new ApiError(
             response.StatusCode,
             body?.Code,
-            body?.Errors ?? new Dictionary<string, string[]>());
+            body?.Errors ?? new Dictionary<string, string[]>())
+        {
+            SupportEmail = body?.SupportEmail,
+        };
     }
 
-    private sealed record ProblemBody(string? Code, Dictionary<string, string[]>? Errors);
+    private sealed record ProblemBody(string? Code, Dictionary<string, string[]>? Errors, string? SupportEmail);
 }
 
 /// <summary>Bir API çağrısının sonucu: başarı, API'nin reddi ya da API'ye hiç ulaşılamaması.</summary>

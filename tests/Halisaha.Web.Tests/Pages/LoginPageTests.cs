@@ -38,6 +38,46 @@ public sealed class LoginPageTests : PageTestContext
     }
 
     [Fact]
+    public void ASuspendedAccount_GetsTheRedBox_WithTheAppealAddress()
+    {
+        // Dilim 26 Parti 2 (V2 A): parola doğru, hesap askıda; sebep söylenmez.
+        Api.On(LoginRoute, () => FakeApi.Problem(HttpStatusCode.Forbidden, "account.suspended", supportEmail: "destek@halisaha.test"));
+        var page = Open<Login>("/login");
+
+        Fill(page, "mert@example.com", "futbol12");
+
+        page.WaitForElement("[data-suspended]");
+        Assert.Equal("Hesabın askıya alındı.", page.Find("[data-suspended] strong").TextContent);
+        Assert.Equal("mailto:destek@halisaha.test", page.Find("[data-suspended] a").GetAttribute("href"));
+        Assert.Empty(page.FindAll(".form-error"));
+        Assert.False(Tokens.IsSignedIn);
+        Assert.Equal("/login", CurrentPath);
+    }
+
+    [Fact]
+    public void AnAdmin_GoesToTheAdminArea_NotToThePlayerPageHeCameFrom()
+    {
+        Api.On(LoginRoute, HttpStatusCode.OK, $$"""{"userId":"3a5c7e9b-2d4f-4b6a-8c1e-5f7a9b0c2d4e","accessToken":"{{AdminToken}}","expiresIn":900}""");
+        var page = Open<Login>("/login?returnUrl=%2Fmatches%2F7");
+
+        Fill(page, "admin@example.com", "futbol12");
+
+        page.WaitForAssertion(() => Assert.Equal("/admin", CurrentPath));
+        Assert.True(Tokens.IsAdmin);
+    }
+
+    [Fact]
+    public void AnAdmin_ReturnsToAnAdminPage()
+    {
+        Api.On(LoginRoute, HttpStatusCode.OK, $$"""{"userId":"3a5c7e9b-2d4f-4b6a-8c1e-5f7a9b0c2d4e","accessToken":"{{AdminToken}}","expiresIn":900}""");
+        var page = Open<Login>("/login?returnUrl=%2Fadmin%2Fsuspensions");
+
+        Fill(page, "admin@example.com", "futbol12");
+
+        page.WaitForAssertion(() => Assert.Equal("/admin/suspensions", CurrentPath));
+    }
+
+    [Fact]
     public void WrongPassword_SaysSoInTurkish_ClearsThePassword_AndStays()
     {
         Api.On(LoginRoute, () => FakeApi.Problem(HttpStatusCode.Unauthorized, "auth.invalid_credentials"));

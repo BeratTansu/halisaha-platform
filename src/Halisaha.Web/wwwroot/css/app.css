@@ -2496,3 +2496,56 @@ form > .button.wide {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+
+/* ---------- Dilim 26 Parti 2: yönetici alanı, askı, kadro kartı ---------- */
+.admin-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-2);
+    font-size: 0.9rem;
+}
+
+.admin-bar .muted {
+    margin-right: auto;
+}
+
+.report-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.open-count {
+    color: var(--danger);
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.card.report .actions, .card.suspension .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.card.report .actions button {
+    flex: 1;
+}
+
+.error-box.suspended {
+    margin-bottom: var(--space-3);
+    border: 1px solid var(--danger-line);
+}
+
+.error-box.suspended p {
+    margin-top: var(--space-1);
+    color: var(--ink);
+    line-height: 1.45;
+}
+
+.error-box.suspended a {
+    overflow-wrap: anywhere;
+}

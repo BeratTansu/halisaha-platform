@@ -1,0 +1,95 @@
+@page "/admin/suspensions"
+@layout AdminLayout
+@implements IDisposable
+@inject AdminClient AdminApi
+@inject TimeProvider Clock
+
+<PageTitle>Askıdakiler (yönetici) · Halısaha</PageTitle>
+
+@* Askıdakiler (Dilim 26 Parti 2): kim, ne zamandan beri, kim aldı, iç not, kaç bildirime dayanıyor; "Askıyı kaldır" (D7: profil,
+   arkadaşlıklar ve geçmiş döner; iptal edilen maçlar dönmez). Kaldırmadan önce aynı kartta onay. *@
+
+<h1>Askıdakiler</h1>
+
+@if (done is not null)
+{
+    <p class="notice" role="status" data-done>@done</p>
+}
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (suspensions is null)
+{
+    <LoadingSkeleton Rows="2" />
+}
+else if (suspensions.Count == 0)
+{
+    <EmptyState Title="Askıda kimse yok." Text="Bildirimler sekmesinden askıya aldığın hesaplar burada görünür." />
+}
+else
+{
+    @foreach (var suspension in suspensions)
+    {
+        <section class="card suspension" data-suspension="@suspension.UserId">
+            <p class="report-head"><strong>@suspension.FullName</strong></p>
+            <p class="muted">@NotificationText.Age(suspension.SuspendedAt, Clock) · Askıya alan: @(suspension.SuspendedByName ?? "silinmiş hesap") · @suspension.ReportCount bildirim</p>
+            <p class="report-note">“@suspension.Note”</p>
+            @if (confirming == suspension.UserId)
+            {
+                <p class="notice info">Profili, arkadaşlıkları ve geçmişi geri gelir; iptal edilen maçlar gelmez. Kişiye e-posta gider.</p>
+                <div class="actions">
+                    <button type="button" class="secondary" @onclick="() => confirming = null">Vazgeç</button>
+                    <button type="button" class="primary" data-confirm-lift disabled="@busy" @onclick="() => LiftAsync(suspension)">Kaldır</button>
+                </div>
+            }
+            else
+            {
+                <button type="button" class="secondary" data-lift disabled="@busy" @onclick="() => confirming = suspension.UserId">Askıyı kaldır</button>
+            }
+        </section>
+    }
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private List<ActiveSuspension>? suspensions;
+    private Guid? confirming;
+    private string? problem;
+    private string? done;
+    private bool busy;
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        (problem, suspensions) = (null, null);
+        var result = await AdminApi.SuspensionsAsync(disposed.Token);
+        suspensions = result.Value;
+        problem = result.Value is null ? AdminText.Of(result.Error, result.Unreachable) : null;
+    }
+
+    private async Task LiftAsync(ActiveSuspension suspension)
+    {
+        busy = true;
+        done = null;
+        var result = await AdminApi.LiftAsync(suspension.UserId, disposed.Token);
+        busy = false;
+        confirming = null;
+        if (!result.Succeeded)
+        {
+            problem = AdminText.Of(result.Error, result.Unreachable);
+            return;
+        }
+
+        done = $"{suspension.FullName} için askı kaldırıldı.";
+        await LoadAsync();
+    }
+}

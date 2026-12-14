@@ -38,10 +38,13 @@ public sealed record BlockedPlayer(Guid UserId, string DisplayName, DateTimeOffs
 /// <summary>Bildirme sebebi (A8); Türkçe adı <see cref="Matches.FriendText.Reason"/>.</summary>
 public enum ReportReason { Harassment = 1, FakeAccount = 2, NoShow = 3, Other = 4 }
 
-/// <summary>Admin listesinde bir bildirim (B7).</summary>
+/// <summary>
+/// Admin listesinde bir bildirim (B7). Parti 2: bildirilen hakkındaki açık bildirim sayısı ve şu an askıda mı (kartta "Askıya al" ya da
+/// "Askıda").
+/// </summary>
 public sealed record AdminReport(
     Guid Id, string? ReporterName, Guid ReportedId, string ReportedName, ReportReason Reason, string? Note,
-    DateTimeOffset CreatedAt, DateTimeOffset? ReviewedAt);
+    DateTimeOffset CreatedAt, DateTimeOffset? ReviewedAt, int ReportedOpenReports = 0, bool ReportedSuspended = false);
 
 /// <summary>Arkadaşlar, istekler, davet bağlantısı, engel ve bildir uçları (Dilim 26).</summary>
 public sealed class FriendClient(HttpClient http)

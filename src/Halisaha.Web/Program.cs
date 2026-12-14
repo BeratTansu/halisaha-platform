@@ -21,6 +21,7 @@ builder.Services.AddScoped<MeClient>();
 builder.Services.AddScoped<MatchClient>();
 builder.Services.AddScoped<NotificationClient>();
 builder.Services.AddScoped<FriendClient>();
+builder.Services.AddScoped<AdminClient>();
 builder.Services.AddScoped<NotificationBadge>();
 builder.Services.AddScoped<DeviceLocation>();
 
