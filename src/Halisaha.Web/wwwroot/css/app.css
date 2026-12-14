@@ -2234,9 +2234,11 @@ form > .button.wide {
 }
 
 .invite-tabs .segment {
+    flex: 1 1 auto;
     min-width: 0;
-    padding: 0 4px;
-    font-size: 0.78rem;
+    padding: 0 6px;
+    font-size: 0.74rem;
+    white-space: nowrap;
 }
 
 .friend-list {
