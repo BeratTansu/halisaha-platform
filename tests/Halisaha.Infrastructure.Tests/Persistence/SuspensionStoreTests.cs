@@ -132,6 +132,105 @@ public sealed class SuspensionStoreTests(PostgresFixture fixture) : IDisposable
     }
 
     [Fact]
+    public async Task ListActive_ShowsOnlyOpenOnes_NewestFirst_WithNames()
+    {
+        var districtId = await _graph.CreateDistrictAsync();
+        var (admin, mert, emre, can) = (await _graph.CreatePlayerAsync(districtId), await _graph.CreatePlayerAsync(districtId),
+            await _graph.CreatePlayerAsync(districtId), await _graph.CreatePlayerAsync(districtId));
+        var report = ReportPolicy.Create(emre, mert, ReportReason.Harassment, null, true, false, 0, T0);
+        var older = SuspensionPolicy.Suspend(new Domain.Entities.PlayerProfile(mert, Position.Forward, districtId), admin, "Küfür.", [report], T0.AddHours(1));
+        var newer = SuspensionPolicy.Suspend(new Domain.Entities.PlayerProfile(emre, Position.Forward, districtId), admin, "Sahte.", [], T0.AddHours(2));
+        var canProfile = new Domain.Entities.PlayerProfile(can, Position.Forward, districtId);
+        var lifted = SuspensionPolicy.Suspend(canProfile, admin, "Yanlışlık.", [], T0);
+        SuspensionPolicy.Lift(canProfile, lifted, admin, T0.AddHours(3));
+        await using (var context = fixture.CreateContext())
+        {
+            context.AddRange(report, older, newer, lifted);
+            await context.SaveChangesAsync();
+        }
+
+        await using var reader = fixture.CreateContext();
+        var listed = (await new SuspensionStore(reader).ListActiveAsync(1000, CancellationToken.None))
+            .Where(s => s.UserId == mert || s.UserId == emre || s.UserId == can).ToList();
+
+        Assert.Equal(
+            [new(emre, "Test Oyuncu", T0.AddHours(2), "Test Oyuncu", "Sahte.", 0), new(mert, "Test Oyuncu", T0.AddHours(1), "Test Oyuncu", "Küfür.", 1)],
+            listed);
+        Assert.Equal(older.Id, (await new SuspensionStore(reader).GetActiveAsync(mert, CancellationToken.None))!.Id);
+        Assert.Null(await new SuspensionStore(reader).GetActiveAsync(can, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Cleanup_KeepsTheBasisOfALiveRecord_AndDeletesItOnceTheRecordIsGone()
+    {
+        var districtId = await _graph.CreateDistrictAsync();
+        var (admin, mert, emre, can) = (await _graph.CreatePlayerAsync(districtId), await _graph.CreatePlayerAsync(districtId),
+            await _graph.CreatePlayerAsync(districtId), await _graph.CreatePlayerAsync(districtId));
+        var basis = ReportPolicy.Create(emre, mert, ReportReason.Harassment, null, true, false, 0, T0.AddDays(-400));
+        var unrelated = ReportPolicy.Create(emre, can, ReportReason.Other, null, true, false, 0, T0.AddDays(-400));
+        var mertProfile = new Domain.Entities.PlayerProfile(mert, Position.Forward, districtId);
+        var oldRecord = SuspensionPolicy.Suspend(mertProfile, admin, "Eski.", [basis], T0.AddDays(-399));
+        SuspensionPolicy.Lift(mertProfile, oldRecord, admin, T0.AddDays(-366));
+        var canProfile = new Domain.Entities.PlayerProfile(can, Position.Forward, districtId);
+        var recentlyLifted = SuspensionPolicy.Suspend(canProfile, admin, "Yeni.", [], T0.AddDays(-10));
+        SuspensionPolicy.Lift(canProfile, recentlyLifted, admin, T0.AddDays(-364));
+        await using (var context = fixture.CreateContext())
+        {
+            context.AddRange(basis, unrelated, oldRecord, recentlyLifted);
+            await context.SaveChangesAsync();
+        }
+
+        // Önce: askı kaydı yaşıyor gibi (temizlik saati kaydın silinmesinden önce), bildirim 180 günü geçse de kalır.
+        await using (var context = fixture.CreateContext())
+        {
+            await new ReportStore(context).DeleteOlderThanAsync(T0 - ReportPolicy.Retention, CancellationToken.None);
+        }
+
+        await using (var reader = fixture.CreateContext())
+        {
+            Assert.True(await reader.Reports.AnyAsync(r => r.Id == basis.Id));
+            Assert.False(await reader.Reports.AnyAsync(r => r.Id == unrelated.Id));
+        }
+
+        await using (var context = fixture.CreateContext())
+        {
+            await new Halisaha.Application.Commands.Friends.CleanUpFriendDataHandler(
+                new FriendRepository(context), new ReportStore(context), new SuspensionStore(context), new SettableClock(T0)).HandleAsync(CancellationToken.None);
+        }
+
+        await using var after = fixture.CreateContext();
+        Assert.False(await after.Suspensions.AnyAsync(s => s.Id == oldRecord.Id));
+        Assert.True(await after.Suspensions.AnyAsync(s => s.Id == recentlyLifted.Id));
+        Assert.False(await after.Reports.AnyAsync(r => r.Id == basis.Id));
+    }
+
+    [Fact]
+    public async Task LiftSuspension_EndToEnd_BringsThePlayerBack()
+    {
+        var districtId = await _graph.CreateDistrictAsync();
+        var (admin, mert) = (await _graph.CreatePlayerAsync(districtId), await _graph.CreatePlayerAsync(districtId));
+        await using (var context = fixture.CreateContext())
+        {
+            var profile = await context.PlayerProfiles.SingleAsync(p => p.UserId == mert);
+            context.Suspensions.Add(SuspensionPolicy.Suspend(profile, admin, "x", [], T0));
+            await context.SaveChangesAsync();
+        }
+
+        using (var scope = _services.CreateScope())
+        {
+            var sp = scope.ServiceProvider;
+            await new LiftSuspensionHandler(sp.GetRequiredService<IPlayerProfileRepository>(), sp.GetRequiredService<ISuspensionStore>(),
+                    sp.GetRequiredService<IUnitOfWork>(), sp.GetRequiredService<TimeProvider>())
+                .HandleAsync(new LiftSuspensionCommand(admin, mert), CancellationToken.None);
+        }
+
+        await using var reader = fixture.CreateContext();
+        Assert.Null((await reader.PlayerProfiles.SingleAsync(p => p.UserId == mert)).SuspendedAt);
+        Assert.Equal((DateTimeOffset?)T0, (await reader.Suspensions.SingleAsync(s => s.UserId == mert)).LiftedAt);
+        Assert.True(await reader.ActivePlayerProfiles.AnyAsync(p => p.UserId == mert));
+    }
+
+    [Fact]
     public async Task ASecondSuspension_Is409_AfterTheLock()
     {
         var districtId = await _graph.CreateDistrictAsync();

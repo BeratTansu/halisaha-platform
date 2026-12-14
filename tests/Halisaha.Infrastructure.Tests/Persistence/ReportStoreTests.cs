@@ -109,7 +109,7 @@ public class ReportStoreTests(PostgresFixture fixture)
         await using (var context = fixture.CreateContext())
         {
             var handler = new Halisaha.Application.Commands.Friends.CleanUpFriendDataHandler(
-                new FriendRepository(context), new ReportStore(context), new FixedClock(T0));
+                new FriendRepository(context), new ReportStore(context), new SuspensionStore(context), new FixedClock(T0));
             Assert.True(await handler.HandleAsync(CancellationToken.None) >= 4);
         }
 

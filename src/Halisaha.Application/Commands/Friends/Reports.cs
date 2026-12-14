@@ -64,8 +64,10 @@ public sealed class ReviewReportHandler(IReportStore reports, IUnitOfWork unitOf
 /// <summary>
 /// Arkadaşlık verisinin saklama temizliği (KVKK envanteri, Dilim 26): 180 günden eski bildirimler; bekleme süresi bitmiş istekler
 /// (ret 30 gün sonra, cevapsız istek 90 + 30 gün sonra); bittikten 30 gün geçmiş bağlantılar. Bildirim temizliğiyle aynı turda.
+/// Parti 2: kaldırılalı bir yılı geçen askı kayıtları önce silinir; askı kaydı yaşayan bildirim 180 günü geçse de kalır.
 /// </summary>
-public sealed class CleanUpFriendDataHandler(IFriendRepository friends, IReportStore reports, TimeProvider timeProvider)
+public sealed class CleanUpFriendDataHandler(
+    IFriendRepository friends, IReportStore reports, ISuspensionStore suspensions, TimeProvider timeProvider)
 {
     public static readonly TimeSpan EndedLinkKeptFor = TimeSpan.FromDays(30);
 
@@ -78,6 +80,7 @@ public sealed class CleanUpFriendDataHandler(IFriendRepository friends, IReportS
             pendingCreatedBefore: now - FriendshipPolicy.RequestLifetime - FriendshipPolicy.Cooldown,
             linkEndedBefore: now - EndedLinkKeptFor,
             cancellationToken);
+        deleted += await suspensions.DeleteLiftedBeforeAsync(now - SuspensionPolicy.RetentionAfterLift, cancellationToken);
         return deleted + await reports.DeleteOlderThanAsync(now - ReportPolicy.Retention, cancellationToken);
     }
 }

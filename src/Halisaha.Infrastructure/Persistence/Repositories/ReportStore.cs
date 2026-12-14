@@ -55,6 +55,9 @@ internal sealed class ReportStore(HalisahaDbContext context) : IReportStore
 
     public void Add(Report report) => context.Reports.Add(report);
 
+    // Parti 2: askı kaydının dayanağı (ReportIds dizisinde) olan bildirim, kayıt yaşadıkça kalır (= ANY(...) alt sorgusu).
     public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) =>
-        context.Reports.Where(r => r.CreatedAt < cutoff).ExecuteDeleteAsync(cancellationToken);
+        context.Reports
+            .Where(r => r.CreatedAt < cutoff && !context.Suspensions.Any(s => s.ReportIds.Contains(r.Id)))
+            .ExecuteDeleteAsync(cancellationToken);
 }

@@ -21,4 +21,27 @@ public sealed class FakeSuspensionStore(CallLog log, FakeUnitOfWork unitOfWork) 
         log.Record(unitOfWork.InTransaction ? "suspensions.add (in transaction)" : "suspensions.add (OUTSIDE transaction)");
         Added.Add(suspension);
     }
+
+    public Task<Suspension?> GetActiveAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        log.Record(unitOfWork.InTransaction ? "suspensions.get_active (in transaction)" : "suspensions.get_active (OUTSIDE transaction)");
+        return Task.FromResult(Added.SingleOrDefault(s => s.UserId == userId && s.IsActive));
+    }
+
+    public List<Halisaha.Application.Queries.Admin.ActiveSuspensionResult> Listed { get; } = [];
+    public int? ListedTake { get; private set; }
+
+    public Task<IReadOnlyList<Halisaha.Application.Queries.Admin.ActiveSuspensionResult>> ListActiveAsync(int take, CancellationToken cancellationToken)
+    {
+        ListedTake = take;
+        return Task.FromResult<IReadOnlyList<Halisaha.Application.Queries.Admin.ActiveSuspensionResult>>(Listed);
+    }
+
+    public DateTimeOffset? DeletedLiftedBefore { get; private set; }
+
+    public Task<int> DeleteLiftedBeforeAsync(DateTimeOffset liftedBefore, CancellationToken cancellationToken)
+    {
+        DeletedLiftedBefore = liftedBefore;
+        return Task.FromResult(Added.RemoveAll(s => s.LiftedAt < liftedBefore));
+    }
 }
