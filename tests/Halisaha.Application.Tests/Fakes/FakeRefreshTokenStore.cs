@@ -8,6 +8,9 @@ namespace Halisaha.Application.Tests.Fakes;
 /// </summary>
 public sealed class FakeRefreshTokenStore(CallLog log, FakeUnitOfWork unitOfWork) : IRefreshTokenStore
 {
+    /// <summary>Parti 2: geri alınan bir transaction'ı denemek için.</summary>
+    public bool FailEndAll { get; set; }
+
     public static readonly DateTimeOffset SessionEnd = new(2026, 12, 31, 12, 0, 0, TimeSpan.Zero);
 
     public Guid? StartedFor { get; private set; }
@@ -48,6 +51,11 @@ public sealed class FakeRefreshTokenStore(CallLog log, FakeUnitOfWork unitOfWork
     public Task EndAllSessionsAsync(Guid userId, CancellationToken cancellationToken)
     {
         log.Record(unitOfWork.InTransaction ? "sessions.end_all (in transaction)" : "sessions.end_all (OUTSIDE transaction)");
+        if (FailEndAll)
+        {
+            throw new InvalidOperationException("End all sessions failed (test).");
+        }
+
         EndedAllFor = userId;
         return Task.CompletedTask;
     }

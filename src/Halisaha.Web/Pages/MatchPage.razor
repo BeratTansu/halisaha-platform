@@ -162,9 +162,18 @@ else
                     @* Karar 2A (Dilim 15): ad ve etiketler üstte, pozisyon ve not altta, sağda telefon. Gizli ayraçlar ekran
                        okuyucuya ve kopyalanan metne "Ahmet Y. · Organizatör" diye okunur. *@
                     <li class="roster-player@(player.IsMe ? " me" : "")">
-                        <span>@player.DisplayName@if (player.IsMe)
-                            {<span class="tag tag-me"><span class="visually-hidden"> (</span>sen<span class="visually-hidden">)</span></span>}@if (player.IsOrganizer)
-                            {<span class="tag"><span class="visually-hidden"> · </span>Organizatör</span>}</span>
+                        @if (player.ParticipationId is { } spot)
+                        {
+                            @* Dilim 26 Parti 2 (V3 B): kadrodaki biri başkasının adına dokunur, kısa kart açılır. *@
+                            <span><button type="button" class="roster-name" data-card="@spot" aria-haspopup="dialog" @onclick="() => card = player">@player.DisplayName</button>@if (player.IsOrganizer)
+                                {<span class="tag"><span class="visually-hidden"> · </span>Organizatör</span>}</span>
+                        }
+                        else
+                        {
+                            <span>@player.DisplayName@if (player.IsMe)
+                                {<span class="tag tag-me"><span class="visually-hidden"> (</span>sen<span class="visually-hidden">)</span></span>}@if (player.IsOrganizer)
+                                {<span class="tag"><span class="visually-hidden"> · </span>Organizatör</span>}</span>
+                        }
                         <span class="roster-end">
                             <span class="roster-meta">
                                 <span class="muted">@PositionNames.Of(player.Position)</span>
@@ -224,6 +233,17 @@ else
     </div>
 }
 
+@if (card is { ParticipationId: { } cardSpot } cardPlayer)
+{
+    <RosterCard MatchId="MatchId" Player="cardPlayer" Team="@TeamOf(cardPlayer)" OnClose="() => card = null"
+                OnBlockOrReport="() => (blocking, card) = ((cardSpot, cardPlayer.DisplayName), null)" OnBecameFriends="LoadRosterAsync" />
+}
+
+@if (blocking is { } spotToBlock)
+{
+    <BlockOrReportSheet Roster="(MatchId, spotToBlock.Spot)" PlayerName="@spotToBlock.Name" OnClose="() => blocking = null" OnDone="BlockedFromRosterAsync" />
+}
+
 @code {
     [Parameter]
     public Guid MatchId { get; set; }
@@ -251,6 +271,32 @@ else
     private bool busy;
     private bool confirmingLeave;
     private bool showPitch = true;
+    private RosterPlayer? card;
+    private (Guid Spot, string Name)? blocking;
+
+    // Kart: dizilişte rakip takım varsa "bu maçta A takımı"; yoksa (tek takım, takımlar maç günü) yalnızca pozisyon.
+    private string? TeamOf(RosterPlayer player)
+    {
+        if (roster is not { Lineup: { HasOpponent: true } lineup } current)
+        {
+            return null;
+        }
+
+        var index = current.Players.ToList().IndexOf(player);
+        return lineup.Teams.FirstOrDefault(t => t.Slots.Any(s => s.Player == index))?.Team switch
+        {
+            Team.A => "A",
+            Team.B => "B",
+            _ => null,
+        };
+    }
+
+    private async Task BlockedFromRosterAsync(string sentence)
+    {
+        blocking = null;
+        done = sentence;
+        await LoadRosterAsync();
+    }
 
     public void Dispose()
     {

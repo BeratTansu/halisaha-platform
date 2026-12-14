@@ -44,7 +44,15 @@
         <input id="password" type="password" autocomplete="current-password" @bind="password" />
         <p class="forgot"><a href="/forgot-password">Parolamı unuttum</a></p>
 
-        @if (error is not null)
+        @* Dilim 26 Parti 2 (V2 A): yalnızca parola doğruysa gelir; sebep yok (D4), itiraz adresi sunucudan. *@
+        @if (suspendedSupport is not null)
+        {
+            <div class="error-box suspended" role="alert" data-suspended>
+                <strong>Hesabın askıya alındı.</strong>
+                <p>Yanlışlık olduğunu düşünüyorsan <a href="mailto:@suspendedSupport">@suspendedSupport</a> adresine yaz.</p>
+            </div>
+        }
+        else if (error is not null)
         {
             <p class="form-error" role="alert">@error</p>
         }
@@ -59,6 +67,7 @@
     private string email = string.Empty;
     private string password = string.Empty;
     private string? error;
+    private string? suspendedSupport;
     private bool busy;
 
     /// <summary>Girişten sonra dönülecek sayfa (karar 3B). Yalnızca uygulamanın kendi sayfaları: ReturnUrl.Sanitize.</summary>
@@ -79,6 +88,12 @@
 
     private string Destination => Session.ReturnUrl.Sanitize(ReturnUrl);
 
+    // Dilim 26 Parti 2 (admin alanı A): yönetici girişten sonra /admin'e gider; dönülecek adres bir yönetici sayfasıysa oraya.
+    private string DestinationFor(bool admin) =>
+        !admin ? Destination
+        : Destination.StartsWith("/admin", StringComparison.Ordinal) || Destination == "/me/password" ? Destination
+        : "/admin";
+
     private string RegisterLink => Destination == Session.ReturnUrl.Home
         ? "/register"
         : $"/register?returnUrl={Uri.EscapeDataString(Destination)}";
@@ -88,7 +103,7 @@
         // Zaten giriş yapmış biri bu sayfaya gelirse (geri tuşu, eski bağlantı) form gösterilmez.
         if (Tokens.IsSignedIn)
         {
-            Navigation.NavigateTo(Destination, replace: true);
+            Navigation.NavigateTo(DestinationFor(Tokens.IsAdmin), replace: true);
         }
     }
 
@@ -107,16 +122,23 @@
 
         busy = true;
         error = null;
+        suspendedSupport = null;
         var result = await Auth.SignInAsync(email, password);
         busy = false;
 
         if (result.Succeeded)
         {
-            Navigation.NavigateTo(Destination, replace: true);
+            Navigation.NavigateTo(DestinationFor(Tokens.IsAdmin), replace: true);
             return;
         }
 
         password = string.Empty;
+        if (result.Error is { Code: "account.suspended" } suspended)
+        {
+            suspendedSupport = suspended.SupportEmail ?? "destek adresimize";
+            return;
+        }
+
         error = MessageFor(result);
     }
 

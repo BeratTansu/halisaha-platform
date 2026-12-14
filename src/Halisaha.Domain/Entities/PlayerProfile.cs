@@ -66,6 +66,20 @@ public class PlayerProfile
     public DateTimeOffset? DeletedAt { get; private set; }
 
     public bool IsDeleted => DeletedAt is not null;
+
+    /// <summary>
+    /// Askıya alındığı an (Dilim 26 Parti 2, D1); <c>null</c> = askıda değil. Süresiz: yalnızca admin kaldırır. Yazan tek yer
+    /// <see cref="SuspensionPolicy"/>; geçmiş (kim, neden, ne zaman kaldırıldı) <see cref="Suspension"/> satırlarında.
+    /// </summary>
+    public DateTimeOffset? SuspendedAt { get; private set; }
+
+    public bool IsSuspended => SuspendedAt is not null;
+
+    /// <summary>
+    /// "Etkin profil" (Parti 2): silinmemiş ve askıda değil. Profil gerektiren her işlem, listeler ve arama bunu sorar; SQL'deki
+    /// karşılığı Infrastructure'daki <c>ActivePlayerProfiles</c>.
+    /// </summary>
+    public bool IsActive => !IsDeleted && !IsSuspended;
     public District? PreferredDistrict { get; private set; }
 
     private PlayerProfile() { } // EF Core
@@ -102,7 +116,7 @@ public class PlayerProfile
         Position primary, PlayingSide side, Position? secondary, IReadOnlyDictionary<AssessmentQuestion, int> answers, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(answers);
-        EnsureNotDeleted();
+        EnsureActive();
         EnsureValidLines(primary, side, secondary);
         PlayerAssessment.EnsureValid(answers, primary, secondary);
 
@@ -135,7 +149,7 @@ public class PlayerProfile
     /// </summary>
     public void Update(Position primary, PlayingSide side, Position? secondary, int districtId)
     {
-        EnsureNotDeleted();
+        EnsureActive();
         EnsureValidLines(primary, side, secondary);
 
         SetLines(primary, side, secondary);
@@ -146,14 +160,14 @@ public class PlayerProfile
     /// <summary>Profilimi arkadaşlarıma göster / gizle (Dilim 26).</summary>
     public void SetProfileVisibility(bool showToFriends)
     {
-        EnsureNotDeleted();
+        EnsureActive();
         ShowProfileToFriends = showToFriends;
     }
 
     /// <summary>Kadroda maç ve MVP sayısını göster / gizle (Dilim 22).</summary>
     public void SetMatchRecordVisibility(bool show)
     {
-        EnsureNotDeleted();
+        EnsureActive();
         ShowMatchRecord = show;
     }
 
@@ -172,6 +186,12 @@ public class PlayerProfile
         AssessedAt = null;
         ShowMatchRecord = false;
     }
+
+    /// <summary>Askıya alındı (Parti 2). Kuralları <see cref="SuspensionPolicy.Suspend"/> kontrol eder.</summary>
+    internal void MarkSuspended(DateTimeOffset now) => SuspendedAt = now;
+
+    /// <summary>Askı kalktı (D7): profil olduğu gibi geri gelir; askı sırasında hiçbir alanı silinmedi.</summary>
+    internal void ClearSuspension() => SuspendedAt = null;
 
     /// <summary>Seviyeyi yazan tek yer: cevaplar bugünkü hatlar için tamamsa hesaplanır, değilse geçici seviye kalır.</summary>
     private void Recalculate()
@@ -216,6 +236,16 @@ public class PlayerProfile
         if (IsDeleted)
         {
             throw DomainException.Conflict("profile.deleted", "The account has been deleted.");
+        }
+    }
+
+    // Askıdaki profil değişmez (Parti 2): handler'lar "etkin profil" sorduğu için buraya gelinmez; burası son savunma hattı.
+    private void EnsureActive()
+    {
+        EnsureNotDeleted();
+        if (IsSuspended)
+        {
+            throw DomainException.Conflict("profile.suspended", "The account is suspended.");
         }
     }
 }

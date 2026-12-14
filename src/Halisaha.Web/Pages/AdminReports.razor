@@ -1,13 +1,15 @@
+@page "/admin"
 @page "/admin/reports"
-@layout AppLayout
+@layout AdminLayout
 @implements IDisposable
 @inject FriendClient FriendApi
 @inject TimeProvider Clock
 
 <PageTitle>Bildirimler (yönetici) · Halısaha</PageTitle>
 
-@* Yöneticinin bildirim listesi (Dilim 26, B7): kim kimi, sebep, not, ne zaman; "İncelendi". Askıya alma Parti 2'de. Erişimi API
-   korur (yalnızca Admin rolü); burada 403 gelirse yalnızca bir cümle görünür. *@
+@* Yöneticinin bildirim listesi (Dilim 26, B7) ve askıya alma (Parti 2, V1 A): kim kimi, sebep, not, ne zaman; "İncelendi" ve
+   "Askıya al". Kartta bildirilen hakkındaki açık bildirim sayısı. Askıya al alt sayfası sonucu önceden söyler ve iç not ister. Erişimi
+   API korur (yalnızca Admin rolü); 403 gelirse yalnızca bir cümle görünür. Girişten sonra yöneticinin ilk sayfası (/admin). *@
 
 <h1>Bildirimler</h1>
 
@@ -15,6 +17,11 @@
     <button type="button" class="segment" aria-pressed="@(openOnly ? "true" : "false")" data-filter="open" @onclick="() => SwitchAsync(true)">Açık</button>
     <button type="button" class="segment" aria-pressed="@((!openOnly) ? "true" : "false")" data-filter="all" @onclick="() => SwitchAsync(false)">Tümü</button>
 </div>
+
+@if (done is not null)
+{
+    <p class="notice" role="status" data-done>@done</p>
+}
 
 @if (problem is not null)
 {
@@ -33,28 +40,51 @@ else
     @foreach (var report in reports)
     {
         <section class="card report" data-report="@report.Id">
-            <p><strong>@report.ReportedName</strong> · @FriendText.Reason(report.Reason)</p>
-            <p class="muted">Bildiren: @(report.ReporterName ?? "silinmiş hesap") · @NotificationText.Age(report.CreatedAt, Clock)</p>
+            <p class="report-head">
+                <strong>@report.ReportedName</strong>
+                @if (report.ReportedSuspended)
+                {
+                    <span class="badge badge-red" data-suspended>Askıda</span>
+                }
+                else if (report.ReportedOpenReports > 0)
+                {
+                    <span class="open-count" data-open-count>@report.ReportedOpenReports açık bildirim</span>
+                }
+            </p>
+            <p class="muted">@FriendText.Reason(report.Reason) · Bildiren: @(report.ReporterName ?? "silinmiş hesap") · @NotificationText.Age(report.CreatedAt, Clock)</p>
             @if (report.Note is { } note)
             {
                 <p class="report-note">“@note”</p>
             }
-            @if (report.ReviewedAt is null)
-            {
-                <button type="button" class="secondary" data-review disabled="@busy" @onclick="() => ReviewAsync(report)">İncelendi</button>
-            }
-            else
-            {
-                <span class="badge badge-gray">İncelendi</span>
-            }
+            <div class="actions">
+                @if (report.ReviewedAt is null)
+                {
+                    <button type="button" class="secondary" data-review disabled="@busy" @onclick="() => ReviewAsync(report)">İncelendi</button>
+                }
+                else
+                {
+                    <span class="badge badge-gray">İncelendi</span>
+                }
+                @if (!report.ReportedSuspended)
+                {
+                    <button type="button" class="danger-outline" data-suspend disabled="@busy" @onclick="() => suspending = report">Askıya al</button>
+                }
+            </div>
         </section>
     }
+}
+
+@if (suspending is { } chosen)
+{
+    <SuspendSheet UserId="chosen.ReportedId" Name="@chosen.ReportedName" OnClose="() => suspending = null" OnDone="SuspendedAsync" />
 }
 
 @code {
     private readonly CancellationTokenSource disposed = new();
     private List<AdminReport>? reports;
+    private AdminReport? suspending;
     private string? problem;
+    private string? done;
     private bool openOnly = true;
     private bool busy;
 
@@ -90,6 +120,7 @@ else
     private async Task ReviewAsync(AdminReport report)
     {
         busy = true;
+        done = null;
         var result = await FriendApi.ReviewReportAsync(report.Id, disposed.Token);
         busy = false;
         if (!result.Succeeded)
@@ -98,6 +129,13 @@ else
             return;
         }
 
+        await LoadAsync();
+    }
+
+    private async Task SuspendedAsync(string sentence)
+    {
+        suspending = null;
+        done = sentence;
         await LoadAsync();
     }
 }

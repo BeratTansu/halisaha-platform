@@ -31,6 +31,25 @@ public sealed class BlockPlayerHandler(
     }
 }
 
+/// <summary>Kadro kartından engelle (Dilim 26 Parti 2, V3 B): kişi Id'siyle değil, bu maçtaki katılımıyla.</summary>
+public sealed record BlockParticipantCommand(Guid ActorId, Guid MatchId, Guid ParticipationId);
+
+/// <summary>
+/// Sıra: katılımın oyuncusu (bu maçta yoksa ya da sen kadroda değilsen 404 <c>participant.not_found</c>) → engelin kendisi
+/// (<see cref="BlockPlayerHandler"/>: kendin 400, profilin yoksa 403, karşı taraf etkin değilse 404). Engel aynı maçta oynamayı
+/// engellemez (A7).
+/// </summary>
+public sealed class BlockParticipantHandler(IMatchQueries matches, BlockPlayerHandler blocks)
+{
+    public async Task HandleAsync(BlockParticipantCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var mate = await matches.FindRosterMateAsync(command.MatchId, command.ParticipationId, command.ActorId, cancellationToken)
+            ?? throw RosterErrors.ParticipantNotFound();
+        await blocks.HandleAsync(new BlockPlayerCommand(command.ActorId, mate.PlayerId), cancellationToken);
+    }
+}
+
 public sealed record UnblockPlayerCommand(Guid ActorId, Guid PlayerId);
 
 /// <summary>Engeli kaldır. Arkadaşlık geri gelmez (B8); bildirim kaydı (Dilim 26 bildir) kalır. Tekrar çağrılabilir.</summary>

@@ -58,7 +58,7 @@ public class DeleteAccountHandlerTests
 
         Assert.Equal(
             ["identity.verify_password (outside transaction)", "deletions.preview (outside transaction)", "uow.begin",
-             "matches.lock_many (in transaction)", "requests.pending_of_player (in transaction)", "profiles.get (in transaction)",
+             "profiles.lock (in transaction)", "matches.lock_many (in transaction)", "requests.pending_of_player (in transaction)", "profiles.get (in transaction)",
              "accounts.anonymize (in transaction)", "sessions.end_all (in transaction)", "uow.commit"],
             _log.Calls);
         Assert.True(_mertsProfile.IsDeleted);
@@ -99,6 +99,22 @@ public class DeleteAccountHandlerTests
 
         Assert.Equal("profile.required", exception.Code);
         Assert.Empty(_log.Calls);
+    }
+
+    [Fact]
+    public async Task SuspendedAfterThePasswordCheck_Is403_InsideTheTransaction_AndNothingIsTouched()
+    {
+        // Parti 2: Mert parolasını yazarken admin onu askıya aldı. Kilitten sonra profil etkin değil.
+        Domain.Rules.SuspensionPolicy.Suspend(_mertsProfile, Emre, "Sahte hesap.", [], Now);
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => Handler.HandleAsync(Valid(), CancellationToken.None));
+
+        Assert.Equal("profile.required", exception.Code);
+        Assert.Equal(
+            ["identity.verify_password (outside transaction)", "deletions.preview (outside transaction)", "uow.begin",
+             "profiles.lock (in transaction)", "uow.rollback"],
+            _log.Calls);
+        Assert.False(_mertsProfile.IsDeleted);
     }
 
     [Fact]

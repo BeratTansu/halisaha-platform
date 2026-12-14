@@ -21,6 +21,7 @@ public sealed class RefreshSessionHandlerTests
     private readonly FakeIdentityService _identity;
     private readonly FakeTokenService _tokens;
     private readonly ListLogger<RefreshSessionHandler> _logger = new();
+    private readonly FakeUserQueries _users = new();
     private readonly RefreshSessionHandler _handler;
 
     public RefreshSessionHandlerTests()
@@ -29,7 +30,21 @@ public sealed class RefreshSessionHandlerTests
         _sessions = new FakeRefreshTokenStore(_log, _unitOfWork);
         _identity = new FakeIdentityService(_log, _unitOfWork);
         _tokens = new FakeTokenService(_log);
-        _handler = new RefreshSessionHandler(_unitOfWork, _sessions, _identity, _tokens, _logger);
+        _users.Log = _log;
+        _handler = new RefreshSessionHandler(_unitOfWork, _sessions, _identity, _users, _tokens, _logger);
+    }
+
+    [Fact]
+    public async Task ASuspendedAccount_GetsTheUsual401_AndNoAccessToken()
+    {
+        // Parti 2: askı oturumları kapatır; bu kontrol yalnızca aynı anda gelen bir yenilemeyi yakalar.
+        _sessions.Rotation = RefreshTokenRotation.Rotated(Ahmet, Next);
+        _users.Suspended.Add(Ahmet);
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _handler.HandleAsync(new RefreshSessionCommand("old-token"), CancellationToken.None));
+
+        Assert.Equal((DomainErrorKind.Unauthenticated, "auth.refresh_invalid"), (exception.Kind, exception.Code));
+        Assert.DoesNotContain("tokens.create", _log.Calls);
     }
 
     [Fact]
@@ -45,6 +60,7 @@ public sealed class RefreshSessionHandlerTests
             "sessions.rotate (in transaction)",
             "uow.commit",
             "identity.get_roles (outside transaction)",
+            "users.is_suspended",
             "tokens.create",
         ], _log.Calls);
         Assert.Equal("old-token", _sessions.Rotated);

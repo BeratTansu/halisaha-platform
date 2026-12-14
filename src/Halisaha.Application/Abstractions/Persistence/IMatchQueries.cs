@@ -45,4 +45,14 @@ public interface IMatchQueries
     /// Her satırda arayanın o maçla ilgili gerçekleri de gelir (Dilim 13, rozet), aynı komutta.
     /// </summary>
     Task<IReadOnlyList<MatchSearchRow>> SearchAsync(MatchSearchCriteria criteria, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Dilim 26 Parti 2 (kadro kartı): <paramref name="participationId"/> bu maçın bir katılımıysa VE <paramref name="actorId"/> da bu
+    /// maçın kadrosundaysa katılımın oyuncusu ("Ad S." ile); değilse <c>null</c>. Kadrodaki kişi kimseye Id'siyle verilmez: istemci
+    /// katılımı söyler, kimin olduğunu sunucu bulur. Tek SQL komutu.
+    /// </summary>
+    Task<RosterMate?> FindRosterMateAsync(Guid matchId, Guid participationId, Guid actorId, CancellationToken cancellationToken);
 }
+
+/// <summary>Kadro kartının kişisi: oyuncunun Id'si (yalnızca sunucuda) ve "Ad S.".</summary>
+public sealed record RosterMate(Guid PlayerId, string DisplayName);

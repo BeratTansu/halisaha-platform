@@ -1,6 +1,7 @@
 using FluentValidation;
 using Halisaha.Application.Abstractions.Email;
 using Halisaha.Application.Abstractions.Identity;
+using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Commands.Register;
 
 namespace Halisaha.Application.Commands.PasswordReset;
@@ -33,6 +34,7 @@ public sealed class RequestPasswordResetHandler(
     IValidator<RequestPasswordResetCommand> validator,
     IPasswordResetThrottle throttle,
     IIdentityService identity,
+    IUserQueries users,
     IPasswordResetMailer mailer)
 {
     public async Task HandleAsync(RequestPasswordResetCommand command, CancellationToken cancellationToken)
@@ -46,8 +48,9 @@ public sealed class RequestPasswordResetHandler(
             return;
         }
 
+        // Dilim 26 Parti 2: askıdaki hesaba mail gitmez (parola değişse de giriş açılmaz); cevap yine aynı 202.
         var ticket = await identity.CreatePasswordResetAsync(normalized.Email);
-        if (ticket is not null)
+        if (ticket is not null && !await users.IsSuspendedAsync(ticket.UserId, cancellationToken))
         {
             mailer.Send(ticket);
         }

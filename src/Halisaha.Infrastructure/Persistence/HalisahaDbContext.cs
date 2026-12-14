@@ -28,6 +28,14 @@ public class HalisahaDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     public DbSet<FriendLink> FriendLinks => Set<FriendLink>();
     public DbSet<UserBlock> UserBlocks => Set<UserBlock>();
     public DbSet<Report> Reports => Set<Report>();
+    public DbSet<Suspension> Suspensions => Set<Suspension>();
+
+    /// <summary>
+    /// "Etkin profil" (Dilim 26 Parti 2): silinmemiş ve askıda değil (<see cref="PlayerProfile.IsActive"/>'in SQL'i). Profil gerektiren
+    /// her soru, listeler ve arama bunu kullanır; tanım tek yerde, yeni bir durum eklenirse tek satır değişir. Sorgunun içinde
+    /// kullanılınca EF bu ifadeyi sorguya gömer (ayrı komut değil).
+    /// </summary>
+    public IQueryable<PlayerProfile> ActivePlayerProfiles => PlayerProfiles.Where(p => p.DeletedAt == null && p.SuspendedAt == null);
 
     protected override void OnModelCreating(ModelBuilder builder)
     {

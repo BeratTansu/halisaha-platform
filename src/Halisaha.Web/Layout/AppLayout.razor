@@ -9,7 +9,17 @@
    çizilmez, giriş sayfasına bu sayfanın adresiyle gidilir (karar 3B). Bu yalnızca arayüz: veriyi koruyan API'nin
    fallback policy'si, buradaki kontrol değil. *@
 
-@if (Tokens.IsSignedIn)
+@if (Tokens.IsSignedIn && Tokens.IsAdmin)
+{
+    @* Dilim 26 Parti 2: yönetici oyuncu sayfalarına girmez (/admin'e gider); yalnızca parola değiştirme açık, sekmesiz. *@
+    @if (IsAdminAllowed)
+    {
+        <div class="app">
+            @Body
+        </div>
+    }
+}
+else if (Tokens.IsSignedIn)
 {
     <div class="app">
         @Body
@@ -41,11 +51,14 @@
         Badge.Changed += OnBadgeChanged;
         Navigation.LocationChanged += OnLocationChanged;
         SendAwayIfSignedOut();
-        if (Tokens.IsSignedIn)
+        if (Tokens.IsSignedIn && !Tokens.IsAdmin)
         {
             _ = PollAsync();
         }
     }
+
+    // Yöneticinin oyuncu çerçevesinde açabildiği tek sayfa: parola değiştir (Profil'e ve sekmelere gitmez).
+    private bool IsAdminAllowed => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0] == "me/password";
 
     public void Dispose()
     {
@@ -75,7 +88,8 @@
 
     private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e)
     {
-        if (Tokens.IsSignedIn && !stopped.IsCancellationRequested)
+        SendAwayIfAdmin();
+        if (Tokens.IsSignedIn && !Tokens.IsAdmin && !stopped.IsCancellationRequested)
         {
             _ = RefreshQuietlyAsync();
         }
@@ -106,6 +120,20 @@
         if (!Tokens.IsSignedIn)
         {
             Navigation.NavigateTo(LoginAddress.For("/" + Navigation.ToBaseRelativePath(Navigation.Uri)), replace: true);
+            return;
+        }
+
+        SendAwayIfAdmin();
+    }
+
+    // Dilim 26 Parti 2 (admin alanı A): yalnızca kolaylık; oyuncu uçlarını API profil sorusuyla zaten kapatıyor.
+    private void SendAwayIfAdmin()
+    {
+        // Zaten yönetici alanındaysa gidilmez (çerçeve değişene kadar LocationChanged yeniden buraya gelir).
+        if (Tokens.IsSignedIn && Tokens.IsAdmin && !IsAdminAllowed
+            && !Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("admin", StringComparison.Ordinal))
+        {
+            Navigation.NavigateTo("/admin", replace: true);
         }
     }
 }

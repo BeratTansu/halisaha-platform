@@ -1,0 +1,102 @@
+@inject FriendClient FriendApi
+@using Halisaha.Web.Forms
+
+@* Kadro kartı (Dilim 26 Parti 2, V3 B): kadrodaki biri başkasının satırına dokunur. Ad, pozisyon, (biliniyorsa) takım; arkadaşsa
+   "Profilini gör", değilse "Arkadaş isteği gönder" (bekleyen istek varsa "İstek gönderildi"); her durumda "Engelle ya da bildir".
+   Kendi satırında ve +1'de kart yok (sunucu katılımı yalnızca kadrodakilere ve başkasının satırında verir). *@
+<div class="sheet-backdrop">
+    <div class="sheet roster-card" role="dialog" aria-modal="true" aria-labelledby="card-title">
+        <div class="card-person">
+            <span class="avatar" aria-hidden="true">@FriendText.Initials(Player.DisplayName)</span>
+            <div>
+                <h2 id="card-title">@Player.DisplayName</h2>
+                <p class="muted" data-card-meta>@PositionNames.Of(Player.Position)@(Team is { } team ? $" · bu maçta {team} takımı" : "")</p>
+            </div>
+        </div>
+
+        @if (done is not null)
+        {
+            <p class="notice" role="status" data-card-done>@done</p>
+        }
+
+        @if (problem is not null)
+        {
+            <p class="form-error" role="alert">@problem</p>
+        }
+
+        <div class="card-actions">
+            @if (Player.FriendId is { } friendId)
+            {
+                <a class="button secondary" href="@($"/friends/{friendId}")" data-card-profile>Profilini gör</a>
+            }
+            else if (requested)
+            {
+                <button type="button" class="secondary" disabled data-card-requested>İstek gönderildi</button>
+            }
+            else
+            {
+                <button type="button" class="secondary" data-card-request disabled="@busy" @onclick="RequestAsync">Arkadaş isteği gönder</button>
+            }
+            <button type="button" class="danger-outline" data-card-block @onclick="() => OnBlockOrReport.InvokeAsync()">Engelle ya da bildir</button>
+            <button type="button" class="link-button" @onclick="OnClose">Kapat</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid MatchId { get; set; }
+
+    [Parameter, EditorRequired]
+    public RosterPlayer Player { get; set; } = null!;
+
+    /// <summary>"A" ya da "B": dizilişte takımı belliyse.</summary>
+    [Parameter]
+    public string? Team { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>"Engelle ya da bildir": sayfa kartı kapatıp alt sayfayı açar.</summary>
+    [Parameter]
+    public EventCallback OnBlockOrReport { get; set; }
+
+    /// <summary>Arkadaş oldunuz: sayfa kadroyu yeniden okur (satırda artık "Profilini gör").</summary>
+    [Parameter]
+    public EventCallback OnBecameFriends { get; set; }
+
+    private bool requested;
+    private bool busy;
+    private string? done;
+    private string? problem;
+
+    protected override void OnInitialized() => requested = Player.FriendRequestSent;
+
+    private async Task RequestAsync()
+    {
+        if (Player.ParticipationId is not { } spot)
+        {
+            return;
+        }
+
+        busy = true;
+        problem = null;
+        var result = await FriendApi.RequestFromRosterAsync(MatchId, spot);
+        busy = false;
+        if (result.Value is not { } sent)
+        {
+            problem = FriendText.Of(result);
+            return;
+        }
+
+        if (sent.BecameFriends)
+        {
+            done = $"{sent.DisplayName} ile artık arkadaşsınız.";
+            await OnBecameFriends.InvokeAsync();
+            return;
+        }
+
+        requested = true;
+        done = $"{sent.DisplayName} adlı oyuncuya istek gönderildi.";
+    }
+}

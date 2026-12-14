@@ -53,7 +53,7 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                      && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected),
                  match.Participations.Any(p => p.PlayerId == viewerId && p.Attendance == Attendance.Present),
                  context.MatchRequests.Any(r => r.MatchId == match.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Removed)),
-             context.PlayerProfiles.Any(p => p.UserId == viewerId && p.DeletedAt == null),
+             context.ActivePlayerProfiles.Any(p => p.UserId == viewerId),
              match.CompletedAt)
          {
              // Dilim 22: açıklanmış MVP'ler; üyenin adı kullanıcı tablosundan (silinmişse anonim), +1'inki maçtan.
@@ -108,6 +108,21 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                                  && other.Participations.Any(p => p.PlayerId == participation.PlayerId && p.Attendance == Attendance.Present)),
                              context.Matches.SelectMany(other => other.Mvps).Count(x => x.PlayerId == participation.PlayerId))
                          : null,
+                     // Dilim 26 Parti 2 (kadro kartı): yalnızca kadrodaki biri başkasının satırında görür; filtre SQL'de.
+                     ParticipationId = participation.PlayerId != viewerId && m.Participations.Any(p => p.PlayerId == viewerId)
+                         ? participation.Id
+                         : null,
+                     FriendId = participation.PlayerId != viewerId
+                                && m.Participations.Any(p => p.PlayerId == viewerId)
+                                && context.Friendships.Any(f => (f.UserAId == viewerId && f.UserBId == participation.PlayerId)
+                                                             || (f.UserAId == participation.PlayerId && f.UserBId == viewerId))
+                                && context.ActivePlayerProfiles.Any(p => p.UserId == participation.PlayerId)
+                         ? participation.PlayerId
+                         : null,
+                     FriendRequestSent = participation.PlayerId != viewerId
+                                         && m.Participations.Any(p => p.PlayerId == viewerId)
+                                         && context.FriendRequests.Any(r => r.SenderId == viewerId && r.RecipientId == participation.PlayerId
+                                                                           && r.Status == FriendRequestStatus.Pending),
                  }).ToList(),
                 m.Guests.Count(),
                 m.Type,
@@ -123,6 +138,15 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                 m.PlayedLineupSource))
             .SingleOrDefaultAsync(cancellationToken);
     }
+
+    public Task<RosterMate?> FindRosterMateAsync(Guid matchId, Guid participationId, Guid actorId, CancellationToken cancellationToken) =>
+        (from participation in context.Set<MatchParticipation>()
+         join user in context.Users on participation.PlayerId equals user.Id
+         where participation.Id == participationId
+               && participation.MatchId == matchId
+               && context.Set<MatchParticipation>().Any(p => p.MatchId == matchId && p.PlayerId == actorId)
+         select new RosterMate(participation.PlayerId, user.ShortName))
+        .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyDictionary<Guid, Position>> GetPreferredPositionsAsync(Guid matchId, CancellationToken cancellationToken) =>
         await (from participation in context.Matches.Where(m => m.Id == matchId).SelectMany(m => m.Participations)

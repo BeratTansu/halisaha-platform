@@ -265,8 +265,12 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
         Assert.Equal(["displayName", "id", "position"], Names(guests[0]));
         Assert.All(guests, g => Assert.Equal(JsonValueKind.Null, g.GetProperty("displayName").ValueKind));
         var players = json.RootElement.GetProperty("players").EnumerateArray().ToList();
-        Assert.Equal(["displayName", "isMe", "isOrganizer", "phone", "playerId", "position"], Names(players[0]));
+        Assert.Equal(
+            ["displayName", "friendId", "friendRequestSent", "isMe", "isOrganizer", "participationId", "phone", "playerId", "position"],
+            Names(players[0]));
         Assert.All(players, p => Assert.Equal(JsonValueKind.Null, p.GetProperty("phone").ValueKind)); // G2: Selin kadroda değil
+        // Dilim 26 Parti 2: kadro kartı yalnızca kadrodakilere; Selin kadroda değil, katılım görmez.
+        Assert.All(players, p => Assert.Equal(JsonValueKind.Null, p.GetProperty("participationId").ValueKind));
         Assert.Equal(["Ahmet Y.", "Mert K."], players.Select(p => p.GetProperty("displayName").GetString()));
         Assert.All(players, p => Assert.False(p.GetProperty("isMe").GetBoolean())); // Selin kadroda değil
         Assert.True(players[0].GetProperty("isOrganizer").GetBoolean());

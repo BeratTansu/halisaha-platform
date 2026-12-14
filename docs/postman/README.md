@@ -1,6 +1,6 @@
 # Postman collection
 
-`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları → maç sonrası: oynanan kadro, özellik puanı, maçın oyuncusu → arkadaşlar, engelle ve bildir) ve hata durumlarını sırayla dener:
+`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları → maç sonrası: oynanan kadro, özellik puanı, maçın oyuncusu → arkadaşlar, engelle ve bildir → kadro kartı ve askıya alma) ve hata durumlarını sırayla dener:
 
 | # | İstek | Beklenen |
 |---|---|---|
@@ -236,6 +236,28 @@
 | 225 | Açık bildirimler (admin) | 200, incelenen listede yok |
 | 226 | Engeli kaldır (Ahmet) | 204 (arkadaşlık geri gelmez) |
 | 227 | Arkadaşlarım (giriş yok) | 401 |
+| 228 | Kadro kartı için maç aç (Ahmet) | 201; Id `cardMatchId` değişkenine yazılır (Dilim 26 Parti 2) |
+| 229 | Mert başvurur | 201; Id `cardApplicationId` |
+| 230 | Ahmet kabul eder | 204 |
+| 231 | Kadro (Ahmet) | 200; kendi satırında `participationId: null`, Mert'in satırında katılım (kişinin Id'si yok), `friendId: null`, `friendRequestSent: false`; katılım `cardParticipationId` değişkenine yazılır |
+| 232 | Kadro kartı: arkadaş isteği (Ahmet → Mert) | 201 `{ displayName: "Mert K.", becameFriends: false }` (Id dönmez) |
+| 233 | Kadro kartı: tekrar istek | 409 `friend.request_pending` |
+| 234 | Kadro kartı: başka katılım | 404 `participant.not_found` |
+| 235 | Kadro kartı: bildir (Ahmet → Mert) | 204 (bildir = engel; bekleyen istek kapanır) |
+| 236 | Askı önizlemesi (Mert, admin değil) | 403 |
+| 237 | Askı önizlemesi (admin) | 200 `{ fullName: "Mert Kaya", openReports ≥ 1, matchesToCancel, matchesToLeave ≥ 1 }` |
+| 238 | Askıya al, iç not yok | 400 `suspension.note_required` |
+| 239 | Askıya al (admin) | 200 `{ cancelledMatches, leftMatches ≥ 1, reviewedReports ≥ 1 }`; Mert'e mail (Mailpit) |
+| 240 | Tekrar askıya al | 409 `suspension.already_active` |
+| 241 | Mert giriş, doğru parola | 403 `account.suspended` + `supportEmail` (yanlış parolada her zamanki 401) |
+| 242 | Mert'in çerezi | 401 `auth.refresh_invalid` (askı bütün oturumları kapatır) |
+| 243 | Ahmet kodla Mert'e istek | 404 `player.not_found` (askıdaki aramada yok) |
+| 244 | Askıdakiler (admin) | 200, Mert iç notuyla listede |
+| 245 | Askıyı kaldır (admin) | 204; Mert'e "hesabın yeniden açık" maili |
+| 246 | Tekrar kaldır | 409 `suspension.not_active` |
+| 247 | Mert giriş | 200; token `mertToken` |
+| 248 | Kadro kartının maçı (Ahmet) | 200, kadroda yalnızca Ahmet (askıyla Mert maçtan çıktı, kaldırınca geri girmez) |
+| 249 | Kadro kartının maçını iptal et (Ahmet) | 204 |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -301,17 +323,20 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Her çalıştırma üçüncü bir maç (60) ve Mert'in bir maçını (73) açar, ikisini de sonunda iptal eder (79, 76).
 - Konum istekleri (88–90) anonim ve sınırsız: kayıt formu giriş yapmadan önce il ve ilçe listesini ister.
 - Kodla oyuncu arama IP başına dakikada 20 istekle sınırlı (register ve login'den ayrı kota). Dilim 26'dan beri arkadaş
-  isteği (kodla) de bu kotada. Bir çalıştırma 9 istek harcar (56–58, 196–199, 205, 218); bir dakikada 2'den fazla
+  isteği (kodla) de bu kotada. Bir çalıştırma 10 istek harcar (56–58, 196–199, 205, 218, 243); bir dakikada 2'den fazla
   çalıştırırsan 429 `system.rate_limited` alırsın.
 - Arkadaşlık bağlantısının önizlemesi ve kabulü IP başına dakikada 20 istekle sınırlı (ayrı kota); bir çalıştırma 3 istek
   harcar (211, 212, 214).
 - Her çalıştırma admin listesine bir bildirim ekler (220) ve incelendi işaretler (224). Bildirimler 180 gün sonra silinir.
+- Dilim 26 Parti 2: her çalıştırma kadro kartından bir bildirim daha ekler (235), Mert'i askıya alır (239) ve askıyı kaldırır
+  (245). Askı kaydı kaldırıldıktan bir yıl sonra silinir; dayanak bildirimi kayıtla birlikte kalır. Mert'e iki mail gider (Mailpit).
+  Mert'in iki girişi (241, 247) register/login kotasından: bir çalıştırma artık 19 istek harcar.
 - Arama istekleri (23–26) `POST`: konum URL'de değil gövdede gider, sunucu ve proxy loglarına yazılmaz.
 - Her çalıştırma ikinci bir oyuncu (`newman+<guid>@test.local`, "Mert Kaya") kaydeder ve 17. istekte açılan maçı
   sonunda iptal eder: iptal edilen maç aramada görünmez.
 - Register ve login IP başına dakikada 20 istekle sınırlı (ortak kota; Dilim 17'den beri parola değiştirme ve hesap silme,
-  Dilim 23a'dan beri maildeki bağlantıyla yeni parola da bu kotada). Bir çalıştırma 17 istek harcar (admin login, Mert'in ve
-  Selin'in kaydı, 136–151'deki parola, giriş ve silme istekleri, 193–194 dahil): **bir dakikada bir çalıştırma.** İkincisi 429 `system.rate_limited` alır; `Retry-After` kadar bekle.
+  Dilim 23a'dan beri maildeki bağlantıyla yeni parola da bu kotada). Bir çalıştırma 19 istek harcar (admin login, Mert'in ve
+  Selin'in kaydı, 136–151'deki parola, giriş ve silme istekleri, 193–194, 241 ve 247 dahil): **bir dakikada bir çalıştırma.** İkincisi 429 `system.rate_limited` alır; `Retry-After` kadar bekle.
 - Her çalıştırma +1'li bir maç açar (123), kadrosunu düzenler ve dengelemeyi dener (133–134) ve sonunda iptal eder (135). +1 adları soyadı kısaltılmış
   saklanır ("Eren Erdem" → "Eren E."); ad yazıldığı gibi kalır, büyük harfe çevrilmez.
 - Her çalıştırma üçüncü bir oyuncu (Selin) kaydeder ve sonunda **hesabını siler** (149): satır silinmez, anonimleşir

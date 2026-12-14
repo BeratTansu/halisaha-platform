@@ -109,7 +109,17 @@ public sealed record LineupSlot(Position Line, int? Player, bool External, int? 
 /// yalnızca organizatöre dolu (düzeni kaydetmek ve kadrodan çıkarmak için).
 /// </summary>
 public sealed record RosterPlayer(
-    string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone = null, Guid? PlayerId = null, RosterRecord? Record = null);
+    string DisplayName, Position Position, bool IsOrganizer, bool IsMe, string? Phone = null, Guid? PlayerId = null, RosterRecord? Record = null)
+{
+    /// <summary>Dilim 26 Parti 2 (kadro kartı): yalnızca sen de kadrodaysan ve satır senin değilse; kart bununla açılır.</summary>
+    public Guid? ParticipationId { get; init; }
+
+    /// <summary>Kart: arkadaşınsa Id'si ("Profilini gör").</summary>
+    public Guid? FriendId { get; init; }
+
+    /// <summary>Kart: bu kişiye bekleyen isteğin var.</summary>
+    public bool FriendRequestSent { get; init; }
+}
 
 /// <summary>Dilim 22: "12 maç · 3 kez MVP", yalnızca oyuncu kadroda göstermeyi seçtiyse gelir.</summary>
 public sealed record RosterRecord(int Matches, int Mvps);

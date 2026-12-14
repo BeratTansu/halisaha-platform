@@ -72,8 +72,13 @@
 
     private enum Choice { Block, Report }
 
-    [Parameter, EditorRequired]
+    /// <summary>Profilden ve "Engellediklerim"den: kişinin Id'si. Kadro kartından açılınca boş; o zaman <see cref="Roster"/>.</summary>
+    [Parameter]
     public Guid PlayerId { get; set; }
+
+    /// <summary>Dilim 26 Parti 2: kadro kartından; engel ve bildir bu maçtaki katılım üzerinden gider (Id istemcide yok).</summary>
+    [Parameter]
+    public (Guid MatchId, Guid ParticipationId)? Roster { get; set; }
 
     [Parameter, EditorRequired]
     public string PlayerName { get; set; } = "";
@@ -106,7 +111,9 @@
         }
 
         busy = true;
-        var result = await FriendApi.BlockAsync(PlayerId);
+        var result = Roster is { } spot
+            ? await FriendApi.BlockFromRosterAsync(spot.MatchId, spot.ParticipationId)
+            : await FriendApi.BlockAsync(PlayerId);
         busy = false;
         if (!result.Succeeded)
         {
@@ -125,7 +132,10 @@
         }
 
         busy = true;
-        var result = await FriendApi.ReportAsync(PlayerId, chosen, string.IsNullOrWhiteSpace(note) ? null : note);
+        var cleaned = string.IsNullOrWhiteSpace(note) ? null : note;
+        var result = Roster is { } spot
+            ? await FriendApi.ReportFromRosterAsync(spot.MatchId, spot.ParticipationId, chosen, cleaned)
+            : await FriendApi.ReportAsync(PlayerId, chosen, cleaned);
         busy = false;
         if (!result.Succeeded)
         {

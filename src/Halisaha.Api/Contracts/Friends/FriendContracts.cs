@@ -86,11 +86,23 @@ public sealed record BlockPlayerRequest(Guid UserId);
 /// <summary><c>{ userId, reason, note }</c>: sebep <c>Harassment</c>, <c>FakeAccount</c>, <c>NoShow</c>, <c>Other</c>; not isteğe bağlı (280).</summary>
 public sealed record ReportPlayerRequest(Guid UserId, ReportReason Reason, string? Note);
 
-/// <summary>Admin listesinde bir bildirim (B7).</summary>
+/// <summary>
+/// Admin listesinde bir bildirim (B7). Parti 2: <c>reportedOpenReports</c> (bildirilen hakkındaki açık bildirim sayısı) ve
+/// <c>reportedSuspended</c>.
+/// </summary>
 public sealed record AdminReportResponse(
     Guid Id, string? ReporterName, Guid ReportedId, string ReportedName, ReportReason Reason, string? Note,
-    DateTimeOffset CreatedAt, DateTimeOffset? ReviewedAt)
+    DateTimeOffset CreatedAt, DateTimeOffset? ReviewedAt, int ReportedOpenReports, bool ReportedSuspended)
 {
     public static AdminReportResponse From(AdminReportResult r) =>
-        new(r.Id, r.ReporterName, r.ReportedId, r.ReportedName, r.Reason, r.Note, r.CreatedAt, r.ReviewedAt);
+        new(r.Id, r.ReporterName, r.ReportedId, r.ReportedName, r.Reason, r.Note, r.CreatedAt, r.ReviewedAt, r.ReportedOpenReports, r.ReportedSuspended);
 }
+
+/// <summary><c>{ reason, note }</c>: kadro kartından bildir (Parti 2).</summary>
+public sealed record ReportParticipantRequest(ReportReason Reason, string? Note);
+
+/// <summary>
+/// <c>{ displayName, becameFriends }</c>: kadro kartından istek (Parti 2). Kişinin Id'si dönmez; arkadaş olduysanız kadro yeniden
+/// okunduğunda satırda <c>friendId</c> gelir.
+/// </summary>
+public sealed record SendFriendRequestToParticipantResponse(string DisplayName, bool BecameFriends);

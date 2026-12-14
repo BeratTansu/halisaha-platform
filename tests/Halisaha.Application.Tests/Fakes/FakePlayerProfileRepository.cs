@@ -16,6 +16,19 @@ public sealed class FakePlayerProfileRepository(CallLog log, FakeUnitOfWork unit
         return Task.FromResult(Stored.GetValueOrDefault(userId));
     }
 
+    /// <summary>Parti 2: durum <see cref="Stored"/>'daki profilden okunur.</summary>
+    public Task<ProfileLockState> LockAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        log.Record(unitOfWork.InTransaction ? "profiles.lock (in transaction)" : "profiles.lock (OUTSIDE transaction)");
+        return Task.FromResult(Stored.GetValueOrDefault(userId) switch
+        {
+            null => ProfileLockState.Missing,
+            { IsDeleted: true } => ProfileLockState.Deleted,
+            { IsSuspended: true } => ProfileLockState.Suspended,
+            _ => ProfileLockState.Active,
+        });
+    }
+
     public void Add(PlayerProfile profile)
     {
         log.Record(unitOfWork.InTransaction ? "profiles.add (in transaction)" : "profiles.add (OUTSIDE transaction)");

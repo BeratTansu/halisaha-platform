@@ -29,6 +29,8 @@ internal static class PostgresErrorTranslator
         ["IX_FriendRequests_SenderId_RecipientId_Pending"] = FriendErrors.RequestPending,
         ["IX_Reports_ReporterId_ReportedId_Open"] = () =>
             DomainException.Conflict("report.already_open", "You have already reported this player; it is waiting for review."),
+        // Parti 2: askı komutu profil satırını kilitler; kilitsiz bir yol (ya da hata) olursa yine doğru hata dönsün.
+        ["IX_Suspensions_UserId_Active"] = Halisaha.Domain.Rules.SuspensionPolicy.AlreadyActive,
     };
 
     /// <summary>

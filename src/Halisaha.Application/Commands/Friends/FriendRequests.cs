@@ -52,7 +52,17 @@ public sealed class SendFriendRequestHandler(
         }
 
         var player = await users.FindPlayerByCodeAsync(code, cancellationToken) ?? throw PlayerErrors.NotFound();
-        if (player.PlayerId == command.ActorId)
+        return await SendToAsync(command.ActorId, player.PlayerId, player.DisplayName, PlayerErrors.NotFound, cancellationToken);
+    }
+
+    /// <summary>
+    /// Kod ve kadro kartı (Parti 2) ortak yolu: kendin (400) → çift kilidi (profilin yoksa 403, karşı taraf etkin değilse
+    /// <paramref name="missingOther"/>) → FriendshipPolicy.Send → yaz.
+    /// </summary>
+    internal async Task<SendFriendRequestResult> SendToAsync(
+        Guid actorId, Guid playerId, string displayName, Func<Exception> missingOther, CancellationToken cancellationToken)
+    {
+        if (playerId == actorId)
         {
             throw FriendErrors.Self();
         }
@@ -60,14 +70,14 @@ public sealed class SendFriendRequestHandler(
         SendFriendRequestResult? result = null;
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
-            await FriendLocks.LockPairAsync(friends, command.ActorId, player.PlayerId, PlayerErrors.NotFound, ct);
+            await FriendLocks.LockPairAsync(friends, actorId, playerId, missingOther, ct);
             var now = timeProvider.GetUtcNow();
-            var pair = await friends.GetPairAsync(command.ActorId, player.PlayerId, ct);
+            var pair = await friends.GetPairAsync(actorId, playerId, ct);
             var outcome = FriendshipPolicy.Send(
-                command.ActorId, player.PlayerId, pair,
-                await friends.CountFriendsAsync(command.ActorId, ct),
-                await friends.CountFriendsAsync(player.PlayerId, ct),
-                await friends.CountRequestsSentSinceAsync(command.ActorId, now.AddHours(-1), ct),
+                actorId, playerId, pair,
+                await friends.CountFriendsAsync(actorId, ct),
+                await friends.CountFriendsAsync(playerId, ct),
+                await friends.CountRequestsSentSinceAsync(actorId, now.AddHours(-1), ct),
                 now);
 
             foreach (var removed in outcome.Removed)
@@ -85,10 +95,29 @@ public sealed class SendFriendRequestHandler(
                 friends.Add(friendship);
             }
 
-            result = new SendFriendRequestResult(outcome.Created?.Id, player.PlayerId, player.DisplayName, outcome.Friendship is not null);
+            result = new SendFriendRequestResult(outcome.Created?.Id, playerId, displayName, outcome.Friendship is not null);
         }, cancellationToken);
 
         return result!;
+    }
+}
+
+/// <summary>Kadro kartından arkadaşlık isteği (Dilim 26 Parti 2, V3 B): kişi Id'siyle değil, bu maçtaki katılımıyla.</summary>
+public sealed record SendFriendRequestToParticipantCommand(Guid ActorId, Guid MatchId, Guid ParticipationId);
+
+/// <summary>
+/// Sıra: katılımın oyuncusu (bu maçta yoksa ya da sen kadroda değilsen 404 <c>participant.not_found</c>) → kodla istekteki yol
+/// (kendin 400, profilin yoksa 403, karşı taraf artık etkin değilse 404, engel ya da 30 gün 409 "gönderilemedi", arkadaş 409, açık
+/// istek 409, saatte 20 429, 500 sınırı 409). Karşı taraf sana zaten istemişse arkadaş olursunuz.
+/// </summary>
+public sealed class SendFriendRequestToParticipantHandler(IMatchQueries matches, SendFriendRequestHandler send)
+{
+    public async Task<SendFriendRequestResult> HandleAsync(SendFriendRequestToParticipantCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var mate = await matches.FindRosterMateAsync(command.MatchId, command.ParticipationId, command.ActorId, cancellationToken)
+            ?? throw RosterErrors.ParticipantNotFound();
+        return await send.SendToAsync(command.ActorId, mate.PlayerId, mate.DisplayName, RosterErrors.ParticipantNotFound, cancellationToken);
     }
 }
 

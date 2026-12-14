@@ -1,0 +1,80 @@
+@inherits LayoutComponentBase
+@layout MainLayout
+@implements IDisposable
+@inject AccessTokenStore Tokens
+@inject AuthClient Auth
+@inject NavigationManager Navigation
+
+@* Yöneticinin çerçevesi (Dilim 26 Parti 2, admin alanı A): aynı site, aynı giriş. İki sekme: Bildirimler ve Askıdakiler; oyuncu
+   sekmeleri yok. Oturum yoksa giriş sayfasına, oyuncu buraya gelirse Ara'ya gider. Bu yalnızca arayüz: veriyi koruyan API'nin Admin
+   rolü kontrolü (oyuncuya 403). *@
+
+@if (Tokens.IsSignedIn && Tokens.IsAdmin)
+{
+    <div class="app admin">
+        <div class="admin-bar">
+            <span class="muted">Yönetici</span>
+            <a href="/me/password" data-admin-password>Parola</a>
+            <button type="button" class="link-button" data-admin-sign-out disabled="@signingOut" @onclick="SignOutAsync">@(signingOut ? "Çıkılıyor…" : "Çıkış yap")</button>
+        </div>
+        @if (signOutError is not null)
+        {
+            <p class="form-error" role="alert">@signOutError</p>
+        }
+        @Body
+    </div>
+
+    <nav class="tabs admin-tabs" aria-label="Yönetici menüsü">
+        <NavLink href="/admin" Match="NavLinkMatch.All" class="@ReportsTabClass"><Icon Name="bell" />Bildirimler</NavLink>
+        <NavLink href="/admin/suspensions" Match="NavLinkMatch.Prefix"><Icon Name="users" />Askıdakiler</NavLink>
+    </nav>
+}
+
+@code {
+    private bool signingOut;
+    private string? signOutError;
+
+    // Eski adres (/admin/reports, Parti 1) de Bildirimler sekmesini yakar.
+    private string? ReportsTabClass => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("admin/reports", StringComparison.Ordinal) ? "active" : null;
+
+    protected override void OnInitialized()
+    {
+        Tokens.Changed += OnTokensChanged;
+        SendAwayIfNotAdmin();
+    }
+
+    public void Dispose() => Tokens.Changed -= OnTokensChanged;
+
+    private void OnTokensChanged() => _ = InvokeAsync(() =>
+    {
+        SendAwayIfNotAdmin();
+        StateHasChanged();
+    });
+
+    private void SendAwayIfNotAdmin()
+    {
+        if (!Tokens.IsSignedIn)
+        {
+            Navigation.NavigateTo(LoginAddress.For("/" + Navigation.ToBaseRelativePath(Navigation.Uri)), replace: true);
+        }
+        else if (!Tokens.IsAdmin)
+        {
+            Navigation.NavigateTo("/search", replace: true);
+        }
+    }
+
+    private async Task SignOutAsync()
+    {
+        signingOut = true;
+        signOutError = null;
+        var result = await Auth.SignOutAsync();
+        signingOut = false;
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo("/", replace: true);
+            return;
+        }
+
+        signOutError = "Çıkış yapılamadı. Bağlantını kontrol edip tekrar dene.";
+    }
+}

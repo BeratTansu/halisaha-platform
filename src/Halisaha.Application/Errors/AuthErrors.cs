@@ -46,6 +46,16 @@ public static class AuthErrors
     public static DomainException InvalidResetToken() =>
         DomainException.Validation("auth.invalid_reset_token", "This password reset link is invalid or has expired. Request a new one.");
 
+    public const string SuspendedCode = "account.suspended";
+
+    /// <summary>
+    /// Dilim 26 Parti 2 (V2 A): hesap askıda. Yalnızca parola doğruysa döner (yanlış parolada her zamanki 401): parolayı bilmeyen
+    /// biri hesabın askıda olduğunu öğrenmez. 403: kimlik doğru, giriş yetkisi yok. Sebep söylenmez (D4); API cevaba itiraz adresini
+    /// ekler.
+    /// </summary>
+    public static DomainException Suspended() =>
+        DomainException.Forbidden(SuspendedCode, "This account is suspended.");
+
     public static DomainException EmailTaken() =>
         DomainException.Conflict("auth.email_taken", "An account with this email address already exists.");
 

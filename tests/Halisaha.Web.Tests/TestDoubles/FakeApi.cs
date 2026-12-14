@@ -21,11 +21,14 @@ public sealed class FakeApi : HttpMessageHandler
     public static HttpResponseMessage Json(HttpStatusCode status, string json) =>
         new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
-    public static HttpResponseMessage Problem(HttpStatusCode status, string code, string errors = "{}") =>
+    public static HttpResponseMessage Problem(HttpStatusCode status, string code, string errors = "{}", string? supportEmail = null) =>
         new(status)
         {
             Content = new StringContent(
-                $$"""{"status":{{(int)status}},"code":"{{code}}","errors":{{errors}}}""", Encoding.UTF8, "application/problem+json"),
+                supportEmail is null
+                    ? $$"""{"status":{{(int)status}},"code":"{{code}}","errors":{{errors}}}"""
+                    : $$"""{"status":{{(int)status}},"code":"{{code}}","errors":{{errors}},"supportEmail":"{{supportEmail}}"}""",
+                Encoding.UTF8, "application/problem+json"),
         };
 
     public FakeApi On(string route, Func<HttpResponseMessage> respond)

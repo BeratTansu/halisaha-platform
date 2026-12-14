@@ -1,0 +1,101 @@
+@inject AdminClient AdminApi
+
+@* Askıya al (Dilim 26 Parti 2, V1 A). Açılınca önizleme: kaç açık bildirim, kaç maç iptal olur, kaç maçtan çıkar. İç not zorunlu ve
+   yalnızca yöneticiler görür; kişiye sebep söylenmez (D4), yalnızca e-postayla "askıda" ve itiraz adresi. *@
+<div class="sheet-backdrop">
+    <div class="sheet suspend-sheet" role="dialog" aria-modal="true" aria-labelledby="suspend-title">
+        <h2 id="suspend-title">@Name askıya alınsın mı?</h2>
+
+        @if (preview is null && problem is null)
+        {
+            <LoadingSkeleton Rows="2" />
+        }
+        else if (preview is { } p)
+        {
+            <ul class="consequences" data-consequences>
+                <li>Giriş yapamaz, açık oturumları hemen kapanır.</li>
+                <li>Aramada, önerilerde ve arkadaş listelerinde görünmez.</li>
+                @if (p.MatchesToCancel > 0)
+                {
+                    <li data-cancel>Organizatörü olduğu <strong>@p.MatchesToCancel</strong> yaklaşan maç iptal edilir (kadroya bildirim gider).</li>
+                }
+                @if (p.MatchesToLeave > 0)
+                {
+                    <li data-leave>Kadrosunda olduğu <strong>@p.MatchesToLeave</strong> yaklaşan maçtan çıkar, yeri boşalır.</li>
+                }
+                @if (p.OpenReports > 0)
+                {
+                    <li data-reports>Hakkındaki <strong>@p.OpenReports</strong> açık bildirim incelendi sayılır.</li>
+                }
+                <li>E-postayla haber verilir; sebep ve not gösterilmez.</li>
+            </ul>
+
+            <label for="suspend-note">İç not (zorunlu, yalnızca yöneticiler görür)</label>
+            <textarea id="suspend-note" rows="2" maxlength="280" placeholder="Neden? Ör. 3 ayrı kişiden taciz bildirimi"
+                      @bind="note" @bind:event="oninput"></textarea>
+            <p class="hint">@(note?.Length ?? 0) / 280</p>
+        }
+
+        @if (problem is not null)
+        {
+            <p class="form-error" role="alert">@problem</p>
+        }
+
+        <div class="actions">
+            <button type="button" class="secondary" @onclick="OnClose">Vazgeç</button>
+            @if (preview is not null)
+            {
+                <button type="button" class="danger" data-confirm-suspend disabled="@(string.IsNullOrWhiteSpace(note) || busy)" @onclick="SuspendAsync">
+                    @(busy ? "Askıya alınıyor…" : "Askıya al")
+                </button>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid UserId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = "";
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Bitti: sayfanın göstereceği cümle ("Mert Kaya askıya alındı. 1 maç iptal edildi.").</summary>
+    [Parameter]
+    public EventCallback<string> OnDone { get; set; }
+
+    private SuspensionPreview? preview;
+    private string? note;
+    private string? problem;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await AdminApi.PreviewAsync(UserId);
+        preview = result.Value;
+        problem = result.Value is null ? AdminText.Of(result.Error, result.Unreachable) : null;
+    }
+
+    private async Task SuspendAsync()
+    {
+        if (string.IsNullOrWhiteSpace(note))
+        {
+            return;
+        }
+
+        busy = true;
+        problem = null;
+        var result = await AdminApi.SuspendAsync(UserId, note);
+        busy = false;
+        if (result.Value is not { } outcome)
+        {
+            problem = AdminText.Of(result.Error, result.Unreachable);
+            return;
+        }
+
+        await OnDone.InvokeAsync(AdminText.Suspended(Name, outcome));
+    }
+}

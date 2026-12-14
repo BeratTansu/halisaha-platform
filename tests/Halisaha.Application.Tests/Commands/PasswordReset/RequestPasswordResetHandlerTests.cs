@@ -26,7 +26,20 @@ public class RequestPasswordResetHandlerTests
         _mailer = new FakePasswordResetMailer(_log);
     }
 
-    private RequestPasswordResetHandler Handler => new(new RequestPasswordResetCommandValidator(), _throttle, _identity, _mailer);
+    private readonly FakeUserQueries _users = new();
+
+    private RequestPasswordResetHandler Handler => new(new RequestPasswordResetCommandValidator(), _throttle, _identity, _users, _mailer);
+
+    [Fact]
+    public async Task ASuspendedAccount_GetsNoMail_AndTheSameSilentAnswer()
+    {
+        _identity.ResetTicket = MertsTicket;
+        _users.Suspended.Add(MertsTicket.UserId);
+
+        await Handler.HandleAsync(new RequestPasswordResetCommand("mert@example.test"), CancellationToken.None);
+
+        Assert.Empty(_mailer.Sent);
+    }
 
     [Fact]
     public async Task KnownAddress_TheLinkIsQueuedForMert()

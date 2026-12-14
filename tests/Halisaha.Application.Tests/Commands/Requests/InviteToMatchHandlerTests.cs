@@ -118,6 +118,20 @@ public class InviteToMatchHandlerTests
         Assert.Empty(_requests.Added);
     }
 
+    [Fact]
+    public async Task ASuspendedTeammate_CannotBeInvitedById_404()
+    {
+        // Parti 2: Mert askıda; birlikte oynadıkları liste onu zaten göstermez, eski bir ekrandan gelen Id de işlemez.
+        _teammates.PlayedTogether.Add((Ahmet, Mert));
+        _users.HasPlayerProfile = false;
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => Handle(new InviteToMatchCommand(Ahmet, _match.Id, Mert, null)));
+
+        Assert.Equal((DomainErrorKind.NotFound, "player.not_found"), (exception.Kind, exception.Code));
+        Assert.Equal(Mert, _users.ReceivedUserId);
+        Assert.Empty(_requests.Added);
+    }
+
     /// <summary>Dilim 26: arkadaşlık ve engel; varsayılan boş (kimse arkadaş değil, engel yok).</summary>
     private FakeFriendStore Friends { get; } = new(new CallLog());
 

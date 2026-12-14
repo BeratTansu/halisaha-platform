@@ -33,6 +33,7 @@ public abstract class PageTestContext : BunitContext
         Services.AddScoped<MatchClient>();
         Services.AddScoped<NotificationClient>();
         Services.AddScoped<FriendClient>();
+        Services.AddScoped<AdminClient>();
         Services.AddScoped<NotificationBadge>();
         Services.AddScoped<DeviceLocation>();
     }
@@ -60,4 +61,10 @@ public abstract class PageTestContext : BunitContext
     }
 
     protected void SignIn() => Tokens.Set(new AuthResponse(Guid.NewGuid(), "current-token", 900));
+
+    /// <summary>Dilim 26 Parti 2: "role": ["Admin"] taşıyan (imzası sahte) bir token; arayüz yalnızca rolü okur.</summary>
+    protected static string AdminToken =>
+        "eyJhbGciOiJIUzI1NiJ9." + Convert.ToBase64String("""{"sub":"a","role":["Admin"]}"""u8.ToArray()).TrimEnd('=').Replace('+', '-').Replace('/', '_') + ".sig";
+
+    protected void SignInAsAdmin() => Tokens.Set(new AuthResponse(Guid.NewGuid(), AdminToken, 900));
 }

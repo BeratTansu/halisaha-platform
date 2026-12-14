@@ -25,6 +25,9 @@ public sealed class FakeReportStore : IReportStore
     public Task<Report?> GetAsync(Guid reportId, CancellationToken cancellationToken) =>
         Task.FromResult(Reports.SingleOrDefault(r => r.Id == reportId));
 
+    public Task<IReadOnlyList<Report>> GetOpenAboutAsync(Guid reportedId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Report>>([.. Reports.Where(r => r.ReportedId == reportedId && r.ReviewedAt == null)]);
+
     public void Add(Report report) => Reports.Add(report);
 
     public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) =>

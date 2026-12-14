@@ -22,6 +22,7 @@ public static class EmailRegistration
             .Validate(o => Uri.TryCreate(o.PublicBaseUrl, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp),
                 $"{EmailOptions.SectionName}:PublicBaseUrl must be an absolute http(s) address.")
             .Validate(o => IsAddress(o.FromAddress), $"{EmailOptions.SectionName}:FromAddress must be an email address.")
+            .Validate(o => IsAddress(o.SupportAddress), $"{EmailOptions.SectionName}:SupportAddress must be an email address.")
             .Validate(o => !string.IsNullOrWhiteSpace(o.Smtp.Host), $"{EmailOptions.SectionName}:Smtp:Host is required.")
             .Validate(o => o.Smtp.Port is >= 1 and <= 65535, $"{EmailOptions.SectionName}:Smtp:Port must be between 1 and 65535.")
             .Validate(o => o.Smtp.TimeoutSeconds is >= 1 and <= 120, $"{EmailOptions.SectionName}:Smtp:TimeoutSeconds must be between 1 and 120.")
@@ -33,6 +34,7 @@ public static class EmailRegistration
         services.AddSingleton<IEmailTransport, SmtpEmailTransport>();
         services.AddHostedService<EmailDispatchService>();
         services.AddSingleton<IPasswordResetMailer, PasswordResetMailer>();
+        services.AddSingleton<ISuspensionMailer, SuspensionMailer>();
         return services;
     }
 

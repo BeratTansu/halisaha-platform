@@ -12,10 +12,16 @@ public interface IUserQueries
     Task<MeResult?> GetMeAsync(Guid userId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Kullanıcının oyuncu profili var mı. Karar 2: oyuncu olmanın göstergesi rol değil profildir; maç açmak gibi
-    /// profil gerektiren işlemler bunu sorar (admin'in profili yoktur).
+    /// Kullanıcının etkin oyuncu profili var mı (Dilim 26 Parti 2: silinmemiş ve askıda değil). Karar 2: oyuncu olmanın göstergesi
+    /// rol değil profildir; maç açmak gibi profil gerektiren işlemler bunu sorar (admin'in profili yoktur).
     /// </summary>
     Task<bool> HasPlayerProfileAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Dilim 26 Parti 2: kullanıcının profili askıda mı. Giriş (parola doğruysa 403), yenileme (401) ve parola sıfırlama (mail yok)
+    /// sorar. Profili olmayan (admin) askıda değildir.
+    /// </summary>
+    Task<bool> IsSuspendedAsync(Guid userId, CancellationToken cancellationToken);
 
     /// <summary>Oyuncu profilindeki tercih edilen ilçe; profil yoksa <c>null</c>. Maç aramasının varsayılan bölgesi.</summary>
     Task<int?> GetPreferredDistrictIdAsync(Guid userId, CancellationToken cancellationToken);

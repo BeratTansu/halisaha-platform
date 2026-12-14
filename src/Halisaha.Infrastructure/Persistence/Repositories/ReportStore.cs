@@ -43,15 +43,25 @@ internal sealed class ReportStore(HalisahaDbContext context) : IReportStore
                    report.Reason,
                    report.Note,
                    report.CreatedAt,
-                   report.ReviewedAt))
+                   report.ReviewedAt)
+               {
+                   ReportedOpenReports = context.Reports.Count(r => r.ReportedId == report.ReportedId && r.ReviewedAt == null),
+                   ReportedSuspended = context.PlayerProfiles.Any(p => p.UserId == report.ReportedId && p.SuspendedAt != null),
+               })
             .Take(take)
             .ToListAsync(cancellationToken);
 
     public Task<Report?> GetAsync(Guid reportId, CancellationToken cancellationToken) =>
         context.Reports.SingleOrDefaultAsync(r => r.Id == reportId, cancellationToken);
 
+    public async Task<IReadOnlyList<Report>> GetOpenAboutAsync(Guid reportedId, CancellationToken cancellationToken) =>
+        await context.Reports.Where(r => r.ReportedId == reportedId && r.ReviewedAt == null).OrderBy(r => r.Id).ToListAsync(cancellationToken);
+
     public void Add(Report report) => context.Reports.Add(report);
 
+    // Parti 2: askı kaydının dayanağı (ReportIds dizisinde) olan bildirim, kayıt yaşadıkça kalır (= ANY(...) alt sorgusu).
     public Task<int> DeleteOlderThanAsync(DateTimeOffset cutoff, CancellationToken cancellationToken) =>
-        context.Reports.Where(r => r.CreatedAt < cutoff).ExecuteDeleteAsync(cancellationToken);
+        context.Reports
+            .Where(r => r.CreatedAt < cutoff && !context.Suspensions.Any(s => s.ReportIds.Contains(r.Id)))
+            .ExecuteDeleteAsync(cancellationToken);
 }

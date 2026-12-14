@@ -14,8 +14,8 @@ internal sealed class SuggestionQueries(HalisahaDbContext context) : ISuggestion
         var ids = playerIds.Distinct().ToList();
         var participations = context.Set<MatchParticipation>();
 
-        var rows = await context.PlayerProfiles
-            .Where(p => ids.Contains(p.UserId) && p.DeletedAt == null)
+        var rows = await context.ActivePlayerProfiles
+            .Where(p => ids.Contains(p.UserId))
             .OrderBy(p => p.UserId)
             .Select(p => new
             {
