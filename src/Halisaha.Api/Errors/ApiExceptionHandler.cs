@@ -3,8 +3,10 @@ using FluentValidation;
 using Halisaha.Api.Authentication;
 using Halisaha.Application.Errors;
 using Halisaha.Domain.Common;
+using Halisaha.Infrastructure.Email;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace Halisaha.Api.Errors;
 
@@ -12,7 +14,8 @@ namespace Halisaha.Api.Errors;
 /// Exception → HTTP cevabı eşlemesinin tek yeri (Karar 10, B4). Gövde her zaman RFC 9457 ProblemDetails ve
 /// bir <c>code</c> alanı taşır. Bilinmeyen exception'ın ayrıntısı dışarı sızmaz.
 /// </summary>
-internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails, ILogger<ApiExceptionHandler> logger)
+internal sealed class ApiExceptionHandler(
+    IProblemDetailsService problemDetails, IOptions<EmailOptions> email, ILogger<ApiExceptionHandler> logger)
     : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
@@ -42,6 +45,12 @@ internal sealed class ApiExceptionHandler(IProblemDetailsService problemDetails,
         else
         {
             logger.LogInformation("Request rejected with {StatusCode} {ErrorCode}.", details.Status, details.Extensions["code"]);
+        }
+
+        // Dilim 26 Parti 2 (V2 A): askıdaki hesabın giriş kutusu itiraz adresini gösterir; adresin tek kaynağı e-posta ayarları (mailde de o).
+        if (exception is DomainException { Code: AuthErrors.SuspendedCode })
+        {
+            details.Extensions["supportEmail"] = email.Value.SupportAddress;
         }
 
         httpContext.Response.StatusCode = details.Status!.Value;

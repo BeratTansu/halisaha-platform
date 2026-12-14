@@ -19,6 +19,12 @@ internal sealed class SuspensionStore(HalisahaDbContext context) : ISuspensionSt
              context.Reports.Count(r => r.ReportedId == userId && r.ReviewedAt == null)))
         .SingleOrDefaultAsync(cancellationToken);
 
+    public Task<Application.Abstractions.Email.SuspensionContact?> GetContactAsync(Guid userId, CancellationToken cancellationToken) =>
+        context.Users
+            .Where(u => u.Id == userId && u.Email != null)
+            .Select(u => new Application.Abstractions.Email.SuspensionContact(u.Email!, u.FirstName))
+            .SingleOrDefaultAsync(cancellationToken);
+
     public void Add(Suspension suspension) => context.Suspensions.Add(suspension);
 
     public Task<Suspension?> GetActiveAsync(Guid userId, CancellationToken cancellationToken) =>

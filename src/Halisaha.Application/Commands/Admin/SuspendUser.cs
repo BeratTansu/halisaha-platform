@@ -1,3 +1,4 @@
+using Halisaha.Application.Abstractions.Email;
 using Halisaha.Application.Abstractions.Identity;
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Errors;
@@ -54,6 +55,7 @@ public sealed record SuspendUserResult(int CancelledMatches, int LeftMatches, in
 /// oturumlar kapanır. Hepsi ya birlikte ya hiç. Kilit sırası hesap silme ve engel ile aynı (önce profil): aynı anda gelen bir
 /// arkadaşlık komutu ya askıdan önce biter ya da sonra "etkin değil" görür; aynı anda iki askıdan ikincisi 409.
 /// Elde kalan access token en çok 15 dk; profil gerektiren her işlem "etkin profil" sorar, yalnızca okuma kalır (kabul edilen risk).
+/// Commit'ten sonra kişiye "hesabın askıya alındı" maili (D5); geri alınan askı için mail gitmez.
 /// </summary>
 public sealed class SuspendUserHandler(
     IPlayerProfileRepository profiles,
@@ -63,6 +65,7 @@ public sealed class SuspendUserHandler(
     IReportStore reports,
     ISuspensionStore suspensions,
     IRefreshTokenStore sessions,
+    ISuspensionMailer mailer,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
@@ -72,6 +75,7 @@ public sealed class SuspendUserHandler(
         SuspensionPolicy.CleanNote(command.Note);
 
         SuspendUserResult result = null!;
+        SuspensionContact? contact = null;
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             switch (await profiles.LockAsync(command.UserId, ct))
@@ -97,8 +101,14 @@ public sealed class SuspendUserHandler(
             suspensions.Add(SuspensionPolicy.Suspend(profile, command.AdminId, command.Note, open, now));
 
             await sessions.EndAllSessionsAsync(command.UserId, ct);
+            contact = await suspensions.GetContactAsync(command.UserId, ct);
             result = new SuspendUserResult(outcome.CancelledMatches, outcome.LeftMatches, open.Count);
         }, cancellationToken);
+
+        if (contact is not null)
+        {
+            mailer.Send(contact, SuspensionMail.Suspended);
+        }
 
         return result;
     }

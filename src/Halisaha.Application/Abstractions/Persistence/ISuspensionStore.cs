@@ -13,6 +13,9 @@ public interface ISuspensionStore
     /// </summary>
     Task<SuspensionSubject?> GetSubjectAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>Askı mailinin alıcısı: hesabın e-postası ve adı; kullanıcı yoksa <c>null</c>.</summary>
+    Task<Email.SuspensionContact?> GetContactAsync(Guid userId, CancellationToken cancellationToken);
+
     void Add(Suspension suspension);
 
     /// <summary>Kişinin açık (kaldırılmamış) askı kaydı, takip edilir; yoksa <c>null</c>.</summary>

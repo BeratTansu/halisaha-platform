@@ -20,6 +20,12 @@ public sealed class EmailOptions
 
     public string FromName { get; set; } = "Halısaha";
 
+    /// <summary>
+    /// Destek ve itiraz adresi (Dilim 26 Parti 2): askı mailinde ve askıdaki hesabın giriş ekranında (V2 A) görünür. Kişilerin yazacağı,
+    /// okunan bir adres olmalı (FromAddress "no-reply" olabilir). Canlıda <c>Email__SupportAddress</c>.
+    /// </summary>
+    public string SupportAddress { get; set; } = string.Empty;
+
     public SmtpOptions Smtp { get; set; } = new();
 }
 

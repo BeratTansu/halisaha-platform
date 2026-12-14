@@ -16,6 +16,14 @@ public sealed class FakeSuspensionStore(CallLog log, FakeUnitOfWork unitOfWork) 
     public Task<SuspensionSubject?> GetSubjectAsync(Guid userId, CancellationToken cancellationToken) =>
         Task.FromResult(Subjects.GetValueOrDefault(userId));
 
+    public Dictionary<Guid, Halisaha.Application.Abstractions.Email.SuspensionContact> Contacts { get; } = [];
+
+    public Task<Halisaha.Application.Abstractions.Email.SuspensionContact?> GetContactAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        log.Record(unitOfWork.InTransaction ? "suspensions.contact (in transaction)" : "suspensions.contact (OUTSIDE transaction)");
+        return Task.FromResult(Contacts.GetValueOrDefault(userId));
+    }
+
     public void Add(Suspension suspension)
     {
         log.Record(unitOfWork.InTransaction ? "suspensions.add (in transaction)" : "suspensions.add (OUTSIDE transaction)");

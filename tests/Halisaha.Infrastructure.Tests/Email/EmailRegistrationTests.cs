@@ -17,7 +17,8 @@ public class EmailRegistrationTests
         services.AddEmail(options =>
         {
             var valid = EmailTestData.Options(port: 587, security: SmtpOptions.StartTls);
-            (options.PublicBaseUrl, options.FromAddress, options.FromName, options.Smtp) = (valid.PublicBaseUrl, valid.FromAddress, valid.FromName, valid.Smtp);
+            (options.PublicBaseUrl, options.FromAddress, options.SupportAddress, options.FromName, options.Smtp) =
+                (valid.PublicBaseUrl, valid.FromAddress, valid.SupportAddress, valid.FromName, valid.Smtp);
             change(options);
         }, allowInsecureSmtp);
         return services.BuildServiceProvider();
@@ -64,6 +65,24 @@ public class EmailRegistrationTests
         using var provider = Build(o => o.PublicBaseUrl = publicBaseUrl);
 
         Assert.Contains("PublicBaseUrl", Refusal(provider), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("destek")]
+    public void TheSupportAddress_MustBeAnAddress(string supportAddress)
+    {
+        using var provider = Build(o => o.SupportAddress = supportAddress);
+
+        Assert.Contains("SupportAddress", Refusal(provider), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheSuspensionMailer_IsRegistered()
+    {
+        using var provider = Build(_ => { });
+
+        Assert.NotNull(provider.GetRequiredService<Halisaha.Application.Abstractions.Email.ISuspensionMailer>());
     }
 
     [Theory]

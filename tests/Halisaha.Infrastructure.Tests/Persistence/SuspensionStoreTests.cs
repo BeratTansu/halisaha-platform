@@ -26,7 +26,17 @@ public sealed class SuspensionStoreTests(PostgresFixture fixture) : IDisposable
     private readonly ServiceProvider _services = InfrastructureServices.Build(
         fixture, s => s.AddSingleton<TimeProvider>(new SettableClock(TestClock.Now)));
 
+    private readonly RecordingMailer _mailer = new();
+
     public void Dispose() => _services.Dispose();
+
+    private sealed class RecordingMailer : Halisaha.Application.Abstractions.Email.ISuspensionMailer
+    {
+        public List<(string Email, Halisaha.Application.Abstractions.Email.SuspensionMail Mail)> Sent { get; } = [];
+
+        public void Send(Halisaha.Application.Abstractions.Email.SuspensionContact contact, Halisaha.Application.Abstractions.Email.SuspensionMail mail) =>
+            Sent.Add((contact.Email, mail));
+    }
 
     private async Task<ProfileLockState> LockAsync(Guid userId)
     {
@@ -117,7 +127,7 @@ public sealed class SuspensionStoreTests(PostgresFixture fixture) : IDisposable
                     sp.GetRequiredService<IPlayerProfileRepository>(), sp.GetRequiredService<IAccountDeletionQueries>(),
                     sp.GetRequiredService<IMatchRepository>(), sp.GetRequiredService<IMatchRequestRepository>(),
                     sp.GetRequiredService<IReportStore>(), sp.GetRequiredService<ISuspensionStore>(),
-                    sp.GetRequiredService<IRefreshTokenStore>(), sp.GetRequiredService<IUnitOfWork>(), sp.GetRequiredService<TimeProvider>())
+                    sp.GetRequiredService<IRefreshTokenStore>(), _mailer, sp.GetRequiredService<IUnitOfWork>(), sp.GetRequiredService<TimeProvider>())
                 .HandleAsync(new SuspendUserCommand(admin, mert, "Küfür, bir bildirim."), CancellationToken.None);
         }
 
@@ -129,6 +139,7 @@ public sealed class SuspensionStoreTests(PostgresFixture fixture) : IDisposable
         Assert.True(await reader.Reports.Where(r => r.ReportedId == mert).AllAsync(r => r.ReviewedById == admin));
         Assert.False(await reader.Set<RefreshTokenFamily>().AnyAsync(f => f.UserId == mert && f.RevokedAt == null));
         Assert.Equal(1, await reader.Suspensions.CountAsync(s => s.UserId == mert && s.LiftedAt == null));
+        Assert.Equal([($"{mert:N}@test.local", Halisaha.Application.Abstractions.Email.SuspensionMail.Suspended)], _mailer.Sent);
     }
 
     [Fact]
@@ -219,7 +230,7 @@ public sealed class SuspensionStoreTests(PostgresFixture fixture) : IDisposable
         using (var scope = _services.CreateScope())
         {
             var sp = scope.ServiceProvider;
-            await new LiftSuspensionHandler(sp.GetRequiredService<IPlayerProfileRepository>(), sp.GetRequiredService<ISuspensionStore>(),
+            await new LiftSuspensionHandler(sp.GetRequiredService<IPlayerProfileRepository>(), sp.GetRequiredService<ISuspensionStore>(), _mailer,
                     sp.GetRequiredService<IUnitOfWork>(), sp.GetRequiredService<TimeProvider>())
                 .HandleAsync(new LiftSuspensionCommand(admin, mert), CancellationToken.None);
         }
@@ -228,6 +239,7 @@ public sealed class SuspensionStoreTests(PostgresFixture fixture) : IDisposable
         Assert.Null((await reader.PlayerProfiles.SingleAsync(p => p.UserId == mert)).SuspendedAt);
         Assert.Equal((DateTimeOffset?)T0, (await reader.Suspensions.SingleAsync(s => s.UserId == mert)).LiftedAt);
         Assert.True(await reader.ActivePlayerProfiles.AnyAsync(p => p.UserId == mert));
+        Assert.Equal([($"{mert:N}@test.local", Halisaha.Application.Abstractions.Email.SuspensionMail.Lifted)], _mailer.Sent);
     }
 
     [Fact]
@@ -244,7 +256,7 @@ public sealed class SuspensionStoreTests(PostgresFixture fixture) : IDisposable
                     sp.GetRequiredService<IPlayerProfileRepository>(), sp.GetRequiredService<IAccountDeletionQueries>(),
                     sp.GetRequiredService<IMatchRepository>(), sp.GetRequiredService<IMatchRequestRepository>(),
                     sp.GetRequiredService<IReportStore>(), sp.GetRequiredService<ISuspensionStore>(),
-                    sp.GetRequiredService<IRefreshTokenStore>(), sp.GetRequiredService<IUnitOfWork>(), sp.GetRequiredService<TimeProvider>())
+                    sp.GetRequiredService<IRefreshTokenStore>(), _mailer, sp.GetRequiredService<IUnitOfWork>(), sp.GetRequiredService<TimeProvider>())
                 .HandleAsync(new SuspendUserCommand(admin, mert, "x"), CancellationToken.None);
         }
 

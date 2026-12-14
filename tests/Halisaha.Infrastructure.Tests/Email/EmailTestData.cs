@@ -8,6 +8,7 @@ internal static class EmailTestData
     {
         PublicBaseUrl = "https://halisaha.test",
         FromAddress = "no-reply@halisaha.test",
+        SupportAddress = "destek@halisaha.test",
         FromName = "Halısaha",
         Smtp = new SmtpOptions { Host = "127.0.0.1", Port = port, Security = security, TimeoutSeconds = 5 },
     };

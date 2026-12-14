@@ -36,6 +36,8 @@ public sealed class JwtStartupValidationTests
     [InlineData("Email:Smtp:Host", "", "Email:Smtp:Host is required")]
     [InlineData("Email:Smtp:Security", "None", "None is allowed only in Development")]
     [InlineData("Email:PublicBaseUrl", "", "Email:PublicBaseUrl must be an absolute http(s) address")]
+    // Dilim 26 Parti 2: itiraz adresi askı mailinde ve giriş kutusunda; boşsa askıdaki kişi kime yazacağını bilmezdi.
+    [InlineData("Email:SupportAddress", "", "Email:SupportAddress must be an email address")]
     public void InvalidSetting_AppDoesNotStart(string key, string value, string expectedMessage)
     {
         using var factory = TestApp.Create(TestApp.UnusedConnectionString, builder => builder.UseSetting(key, value));

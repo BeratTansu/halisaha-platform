@@ -20,6 +20,7 @@ public class LiftSuspensionHandlerTests
     private readonly FakeUnitOfWork _unitOfWork;
     private readonly FakePlayerProfileRepository _profiles;
     private readonly FakeSuspensionStore _suspensions;
+    private readonly FakeSuspensionMailer _mailer;
     private readonly PlayerProfile _mert = new(Mert, Position.Forward, 34023);
 
     public LiftSuspensionHandlerTests()
@@ -27,11 +28,13 @@ public class LiftSuspensionHandlerTests
         _unitOfWork = new FakeUnitOfWork(_log);
         _profiles = new FakePlayerProfileRepository(_log, _unitOfWork);
         _suspensions = new FakeSuspensionStore(_log, _unitOfWork);
+        _mailer = new FakeSuspensionMailer(_log);
         _profiles.Stored[Mert] = _mert;
+        _suspensions.Contacts[Mert] = new("mert@example.test", "Mert");
     }
 
     private Task Lift() =>
-        new LiftSuspensionHandler(_profiles, _suspensions, _unitOfWork, new FixedTimeProvider(Now))
+        new LiftSuspensionHandler(_profiles, _suspensions, _mailer, _unitOfWork, new FixedTimeProvider(Now))
             .HandleAsync(new LiftSuspensionCommand(Admin, Mert), CancellationToken.None);
 
     [Fact]
@@ -43,7 +46,8 @@ public class LiftSuspensionHandlerTests
         await Lift();
 
         Assert.Equal(
-            ["uow.begin", "profiles.lock (in transaction)", "profiles.get (in transaction)", "suspensions.get_active (in transaction)", "uow.commit"],
+            ["uow.begin", "profiles.lock (in transaction)", "profiles.get (in transaction)", "suspensions.get_active (in transaction)",
+             "suspensions.contact (in transaction)", "uow.commit", "mailer.send Lifted"],
             _log.Calls);
         Assert.True(_mert.IsActive);
         Assert.Equal((Now, (Guid?)Admin), (record.LiftedAt!.Value, record.LiftedById));
@@ -55,6 +59,7 @@ public class LiftSuspensionHandlerTests
         var exception = await Assert.ThrowsAsync<DomainException>(Lift);
 
         Assert.Equal((DomainErrorKind.Conflict, "suspension.not_active"), (exception.Kind, exception.Code));
+        Assert.Empty(_mailer.Sent);
     }
 
     [Fact]

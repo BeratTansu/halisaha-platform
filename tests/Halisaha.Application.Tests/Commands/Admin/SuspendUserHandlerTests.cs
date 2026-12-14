@@ -31,6 +31,7 @@ public class SuspendUserHandlerTests
     private readonly FakeReportStore _reports = new();
     private readonly FakeSuspensionStore _suspensions;
     private readonly FakeRefreshTokenStore _sessions;
+    private readonly FakeSuspensionMailer _mailer;
     private readonly PlayerProfile _mert = new(Mert, Position.Forward, 34023);
 
     public SuspendUserHandlerTests()
@@ -42,11 +43,13 @@ public class SuspendUserHandlerTests
         _profiles = new FakePlayerProfileRepository(_log, _unitOfWork);
         _suspensions = new FakeSuspensionStore(_log, _unitOfWork);
         _sessions = new FakeRefreshTokenStore(_log, _unitOfWork);
+        _mailer = new FakeSuspensionMailer(_log);
         _profiles.Stored[Mert] = _mert;
+        _suspensions.Contacts[Mert] = new("mert@example.test", "Mert");
     }
 
     private SuspendUserHandler Handler => new(
-        _profiles, _deletions, _matches, _requests, _reports, _suspensions, _sessions, _unitOfWork, new FixedTimeProvider(Now));
+        _profiles, _deletions, _matches, _requests, _reports, _suspensions, _sessions, _mailer, _unitOfWork, new FixedTimeProvider(Now));
 
     private Task<SuspendUserResult> Suspend(string? note = "İki bildirim, küfür.") =>
         Handler.HandleAsync(new SuspendUserCommand(Admin, Mert, note), CancellationToken.None);
@@ -65,10 +68,22 @@ public class SuspendUserHandlerTests
         Assert.Equal(
             ["uow.begin", "profiles.lock (in transaction)", "deletions.preview (in transaction)", "matches.lock_many (in transaction)",
              "requests.pending_of_player (in transaction)", "profiles.get (in transaction)", "suspensions.add (in transaction)",
-             "sessions.end_all (in transaction)", "uow.commit"],
+             "sessions.end_all (in transaction)", "suspensions.contact (in transaction)", "uow.commit", "mailer.send Suspended"],
             _log.Calls);
         Assert.True(_mert.IsSuspended);
         Assert.Equal(Mert, _sessions.EndedAllFor);
+        Assert.Equal(("mert@example.test", "Mert"), (_mailer.Sent.Single().Contact.Email, _mailer.Sent.Single().Contact.FirstName));
+    }
+
+    [Fact]
+    public async Task ARolledBackSuspension_SendsNoMail()
+    {
+        _sessions.FailEndAll = true;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Suspend());
+
+        Assert.Contains("uow.rollback", _log.Calls);
+        Assert.Empty(_mailer.Sent);
     }
 
     [Fact]
