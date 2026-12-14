@@ -120,6 +120,20 @@ public class ActiveProfileQueriesTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task IsSuspended_IsTrueOnlyWhileSuspended_AndFalseForAnAdmin()
+    {
+        var world = await BuildAsync();
+        await using var context = fixture.CreateContext();
+        var users = new UserQueries(context);
+
+        Assert.False(await users.IsSuspendedAsync(world.Mert, CancellationToken.None));
+        await SetSuspendedAsync(T0, world.Mert);
+        Assert.True(await users.IsSuspendedAsync(world.Mert, CancellationToken.None));
+        Assert.False(await users.IsSuspendedAsync(world.Emre, CancellationToken.None));
+        Assert.False(await users.IsSuspendedAsync(Guid.NewGuid(), CancellationToken.None));
+    }
+
+    [Fact]
     public async Task ActivePlayerProfiles_IsOneExpression_InsideTheQuery()
     {
         await using var context = fixture.CreateContext();

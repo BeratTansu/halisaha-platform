@@ -19,6 +19,17 @@ public sealed class FakeUserQueries : IUserQueries
     /// <summary>Maç açma gibi profil isteyen işlemler için; varsayılan: oyuncu.</summary>
     public bool HasPlayerProfile { get; set; } = true;
 
+    /// <summary>Parti 2: askıdaki kullanıcılar. <see cref="Log"/> verilirse sorgu sıra log'una yazılır.</summary>
+    public HashSet<Guid> Suspended { get; } = [];
+
+    public CallLog? Log { get; set; }
+
+    public Task<bool> IsSuspendedAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        Log?.Record("users.is_suspended");
+        return Task.FromResult(Suspended.Contains(userId));
+    }
+
     public Task<bool> HasPlayerProfileAsync(Guid userId, CancellationToken cancellationToken)
     {
         ReceivedUserId = userId;

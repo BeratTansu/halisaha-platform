@@ -26,6 +26,7 @@ public sealed class RefreshSessionHandler(
     IUnitOfWork unitOfWork,
     IRefreshTokenStore sessions,
     IIdentityService identity,
+    IUserQueries users,
     ITokenService tokens,
     ILogger<RefreshSessionHandler> logger)
 {
@@ -60,6 +61,13 @@ public sealed class RefreshSessionHandler(
         // 4. Roller token'dan kopyalanmaz, her yenilemede veritabanından okunur (rol iptali en geç bir access token
         //    süresi sonra etkili). Kullanıcı silindiyse oturumları da silinir (cascade); burada yoksa yarışta silinmiştir.
         var roles = await identity.GetRolesAsync(rotation.UserId) ?? throw AuthErrors.RefreshInvalid();
+
+        // 4b. Dilim 26 Parti 2: askı bütün oturumları kapatır; bu yalnızca yarışta (askıyla aynı anda gelen yenileme) ya da bir hatada
+        //     işe yarar. İstemci her zamanki 401'i görür, giriş sayfası askıyı söyler.
+        if (await users.IsSuspendedAsync(rotation.UserId, cancellationToken))
+        {
+            throw AuthErrors.RefreshInvalid();
+        }
 
         // 5. Access token commit'ten sonra (login ile aynı kural).
         return new AuthResult(rotation.UserId, tokens.CreateAccessToken(rotation.UserId, roles), rotation.Token!);

@@ -17,6 +17,12 @@ public interface IUserQueries
     /// </summary>
     Task<bool> HasPlayerProfileAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Dilim 26 Parti 2: kullanıcının profili askıda mı. Giriş (parola doğruysa 403), yenileme (401) ve parola sıfırlama (mail yok)
+    /// sorar. Profili olmayan (admin) askıda değildir.
+    /// </summary>
+    Task<bool> IsSuspendedAsync(Guid userId, CancellationToken cancellationToken);
+
     /// <summary>Oyuncu profilindeki tercih edilen ilçe; profil yoksa <c>null</c>. Maç aramasının varsayılan bölgesi.</summary>
     Task<int?> GetPreferredDistrictIdAsync(Guid userId, CancellationToken cancellationToken);
 

@@ -13,6 +13,7 @@ namespace Halisaha.Application.Commands.Login;
 public sealed class LoginHandler(
     IValidator<LoginCommand> validator,
     IIdentityService identity,
+    IUserQueries users,
     IUnitOfWork unitOfWork,
     IRefreshTokenStore sessions,
     ITokenService tokens)
@@ -42,6 +43,13 @@ public sealed class LoginHandler(
                 throw AuthErrors.LockedOut();          // 429
             default:
                 throw new InvalidOperationException($"Unknown credential verification status '{result.Status}'.");
+        }
+
+        // 3b. Dilim 26 Parti 2: askıdaki hesap (V2 A). Parola doğrulandıktan SONRA: yanlış parolaya hep aynı 401, askıyı yalnızca
+        //     parolayı bilen öğrenir. Identity kilidi kullanılmaz: parola sıfırlama kilidi temizliyor, askıyı temizlememeli.
+        if (await users.IsSuspendedAsync(result.UserId, cancellationToken))
+        {
+            throw AuthErrors.Suspended(); // 403
         }
 
         // 4. Oturum yalnızca doğrulanmış kullanıcıya, doğrulamadan SONRA başlar ve önce kalıcı olur.

@@ -98,6 +98,9 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
     public Task<bool> HasPlayerProfileAsync(Guid userId, CancellationToken cancellationToken) =>
         context.ActivePlayerProfiles.AnyAsync(p => p.UserId == userId, cancellationToken);
 
+    public Task<bool> IsSuspendedAsync(Guid userId, CancellationToken cancellationToken) =>
+        context.PlayerProfiles.AnyAsync(p => p.UserId == userId && p.SuspendedAt != null, cancellationToken);
+
     // Nullable'a projeksiyon: profil yoksa SingleOrDefault 0 değil null döner.
     public Task<int?> GetPreferredDistrictIdAsync(Guid userId, CancellationToken cancellationToken) =>
         context.PlayerProfiles

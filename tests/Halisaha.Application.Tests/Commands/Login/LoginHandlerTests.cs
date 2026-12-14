@@ -20,6 +20,7 @@ public class LoginHandlerTests
     private readonly FakeIdentityService _identity;
     private readonly FakeTokenService _tokens;
     private readonly FakeRefreshTokenStore _sessions;
+    private readonly FakeUserQueries _users = new();
     private readonly LoginHandler _handler;
 
     public LoginHandlerTests()
@@ -28,7 +29,33 @@ public class LoginHandlerTests
         _identity = new FakeIdentityService(_log, _unitOfWork);
         _tokens = new FakeTokenService(_log);
         _sessions = new FakeRefreshTokenStore(_log, _unitOfWork);
-        _handler = new LoginHandler(new LoginCommandValidator(), _identity, _unitOfWork, _sessions, _tokens);
+        _users.Log = _log;
+        _handler = new LoginHandler(new LoginCommandValidator(), _identity, _users, _unitOfWork, _sessions, _tokens);
+    }
+
+    [Fact]
+    public async Task Suspended_IsForbidden_AfterThePasswordCheck_AndStartsNoSession()
+    {
+        // Parti 2 (V2 A): Mert'in parolası doğru ama hesabı askıda.
+        _identity.VerificationResult = CredentialVerificationResult.Succeeded(UserId, roles: []);
+        _users.Suspended.Add(UserId);
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _handler.HandleAsync(new LoginCommand("mert@example.com", "halisaha1"), CancellationToken.None));
+
+        Assert.Equal((DomainErrorKind.Forbidden, "account.suspended"), (exception.Kind, exception.Code));
+        Assert.Equal(["identity.verify (outside transaction)", "users.is_suspended"], _log.Calls);
+    }
+
+    [Fact]
+    public async Task WrongPassword_OnASuspendedAccount_IsTheUsual401_AndNeverAsksAboutTheSuspension()
+    {
+        _identity.VerificationResult = CredentialVerificationResult.InvalidCredentials;
+        _users.Suspended.Add(UserId);
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => _handler.HandleAsync(new LoginCommand("mert@example.com", "yanlis"), CancellationToken.None));
+
+        Assert.Equal("auth.invalid_credentials", exception.Code);
+        Assert.DoesNotContain("users.is_suspended", _log.Calls);
     }
 
     [Fact]
@@ -43,6 +70,7 @@ public class LoginHandlerTests
         Assert.Equal(
         [
             "identity.verify (outside transaction)",
+            "users.is_suspended",
             "uow.begin",
             "sessions.start (in transaction)",
             "uow.commit",
