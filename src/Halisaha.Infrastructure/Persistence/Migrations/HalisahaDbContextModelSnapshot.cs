@@ -436,6 +436,9 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<int>("SkillLevel")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("SuspendedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("UserId");
 
                     b.HasIndex("Code")
@@ -538,6 +541,52 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .HasFilter("\"ReviewedAt\" IS NULL");
 
                     b.ToTable("Reports", (string)null);
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.Suspension", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("LiftedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LiftedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(280)
+                        .HasColumnType("character varying(280)");
+
+                    b.PrimitiveCollection<Guid[]>("ReportIds")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
+                    b.Property<DateTimeOffset>("SuspendedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SuspendedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LiftedById");
+
+                    b.HasIndex("SuspendedById");
+
+                    b.HasIndex(new[] { "LiftedAt" }, "IX_Suspensions_LiftedAt");
+
+                    b.HasIndex(new[] { "SuspendedAt" }, "IX_Suspensions_SuspendedAt");
+
+                    b.HasIndex(new[] { "UserId" }, "IX_Suspensions_UserId_Active")
+                        .IsUnique()
+                        .HasFilter("\"LiftedAt\" IS NULL");
+
+                    b.ToTable("Suspensions", (string)null);
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.UserBlock", b =>
@@ -1165,6 +1214,25 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ReviewedById")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.Suspension", b =>
+                {
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("LiftedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("SuspendedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.UserBlock", b =>
