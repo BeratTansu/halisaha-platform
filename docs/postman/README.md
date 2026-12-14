@@ -1,6 +1,6 @@
 # Postman collection
 
-`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları → maç sonrası: oynanan kadro, özellik puanı, maçın oyuncusu → arkadaşlar, engelle ve bildir → kadro kartı ve askıya alma) ve hata durumlarını sırayla dener:
+`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları → maç sonrası: oynanan kadro, özellik puanı, maçın oyuncusu → arkadaşlar, engelle ve bildir → kadro kartı ve askıya alma → müsaitlik ve havuz) ve hata durumlarını sırayla dener:
 
 | # | İstek | Beklenen |
 |---|---|---|
@@ -258,6 +258,31 @@
 | 247 | Mert giriş | 200; token `mertToken` |
 | 248 | Kadro kartının maçı (Ahmet) | 200, kadroda yalnızca Ahmet (askıyla Mert maçtan çıktı, kaldırınca geri girmez) |
 | 249 | Kadro kartının maçını iptal et (Ahmet) | 204 |
+| 250 | Müsaitliğim, yok (Mert) | 204 (Dilim 27) |
+| 251 | Müsait ol, gün yok | 400 `validation.failed`, `errors.days` |
+| 252 | Müsait ol, dört ilçe | 400 `validation.failed`, `errors.districtIds`; gün `poolDay` değişkenine yazılır (5 gün sonra, Türkiye tarihi) |
+| 253 | Müsait ol (admin) | 409 `availability.profile_required` |
+| 254 | Müsait ol (Mert, 5 gün sonra akşam, fark etmez, ilçe) | 204 |
+| 255 | Müsaitliğim (Mert) | 200, gün, dilim, pozisyon, ilçe adıyla, `repeats: false` |
+| 256 | Uzat, tek seferlik | 409 `availability.not_repeating` |
+| 257 | Havuz için maç aç (Ahmet, 5 gün sonra 19:00) | 201; Id `poolMatchId` değişkenine yazılır |
+| 258 | Havuz (Ahmet), Mert engelli | 200, Mert yok (235'te bildirirken engellendi; engel iki yönde havuzdan çıkarır) |
+| 259 | Engeli kaldır (Ahmet → Mert) | 204 |
+| 260 | Havuz (Mert, organizatör değil) | 403 `match.not_organizer` |
+| 261 | Havuz (Ahmet) | 200, Mert "Mert K.", `positions: ["Any"]`, `recommended` (temiz veritabanında `true`; ilin açık maçlarına bağlı); alanlar yalnızca `playerId, displayName, positions, recommended, reasons` (gün, ilçe, görünürlük yok) |
+| 262 | Davet, kaynak yok (Ahmet → Mert) | 403 `invitation.not_teammate` (tanımadığı birini Id ile yalnızca havuzdan davet eder) |
+| 263 | Havuzdan davet (`source: "Pool"`) | 201; Id `poolInvitationId` değişkenine yazılır |
+| 264 | Havuz (Ahmet) | 200, Mert yok (bekleyen davet) |
+| 265 | İkinci havuz maçı (Ahmet, aynı akşam 20:00) | 201; Id `poolMatch2Id` |
+| 266 | Havuzdan ikinci davet | 409 `invitation.pool_limit` (aynı organizatör, 24 saat) |
+| 267 | Mert daveti reddeder | 204 |
+| 268 | Havuz, ikinci maç (Ahmet) | 200, Mert yok (havuz davetini reddeden o organizatörün havuzunda 7 gün görünmez) |
+| 269 | Havuzdan davet, ret penceresinde | 404 `player.not_found` (neden görünmediği söylenmez) |
+| 270 | Müsait değilim (Mert) | 204 |
+| 271 | Müsaitliğim (Mert) | 204 |
+| 272 | Müsaitlik (giriş yok) | 401 `auth.unauthenticated` |
+| 273 | Havuz maçını iptal et (Ahmet) | 204 |
+| 274 | İkinci havuz maçını iptal et (Ahmet) | 204 |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -350,3 +375,7 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - İlan çözümleme (152–154) IP başına dakikada 10 istek ve uygulama çapında günde `Ai:DailyLimit` (200) çözümle sınırlı; bir
   çalıştırma 1 çözüm harcar (153). Anahtar yoksa 153 `503 ai.unavailable` döner ve test yine geçer. Anahtarsız denemek için
   Development'ta `Ai__Provider=Fake` (kurallı taklit, gerçek model değil).
+- Dilim 27: müsaitlik ve havuz uçları (250–256, 258, 260–261, 264, 268, 270–272) IP başına dakikada 30 istekle sınırlı (ayrı
+  kota); bir çalıştırma 15 istek harcar. Her çalıştırma iki havuz maçı açar (257, 265) ve sonunda iptal eder (273–274); 259'dan
+  sonra Ahmet'in Mert'e engeli kalkar (235'teki bildirim engelle birlikteydi). Mert'in müsaitliği sonunda kapatılır (270);
+  bırakılsa bile seçtiği günün ertesi gece yarısı biter ve temizlik işi siler.
