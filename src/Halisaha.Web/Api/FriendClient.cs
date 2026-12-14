@@ -18,6 +18,9 @@ public sealed record FriendRequests(IReadOnlyList<IncomingFriendRequest> Incomin
 
 public sealed record FriendRequestSent(Guid? RequestId, Guid PlayerId, string DisplayName, bool BecameFriends);
 
+/// <summary>Kadro kartından istek (Parti 2): kişinin Id'si dönmez.</summary>
+public sealed record RosterFriendRequestSent(string DisplayName, bool BecameFriends);
+
 /// <summary>Arkadaşın profili (A6). <c>Hidden</c> ise yalnızca ad ve tarih; <c>Level</c> boş = "Henüz belli değil".</summary>
 public sealed record FriendProfile(
     Guid UserId, string DisplayName, DateTimeOffset Since, bool Hidden, Position? Position, Position? SecondaryPosition,
@@ -116,6 +119,16 @@ public sealed class FriendClient(HttpClient http)
 
     public Task<ApiResult> ReportAsync(Guid userId, ReportReason reason, string? note, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PostAsJsonAsync("api/reports", new { userId, reason, note }, ApiJson.Options, ct), cancellationToken);
+
+    /// <summary>Kadro kartı (Dilim 26 Parti 2): kişi Id'siyle değil, bu maçtaki katılımıyla.</summary>
+    public Task<ApiResult<RosterFriendRequestSent>> RequestFromRosterAsync(Guid matchId, Guid participationId, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<RosterFriendRequestSent>(ct => http.PostAsync($"api/matches/{matchId}/participants/{participationId}/friend-request", null, ct), cancellationToken);
+
+    public Task<ApiResult> BlockFromRosterAsync(Guid matchId, Guid participationId, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PostAsync($"api/matches/{matchId}/participants/{participationId}/block", null, ct), cancellationToken);
+
+    public Task<ApiResult> ReportFromRosterAsync(Guid matchId, Guid participationId, ReportReason reason, string? note, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PostAsJsonAsync($"api/matches/{matchId}/participants/{participationId}/report", new { reason, note }, ApiJson.Options, ct), cancellationToken);
 
     public Task<ApiResult<List<AdminReport>>> AdminReportsAsync(bool openOnly, CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<List<AdminReport>>(ct => http.GetAsync(openOnly ? "api/admin/reports?status=open" : "api/admin/reports", ct), cancellationToken);

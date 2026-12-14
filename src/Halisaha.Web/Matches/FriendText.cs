@@ -83,6 +83,7 @@ public static class FriendText
         "report.already_open" => "Bu oyuncuyu zaten bildirdin; inceleniyor.",
         "report.too_many" => "Bugün çok bildirim yaptın. Yarın yeniden dene.",
         "invitation.unavailable" => "Bu oyuncu davet edilemiyor.",
+        "participant.not_found" => "Bu oyuncu artık bu maçın kadrosunda değil.",
         _ => null,
     };
 }

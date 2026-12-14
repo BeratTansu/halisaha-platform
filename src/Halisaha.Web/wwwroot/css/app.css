@@ -2549,3 +2549,52 @@ form > .button.wide {
 .error-box.suspended a {
     overflow-wrap: anywhere;
 }
+
+/* Kadro kartı (V3 B): addaki düğme metin gibi görünür, dokunma alanı satır boyu. */
+.roster-name {
+    min-height: var(--touch);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    text-decoration: underline dotted var(--muted);
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.roster-card .card-person {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+}
+
+.roster-card .card-person h2 {
+    margin: 0;
+}
+
+.roster-card .card-person p {
+    margin: 2px 0 0;
+}
+
+.roster-card .avatar {
+    flex: none;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--info-soft);
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+}
+
+.roster-card .card-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
