@@ -55,7 +55,8 @@ public sealed record MatchSummaryResponse(
     int MissingPlayers,
     MatchVenueSummaryResponse Venue,
     double? DistanceKm,
-    ViewerRelation? MyStatus)
+    ViewerRelation? MyStatus,
+    FriendsInMatchResponse? Friends)
 {
     public static MatchSummaryResponse From(MatchSummaryResult match) => new(
         match.Id,
@@ -66,7 +67,11 @@ public sealed record MatchSummaryResponse(
         match.MissingPlayers,
         new MatchVenueSummaryResponse(match.VenueId, match.VenueName, match.DistrictName),
         match.DistanceKm,
-        match.MyStatus);
+        match.MyStatus,
+        match.Friends is { } friends ? new FriendsInMatchResponse(friends.FirstName, friends.Count) : null);
 }
 
 public sealed record MatchVenueSummaryResponse(int Id, string Name, string District);
+
+/// <summary>Dilim 26 (V5 A): <c>{ firstName, count }</c>; "Mert K." ve kadrodaki arkadaş sayısı ("Mert ve 2 arkadaşın bu maçta").</summary>
+public sealed record FriendsInMatchResponse(string FirstName, int Count);

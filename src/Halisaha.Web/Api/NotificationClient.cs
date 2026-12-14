@@ -15,12 +15,18 @@ public enum NotificationType
     PlayerLeft = 8,
     MatchCancelled = 9,
     MvpAwarded = 10,
+    FriendRequestReceived = 11,
+    FriendRequestAccepted = 12,
+    FriendLinkJoined = 13,
 }
 
-/// <summary>Bir bildirim: ne oldu, hangi maç, kim ("Ad S."), maç ne zaman ve nerede, okundu mu.</summary>
+/// <summary>
+/// Bir bildirim: ne oldu, hangi maç, kim ("Ad S."), maç ne zaman ve nerede, okundu mu. Dilim 26: arkadaşlık olaylarında maç alanları
+/// boş, <c>ActorId</c> dolu (arkadaşın profili).
+/// </summary>
 public sealed record Notification(
-    Guid Id, NotificationType Type, Guid MatchId, string? ActorName, DateTimeOffset MatchStartsAt, string VenueName,
-    DateTimeOffset CreatedAt, bool IsRead);
+    Guid Id, NotificationType Type, Guid? MatchId, string? ActorName, DateTimeOffset? MatchStartsAt, string? VenueName,
+    DateTimeOffset CreatedAt, bool IsRead, Guid? ActorId = null);
 
 public sealed class NotificationClient(HttpClient http)
 {
@@ -28,16 +34,19 @@ public sealed class NotificationClient(HttpClient http)
     public Task<ApiResult<List<Notification>>> ListAsync(CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<List<Notification>>(ct => http.GetAsync("api/me/notifications", ct), cancellationToken);
 
-    /// <summary>Okunmamış sayısı; API'ye ulaşılamaz ya da reddederse null (rozet sessizce eskisini korur).</summary>
-    public async Task<int?> UnreadCountAsync(CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Okunmamış bildirim ve (Dilim 26) bana gelen açık arkadaşlık isteği sayısı; API'ye ulaşılamaz ya da reddederse null (rozetler
+    /// sessizce eskisini korur).
+    /// </summary>
+    public async Task<UnreadCount?> UnreadCountAsync(CancellationToken cancellationToken = default)
     {
         var result = await ApiCall.ReadAsync<UnreadCount>(ct => http.GetAsync("api/me/notifications/unread-count", ct), cancellationToken);
-        return result.Value?.Count;
+        return result.Value;
     }
 
     /// <summary><c>POST /api/me/notifications/read</c>: <paramref name="upTo"/> ve öncesi okundu (21-5 A).</summary>
     public Task<ApiResult> MarkReadAsync(DateTimeOffset upTo, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PostAsJsonAsync("api/me/notifications/read", new { upTo }, ApiJson.Options, ct), cancellationToken);
 
-    private sealed record UnreadCount(int Count);
+    public sealed record UnreadCount(int Count, int FriendRequests = 0);
 }

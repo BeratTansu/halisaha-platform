@@ -43,6 +43,93 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.ToTable("Districts", (string)null);
                 });
 
+            modelBuilder.Entity("Halisaha.Domain.Entities.FriendLink", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("JoinedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "OwnerId" }, "IX_FriendLinks_OwnerId_Active")
+                        .IsUnique()
+                        .HasFilter("\"RevokedAt\" IS NULL");
+
+                    b.ToTable("FriendLinks", (string)null);
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.FriendRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "RecipientId" }, "IX_FriendRequests_RecipientId");
+
+                    b.HasIndex(new[] { "SenderId", "CreatedAt" }, "IX_FriendRequests_SenderId_CreatedAt");
+
+                    b.HasIndex(new[] { "SenderId", "RecipientId" }, "IX_FriendRequests_SenderId_RecipientId_Pending")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 1");
+
+                    b.ToTable("FriendRequests", (string)null);
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.Friendship", b =>
+                {
+                    b.Property<Guid>("UserAId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserBId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Source")
+                        .HasColumnType("integer");
+
+                    b.HasKey("UserAId", "UserBId")
+                        .HasName("PK_Friendships");
+
+                    b.HasIndex(new[] { "UserBId" }, "IX_Friendships_UserBId");
+
+                    b.ToTable("Friendships", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Friendships_Ordered", "\"UserAId\" < \"UserBId\"");
+                        });
+                });
+
             modelBuilder.Entity("Halisaha.Domain.Entities.Match", b =>
                 {
                     b.Property<Guid>("Id")
@@ -287,7 +374,7 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("MatchId")
+                    b.Property<Guid?>("MatchId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset?>("ReadAt")
@@ -338,6 +425,9 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.Property<bool>("ShowMatchRecord")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("ShowProfileToFriends")
                         .HasColumnType("boolean");
 
                     b.Property<int>("Side")
@@ -406,6 +496,70 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("IX_Ratings_MatchId_RaterId_RateeId");
 
                     b.ToTable("Ratings", (string)null);
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.Report", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(280)
+                        .HasColumnType("character varying(280)");
+
+                    b.Property<int>("Reason")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ReportedId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ReporterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportedId");
+
+                    b.HasIndex("ReviewedById");
+
+                    b.HasIndex(new[] { "CreatedAt" }, "IX_Reports_CreatedAt");
+
+                    b.HasIndex(new[] { "ReporterId", "ReportedId" }, "IX_Reports_ReporterId_ReportedId_Open")
+                        .IsUnique()
+                        .HasFilter("\"ReviewedAt\" IS NULL");
+
+                    b.ToTable("Reports", (string)null);
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.UserBlock", b =>
+                {
+                    b.Property<Guid>("BlockerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BlockedId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("BlockerId", "BlockedId")
+                        .HasName("PK_UserBlocks");
+
+                    b.HasIndex(new[] { "BlockedId" }, "IX_UserBlocks_BlockedId");
+
+                    b.ToTable("UserBlocks", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_UserBlocks_NotSelf", "\"BlockerId\" <> \"BlockedId\"");
+                        });
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.Venue", b =>
@@ -729,6 +883,45 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Navigation("Province");
                 });
 
+            modelBuilder.Entity("Halisaha.Domain.Entities.FriendLink", b =>
+                {
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.FriendRequest", b =>
+                {
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.Friendship", b =>
+                {
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserAId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserBId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Halisaha.Domain.Entities.Match", b =>
                 {
                     b.HasOne("Halisaha.Domain.Entities.PlayerProfile", null)
@@ -863,8 +1056,7 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.HasOne("Halisaha.Domain.Entities.Match", null)
                         .WithMany()
                         .HasForeignKey("MatchId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
@@ -954,6 +1146,40 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         });
 
                     b.Navigation("Attributes");
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.Report", b =>
+                {
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReportedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReporterId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.UserBlock", b =>
+                {
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("BlockedId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("BlockerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.Venue", b =>

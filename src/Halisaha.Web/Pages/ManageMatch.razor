@@ -79,40 +79,88 @@ else
             <h2 class="section-title">Davet et</h2>
             <p class="hint">@InviteHint</p>
 
-            <form class="code-row" @onsubmit="FindAsync" @onsubmit:preventDefault novalidate>
-                <label for="invite-code" class="visually-hidden">Oyuncu kodu</label>
-                <input id="invite-code" @bind="code" @bind:event="oninput" placeholder="HS-XXXX-XXXX" autocomplete="off"
-                       autocapitalize="characters" />
-                <button type="submit" class="secondary" disabled="@(busy || string.IsNullOrWhiteSpace(code))">Bul</button>
-            </form>
-            @if (findProblem is not null)
-            {
-                <p class="form-error" role="alert">@findProblem</p>
-            }
+            @* Dilim 26 (A5, V3): üç sekme; arkadaşlar varsayılan. Sıra üçünde de bu maça uygunluk (Dilim 20); kadrodakiler ve şu an davet
+               edilemeyenler listede yok. *@
+            <div class="segments invite-tabs" role="group" aria-label="Kimi davet edeceksin">
+                <button type="button" class="segment" aria-pressed="@((pool == InvitePool.Friends) ? "true" : "false")" data-pool="friends" @onclick="() => pool = InvitePool.Friends">Arkadaşlarım</button>
+                <button type="button" class="segment" aria-pressed="@((pool == InvitePool.Teammates) ? "true" : "false")" data-pool="teammates" @onclick="() => pool = InvitePool.Teammates">Oynadıklarım</button>
+                <button type="button" class="segment" aria-pressed="@((pool == InvitePool.Code) ? "true" : "false")" data-pool="code" @onclick="() => pool = InvitePool.Code">Kodla</button>
+            </div>
 
-            @if (found is { } player)
+            @if (pool == InvitePool.Code)
             {
-                <div class="found">
-                    <span>@player.DisplayName · @PositionNames.Of(player.Position)</span>
-                    <button type="button" class="primary" data-invite-code disabled="@busy" @onclick="InviteFoundAsync">Davet et</button>
-                </div>
-            }
+                <form class="code-row" @onsubmit="FindAsync" @onsubmit:preventDefault novalidate>
+                    <label for="invite-code" class="visually-hidden">Oyuncu kodu</label>
+                    <input id="invite-code" @bind="code" @bind:event="oninput" placeholder="HS-XXXX-XXXX" autocomplete="off"
+                           autocapitalize="characters" />
+                    <button type="submit" class="secondary" disabled="@(busy || string.IsNullOrWhiteSpace(code))">Bul</button>
+                </form>
+                @if (findProblem is not null)
+                {
+                    <p class="form-error" role="alert">@findProblem</p>
+                }
 
-            <h3 class="list-title">Birlikte oynadıkların · bu maça uygun olan üstte</h3>
-            @if (teammates.Count == 0)
+                @if (found is { } player)
+                {
+                    <div class="found">
+                        <span>@player.DisplayName · @PositionNames.Of(player.Position)</span>
+                        <button type="button" class="primary" data-invite-code disabled="@busy" @onclick="InviteFoundAsync">Davet et</button>
+                    </div>
+                }
+            }
+            else if (pool == InvitePool.Teammates)
             {
-                <p class="muted">İlk maçından sonra birlikte oynadığın oyuncular burada görünür. Kadrodakiler ve cevabını beklediklerin burada yok.</p>
+                <p class="hint">Birlikte oynadıkların · bu maça uygun olan üstte</p>
+                @if (teammates.Count == 0)
+                {
+                    <p class="muted">İlk maçından sonra birlikte oynadığın oyuncular burada görünür. Kadrodakiler ve cevabını beklediklerin burada yok.</p>
+                }
+                else
+                {
+                    <ul class="roster teammates">
+                        @foreach (var teammate in teammates)
+                        {
+                            <li>
+                                <span class="col">
+                                    <span>@teammate.DisplayName</span>
+                                    <span class="muted">@PositionNames.Of(teammate.Position) · @teammate.MatchesTogether maç birlikte</span>
+                                    @if (teammate.Reasons is { Count: > 0 } reasons)
+                                    {
+                                        <span class="badges">
+                                            @foreach (var reason in reasons)
+                                            {
+                                                <span class="badge badge-blue" data-reason="@reason">@MatchText.Reason(reason)</span>
+                                            }
+                                        </span>
+                                    }
+                                </span>
+                                <button type="button" class="link-button" data-invite-teammate="@teammate.PlayerId" disabled="@busy"
+                                        @onclick="() => InviteTeammateAsync(teammate)">
+                                    Davet et
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+            }
+            else if (friendsProblem is not null)
+            {
+                <p class="form-error" role="alert">@friendsProblem</p>
+            }
+            else if (friends.Count == 0)
+            {
+                <p class="muted" data-no-friends>Davet edebileceğin arkadaşın yok. Arkadaşlar sekmesinden kodla ya da bağlantıyla ekleyebilirsin; kadrodakiler ve cevabını beklediklerin burada yok.</p>
             }
             else
             {
                 <ul class="roster teammates">
-                    @foreach (var teammate in teammates)
+                    @foreach (var friend in friends)
                     {
                         <li>
                             <span class="col">
-                                <span>@teammate.DisplayName</span>
-                                <span class="muted">@PositionNames.Of(teammate.Position) · @teammate.MatchesTogether maç birlikte</span>
-                                @if (teammate.Reasons is { Count: > 0 } reasons)
+                                <span>@friend.DisplayName</span>
+                                <span class="muted">@PositionNames.Of(friend.Position)</span>
+                                @if (friend.Reasons is { Count: > 0 } reasons)
                                 {
                                     <span class="badges">
                                         @foreach (var reason in reasons)
@@ -122,8 +170,8 @@ else
                                     </span>
                                 }
                             </span>
-                            <button type="button" class="link-button" data-invite-teammate="@teammate.PlayerId" disabled="@busy"
-                                    @onclick="() => InviteTeammateAsync(teammate)">
+                            <button type="button" class="link-button" data-invite-friend="@friend.PlayerId" disabled="@busy"
+                                    @onclick="() => InviteTeammateAsync(friend)">
                                 Davet et
                             </button>
                         </li>
@@ -262,6 +310,13 @@ else
     private MatchDetail? match;
     private List<PendingRequest> requests = [];
     private List<InviteSuggestion> teammates = [];
+
+    // Dilim 26 (V3): Yönet > Davet et sekmeleri.
+    private enum InvitePool { Friends, Teammates, Code }
+
+    private InvitePool pool = InvitePool.Friends;
+    private List<InviteSuggestion> friends = [];
+    private string? friendsProblem;
     private PlayerLookup? found;
     private PendingRequest? rejecting;
     private string code = "";
@@ -421,6 +476,8 @@ else
         // Dilim 20: birlikte oynadıkların, bu maça uygun olan üstte; kadrodakiler ve şu an davet edilemeyenler yok.
         var teammatesTask = Matches.InviteSuggestionsAsync(MatchId, disposed.Token);
         var rosterTask = Matches.GetRosterAsync(MatchId, disposed.Token);
+        // Dilim 26: arkadaşların (aynı sıra). Gelmezse yalnızca o sekme hata der; sayfanın geri kalanı çalışır.
+        var friendsTask = Matches.FriendInviteSuggestionsAsync(MatchId, disposed.Token);
         var pending = await requestsTask;
         var mates = await teammatesTask;
         var players = await rosterTask;
@@ -436,6 +493,9 @@ else
             return;
         }
 
+        var friendList = await friendsTask;
+        friends = friendList.Value ?? [];
+        friendsProblem = friendList.Value is null ? MatchText.Problem(friendList) : null;
         (match, requests, teammates, roster, attendance) = (loaded, pending.Value, mates.Value, players.Value, null);
     }
 

@@ -38,6 +38,14 @@ else
         <p class="muted">@me.Email</p>
     </section>
 
+    @* Dilim 26 (B7): yöneticinin bildirim listesi. Erişimi API korur; bağlantı yalnızca yöneticiye çizilir. *@
+    @if (me.IsAdmin)
+    {
+        <section class="card">
+            <a class="button secondary" href="/admin/reports" data-admin-reports>Bildirimler (yönetici)</a>
+        </section>
+    }
+
     @if (me.Profile is { } profile)
     {
         @* Dilim 22 (N22-5): sorular cevaplanmadıysa seviye geçici; ilk iş bu. *@

@@ -23,7 +23,9 @@ public sealed class SuggestMatchesHandlerTests
     private readonly FakePlayerStatsQueries _stats = new();
     private readonly Guid _ahmet = Guid.NewGuid();
 
-    private SuggestMatchesHandler Handler => new(_suggestions, _teammates, _stats, new FixedTimeProvider(Now));
+    private readonly FakeFriendStore _friends = new(new CallLog());
+
+    private SuggestMatchesHandler Handler => new(_suggestions, _teammates, _friends, _stats, new FixedTimeProvider(Now));
 
     private Task<IReadOnlyList<MatchSuggestionResult>> SuggestAsync() =>
         Handler.HandleAsync(new SuggestMatchesQuery(_ahmet), CancellationToken.None);
@@ -43,6 +45,19 @@ public sealed class SuggestMatchesHandlerTests
             roster.Length == 0 ? [Guid.NewGuid()] : roster, hasGoalkeeper, 1, "Saha", district, "İlçe", Istanbul);
         _suggestions.Candidates.Add(row);
         return row;
+    }
+
+    [Fact]
+    public async Task ASuggestedMatch_CarriesTheFriendsInIt()
+    {
+        // Dilim 26 (V5): şeritteki kartta da "Mert bu maçta".
+        AhmetIs(district: Kadikoy);
+        var match = Candidate(Kadikoy);
+        _friends.InMatch[match.Id] = new Halisaha.Application.Queries.Matches.FriendsInMatchResult("Mert K.", 2);
+
+        var suggestion = Assert.Single(await SuggestAsync());
+
+        Assert.Equal(("Mert K.", 2), (suggestion.Match.Friends!.FirstName, suggestion.Match.Friends.Count));
     }
 
     [Fact]

@@ -22,7 +22,8 @@ public sealed record UpdateProfileCommand(
     PlayingSide? Side,
     Position? SecondaryPosition,
     int? PreferredDistrictId,
-    bool? ShowMatchRecord = null)
+    bool? ShowMatchRecord = null,
+    bool? ShowProfileToFriends = null)
 {
     public UpdateProfileCommand Normalize() => this with
     {
@@ -102,6 +103,12 @@ public sealed class UpdateProfileHandler(
             if (normalized.ShowMatchRecord is { } show)
             {
                 profile.SetMatchRecordVisibility(show);
+            }
+
+            // Dilim 26: profilim arkadaşlarıma görünsün mü; gelmezse değişmez.
+            if (normalized.ShowProfileToFriends is { } showToFriends)
+            {
+                profile.SetProfileVisibility(showToFriends);
             }
 
             if (!await accounts.UpdateNameAsync(normalized.ActorId, normalized.FirstName, normalized.LastName, ct))

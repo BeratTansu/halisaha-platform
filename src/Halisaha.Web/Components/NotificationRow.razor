@@ -5,7 +5,14 @@
     <span class="dot @NotificationText.Tone(Item.Type)" aria-hidden="true"></span>
     <span class="notification-main">
         <span class="notification-text">@NotificationText.Sentence(Item)</span>
-        <span class="muted">@MatchText.When(Item.MatchStartsAt, Clock) · @Item.VenueName</span>
+        @if (Item.MatchStartsAt is { } startsAt)
+        {
+            <span class="muted">@MatchText.When(startsAt, Clock) · @Item.VenueName</span>
+        }
+        else
+        {
+            <span class="muted">Arkadaşlar</span>
+        }
     </span>
     <span class="notification-age muted">@NotificationText.Age(Item.CreatedAt, Clock)</span>
 </a>

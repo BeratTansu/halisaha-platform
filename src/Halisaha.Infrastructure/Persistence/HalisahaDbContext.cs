@@ -23,6 +23,11 @@ public class HalisahaDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     public DbSet<District> Districts => Set<District>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<MvpVote> MvpVotes => Set<MvpVote>();
+    public DbSet<Friendship> Friendships => Set<Friendship>();
+    public DbSet<FriendRequest> FriendRequests => Set<FriendRequest>();
+    public DbSet<FriendLink> FriendLinks => Set<FriendLink>();
+    public DbSet<UserBlock> UserBlocks => Set<UserBlock>();
+    public DbSet<Report> Reports => Set<Report>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -32,7 +37,8 @@ public class HalisahaDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     }
 
     /// <summary>
-    /// Dilim 21: maçların bu değişiklikte doğurduğu bildirimler aynı SaveChanges'ta satır olur. Olay ve bildirimi ya birlikte
+    /// Dilim 21: maçların (Dilim 26'dan beri her <see cref="INotificationSource"/>'un: arkadaşlık isteği, arkadaşlık) bu değişiklikte
+    /// doğurduğu bildirimler aynı SaveChanges'ta satır olur. Olay ve bildirimi ya birlikte
     /// yazılır ya hiç (UnitOfWork'ün transaction'ı); handler'ların bildirim yazmayı hatırlaması gerekmez.
     /// </summary>
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
@@ -50,7 +56,7 @@ public class HalisahaDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     private void AddRaisedNotifications()
     {
         // ToList: Notifications.AddRange takip listesini değiştirir; listeyi gezerken değiştirmemek için önce kopya.
-        var raised = ChangeTracker.Entries<Match>().SelectMany(entry => entry.Entity.TakeNotifications()).ToList();
+        var raised = ChangeTracker.Entries<INotificationSource>().SelectMany(entry => entry.Entity.TakeNotifications()).ToList();
         Notifications.AddRange(raised);
     }
 }

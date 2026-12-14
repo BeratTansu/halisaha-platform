@@ -27,6 +27,9 @@ internal sealed class TeammateQueries(HalisahaDbContext context) : ITeammateQuer
                          && other.Attendance == Attendance.Present
                          // Dilim 17: silinmiş hesap davet listesinde görünmez, davet edilemez.
                          && profile.DeletedAt == null
+                         // Dilim 26 (B4): aralarında engel olan (iki yönden biri) listede görünmez.
+                         && !context.UserBlocks.Any(b => (b.BlockerId == playerId && b.BlockedId == other.PlayerId)
+                                                       || (b.BlockerId == other.PlayerId && b.BlockedId == playerId))
                    group match.StartsAt by new
                    {
                        other.PlayerId,

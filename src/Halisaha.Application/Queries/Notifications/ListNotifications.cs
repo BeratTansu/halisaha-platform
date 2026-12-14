@@ -7,15 +7,20 @@ namespace Halisaha.Application.Queries.Notifications;
 /// Bir bildirim, okuyanın gözünden: ne oldu (<see cref="Type"/>), hangi maçta, kim yaptı ("Ad S."), maç ne zaman ve nerede.
 /// Metni istemci üretir (21-2 A2).
 /// </summary>
+/// <remarks>
+/// Dilim 26: arkadaşlık olaylarında maç yok; <see cref="MatchId"/>, <see cref="MatchStartsAt"/> ve <see cref="VenueName"/> boş.
+/// <see cref="ActorId"/> istemcinin arkadaşın profiline gitmesi için (yalnızca arkadaşlık olaylarında dolu).
+/// </remarks>
 public sealed record NotificationResult(
     Guid Id,
     NotificationType Type,
-    Guid MatchId,
+    Guid? MatchId,
     string? ActorName,
-    DateTimeOffset MatchStartsAt,
-    string VenueName,
+    DateTimeOffset? MatchStartsAt,
+    string? VenueName,
     DateTimeOffset CreatedAt,
-    bool IsRead);
+    bool IsRead,
+    Guid? ActorId = null);
 
 /// <summary>Saklama ve liste sınırları (21-6 A). Temizlik ile liste aynı sayıyı kullanır: temizlik gecikse de liste aynı görünür.</summary>
 public static class NotificationLimits

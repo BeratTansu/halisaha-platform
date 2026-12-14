@@ -46,7 +46,8 @@ public sealed record MeResponse(
                 profile.SecondaryPosition,
                 profile.Assessment?.IsPending ?? true,
                 AttributeResponse.From(profile.Assessment?.Attributes ?? []),
-                new MatchRecordResponse(profile.MatchRecord.ShowOnRoster, profile.MatchRecord.Matches, profile.MatchRecord.Mvps))
+                new MatchRecordResponse(profile.MatchRecord.ShowOnRoster, profile.MatchRecord.Matches, profile.MatchRecord.Mvps),
+                profile.ShowProfileToFriends)
             : null);
 
     // Kişisel veri ToString'de görünmez (LoginRequest ile aynı kalıp).
@@ -69,7 +70,8 @@ public sealed record MeProfileResponse(
     Position? SecondaryPosition,
     bool AssessmentPending,
     IReadOnlyList<AttributeResponse> Attributes,
-    MatchRecordResponse MatchRecord);
+    MatchRecordResponse MatchRecord,
+    bool ShowProfileToFriends);
 
 /// <summary>
 /// Dilim 22 (N22-8): <c>{ showOnRoster, matches, mvps }</c>. "geldi" olduğun tamamlanmış maçlar ve maçın oyuncusu seçildiğin

@@ -116,6 +116,13 @@ else
         </label>
         <p class="hint">Açıksa maç kadrolarında adının altında “12 maç · 3 kez MVP” gibi görünür.</p>
 
+        @* Dilim 26 (A6): varsayılan açık, yalnızca arkadaşlara. Kapalıyken arkadaş yalnızca adını görür (B5). *@
+        <label class="check">
+            <input id="show-to-friends" type="checkbox" checked="@form.ShowProfileToFriends" @onchange="e => form.ShowProfileToFriends = e.Value is true" />
+            Profilim arkadaşlarıma görünsün
+        </label>
+        <p class="hint">Arkadaşların pozisyonunu, maç ve MVP sayını, 3 puandan sonra seviyeni (tam sayı) görür. Kapalıysa yalnızca adını.</p>
+
         <p class="hint">E-posta değişikliği e-posta doğrulamayla birlikte gelecek.</p>
 
         @if (formError is not null)

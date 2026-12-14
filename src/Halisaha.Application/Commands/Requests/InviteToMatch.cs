@@ -29,7 +29,8 @@ public sealed class InviteToMatchCommandValidator : AbstractValidator<InviteToMa
 }
 
 /// <summary>
-/// Sıra: şekil (400) → davet edilecek kişi, kilitten önce (kod: 400 biçim, 404 yok; Id: birlikte oynamadıysan 403
+/// Sıra: şekil (400) → davet edilecek kişi, kilitten önce (kod: 400 biçim, 404 yok; Id: birlikte oynamadıysan ve arkadaşın
+/// değilse 403; Dilim 26: aranızda engel varsa 409 <c>invitation.unavailable</c>
 /// <c>invitation.not_teammate</c>; ikisi de bu maça ait değişebilir veri değil) → kilit + maç (404) → çiftin geçmişi ve
 /// bekleyen davet sayısı → RequestPolicy.Invite (403 organizatör değil; 409 maç açık değil/başlamış, zaten kadroda,
 /// bekleyen istek, daha önce reddedildi, davet sınırı) → ekle. Var olmayan bir Id de 403 alır: Id tahmin eden biri
@@ -39,6 +40,7 @@ public sealed class InviteToMatchHandler(
     IValidator<InviteToMatchCommand> validator,
     IUserQueries users,
     ITeammateQueries teammates,
+    IFriendQueries friends,
     IMatchRepository matches,
     IMatchRequestRepository requests,
     IUnitOfWork unitOfWork,
@@ -57,6 +59,13 @@ public sealed class InviteToMatchHandler(
         await validator.ValidateAndThrowAsync(command, cancellationToken);
 
         var playerId = await ResolvePlayerAsync(command, cancellationToken);
+
+        // Dilim 26 (B4): engel iki yönde de daveti kapatır. Kilitten önce: engel bu maçın verisi değil (eşzamanlı engelle yarışan
+        // davet kalabilir; davetli yine reddeder, kabul edilen risk).
+        if (playerId != command.ActorId && await friends.IsBlockedAsync(command.ActorId, playerId, cancellationToken))
+        {
+            throw InvitationErrors.Unavailable();
+        }
 
         var invitationId = Guid.Empty;
 
@@ -81,7 +90,9 @@ public sealed class InviteToMatchHandler(
     {
         if (command.PlayerId is { } playerId)
         {
-            if (playerId != command.ActorId && !await teammates.PlayedTogetherAsync(command.ActorId, playerId, cancellationToken))
+            if (playerId != command.ActorId
+                && !await teammates.PlayedTogetherAsync(command.ActorId, playerId, cancellationToken)
+                && !await friends.AreFriendsAsync(command.ActorId, playerId, cancellationToken))
             {
                 throw InvitationErrors.NotTeammate();
             }

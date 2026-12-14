@@ -20,6 +20,7 @@ public sealed record MatchSuggestionResult(MatchSummaryResult Match, IReadOnlyLi
 public sealed class SuggestMatchesHandler(
     ISuggestionQueries suggestions,
     ITeammateQueries teammates,
+    IFriendQueries friends,
     IPlayerStatsQueries stats,
     TimeProvider timeProvider)
 {
@@ -56,7 +57,7 @@ public sealed class SuggestMatchesHandler(
 
         var player = MatchFitInputs.Player(me, snapshots);
 
-        return candidates
+        var suggested = candidates
             .Select(candidate => (
                 Candidate: candidate,
                 Fit: MatchFit.Score(player, MatchFitInputs.Match(candidate, snapshots, candidate.RosterIds.Count(mates.Contains)))))
@@ -67,6 +68,15 @@ public sealed class SuggestMatchesHandler(
             .Take(MatchFit.MaxSuggestions)
             .Select(x => new MatchSuggestionResult(Summary(x.Candidate), [.. x.Fit.Reasons.Take(MatchFit.ShownReasons)]))
             .ToList();
+
+        // Dilim 26 (V5): "Mert bu maçta" şeritte de.
+        if (suggested.Count == 0)
+        {
+            return suggested;
+        }
+
+        var inMatch = await friends.FriendsInMatchesAsync(query.ActorId, [.. suggested.Select(s => s.Match.Id)], cancellationToken);
+        return [.. suggested.Select(s => s with { Match = s.Match with { Friends = inMatch.GetValueOrDefault(s.Match.Id) } })];
     }
 
     private static MatchSummaryResult Summary(SuggestionMatchRow match) => new(

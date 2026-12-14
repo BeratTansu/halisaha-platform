@@ -69,6 +69,27 @@ internal sealed class AccountStore(HalisahaDbContext context) : IAccountStore
             .Where(v => v.VoterId == userId)
             .ExecuteDeleteAsync(cancellationToken);
 
+        // Dilim 26 (KVKK envanteri): arkadaşlıklar, iki yöndeki istekler, davet bağlantısı ve iki yöndeki engeller kişiyle gider.
+        // Silinmiş hesabın arkadaşı, isteği ya da engeli olmaz; başkalarının listesinde "Silinmiş oyuncu" görünmez.
+        await context.Friendships
+            .Where(f => f.UserAId == userId || f.UserBId == userId)
+            .ExecuteDeleteAsync(cancellationToken);
+        await context.FriendRequests
+            .Where(r => r.SenderId == userId || r.RecipientId == userId)
+            .ExecuteDeleteAsync(cancellationToken);
+        await context.FriendLinks
+            .Where(l => l.OwnerId == userId)
+            .ExecuteDeleteAsync(cancellationToken);
+        await context.UserBlocks
+            .Where(b => b.BlockerId == userId || b.BlockedId == userId)
+            .ExecuteDeleteAsync(cancellationToken);
+
+        // Bildirimler (A8, KVKK envanteri): yaptığı bildirim kalır ama kimin yaptığı gider; hakkındaki bildirim admin için 180 gün
+        // saklama süresine kadar kalır (bildirilen hesabını silerek kaydı silemez).
+        await context.Reports
+            .Where(r => r.ReporterId == userId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(r => r.ReporterId, (Guid?)null), cancellationToken);
+
         return true;
     }
 

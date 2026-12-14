@@ -1,0 +1,354 @@
+@page "/friends"
+@layout AppLayout
+@implements IDisposable
+@using Halisaha.Web.Forms
+@inject FriendClient FriendApi
+@inject NotificationBadge Badge
+@inject NavigationManager Navigation
+@inject IJSRuntime Js
+
+<PageTitle>Arkadaşlar · Halısaha</PageTitle>
+
+@* Arkadaşlar (Dilim 26, V1 B): beşinci sekme. Üstte "+ Ekle" (alt sayfa: kodla istek ve davet bağlantısı), "Arkadaşlar | İstekler"
+   anahtarı, liste. Satır arkadaşın profiline götürür (V2 A). Gelen istek Kabul / Reddet (ret sessiz, B2); gönderdiğin istek
+   "Cevap bekliyor" + Geri çek ya da 7 gün "Sonuçlanmadı". *@
+
+<div class="page-head">
+    <h1>Arkadaşlar</h1>
+    <button type="button" class="primary" data-add-friend @onclick="OpenAddAsync">+ Ekle</button>
+</div>
+
+<div class="segments friend-tabs" role="group" aria-label="Görünüm">
+    <button type="button" class="segment" aria-pressed="@((!showRequests) ? "true" : "false")" data-tab="friends" @onclick="() => showRequests = false">
+        Arkadaşlar @(friends?.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")
+    </button>
+    <button type="button" class="segment" aria-pressed="@(showRequests ? "true" : "false")" data-tab="requests" @onclick="() => showRequests = true">
+        İstekler @if (IncomingCount > 0) {<span class="count-dot" aria-label="@($"{IncomingCount} yeni")">@IncomingCount</span>}
+    </button>
+</div>
+
+@if (done is not null)
+{
+    <p class="notice" role="status">@done</p>
+}
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (friends is null || requests is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else if (!showRequests)
+{
+    @if (friends.Count == 0)
+    {
+        <EmptyState Title="Henüz arkadaşın yok." Text="Oyuncu koduyla istek gönder ya da davet bağlantını paylaş: “+ Ekle”." />
+    }
+    else
+    {
+        <ul class="friend-list">
+            @foreach (var friend in friends)
+            {
+                <li>
+                    <a class="friend-row" href="/friends/@friend.UserId" data-friend="@friend.UserId">
+                        <span class="avatar" aria-hidden="true">@FriendText.Initials(friend.DisplayName)</span>
+                        <span class="col">
+                            <span class="name">@friend.DisplayName</span>
+                            <span class="muted">@PositionNames.Of(friend.Position)</span>
+                        </span>
+                        <span class="chevron" aria-hidden="true">›</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+}
+else
+{
+    <h2 class="list-title">Gelen · @requests.Incoming.Count</h2>
+    @if (requests.Incoming.Count == 0)
+    {
+        <p class="muted">Cevap bekleyen isteğin yok.</p>
+    }
+    else
+    {
+        <ul class="friend-list">
+            @foreach (var request in requests.Incoming)
+            {
+                <li class="request-row" data-incoming="@request.Id">
+                    <span class="avatar" aria-hidden="true">@FriendText.Initials(request.SenderName)</span>
+                    <span class="col">
+                        <span class="name">@request.SenderName</span>
+                        <span class="muted">@PositionNames.Of(request.SenderPosition)</span>
+                        <button type="button" class="link-button small" data-block-sender @onclick="() => blocking = (request.SenderId, request.SenderName)">Engelle ya da bildir</button>
+                    </span>
+                    <span class="request-actions">
+                        <button type="button" class="primary" data-accept disabled="@busy" @onclick='() => AnswerAsync(request.Id, "accept", request.SenderName)'>Kabul</button>
+                        <button type="button" class="secondary" data-reject disabled="@busy" @onclick='() => AnswerAsync(request.Id, "reject", request.SenderName)'>Reddet</button>
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+
+    <h2 class="list-title">Gönderdiklerin</h2>
+    @if (requests.Outgoing.Count == 0)
+    {
+        <p class="muted">Gönderdiğin bir istek yok.</p>
+    }
+    else
+    {
+        <ul class="friend-list">
+            @foreach (var request in requests.Outgoing)
+            {
+                <li class="request-row" data-outgoing="@request.Id">
+                    <span class="avatar" aria-hidden="true">@FriendText.Initials(request.RecipientName)</span>
+                    <span class="col">
+                        <span class="name">@request.RecipientName</span>
+                        @if (request.State == OutgoingRequestState.Pending)
+                        {
+                            <span class="muted">Cevap bekliyor</span>
+                        }
+                        else
+                        {
+                            <span class="badge badge-gray" data-unresolved>Sonuçlanmadı</span>
+                        }
+                    </span>
+                    @if (request.State == OutgoingRequestState.Pending)
+                    {
+                        <button type="button" class="link-button" data-withdraw disabled="@busy" @onclick='() => AnswerAsync(request.Id, "withdraw", request.RecipientName)'>Geri çek</button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+    <p class="hint">Sonuçlanmayan istek 7 gün görünür; aynı kişiye 30 gün sonra yeniden istek gönderebilirsin.</p>
+}
+
+<p class="blocked-link"><a href="/friends/blocked" data-blocked-link>Engellediklerim</a></p>
+
+@if (adding)
+{
+    <div class="sheet-backdrop">
+        <div class="sheet add-friend" role="dialog" aria-modal="true" aria-labelledby="add-title">
+            <h2 id="add-title">Arkadaş ekle</h2>
+            <form class="code-row" @onsubmit="SendAsync" @onsubmit:preventDefault novalidate>
+                <label for="friend-code" class="visually-hidden">Oyuncu kodu</label>
+                <input id="friend-code" @bind="code" @bind:event="oninput" placeholder="HS-XXXX-XXXX" autocomplete="off" autocapitalize="characters" />
+                <button type="submit" class="primary" data-send-request disabled="@(busy || string.IsNullOrWhiteSpace(code))">İstek gönder</button>
+            </form>
+            @if (sheetProblem is not null)
+            {
+                <p class="form-error" role="alert">@sheetProblem</p>
+            }
+            @if (sheetNotice is not null)
+            {
+                <p class="notice" role="status">@sheetNotice</p>
+            }
+
+            <h3 class="list-title">Davet bağlantın</h3>
+            @if (link is { } active)
+            {
+                <input class="link-url" readonly value="@LinkUrl(active)" aria-label="Davet bağlantısı" data-link-url />
+                <p class="muted" data-link-info>Son geçerlilik: @MatchText.When(active.ExpiresAt, Clock) · @active.JoinedCount kişi katıldı</p>
+                <div class="actions">
+                    <button type="button" class="primary" data-copy-link @onclick="() => CopyAsync(LinkUrl(active))">Kopyala</button>
+                    <button type="button" class="secondary" data-new-link disabled="@busy" @onclick="CreateLinkAsync">Yeni bağlantı</button>
+                    <button type="button" class="secondary" data-revoke-link disabled="@busy" @onclick="RevokeLinkAsync">İptal et</button>
+                </div>
+                <p class="hint">Bağlantıyı açan kişi tek dokunuşla arkadaşın olur. Yeni bağlantı eskisini geçersiz kılar.</p>
+            }
+            else
+            {
+                <p class="muted">7 gün geçerli, çok kullanımlık bir bağlantı. WhatsApp grubuna atabilirsin.</p>
+                <button type="button" class="secondary" data-create-link disabled="@busy" @onclick="CreateLinkAsync">Bağlantı oluştur</button>
+            }
+
+            <div class="actions">
+                <button type="button" class="secondary" data-close @onclick="CloseAddAsync">Kapat</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (blocking is { } target)
+{
+    <BlockOrReportSheet PlayerId="target.Id" PlayerName="@target.Name" OnClose="() => blocking = null" OnDone="BlockedAsync" />
+}
+
+@code {
+    [Inject]
+    private TimeProvider Clock { get; set; } = null!;
+
+    /// <summary><c>?tab=requests</c>: bildirimden gelince İstekler açık.</summary>
+    [SupplyParameterFromQuery(Name = "tab")]
+    public string? Tab { get; set; }
+
+    [SupplyParameterFromQuery(Name = "done")]
+    public string? Done { get; set; }
+
+    private readonly CancellationTokenSource disposed = new();
+    private List<Friend>? friends;
+    private FriendRequests? requests;
+    private FriendLink? link;
+    private bool showRequests;
+    private bool adding;
+    private bool busy;
+    private string? code;
+    private string? problem;
+    private string? sheetProblem;
+    private string? sheetNotice;
+    private string? done;
+    private (Guid Id, string Name)? blocking;
+
+    private int IncomingCount => requests?.Incoming.Count ?? 0;
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnInitializedAsync()
+    {
+        showRequests = Tab == "requests";
+        done = Done switch
+        {
+            "removed" => "Arkadaşlıktan çıktın.",
+            "blocked" => "Engellendi.",
+            "reported" => "Bildirildi ve engellendi.",
+            _ => null,
+        };
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        problem = null;
+        var friendsTask = FriendApi.FriendsAsync(disposed.Token);
+        var requestsTask = FriendApi.RequestsAsync(disposed.Token);
+        var (friendsResult, requestsResult) = (await friendsTask, await requestsTask);
+        if (friendsResult.Value is not { } foundFriends)
+        {
+            problem = FriendText.Of(friendsResult);
+            return;
+        }
+
+        if (requestsResult.Value is not { } foundRequests)
+        {
+            problem = FriendText.Of(requestsResult);
+            return;
+        }
+
+        (friends, requests) = (foundFriends, foundRequests);
+        await Badge.RefreshAsync(disposed.Token);
+    }
+
+    private async Task AnswerAsync(Guid requestId, string action, string name)
+    {
+        busy = true;
+        var result = await FriendApi.AnswerAsync(requestId, action, disposed.Token);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            done = FriendText.Of(result);
+        }
+        else
+        {
+            done = action switch
+            {
+                "accept" => $"{name} ile arkadaş oldunuz.",
+                "reject" => "İstek reddedildi.",
+                _ => "İsteğini geri çektin.",
+            };
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task OpenAddAsync()
+    {
+        (adding, sheetProblem, sheetNotice) = (true, null, null);
+        var mine = await FriendApi.MyLinkAsync(disposed.Token);
+        link = mine.Value?.Link;
+    }
+
+    private async Task CloseAddAsync()
+    {
+        adding = false;
+        await LoadAsync();
+    }
+
+    private async Task SendAsync()
+    {
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            return;
+        }
+
+        (busy, sheetProblem, sheetNotice) = (true, null, null);
+        var result = await FriendApi.SendRequestAsync(code, disposed.Token);
+        busy = false;
+        if (result.Value is not { } sent)
+        {
+            sheetProblem = FriendText.Of(result);
+            return;
+        }
+
+        code = null;
+        sheetNotice = sent.BecameFriends
+            ? $"{sent.DisplayName} sana zaten istek göndermişti: artık arkadaşsınız."
+            : $"İstek gönderildi: {sent.DisplayName}";
+    }
+
+    private async Task CreateLinkAsync()
+    {
+        (busy, sheetProblem) = (true, null);
+        var result = await FriendApi.CreateLinkAsync(disposed.Token);
+        busy = false;
+        if (result.Value is not { } created)
+        {
+            sheetProblem = FriendText.Of(result);
+            return;
+        }
+
+        link = created;
+    }
+
+    private async Task RevokeLinkAsync()
+    {
+        busy = true;
+        var result = await FriendApi.RevokeLinkAsync(disposed.Token);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            sheetProblem = FriendText.Of(result);
+            return;
+        }
+
+        (link, sheetNotice) = (null, "Bağlantı iptal edildi; artık çalışmaz.");
+    }
+
+    private string LinkUrl(FriendLink active) => $"{Navigation.BaseUri}f/{active.Token}";
+
+    private async Task CopyAsync(string url)
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", url);
+            sheetNotice = "Bağlantı kopyalandı.";
+        }
+        catch (JSException)
+        {
+            sheetNotice = "Kopyalanamadı. Bağlantıyı basılı tutup seçebilirsin.";
+        }
+    }
+
+    private async Task BlockedAsync(string message)
+    {
+        (blocking, done) = (null, message);
+        await LoadAsync();
+    }
+}

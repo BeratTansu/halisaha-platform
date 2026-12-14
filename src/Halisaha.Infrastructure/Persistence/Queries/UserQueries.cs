@@ -55,6 +55,7 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
                          context.Matches.Count(m => m.Status == MatchStatus.Completed
                              && m.Participations.Any(p => p.PlayerId == profile.UserId && p.Attendance == Attendance.Present)),
                          context.Matches.SelectMany(m => m.Mvps).Count(x => x.PlayerId == profile.UserId)),
+                     ShowProfileToFriends = profile.ShowProfileToFriends,
                  }))
         .SingleOrDefaultAsync(cancellationToken);
 

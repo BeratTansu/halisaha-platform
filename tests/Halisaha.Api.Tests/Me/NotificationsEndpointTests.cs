@@ -44,12 +44,14 @@ public sealed class NotificationsEndpointTests(ApiFixture fixture) : IAsyncLifet
         {
             var only = Assert.Single(list.RootElement.EnumerateArray());
             Assert.Equal(
-                ["actorName", "createdAt", "id", "isRead", "matchId", "matchStartsAt", "type", "venueName"],
+                ["actorId", "actorName", "createdAt", "id", "isRead", "matchId", "matchStartsAt", "type", "venueName"],
                 only.EnumerateObject().Select(p => p.Name).Order());
             Assert.Equal(
                 ("ApplicationReceived", "Mert K.", matchId, false),
                 (only.GetProperty("type").GetString(), only.GetProperty("actorName").GetString(), only.GetProperty("matchId").GetGuid(), only.GetProperty("isRead").GetBoolean()));
             Assert.StartsWith("Saha ", only.GetProperty("venueName").GetString());
+            // Dilim 26: aktörün Id'si yalnızca arkadaşlık olaylarında; maç olayında eskisi gibi çıkmaz.
+            Assert.Equal(System.Text.Json.JsonValueKind.Null, only.GetProperty("actorId").ValueKind);
         }
 
         Assert.Equal(1, await UnreadAsync(ahmet.Token));

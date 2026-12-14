@@ -131,6 +131,28 @@ public static class DependencyInjection
         services.AddScoped<Commands.Notifications.MarkNotificationsReadHandler>();
         services.AddScoped<Commands.Notifications.CleanUpNotificationsHandler>();
 
+        // Arkadaşlar (Dilim 26).
+        services.AddScoped<Queries.Friends.ListFriendsHandler>();
+        services.AddScoped<Queries.Friends.ListFriendRequestsHandler>();
+        services.AddScoped<Commands.Friends.SendFriendRequestHandler>();
+        services.AddScoped<Commands.Friends.RespondToFriendRequestHandler>();
+        services.AddScoped<Commands.Friends.WithdrawFriendRequestHandler>();
+        services.AddScoped<Commands.Friends.RemoveFriendHandler>();
+        services.AddScoped<Queries.Friends.GetMyFriendLinkHandler>();
+        services.AddScoped<Queries.Friends.PreviewFriendLinkHandler>();
+        services.AddScoped<Commands.Friends.CreateFriendLinkHandler>();
+        services.AddScoped<Commands.Friends.RevokeFriendLinkHandler>();
+        services.AddScoped<Commands.Friends.AcceptFriendLinkHandler>();
+        services.AddScoped<Queries.Friends.GetFriendProfileHandler>();
+        services.AddScoped<Queries.Friends.ListBlocksHandler>();
+        services.AddScoped<Commands.Friends.BlockPlayerHandler>();
+        services.AddScoped<Commands.Friends.UnblockPlayerHandler>();
+        services.AddScoped<Commands.Friends.ReportPlayerHandler>();
+        services.AddScoped<Commands.Friends.ReviewReportHandler>();
+        services.AddScoped<Commands.Friends.CleanUpFriendDataHandler>();
+        services.AddScoped<Queries.Friends.ListReportsHandler>();
+        services.AddScoped<Queries.Friends.CountOpenFriendRequestsHandler>();
+
         return services;
     }
 }

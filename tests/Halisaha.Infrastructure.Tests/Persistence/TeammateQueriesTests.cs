@@ -5,6 +5,7 @@ using Halisaha.Domain.Enums;
 using Halisaha.Domain.Rules;
 using Halisaha.Infrastructure.Tests.Fixtures;
 using Halisaha.Infrastructure.Tests.TestData;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MatchType = Halisaha.Domain.Enums.MatchType;
@@ -52,6 +53,22 @@ public sealed class TeammateQueriesTests(PostgresFixture fixture) : IAsyncLifeti
             [(mert, 2, TestClock.StartsAt.AddDays(3)), (emre, 1, TestClock.StartsAt)],
             list.Select(t => (t.PlayerId, t.MatchesTogether, t.LastPlayedAt))); // Can gelmedi, Selin'le maç oynanmadı, Ahmet kendisi yok
         Assert.All(list, t => Assert.Matches(@"^\S+ \S\.$", t.DisplayName));
+    }
+
+    [Fact]
+    public async Task ABlock_InEitherDirection_HidesThePlayer()
+    {
+        // Dilim 26 (B4): engel iki yönde de birlikte oynadıklarım listesinden (ve davet önerisinden) çıkarır.
+        var (ahmet, mert, emre) = (await Player(), await Player(), await Player());
+        await CompletedAsync(ahmet, TestClock.StartsAt, (mert, Attendance.Present), (emre, Attendance.Present));
+        await using (var context = fixture.CreateContext())
+        {
+            await context.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO \"UserBlocks\" (\"BlockerId\", \"BlockedId\", \"CreatedAt\") VALUES ({mert}, {ahmet}, {TestClock.Now})");
+        }
+
+        Assert.Equal([emre], (await ListAsync(ahmet)).Select(t => t.PlayerId));
+        Assert.Equal([emre], (await ListAsync(mert)).Select(t => t.PlayerId));
     }
 
     [Fact]

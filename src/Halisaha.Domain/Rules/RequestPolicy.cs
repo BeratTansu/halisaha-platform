@@ -135,6 +135,27 @@ public static class RequestPolicy
     }
 
     /// <summary>
+    /// Dilim 26 (B4): engelleyen ile engellenen arasındaki bekleyen maç daveti geri çekilir, iki yönde de (Ahmet'in maçına Mert'e
+    /// ya da Mert'in maçına Ahmet'e). Sessiz: bildirim yok. Maç başlamış ya da kapanmış olsa da bekleyen davet kapanır. Davet
+    /// değilse ya da bekleyen değilse dokunulmaz (sorgu yalnızca bekleyen davetleri getirir; bu ikinci savunma).
+    /// </summary>
+    public static void WithdrawForBlock(Match match, MatchRequest request, Guid first, Guid second, DateTimeOffset now)
+    {
+        EnsureSameMatch(match, request);
+        var between = (match.OrganizerUserId == first && request.PlayerId == second)
+            || (match.OrganizerUserId == second && request.PlayerId == first);
+        if (!between)
+        {
+            throw new InvalidOperationException($"Request {request.Id} is not an invitation between the blocking pair.");
+        }
+
+        if (request.Type == RequestType.Invitation && request.Status == RequestStatus.Pending)
+        {
+            request.MarkWithdrawn(now);
+        }
+    }
+
+    /// <summary>
     /// The organizer removes a player from the roster (Dilim 16). The match does the checks (who → when → what) and removes the
     /// participation; the request that put the player on the roster becomes Removed, so he cannot apply again (decision D2).
     /// </summary>

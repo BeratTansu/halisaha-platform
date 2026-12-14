@@ -6,7 +6,7 @@ using MatchType = Halisaha.Domain.Enums.MatchType;
 
 namespace Halisaha.Domain.Entities;
 
-public class Match
+public class Match : INotificationSource
 {
     private readonly List<MatchParticipation> _participations = new();
     public IReadOnlyCollection<MatchParticipation> Participations => _participations;

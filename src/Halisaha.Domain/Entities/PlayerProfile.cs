@@ -29,6 +29,12 @@ public class PlayerProfile
     /// </summary>
     public bool ShowMatchRecord { get; private set; }
 
+    /// <summary>
+    /// Arkadaşlarım profilimi görsün mü (Dilim 26, A6). Varsayılan açık: arkadaşlık karşılıklı onay ve görünen yalnızca arkadaşlara
+    /// (hukukçuya soru). Kapalıyken arkadaş yalnızca adını ve "Bu profil gizli" görür (B5).
+    /// </summary>
+    public bool ShowProfileToFriends { get; private set; } = true;
+
     /// <summary>Profil sorularının son cevaplandığı an; <c>null</c> = hiç cevaplanmadı.</summary>
     public DateTimeOffset? AssessedAt { get; private set; }
 
@@ -135,6 +141,13 @@ public class PlayerProfile
         SetLines(primary, side, secondary);
         PreferredDistrictId = districtId;
         Recalculate();
+    }
+
+    /// <summary>Profilimi arkadaşlarıma göster / gizle (Dilim 26).</summary>
+    public void SetProfileVisibility(bool showToFriends)
+    {
+        EnsureNotDeleted();
+        ShowProfileToFriends = showToFriends;
     }
 
     /// <summary>Kadroda maç ve MVP sayısını göster / gizle (Dilim 22).</summary>

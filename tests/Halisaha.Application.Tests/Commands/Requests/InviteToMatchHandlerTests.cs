@@ -118,7 +118,10 @@ public class InviteToMatchHandlerTests
         Assert.Empty(_requests.Added);
     }
 
+    /// <summary>Dilim 26: arkadaşlık ve engel; varsayılan boş (kimse arkadaş değil, engel yok).</summary>
+    private FakeFriendStore Friends { get; } = new(new CallLog());
+
     private Task<Guid> Handle(InviteToMatchCommand command) =>
-        new InviteToMatchHandler(new InviteToMatchCommandValidator(), _users, _teammates, _matches, _requests, _unitOfWork, new FixedTimeProvider(Now))
+        new InviteToMatchHandler(new InviteToMatchCommandValidator(), _users, _teammates, Friends, _matches, _requests, _unitOfWork, new FixedTimeProvider(Now))
             .HandleAsync(command, CancellationToken.None);
 }

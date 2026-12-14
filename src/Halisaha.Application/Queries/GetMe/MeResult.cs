@@ -48,6 +48,9 @@ public sealed record PlayerProfileSummary(
 {
     /// <summary>Dilim 22: geldiği tamamlanmış maç sayısı, MVP sayısı ve kadroda gösterme tercihi.</summary>
     public MatchRecordSummary MatchRecord { get; init; } = new(false, 0, 0);
+
+    /// <summary>Dilim 26: profilim arkadaşlarıma görünsün mü.</summary>
+    public bool ShowProfileToFriends { get; init; } = true;
 }
 
 /// <summary>

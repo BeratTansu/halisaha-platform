@@ -21,7 +21,7 @@ public class SearchMatchesHandlerTests
     private readonly SearchMatchesHandler _handler;
 
     public SearchMatchesHandlerTests() =>
-        _handler = new SearchMatchesHandler(new SearchMatchesQueryValidator(), _users, _matches, new FixedTimeProvider(Now));
+        _handler = new SearchMatchesHandler(new SearchMatchesQueryValidator(), _users, _matches, new FakeFriendStore(new CallLog()), new FixedTimeProvider(Now));
 
     // ---- bölge ----
 

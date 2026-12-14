@@ -3,11 +3,12 @@
 namespace Halisaha.Domain.Entities;
 
 /// <summary>
-/// One thing a user is told about one of his matches (Dilim 21). An event, not a state: "Ahmet accepted your application"
+/// One thing a user is told about (Dilim 21). An event, not a state: "Ahmet accepted your application"
 /// stays true even after Mert leaves the match, so it is stored, not computed (21-1 A: state is computed, events are stored).
 /// Holds only ids (21-2 A2): the text is made by the client, the names come from the users table, so a deleted actor
 /// shows as the anonymous name with nothing left to clean up here.
-/// Born only inside <see cref="Match"/>, in the same change as the event; never edited except for <see cref="ReadAt"/>.
+/// Born only inside a <see cref="INotificationSource"/> (a <see cref="Match"/>, or since Dilim 26 a friend request or a
+/// friendship), in the same change as the event; never edited except for <see cref="ReadAt"/>.
 /// </summary>
 public class Notification
 {
@@ -18,7 +19,8 @@ public class Notification
 
     public NotificationType Type { get; private set; }
 
-    public Guid MatchId { get; private set; }
+    /// <summary>The match it is about; <c>null</c> exactly for the friendship events (Dilim 26), which belong to no match.</summary>
+    public Guid? MatchId { get; private set; }
 
     /// <summary>
     /// Who caused it (organizer or player). Never the recipient. Dilim 22: <c>null</c> for an event nobody caused, the MVP
@@ -33,7 +35,7 @@ public class Notification
 
     private Notification() { } // EF Core
 
-    internal Notification(Guid recipientUserId, NotificationType type, Guid matchId, Guid? actorUserId, DateTimeOffset now)
+    internal Notification(Guid recipientUserId, NotificationType type, Guid? matchId, Guid? actorUserId, DateTimeOffset now)
     {
         if (!Enum.IsDefined(type))
         {
@@ -45,6 +47,12 @@ public class Notification
             throw new ArgumentException("Recipient, actor and match are required.");
         }
 
+        if ((matchId is null) != IsAboutFriendship(type))
+        {
+            // Dilim 26: arkadaşlık olayları maça bağlı değil; diğer her olay bir maçta oldu.
+            throw new ArgumentException($"A {type} notification {(matchId is null ? "needs" : "has no")} match.", nameof(matchId));
+        }
+
         if ((actorUserId is null) != (type == NotificationType.MvpAwarded))
         {
             // Yalnızca MVP sonucunun aktörü yok; diğer her olayı biri yaptı.
@@ -53,7 +61,7 @@ public class Notification
 
         if (recipientUserId == actorUserId)
         {
-            // Nobody is told about what he did himself; Match.Notify filters this, so reaching here is a bug.
+            // Nobody is told about what he did himself; the sources filter this, so reaching here is a bug.
             throw new InvalidOperationException("A notification cannot be sent to its own actor.");
         }
 
@@ -64,4 +72,18 @@ public class Notification
         ActorUserId = actorUserId;
         CreatedAt = now;
     }
+
+    /// <summary>Dilim 26: arkadaşlık olayı mı (maça bağlı olmayan).</summary>
+    public static bool IsAboutFriendship(NotificationType type) =>
+        type is NotificationType.FriendRequestReceived or NotificationType.FriendRequestAccepted or NotificationType.FriendLinkJoined;
+}
+
+/// <summary>
+/// Bildirim doğuran şey (Dilim 26'da Match'ten genelleştirildi). Kayıt anında <c>HalisahaDbContext</c> değişen her kaynağın
+/// bildirimlerini alır ve aynı SaveChanges'ta yazar: olay ve bildirimi ya birlikte yazılır ya hiç.
+/// </summary>
+public interface INotificationSource
+{
+    /// <summary>Bu değişiklikte doğan bildirimleri verir ve listeyi boşaltır: ikinci çağrı boş döner.</summary>
+    IReadOnlyList<Notification> TakeNotifications();
 }

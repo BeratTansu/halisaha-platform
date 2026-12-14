@@ -1,0 +1,83 @@
+using Halisaha.Application.Abstractions.Persistence;
+using Halisaha.Application.Errors;
+using Halisaha.Application.Queries.Friends;
+using Halisaha.Domain.Enums;
+using Halisaha.Domain.Errors;
+using Halisaha.Domain.Rules;
+
+namespace Halisaha.Application.Commands.Friends;
+
+public sealed record ReportPlayerCommand(Guid ActorId, Guid PlayerId, ReportReason Reason, string? Note);
+
+/// <summary>
+/// Bildir = sebep + not + engel (A8, V4 B'nin ikinci adımı). Sıra: kendin (400 <c>report.self</c>) → çift kilidi (profilin yoksa 403,
+/// karşı taraf yoksa 404) → ReportPolicy (sebep ve not 400, tanımıyorsan 403, açık bildirimin 409, günde 10 429) → engelin
+/// adımları → bildirim yazılır. Bildirilene hiçbir şey söylenmez.
+/// </summary>
+public sealed class ReportPlayerHandler(
+    IFriendRepository friends, IMatchRepository matches, IReportStore reports, IUnitOfWork unitOfWork, TimeProvider timeProvider)
+{
+    public async Task HandleAsync(ReportPlayerCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (command.PlayerId == command.ActorId)
+        {
+            throw Domain.Common.DomainException.Validation("report.self", "You cannot report yourself.");
+        }
+
+        await unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            await FriendLocks.LockPairAsync(friends, command.ActorId, command.PlayerId, PlayerErrors.NotFound, ct);
+            var now = timeProvider.GetUtcNow();
+
+            // Önce kural (takipsiz sorgular), sonra engelin adımları: bildirim reddedilirse engel de yazılmaz.
+            var report = ReportPolicy.Create(
+                command.ActorId, command.PlayerId, command.Reason, command.Note,
+                await reports.AreAcquaintedAsync(command.ActorId, command.PlayerId, now - ReportPolicy.SharedMatchWindow, ct),
+                await reports.HasOpenReportAsync(command.ActorId, command.PlayerId, ct),
+                await reports.CountSinceAsync(command.ActorId, now.AddDays(-1), ct),
+                now);
+
+            await BlockSteps.RunAsync(friends, matches, command.ActorId, command.PlayerId, now, ct);
+            reports.Add(report);
+        }, cancellationToken);
+    }
+}
+
+public sealed record ReviewReportCommand(Guid AdminId, Guid ReportId);
+
+/// <summary>Admin bildirime baktı (B7). Yoksa 404 <c>report.not_found</c>; tekrar çağrılabilir.</summary>
+public sealed class ReviewReportHandler(IReportStore reports, IUnitOfWork unitOfWork, TimeProvider timeProvider)
+{
+    public Task HandleAsync(ReviewReportCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            var report = await reports.GetAsync(command.ReportId, ct)
+                ?? throw Domain.Common.DomainException.NotFound("report.not_found", "No report was found.");
+            report.MarkReviewed(command.AdminId, timeProvider.GetUtcNow());
+        }, cancellationToken);
+    }
+}
+
+/// <summary>
+/// Arkadaşlık verisinin saklama temizliği (KVKK envanteri, Dilim 26): 180 günden eski bildirimler; bekleme süresi bitmiş istekler
+/// (ret 30 gün sonra, cevapsız istek 90 + 30 gün sonra); bittikten 30 gün geçmiş bağlantılar. Bildirim temizliğiyle aynı turda.
+/// </summary>
+public sealed class CleanUpFriendDataHandler(IFriendRepository friends, IReportStore reports, TimeProvider timeProvider)
+{
+    public static readonly TimeSpan EndedLinkKeptFor = TimeSpan.FromDays(30);
+
+    /// <returns>Silinen satır sayısı.</returns>
+    public async Task<int> HandleAsync(CancellationToken cancellationToken)
+    {
+        var now = timeProvider.GetUtcNow();
+        var deleted = await friends.DeleteObsoleteAsync(
+            rejectedBefore: now - FriendshipPolicy.Cooldown,
+            pendingCreatedBefore: now - FriendshipPolicy.RequestLifetime - FriendshipPolicy.Cooldown,
+            linkEndedBefore: now - EndedLinkKeptFor,
+            cancellationToken);
+        return deleted + await reports.DeleteOlderThanAsync(now - ReportPolicy.Retention, cancellationToken);
+    }
+}

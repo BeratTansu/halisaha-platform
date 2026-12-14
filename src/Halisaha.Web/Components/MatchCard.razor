@@ -21,6 +21,14 @@
         }
         <span class="muted">@MatchText.Type(Type) · @MatchText.Size(TeamSize)</span>
     </span>
+    @* Dilim 26 (V5 A): kadrodaki arkadaşın; yüz + cümle. Kadro zaten herkese açık. *@
+    @if (Friends is { } friends)
+    {
+        <span class="friends-in-match" data-friends-in-match>
+            <span class="avatar tiny" aria-hidden="true">@FriendText.Initials(friends.FirstName)</span>
+            @FriendText.InMatch(friends.FirstName, friends.Count)
+        </span>
+    }
 </a>
 
 @code {
@@ -53,6 +61,10 @@
 
     [Parameter]
     public ViewerRelation? MyStatus { get; set; }
+
+    /// <summary>Dilim 26: bu maçtaki arkadaşların ("Mert bu maçta"); yoksa çizilmez.</summary>
+    [Parameter]
+    public FriendsInMatch? Friends { get; set; }
 
     /// <summary>Dilim 20: kartın bulunduğu liste (<c>search</c>); maç sayfası başvuruya ölçüm için ekler. Boşsa eklenmez.</summary>
     [Parameter]

@@ -1,0 +1,138 @@
+@using Halisaha.Web.Matches
+@inject FriendClient FriendApi
+
+@* "Engelle ya da bildir" (Dilim 26, V4 B). Önce seçim: yalnızca engelle ya da bildir (bildir de engeller, A8). Bildirde sebep ve
+   isteğe bağlı not. Karşı taraf hiçbirinden haberdar olmaz. StartWithReport: "Engellediklerim"den yeniden bildirmek (zaten
+   engelli; seçim adımı atlanır). *@
+<div class="sheet-backdrop">
+    <div class="sheet block-sheet" role="dialog" aria-modal="true" aria-labelledby="block-title">
+        @if (step == Step.Choose)
+        {
+            <p class="muted step">1 / 2</p>
+            <h2 id="block-title">@PlayerName ile ilgili ne yapmak istiyorsun?</h2>
+            <div class="choices">
+                <button type="button" class="choice" aria-pressed="@((choice == Choice.Block) ? "true" : "false")" data-choice="block" @onclick="() => choice = Choice.Block">
+                    <strong>Yalnızca engelle</strong>
+                    <span class="muted">İstek gönderemez, maça davet edemez, bağlantın ona çalışmaz. Kimse incelemez.</span>
+                </button>
+                <button type="button" class="choice" aria-pressed="@((choice == Choice.Report) ? "true" : "false")" data-choice="report" @onclick="() => choice = Choice.Report">
+                    <strong>Bildir</strong>
+                    <span class="muted">Sebep seçersin, yönetici inceler. Ayrıca engellenir.</span>
+                </button>
+            </div>
+            <p class="muted">@PlayerName hiçbirinden haberdar olmaz. Aynı maçta oynamanızı engellemez.</p>
+        }
+        else
+        {
+            @if (!StartWithReport)
+            {
+                <p class="muted step">2 / 2</p>
+            }
+            <h2 id="block-title">@PlayerName adlı oyuncuyu bildir</h2>
+            <fieldset class="reasons">
+                <legend class="muted">Sebep</legend>
+                @foreach (var option in Enum.GetValues<ReportReason>())
+                {
+                    <label class="radio">
+                        <input type="radio" name="reason" value="@option" checked="@(reason == option)" data-reason="@option"
+                               @onchange="() => reason = option" />
+                        @FriendText.Reason(option)
+                    </label>
+                }
+            </fieldset>
+            <label for="report-note">Kısa not (isteğe bağlı)</label>
+            <textarea id="report-note" rows="3" maxlength="280" @bind="note" @bind:event="oninput"></textarea>
+            <p class="hint">@(note?.Length ?? 0) / 280 · sağlık gibi özel bilgi yazma.</p>
+            <p class="notice info">@PlayerName engellenir@(StartWithReport ? "" : " ve arkadaşlığınız biter"). Bildirdiğini bilmez.</p>
+        }
+
+        @if (problem is not null)
+        {
+            <p class="form-error" role="alert">@problem</p>
+        }
+
+        <div class="actions">
+            <button type="button" class="secondary" @onclick="OnClose">Vazgeç</button>
+            @if (step == Step.Choose)
+            {
+                <button type="button" class="primary" data-continue disabled="@(choice is null || busy)" @onclick="ContinueAsync">
+                    @(choice == Choice.Block ? "Engelle" : "Devam")
+                </button>
+            }
+            else
+            {
+                <button type="button" class="danger" data-send-report disabled="@(reason is null || busy)" @onclick="ReportAsync">Bildir ve engelle</button>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private enum Step { Choose, Report }
+
+    private enum Choice { Block, Report }
+
+    [Parameter, EditorRequired]
+    public Guid PlayerId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string PlayerName { get; set; } = "";
+
+    [Parameter]
+    public bool StartWithReport { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    /// <summary>Bitti: sayfanın göstereceği cümle ("Mert K. engellendi.").</summary>
+    [Parameter]
+    public EventCallback<string> OnDone { get; set; }
+
+    private Step step;
+    private Choice? choice;
+    private ReportReason? reason;
+    private string? note;
+    private string? problem;
+    private bool busy;
+
+    protected override void OnInitialized() => step = StartWithReport ? Step.Report : Step.Choose;
+
+    private async Task ContinueAsync()
+    {
+        if (choice == Choice.Report)
+        {
+            step = Step.Report;
+            return;
+        }
+
+        busy = true;
+        var result = await FriendApi.BlockAsync(PlayerId);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            problem = FriendText.Of(result);
+            return;
+        }
+
+        await OnDone.InvokeAsync($"{PlayerName} engellendi.");
+    }
+
+    private async Task ReportAsync()
+    {
+        if (reason is not { } chosen)
+        {
+            return;
+        }
+
+        busy = true;
+        var result = await FriendApi.ReportAsync(PlayerId, chosen, string.IsNullOrWhiteSpace(note) ? null : note);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            problem = FriendText.Of(result);
+            return;
+        }
+
+        await OnDone.InvokeAsync($"{PlayerName} bildirildi ve engellendi.");
+    }
+}
