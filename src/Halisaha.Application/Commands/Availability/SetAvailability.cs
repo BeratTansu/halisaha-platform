@@ -58,13 +58,15 @@ public sealed class SetAvailabilityCommandValidator : AbstractValidator<SetAvail
 
 /// <summary>
 /// 204. Sıra: şekil (400) → kim: aktif oyuncu profili (409 <c>availability.profile_required</c>) → günler bugünden itibaren yedi
-/// gün içinde mi, Türkiye saatiyle (400) → ilçeler var mı ve profil ilinde mi (400) → satır varsa yerine yaz, yoksa ekle. Kilit
-/// yok: satırı yalnızca sahibi yazar; eşzamanlı ilk iki kayıt birincil anahtarda çakışır (409, yeniden denenir).
+/// gün içinde mi, Türkiye saatiyle (400) → ilçeler var mı ve profil ilinde mi (400) → transaction: profil kilidi (ilk okuma;
+/// bu arada silindiyse ya da askıya alındıysa yine 409) → satır varsa yerine yaz, yoksa ekle. Dilim 28: kilit olmadan, hesap
+/// silinirken gelen kayıt silinmiş hesaba müsaitlik yazıyordu. Kilit hesap silme, askı ve "Uzat" ile aynı.
 /// </summary>
 public sealed class SetAvailabilityHandler(
     IValidator<SetAvailabilityCommand> validator,
     IUserQueries users,
     ILocationQueries locations,
+    IPlayerProfileRepository profiles,
     IAvailabilityRepository availability,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
@@ -110,6 +112,11 @@ public sealed class SetAvailabilityHandler(
 
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
+            if (await profiles.LockAsync(command.ActorId, ct) != ProfileLockState.Active)
+            {
+                throw AvailabilityErrors.ProfileRequired();
+            }
+
             var row = await availability.GetAsync(command.ActorId, ct);
             if (row is null)
             {

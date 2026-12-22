@@ -31,7 +31,7 @@ public sealed class AvailabilityController : ControllerBase
     /// <summary>
     /// "Müsait ol": 204, eskisinin yerine. 400 <c>validation.failed</c>: gün yok ya da yedi günün dışında (geçmiş gün), dilim ya da
     /// pozisyon yok, 1–3 farklı ilçe değil, başka ilin ya da olmayan ilçe. 409 <c>availability.profile_required</c>: oyuncu profili
-    /// yok (admin).
+    /// yok (admin) ya da artık etkin değil (silindi, askıda).
     /// </summary>
     [HttpPut]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -44,7 +44,7 @@ public sealed class AvailabilityController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>"Uzat": haftalık müsaitliğe yeniden dört hafta. 204; 404 <c>availability.not_found</c>; 409 <c>availability.not_repeating</c>.</summary>
+    /// <summary>"Uzat": haftalık müsaitliğe yeniden dört hafta. 204; 404 <c>availability.not_found</c>; 409 <c>availability.not_repeating</c>, <c>availability.profile_required</c>.</summary>
     [HttpPost("extend")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

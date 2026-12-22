@@ -606,7 +606,7 @@ public sealed class ManageMatchPageTests : PageTestContext
 
         page.Find("[data-balance]").Click();
 
-        page.WaitForAssertion(() => Assert.Equal("Dengelemek için kadroda en az iki oyuncu olmalı.", page.Find(".lineup-editor .form-error").TextContent));
+        page.WaitForAssertion(() => Assert.Equal("Dengelemek için kadroda en az iki üye olmalı; +1'ler sayılmaz.", page.Find(".lineup-editor .form-error").TextContent));
         Assert.Empty(page.FindAll("[data-balance-strip]"));
     }
 

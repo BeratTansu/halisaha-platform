@@ -11,8 +11,8 @@ using MatchType = Halisaha.Domain.Enums.MatchType;
 namespace Halisaha.Application.Tests.Commands.Requests;
 
 /// <summary>
-/// Davet (Dilim 10): kişi kilitten önce bulunur (birlikte oynadıklarım ya da kod), sonra kilit → geçmiş → bekleyen davet
-/// sayısı → RequestPolicy.Invite → ekle.
+/// Davet (Dilim 10): kişi kilitten önce bulunur (birlikte oynadıklarım ya da kod), sonra oyuncunun profil kilidi (Dilim 28) → maç
+/// kilidi → geçmiş → bekleyen davet sayısı → RequestPolicy.Invite → ekle.
 /// </summary>
 public class InviteToMatchHandlerTests
 {
@@ -25,6 +25,7 @@ public class InviteToMatchHandlerTests
     private readonly FakeUnitOfWork _unitOfWork;
     private readonly FakeMatchRepository _matches;
     private readonly FakeMatchRequestRepository _requests;
+    private readonly FakePlayerProfileRepository _profiles;
     private readonly FakeUserQueries _users = new();
     private readonly FakeTeammateQueries _teammates = new();
     private readonly Match _match = Match.Create(Ahmet, 7, MatchType.Mixed, Now.AddDays(2), 4, 1, null, Now.AddDays(-1)); // 2 boş yer
@@ -34,19 +35,25 @@ public class InviteToMatchHandlerTests
         _unitOfWork = new FakeUnitOfWork(_log);
         _matches = new FakeMatchRepository(_log, _unitOfWork) { Stored = _match };
         _requests = new FakeMatchRequestRepository(_log, _unitOfWork);
+        _profiles = new FakePlayerProfileRepository(_log, _unitOfWork);
+        foreach (var player in new[] { Ahmet, Mert, Emre })
+        {
+            _profiles.Stored[player] = new PlayerProfile(player, Position.Forward, districtId: 34);
+        }
+
         _teammates.PlayedTogether.Add((Ahmet, Mert));
         _users.PlayersByCode["EMRE2345"] = new PlayerLookupResult(Emre, "Emre K.", Position.Defender);
     }
 
     [Fact]
-    public async Task ByTeammateId_TheInvitationIsAdded_AfterTheLock_AndAfterCountingPendingInvitations()
+    public async Task ByTeammateId_TheInvitationIsAdded_AfterTheProfileAndTheMatchLock_AndAfterCountingPendingInvitations()
     {
         var id = await Handle(new InviteToMatchCommand(Ahmet, _match.Id, Mert, null));
 
         var invitation = Assert.Single(_requests.Added);
         Assert.Equal((id, Mert, RequestType.Invitation), (invitation.Id, invitation.PlayerId, invitation.Type));
         Assert.Equal(
-            ["uow.begin", "matches.lock (in transaction)", "requests.history (in transaction)", "requests.count_invitations (in transaction)",
+            ["uow.begin", "profiles.lock (in transaction)", "matches.lock (in transaction)", "requests.history (in transaction)", "requests.count_invitations (in transaction)",
              "requests.add (in transaction)", "uow.commit"],
             _log.Calls);
     }
@@ -98,6 +105,7 @@ public class InviteToMatchHandlerTests
         await Handle(new InviteToMatchCommand(Ahmet, _match.Id, null, "EMRE2345"));
         var third = Guid.NewGuid();
         _teammates.PlayedTogether.Add((Ahmet, third));
+        _profiles.Stored[third] = new PlayerProfile(third, Position.Forward, districtId: 34);
 
         var exception = await Assert.ThrowsAsync<DomainException>(() => Handle(new InviteToMatchCommand(Ahmet, _match.Id, third, null)));
 
@@ -123,19 +131,43 @@ public class InviteToMatchHandlerTests
     {
         // Parti 2: Mert askıda; birlikte oynadıkları liste onu zaten göstermez, eski bir ekrandan gelen Id de işlemez.
         _teammates.PlayedTogether.Add((Ahmet, Mert));
-        _users.HasPlayerProfile = false;
+        SuspensionPolicy.Suspend(_profiles.Stored[Mert], Emre, "Sahte hesap.", [], Now);
 
         var exception = await Assert.ThrowsAsync<DomainException>(() => Handle(new InviteToMatchCommand(Ahmet, _match.Id, Mert, null)));
 
         Assert.Equal((DomainErrorKind.NotFound, "player.not_found"), (exception.Kind, exception.Code));
-        Assert.Equal(Mert, _users.ReceivedUserId);
         Assert.Empty(_requests.Added);
+    }
+
+    [Fact]
+    public async Task ABlockedTeammate_Is409_AfterTheProfileLock_AndBeforeTheMatchLock()
+    {
+        Friends.Blocks.Add((Mert, Ahmet));
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => Handle(new InviteToMatchCommand(Ahmet, _match.Id, Mert, null)));
+
+        Assert.Equal("invitation.unavailable", exception.Code);
+        Assert.Equal(["uow.begin", "profiles.lock (in transaction)", "uow.rollback"], _log.Calls);
+    }
+
+    [Theory]
+    [InlineData(RequestSource.Pool, false)] // B6: havuz daveti Id ile
+    [InlineData(RequestSource.Suggestion, true)]
+    [InlineData(null, true)]
+    public async Task ByCode_ThePoolSource_IsNotAllowed(RequestSource? source, bool allowed)
+    {
+        var command = new InviteToMatchCommand(Ahmet, _match.Id, null, "EMRE2345", source);
+
+        var result = await new InviteToMatchCommandValidator().ValidateAsync(command);
+
+        Assert.Equal(allowed, result.IsValid);
+        Assert.All(result.Errors, e => Assert.Equal("Source", e.PropertyName));
     }
 
     /// <summary>Dilim 26: arkadaşlık ve engel; varsayılan boş (kimse arkadaş değil, engel yok).</summary>
     private FakeFriendStore Friends { get; } = new(new CallLog());
 
     private Task<Guid> Handle(InviteToMatchCommand command) =>
-        new InviteToMatchHandler(new InviteToMatchCommandValidator(), _users, _teammates, Friends, new FakeSuggestionQueries(), new FakePoolQueries(), _matches, _requests, _unitOfWork, new FixedTimeProvider(Now))
+        new InviteToMatchHandler(new InviteToMatchCommandValidator(), _users, _teammates, Friends, new FakeSuggestionQueries(), new FakePoolQueries(), _profiles, _matches, _requests, _unitOfWork, new FixedTimeProvider(Now))
             .HandleAsync(command, CancellationToken.None);
 }

@@ -67,6 +67,56 @@ public sealed class AvailabilityTests
         Assert.False(ahmet.Covers(Local(18, 6), Turkey));
     }
 
+    /// <summary>
+    /// Dilim 28 (B7): pazartesi 00:10'da "gelecek pazar gecesi" seçilir. Pazartesi 02:00 maçı "pazar gecesi" sayılır, ama o pazar
+    /// dündür: Ahmet onu seçmedi.
+    /// </summary>
+    [Fact]
+    public void OneOff_SavedJustAfterMidnight_DoesNotCoverTheNightThatIsAlreadyRunning()
+    {
+        var ahmet = new PlayerAvailability(
+            Guid.NewGuid(), Choice(days: [new DateOnly(2026, 12, 20)], slots: AvailabilitySlots.Night), Today, Turkey, Local(14, 0, 10));
+
+        Assert.False(ahmet.Covers(Local(14, 2), Turkey)); // dünkü pazarın gecesi
+        Assert.True(ahmet.Covers(Local(20, 23), Turkey)); // seçtiği pazar gecesi
+        Assert.True(ahmet.Covers(Local(21, 2), Turkey)); // aynı gecenin devamı
+    }
+
+    [Fact]
+    public void OneOff_ReplacedLater_CountsFromTheDayOfTheLastSave()
+    {
+        var ahmet = Ahmet();
+
+        // Salı 00:10'da yeniden kaydeder: gelecek pazartesinin gecesi. İlk kayıt pazartesiydi, geçerli olan son kayıt.
+        ahmet.Replace(
+            Choice(days: [new DateOnly(2026, 12, 21)], slots: AvailabilitySlots.Night), new DateOnly(2026, 12, 15), Turkey, Local(15, 0, 10));
+
+        Assert.False(ahmet.Covers(Local(15, 2), Turkey)); // dünkü pazartesinin gecesi
+        Assert.True(ahmet.Covers(Local(22, 2), Turkey));
+    }
+
+    [Fact]
+    public void OneOff_ForToday_CoversToday_WheneverItWasSaved()
+    {
+        var ahmet = new PlayerAvailability(
+            Guid.NewGuid(), Choice(days: [Today], slots: AvailabilitySlots.Any), Today, Turkey, Local(14, 0, 10));
+
+        Assert.True(ahmet.Covers(Local(14, 9), Turkey));
+        Assert.True(ahmet.Covers(Local(15, 1), Turkey)); // bu gece
+        Assert.False(ahmet.Covers(Local(14, 2), Turkey)); // dün gece
+    }
+
+    /// <summary>Haftalık olan "her pazar gecesi" demektir; gece yarısından sonra uzatmak süren geceyi elinden almaz.</summary>
+    [Fact]
+    public void Repeating_ExtendedJustAfterMidnight_StillCoversTheRunningNight()
+    {
+        var ahmet = Ahmet(Choice(days: [new DateOnly(2026, 12, 20)], slots: AvailabilitySlots.Night, repeats: true));
+
+        ahmet.Extend(Local(21, 0, 10));
+
+        Assert.True(ahmet.Covers(Local(21, 2), Turkey));
+    }
+
     [Fact]
     public void Repeating_LastsFourWeeks_AndExtendStartsThemAgain()
     {
