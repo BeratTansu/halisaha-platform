@@ -1,3 +1,6 @@
+# Yalnızca geliştirme: parola repoda, yani herkesçe biliniyor. Canlıda kullanılmaz (canlının compose dosyası ayrı).
+# Portlar 127.0.0.1'e bağlı: adres yazılmazsa Docker bütün ağ kartlarında yayınlar ve aynı Wi-Fi'daki (yurt, kafe) herkes
+# veritabanına ve yakalanan maillere ulaşabilirdi. Linux'ta ufw da engellemez: Docker kendi kuralını ondan önce yazar.
 services:
   postgres:
     image: postgres:17
@@ -7,7 +10,7 @@ services:
       POSTGRES_USER: halisaha
       POSTGRES_PASSWORD: halisaha_dev
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - halisaha-pgdata:/var/lib/postgresql/data
 
@@ -17,8 +20,8 @@ services:
     image: axllent/mailpit:latest
     container_name: halisaha-mailpit
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
 volumes:
   halisaha-pgdata:
