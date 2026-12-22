@@ -11,6 +11,7 @@ using Halisaha.Infrastructure.Authentication;
 using Halisaha.Infrastructure.Authentication.RefreshTokens;
 using Halisaha.Infrastructure.Email;
 using Halisaha.Infrastructure.Listings;
+using Halisaha.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -116,6 +117,10 @@ builder.Services.AddListingParseRateLimiting();
 // Şifremi unuttum (Dilim 23a): IP başına ayrı kota; adres başına sınır ayrıca uygulamada.
 builder.Services.AddPasswordResetRateLimiting();
 
+// Sağlık kontrolü (Dilim 28): dışarıdan izleyen ve deploy betiği buna bakar. 5 sn'de cevap vermeyen veritabanı sağlıksızdır;
+// Npgsql'in 15 saniyelik bağlantı süresi beklenmez.
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", timeout: TimeSpan.FromSeconds(5));
+
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
@@ -188,6 +193,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Anonim: izleme servisi giriş yapamaz. Cevap tek kelime (Healthy / Unhealthy, 200 / 503); nedeni yalnızca log'da.
+app.MapHealthChecks("/health").AllowAnonymous();
 
 // Uygulama (Blazor WebAssembly, Dilim 12) aynı adresten: CORS gerekmez, SameSite=Strict refresh çerezi kendiliğinden
 // gider. Statik dosyalar herkese açık (giriş ekranı da bir dosya). Bilinmeyen sayfa adresi (/matches/…) uygulamanın
