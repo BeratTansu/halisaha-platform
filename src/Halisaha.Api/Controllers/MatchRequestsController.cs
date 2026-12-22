@@ -45,7 +45,8 @@ public sealed class MatchRequestsController : ControllerBase
     /// istek var, daha önce reddedildi, bekleyen davet sayısı boş yere ulaştı (<c>invitation.limit_reached</c>). Dilim 26: Id ile
     /// arkadaşın da davet edilebilir; aranızda engel varsa (iki yönden biri) 409 <c>invitation.unavailable</c>. Dilim 27:
     /// <c>source: "Pool"</c> ile tanımadığın biri de, bu maçın havuzunda görünüyorsa; görünmüyorsa 404 <c>player.not_found</c>, aynı
-    /// müsait oyuncuya 24 saatte ikinci havuz davetin 409 <c>invitation.pool_limit</c>.
+    /// müsait oyuncuya 24 saatte ikinci havuz davetin 409 <c>invitation.pool_limit</c>. Havuz daveti yalnızca <c>playerId</c> ile: kodla
+    /// birlikte <c>source: "Pool"</c> 400.
     /// </summary>
     [HttpPost("invitations")]
     [ProducesResponseType<InvitationCreatedResponse>(StatusCodes.Status201Created)]
