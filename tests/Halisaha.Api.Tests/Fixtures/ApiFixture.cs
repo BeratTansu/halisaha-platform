@@ -47,6 +47,15 @@ public sealed class ApiFixture : IAsyncLifetime
     /// </summary>
     public async Task<WebApplicationFactory<Program>> CreateFactoryWithEmptyDatabaseAsync(Action<IWebHostBuilder>? configure = null)
     {
+        var factory = await CreateFactoryWithoutSchemaAsync(configure);
+        using var scope = factory.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<HalisahaDbContext>().Database.MigrateAsync();
+        return factory;
+    }
+
+    /// <summary>Yeni kurulmuş sunucudaki gibi: veritabanı var, içinde tek tablo yok (Dilim 28, <c>migrate</c> komutu).</summary>
+    public async Task<WebApplicationFactory<Program>> CreateFactoryWithoutSchemaAsync(Action<IWebHostBuilder>? configure = null)
+    {
         var builder = new NpgsqlConnectionStringBuilder(_container.GetConnectionString());
         var databaseName = $"isolated_{Guid.NewGuid():N}";
         await using (var connection = new NpgsqlConnection(builder.ConnectionString))
@@ -57,10 +66,7 @@ public sealed class ApiFixture : IAsyncLifetime
         }
 
         builder.Database = databaseName;
-        var factory = TestApp.Create(builder.ConnectionString, configure);
-        using var scope = factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<HalisahaDbContext>().Database.MigrateAsync();
-        return factory;
+        return TestApp.Create(builder.ConnectionString, configure);
     }
 
     public async Task<T> QueryAsync<T>(Func<HalisahaDbContext, Task<T>> query)
