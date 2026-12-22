@@ -1,4 +1,5 @@
-# Her PR'da ve main'e her push'ta solution'ı derler ve bütün testleri (Testcontainers dahil) çalıştırır.
+# Her PR'da ve main'e her push'ta solution'ı derler ve bütün testleri (Testcontainers dahil) çalıştırır. Uyarı, bilinen açığı
+# olan paket (dolaylı olanlar dahil) ya da git geçmişine girmiş bir sır koşuyu kırar.
 name: CI
 
 on:
@@ -6,6 +7,9 @@ on:
     branches: [main]
   push:
     branches: [main]
+  # Pazartesi 06:00 UTC: kod değişmese de yeni duyurulan bir paket açığı o hafta görünür.
+  schedule:
+    - cron: "0 6 * * 1"
 
 # En az yetki: workflow yalnızca kodu okur.
 permissions:
@@ -32,11 +36,13 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Restore
-        run: dotnet restore Halisaha.slnx
+      # NuGet denetimi restore sırasında çalışır (net10'da dolaylı paketler dahil) ve açığı NU1901–NU1904 uyarısı olarak
+      # yazar; -warnaserror onu hataya çevirir.
+      - name: Restore and audit packages
+        run: dotnet restore Halisaha.slnx -warnaserror
 
       - name: Build
-        run: dotnet build Halisaha.slnx --configuration Release --no-restore
+        run: dotnet build Halisaha.slnx --configuration Release --no-restore -warnaserror
 
       # ubuntu-latest'te Docker hazır gelir; Infrastructure testleri Testcontainers ile postgres:17 başlatır.
       - name: Test
@@ -55,3 +61,31 @@ jobs:
           path: TestResults/**/*.trx
           if-no-files-found: ignore
           retention-days: 7
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      # Bütün geçmiş: bir commit'te eklenip sonrakinde silinen anahtar da sızmış sayılır.
+      - name: Checkout with full history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Hazır action yerine sabit sürüm + sağlama değeri: başkasının güncellediği bir etiket bizim CI'da çalışmaz.
+      # Sürüm yükseltirken ikisi birlikte değişir (değer, sürüm sayfasındaki checksums.txt'ten).
+      - name: Install gitleaks
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -fsSL -o gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "${SHA256}  gitleaks.tar.gz" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          tar -xzf gitleaks.tar.gz -C "$RUNNER_TEMP/gitleaks" gitleaks
+
+      # --redact: bulunan değer CI log'una yazılmaz (repo herkese açık).
+      - name: Scan the git history
+        run: '"$RUNNER_TEMP/gitleaks/gitleaks" git --redact --verbose --no-banner .'
