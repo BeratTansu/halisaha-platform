@@ -270,7 +270,7 @@ public static class MatchText
         "request.removed_before" => "Bu oyuncuyu kadrodan çıkarmıştın; yeniden başvuramaz, sen davet edebilirsin.",
         // Takım dengeleme (Dilim 18).
         "lineup.balance_mixed_only" => "Takım dengeleme yalnızca karma maçta yapılır.",
-        "lineup.balance_too_few" => "Dengelemek için kadroda en az iki oyuncu olmalı.",
+        "lineup.balance_too_few" => "Dengelemek için kadroda en az iki üye olmalı; +1'ler sayılmaz.",
         // Dışarıdan gelenler (Dilim 17).
         "guest.invalid_name" => "Getirdiğin kişilerden birinin adı geçersiz: 2–30 harf, rakam ve işaret olmaz.",
         "match.guest_not_found" => "Sen düzenlerken getirdiğin kişiler değişti. Sayfa yeniden yüklendi; bir daha kaydet.",
