@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Halisaha.Api.Administration;
 using Halisaha.Api.Authentication;
 using Halisaha.Api.Errors;
+using Halisaha.Api.Hosting;
 using Halisaha.Api.OpenApi;
 using Halisaha.Api.RateLimiting;
 using Halisaha.Application;
@@ -54,9 +55,15 @@ builder.Services.AddListingParsing(
 
 // E-posta (Dilim 23a): SMTP ayarları Email bölümünden; kullanıcı adı ve parola repoda değil (Email__Smtp__Username/Password).
 // Development'ta Mailpit'e şifresiz gider (docker compose up -d mailpit, gelen kutusu http://localhost:8025). Eksik ayarla açılmaz.
+// Başka ortamda SMTP şifreli, maildeki bağlantılar https olmak zorunda.
 builder.Services.AddEmail(
     email => builder.Configuration.GetSection(EmailOptions.SectionName).Bind(email),
-    allowInsecureSmtp: builder.Environment.IsDevelopment());
+    allowInsecure: builder.Environment.IsDevelopment());
+
+// Canlı ortamın iki şartı (Dilim 28): gerçek istemci adresini proxy'den almak ve bağlantıları imzalayan anahtarları yeni
+// sürümde kaybetmemek. İkisi de Production'da zorunlu; eksikse uygulama açılmaz.
+builder.Services.AddReverseProxy(required: builder.Environment.IsProduction());
+builder.Services.AddPersistentDataProtectionKeys(builder.Configuration, required: builder.Environment.IsProduction());
 
 // Uygulamanın saati (Karar 7): handler'lar "şimdi"yi buradan alır; testler sahte saat verebilir.
 builder.Services.AddSingleton(TimeProvider.System);
@@ -155,7 +162,10 @@ if (args is [EvalListingsCommandLine.Verb, var goldenSetPath])
     return await EvalListingsCommandLine.RunAsync(app.Services, goldenSetPath, Console.Out, TimeSpan.FromSeconds(2));
 }
 
-// En başta: sonraki middleware'lerde ve controller'larda fırlayan her exception ApiExceptionHandler'a gelir.
+// Her şeyden önce: istemcinin adresi ve şeması. Hız sınırı ve https yönlendirmesi bunlara bakar.
+app.UseReverseProxy();
+
+// Sonraki middleware'lerde ve controller'larda fırlayan her exception ApiExceptionHandler'a gelir.
 app.UseExceptionHandler();
 
 // API haritası yalnızca Development'ta: production'da hangi endpoint'lerin olduğu dışarı açılmaz. Fallback policy

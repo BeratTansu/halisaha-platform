@@ -113,7 +113,7 @@ public static class DependencyInjection
         services.AddScoped<IIdentityService, IdentityService>();
 
         // Token'ları şifreleyen anahtarlar (Dilim 23a). Uygulama adı sabit: anahtar deposu aynı kalsın (kurulum klasörü değişse de).
-        // Development'ta anahtar kullanıcının profilinde kalıcı; canlıda kalıcı bir yere konması Dilim 23b'nin işi.
+        // Anahtarların yerini uygulama söyler (Api: DataProtection:KeysPath, Dilim 28); söylemezse .NET'in varsayılanı.
         services.AddDataProtection().SetApplicationName("Halisaha");
         // Aynı adrese dakikada bir sıfırlama maili: bu sürecin belleğinde.
         services.AddSingleton<IPasswordResetThrottle, PasswordResetThrottle>();

@@ -114,7 +114,8 @@ public sealed class MatchSearchEndpointTests(ApiFixture fixture) : IAsyncLifetim
         var logs = new ListLoggerProvider();
         await using var factory = fixture.CreateFactory(builder => builder.ConfigureLogging(logging =>
         {
-            logging.SetMinimumLevel(LogLevel.Trace);
+            // SetMinimumLevel yetmez: appsettings'teki kategori seviyeleri (EF komutları Warning) onu ezer.
+            logging.AddFilter<ListLoggerProvider>(category: null, LogLevel.Trace);
             logging.AddProvider(logs);
         }));
         using var client = factory.CreateClient();
