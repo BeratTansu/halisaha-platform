@@ -62,7 +62,7 @@ builder.Services.AddEmail(
 builder.Services.AddSingleton(TimeProvider.System);
 
 // Bildirimlerin saklama süresi (Dilim 21): 30 günden eskiler açılışta ve 6 saatte bir silinir. Komut satırı modları
-// (create-admin, eval-listings) host'u başlatmadığı için onlarda çalışmaz.
+// (create-admin, seed-demo, eval-listings) host'u başlatmadığı için onlarda çalışmaz.
 if (builder.Configuration.GetValue(Halisaha.Api.Notifications.NotificationCleanupService.EnabledSetting, defaultValue: true))
 {
     builder.Services.AddHostedService<Halisaha.Api.Notifications.NotificationCleanupService>();
@@ -140,6 +140,12 @@ var app = builder.Build();
 if (args is [CreateAdminCommandLine.Verb])
 {
     return await CreateAdminCommandLine.RunAsync(app.Services, app.Configuration, app.Logger);
+}
+
+// Takım dengelemeyi gösteren hazır maç (Dilim 28): yalnızca Development'ta, başka ortamda veritabanına gitmeden 2 döner.
+if (args is [SeedDemoCommandLine.Verb])
+{
+    return await SeedDemoCommandLine.RunAsync(app.Services, app.Environment, Console.Out);
 }
 
 // Altın set ölçümü (Dilim 19): gerçek modelle, uçla aynı yoldan; HTTP sunucusu ve veritabanı açılmaz. İstekler arasında 2 sn
