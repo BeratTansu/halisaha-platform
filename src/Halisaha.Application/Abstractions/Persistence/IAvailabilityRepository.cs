@@ -3,8 +3,8 @@ using Halisaha.Domain.Entities;
 namespace Halisaha.Application.Abstractions.Persistence;
 
 /// <summary>
-/// "Müsaitim" satırları (Dilim 27). Kişi başına bir satır; yalnızca sahibi yazar, bu yüzden kilit yok (eşzamanlı ilk iki kayıt
-/// birincil anahtarda çakışır ve 409 <c>system.concurrency_conflict</c> olur).
+/// "Müsaitim" satırları (Dilim 27). Kişi başına bir satır. Okuyup yazan komutlar önce sahibinin profilini kilitler
+/// (<see cref="IPlayerProfileRepository.LockAsync"/>, Dilim 28): iki sekme ve hesap silme aynı sırada bekler.
 /// </summary>
 public interface IAvailabilityRepository
 {
