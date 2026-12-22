@@ -373,7 +373,7 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
   "kadroda maç · MVP"yi açar.
 - Parolamı unuttum (190–192) IP başına dakikada 5 istekle sınırlı (ayrı kota) ve aynı adrese dakikada bir mail; bir çalıştırma
   3 istek harcar. 191 Development'ta Mailpit'e bir mail bırakır (Mailpit kapalıysa API log'a uyarı yazar, cevap yine 202).
-- İlan çözümleme (152–154) IP başına dakikada 10 istek ve uygulama çapında günde `Ai:DailyLimit` (200) çözümle sınırlı; bir
+- İlan çözümleme (152–154) IP başına dakikada 10 istek ve uygulama çapında günde `Ai:DailyLimit` (80) çözümle sınırlı; bir
   çalıştırma 1 çözüm harcar (153). Anahtar yoksa 153 `503 ai.unavailable` döner ve test yine geçer. Anahtarsız denemek için
   Development'ta `Ai__Provider=Fake` (kurallı taklit, gerçek model değil).
 - Dilim 27: müsaitlik ve havuz uçları (250–256, 258, 260–261, 264, 268, 270–272) IP başına dakikada 30 istekle sınırlı (ayrı

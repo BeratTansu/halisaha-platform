@@ -1,8 +1,11 @@
 using System.Globalization;
 using System.Text.Json;
 using Halisaha.Api.Administration;
+using Halisaha.Api.Tests.Fixtures;
 using Halisaha.Application.Abstractions.Listings;
+using Halisaha.Infrastructure.Listings;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Halisaha.Api.Tests.Administration;
 
@@ -45,6 +48,18 @@ public sealed class EvalListingsCommandLineTests : IDisposable
         Assert.Contains("date      2/2  %100", text, StringComparison.Ordinal);
         Assert.Contains("Tam doğru ilan 1/2  %50", text, StringComparison.Ordinal);
         Assert.Equal(new DateOnly(2030, 6, 13), parser.Today); // setin kendi "bugün"ü, makinenin değil (2030: bugünle karışmasın)
+    }
+
+    [Fact]
+    public void TheShippedSettings_StayInsideTheProvidersLimits() // günde 100 istek, dakikada 10 istek
+    {
+        using var factory = TestApp.Create(TestApp.UnusedConnectionString);
+
+        var ai = factory.Services.GetRequiredService<IOptions<ListingParsingOptions>>().Value;
+
+        Assert.Equal("openai/gpt-oss-120b", ai.Model); // llama-3.3-70b-versatile kapandı: anahtar olsa da cevap vermez
+        Assert.InRange(ai.DailyLimit, 1, 99);
+        Assert.True(EvalListingsCommandLine.Pause > TimeSpan.FromSeconds(6));
     }
 
     [Fact]

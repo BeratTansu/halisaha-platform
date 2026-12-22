@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Halisaha.Application.Abstractions.Listings;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -37,6 +38,9 @@ internal sealed class GroqListingParser(HttpClient http, IOptions<ListingParsing
         If something is not in the listing, use null. Never guess. Masked parts like [AD], [TELEFON] are not details.
         """;
 
+    // Boş ReasoningEffort alan olarak hiç gitmez: tanımayan model "null" değeri de reddedebilir.
+    private static readonly JsonSerializerOptions WithoutNulls = new(JsonSerializerDefaults.Web) { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+
     private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
 
     public async Task<ListingExtraction> ParseAsync(ListingParseInput input, CancellationToken cancellationToken)
@@ -47,7 +51,8 @@ internal sealed class GroqListingParser(HttpClient http, IOptions<ListingParsing
         {
             model = settings.Model,
             temperature = 0,
-            max_tokens = settings.MaxOutputTokens,
+            max_completion_tokens = settings.MaxOutputTokens, // max_tokens kullanımdan kalkıyor
+            reasoning_effort = string.IsNullOrWhiteSpace(settings.ReasoningEffort) ? null : settings.ReasoningEffort,
             response_format = new { type = "json_object" },
             messages = new object[]
             {
@@ -62,7 +67,7 @@ internal sealed class GroqListingParser(HttpClient http, IOptions<ListingParsing
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(settings.TimeoutSeconds));
-        using var request = new HttpRequestMessage(HttpMethod.Post, "chat/completions") { Content = JsonContent.Create(body) };
+        using var request = new HttpRequestMessage(HttpMethod.Post, "chat/completions") { Content = JsonContent.Create(body, options: WithoutNulls) };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiKey);
 
         var watch = Stopwatch.StartNew();

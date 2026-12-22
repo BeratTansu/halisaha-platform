@@ -166,11 +166,11 @@ if (args is [SeedDemoCommandLine.Verb])
     return await SeedDemoCommandLine.RunAsync(app.Services, app.Environment, Console.Out);
 }
 
-// Altın set ölçümü (Dilim 19): gerçek modelle, uçla aynı yoldan; HTTP sunucusu ve veritabanı açılmaz. İstekler arasında 2 sn
-// (bedava katmanın dakikalık sınırı).
+// Altın set ölçümü (Dilim 19): gerçek modelle, uçla aynı yoldan; HTTP sunucusu ve veritabanı açılmaz. İstekler arasında
+// 10 sn: sağlayıcının dakikalık istek ve token sınırlarının ikisine de sığar (EvalListingsCommandLine.Pause).
 if (args is [EvalListingsCommandLine.Verb, var goldenSetPath])
 {
-    return await EvalListingsCommandLine.RunAsync(app.Services, goldenSetPath, Console.Out, TimeSpan.FromSeconds(2));
+    return await EvalListingsCommandLine.RunAsync(app.Services, goldenSetPath, Console.Out, EvalListingsCommandLine.Pause);
 }
 
 // Her şeyden önce: istemcinin adresi ve şeması. Hız sınırı ve https yönlendirmesi bunlara bakar.
