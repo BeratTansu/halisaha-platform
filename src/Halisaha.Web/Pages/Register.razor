@@ -89,6 +89,13 @@
             </label>
             <FieldError Message="@ErrorFor(nameof(SignUpForm.IsAdult))" Id="adult-error" />
 
+            @* Yeni sekmede: aynı sekmede açılsa doldurulan form kaybolurdu. Taslak metinken "kabul ediyorum" istenmez. *@
+            <p class="hint legal-hint">
+                Kayıt olmadan önce oku:
+                <a href="/aydinlatma" target="_blank" rel="noopener">Aydınlatma metni</a>,
+                <a href="/kosullar" target="_blank" rel="noopener">Kullanım koşulları</a>
+            </p>
+
             @if (formError is not null)
             {
                 <p class="form-error" role="alert">@formError</p>

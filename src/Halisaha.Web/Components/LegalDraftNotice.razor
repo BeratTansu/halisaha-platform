@@ -1,0 +1,9 @@
+@using Halisaha.Web.Legal
+@if (LegalText.IsDraft)
+{
+    <div class="notice draft" role="note">
+        <strong>Bu metin taslaktır</strong>
+        <p>Hukukçu onayından geçmedi, bağlayıcı değildir ve değişecektir. Köşeli parantezli yerler henüz belli değil.</p>
+    </div>
+}
+<p class="muted">@LegalText.Version</p>
