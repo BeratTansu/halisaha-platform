@@ -82,7 +82,9 @@ public class PlayerAvailability
 
     /// <summary>
     /// Does his time cover a match that starts at <paramref name="startsAt"/>? The day and part of the day in Turkish time, and
-    /// before the end. Place, position and whether he is busy are separate questions.
+    /// before the end. A one-off means the dates he chose, so it never covers a day before the one he saved it on: saved Monday
+    /// 00:10 for next Sunday night, it must not cover Monday 02:00, which still counts as last Sunday's night (Dilim 28). A weekly
+    /// one means every such day, the running night included. Place, position and whether he is busy are separate questions.
     /// </summary>
     public bool Covers(DateTimeOffset startsAt, TimeZoneInfo zone)
     {
@@ -93,6 +95,11 @@ public class PlayerAvailability
         }
 
         var (day, slot) = AvailabilityWindow.WhenOf(TimeZoneInfo.ConvertTime(startsAt, zone));
+        if (!Repeats && day < DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(UpdatedAt, zone).DateTime))
+        {
+            return false;
+        }
+
         return (Days & AvailabilityWindow.DayOf(day.DayOfWeek)) != 0 && (Slots & slot) != 0;
     }
 
