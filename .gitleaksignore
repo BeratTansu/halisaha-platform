@@ -1,0 +1,7 @@
+# Sır taramasının (CI, "Secret scan") incelenmiş yanlış alarmları. Her satır tek bulgudur: commit:dosya:kural:satır.
+# Kural ya da klasör kapatılmaz; yeni bir bulgu yine kırmızı olur. Gerçek bir anahtar buraya EKLENMEZ: önce iptal edilir.
+
+# "Parola log'a yazılmıyor" testinin uydurma parolası; hiçbir hesaba ait değil.
+83011042fba49c0c18aac85bb4be75fc4928a884:tests/Halisaha.Api.Tests/Auth/LoginEndpointTests.cs:generic-api-key:153
+# "ToString parolayı göstermiyor" testinin uydurma parolası.
+8da46f6e6b7b11a72310cdf8ea664b653455b5f4:tests/Halisaha.Application.Tests/Commands/Register/RegisterCommandTests.cs:generic-api-key:53
