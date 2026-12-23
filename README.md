@@ -1,0 +1,81 @@
+# Sahaya Gel
+
+*Bir adam mı lazım? Bu akşam tamamla.*
+
+Halısaha maçında eksik oyuncuyu bulan web uygulaması: Ahmet maçı açar ve "2 kişi eksik" der, Mert yakınındaki maçı görüp başvurur ya da
+müsait olduğunu söyler ve davet alır. Kadro tamamlanınca takımlar dengelenir, maçtan sonra oyuncular birbirini puanlar.
+
+Burdur Mehmet Akif Ersoy Üniversitesi, Yazılım Mühendisliği bitirme projesi. Geliştirme sürüyor; henüz yayında değil.
+
+## Neler var
+
+- Maç açma, başvuru, davet, kadro, +1 misafir
+- Konuma, ilçeye ve oyuncuya uygun maç araması; müsaitlik havuzu
+- **Takım dengeleme:** genetik algoritma; güç, pozisyon uyumu, hat eşleşmesi, özellik dengesi ve çeşitliliği birlikte iyileştirir.
+  Deneyler ve başka yöntemlerle karşılaştırma: [`experiments/`](experiments/README.md)
+- **İlan çözümleme:** "Yarın 21:00 Kartal, 7'ye 7, 3 kişi eksik" metninden formu bir dil modeli doldurur (Groq). Anahtar yoksa özellik
+  kapalıdır. Kimlik bilgileri gitmeden gizlenir. Şu anki modelin doğruluğu henüz ölçülmedi: [`docs/ai/`](docs/ai/README.md)
+- Puanlama, maçın oyuncusu, arkadaşlar, bildirimler, şikâyet ve askı
+
+## Çalıştırma
+
+Gerekenler: .NET 10 SDK ve Docker Desktop.
+
+```powershell
+docker compose up -d                                  # PostgreSQL (5434) ve sahte posta kutusu (http://localhost:8025)
+dotnet tool install --global dotnet-ef --version "10.0.*"
+dotnet dev-certs https --trust
+dotnet user-secrets set "Jwt:SigningKey" "<en az 32 bayt, Base64>" --project src/Halisaha.Api
+dotnet ef database update -p src/Halisaha.Infrastructure -s src/Halisaha.Api
+dotnet run --project src/Halisaha.Api --launch-profile https
+```
+
+Uygulama: <https://localhost:7219>, API belgesi: <https://localhost:7219/scalar>. İmza anahtarı üretmek için PowerShell'de:
+
+```powershell
+$b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+**Takım dengelemeyi görmek:** `dotnet run --project src/Halisaha.Api -- seed-demo` 14 oyunculu, dengelenmemiş bir maç açar ve giriş
+bilgilerini yazar (yalnızca geliştirmede).
+
+**Testler:** `dotnet test Halisaha.slnx`. Docker açık olmalı; veritabanı testleri gerçek PostgreSQL'de koşar. API'nin uçtan uca
+koleksiyonu: [`docs/postman/`](docs/postman/README.md).
+
+## Mimari
+
+```mermaid
+flowchart LR
+    B["Tarayıcı<br/>Blazor WebAssembly"] -->|HTTPS| C["Caddy"]
+    C --> API
+    subgraph S["ASP.NET Core Web API (.NET 10)"]
+        API["Api"] --> APP["Application<br/>akış"]
+        APP --> DOM["Domain<br/>kurallar"]
+        INF["Infrastructure<br/>EF Core, kimlik, e-posta"] --> APP
+    end
+    INF --> DB[("PostgreSQL 17")]
+    INF -.-> LLM["Groq"]
+```
+
+- İş kuralları `Domain`'dedir; veritabanını, HTTP'yi ve ekranı bilmez. `Application` akışı yönetir, `Infrastructure` dış dünyayı bağlar.
+- Ekran (`Halisaha.Web`) ayrı bir istemcidir ve kural taşımaz. Planlanan mobil uygulama aynı API'yi kullanacak.
+- Aynı maça aynı anda gelen iki istek satır kilidiyle sıraya girer; son yer iki kişiye verilmez.
+- Gizlilik kuralları (kısaltılmış ad, telefon, az sayıda puan) sorgunun içindedir: veri sunucudan hiç çıkmaz.
+
+Kod kuralları: [`AGENTS.md`](AGENTS.md). Projelerin adındaki `Halisaha`, ürün adı seçilmeden önceki çalışma adıdır.
+
+## Yayın
+
+CI her değişiklikte derler, testleri koşar, paket açığı ve sır tarar, canlının imajını derleyip canlı ayarlarla açar. `main`'de imaj
+GitHub Container Registry'ye konur. Sunucuya kurulum, yedek ve geri yükleme: [`docs/deploy.md`](docs/deploy.md).
+
+## Nasıl geliştirildi
+
+Ürün kararlarını ve tasarımı ben verdim; kodun büyük kısmını yapay zekâ (Claude) yazdı, her parçayı inceledim. Çalışma biçimi:
+
+1. Her özellik önce karar olarak yazılır: seçenekler, artıları ve eksileri, kabul edilen riskler.
+2. Kod küçük commit'lerle gelir; her biri tek başına derlenir ve testleri geçer.
+3. Testlerin işe yaradığı ayrıca denenir: kural bilerek bozulur, testin kırmızı olduğu görülür. Yeşil kalan test düzeltilir.
+4. Başka bir yapay zekâ aracı (Codex) kodu bağımsız inceler; bulguları tek tek çalıştırılarak doğrulanır.
+
+Berat Tansu Çabuk
