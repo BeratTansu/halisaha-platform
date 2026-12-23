@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<IRatingRepository, RatingRepository>();
         services.AddScoped<IMvpVoteRepository, MvpVoteRepository>();
         services.AddScoped<IPlayerStatsQueries, PlayerStatsQueries>();
+        services.AddScoped<IStatsQueries, StatsQueries>();
         services.AddScoped<IBalanceProfileQueries, BalanceProfileQueries>();
         services.AddScoped<ITeammateQueries, TeammateQueries>();
         services.AddScoped<SuggestionQueries>();

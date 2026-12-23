@@ -3,9 +3,12 @@ using Halisaha.Api.Contracts.Matches;
 using Halisaha.Application.Commands.Matches;
 using Halisaha.Api.RateLimiting;
 using Halisaha.Application.Commands.Ratings;
+using Halisaha.Application.Commands.Stats;
 using Halisaha.Application.Queries.Listings;
 using Halisaha.Application.Queries.Matches;
+using Halisaha.Application.Queries.Stats;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace Halisaha.Api.Controllers;
@@ -112,7 +115,8 @@ public sealed class MatchesController : ControllerBase
     /// <summary>
     /// Organizatör maçı tamamlar: başlama anından itibaren, en geç 7 gün içinde. 204. Organizatör kendiliğinden
     /// "geldi" olur. 403 organizatör değil; 404 maç yok; 409 iptal edilmiş ya da zaten tamamlanmış (<c>match.not_open</c>),
-    /// henüz başlamamış (<c>match.not_started</c>), 7 gün geçmiş (<c>match.completion_window_closed</c>).
+    /// henüz başlamamış (<c>match.not_started</c>), 7 gün geçmiş (<c>match.completion_window_closed</c>). Dilim 30: gövde isteğe bağlı,
+    /// <c>{ scoreA, scoreB }</c>; gönderilmezse skor sonra girilir.
     /// </summary>
     [HttpPost("{matchId:guid}/complete")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -120,9 +124,79 @@ public sealed class MatchesController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Complete(Guid matchId, [FromServices] CompleteMatchHandler handler, CancellationToken cancellationToken)
+    public async Task<IActionResult> Complete(
+        Guid matchId, [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ScoreRequest? request,
+        [FromServices] CompleteMatchHandler handler, CancellationToken cancellationToken)
     {
-        await handler.HandleAsync(new CompleteMatchCommand(User.GetActorId(), matchId), cancellationToken);
+        await handler.HandleAsync((request ?? new ScoreRequest(null, null)).ToCompleteCommand(User.GetActorId(), matchId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Skoru gir ya da düzelt (Dilim 30): yalnızca organizatör, tamamlandıktan sonra 14 gün. 204. 400 <c>stats.score_incomplete</c>,
+    /// <c>stats.invalid_value</c>; 403; 404; 409 <c>stats.match_not_completed</c>, <c>stats.window_closed</c>, <c>stats.exceeds_score</c>
+    /// (onaylanmış gollerin altına inemez; <c>overflows: [{ team, kind, excess }]</c>).
+    /// </summary>
+    [HttpPut("{matchId:guid}/score")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> EnterScore(
+        Guid matchId, ScoreRequest request, [FromServices] EnterScoreHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request.ToCommand(User.GetActorId(), matchId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Sonuç, golcüler, kendi beyanın ve (organizatöre) onay listesi (Dilim 30). Giriş yapmış herkes görür, kadro gibi. 404 maç yok.
+    /// </summary>
+    [HttpGet("{matchId:guid}/stats")]
+    [ProducesResponseType<MatchStatsResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<MatchStatsResponse>> GetStats(
+        Guid matchId, [FromServices] GetMatchStatsHandler handler, CancellationToken cancellationToken) =>
+        MatchStatsResponse.From(await handler.HandleAsync(new GetMatchStatsQuery(User.GetActorId(), matchId), cancellationToken));
+
+    /// <summary>
+    /// Kendi golün ve asistin (Dilim 30): "geldi" olan herkes yalnızca kendisininkini yazar, tamamlandıktan sonra 7 gün, onaylanana kadar
+    /// değiştirebilir. 204. 400 <c>stats.incomplete</c>, <c>stats.invalid_value</c>; 403 <c>stats.not_participant</c>; 404; 409
+    /// <c>stats.not_present</c>, <c>stats.already_approved</c>, <c>stats.window_closed</c>, <c>stats.match_not_completed</c>.
+    /// </summary>
+    [HttpPut("{matchId:guid}/stats/mine")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeclareStats(
+        Guid matchId, DeclareStatsRequest request, [FromServices] DeclareStatsHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request.ToCommand(User.GetActorId(), matchId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Onayla ya da düzelt (Dilim 30): yalnızca organizatör, hepsi ya da hiçbiri; +1'lerin golü de burada. 204. 409
+    /// <c>stats.score_required</c> (önce skor), <c>stats.exceeds_score</c> (<c>overflows</c> hangi takımda neyin kaç fazla olduğunu
+    /// söyler), <c>stats.declaration_changed</c>, <c>stats.not_declared</c>, <c>stats.window_closed</c> (14 gün).
+    /// </summary>
+    [HttpPut("{matchId:guid}/stats/approvals")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ApproveStats(
+        Guid matchId, ApproveStatsRequest request, [FromServices] ApproveStatsHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request.ToCommand(User.GetActorId(), matchId), cancellationToken);
         return NoContent();
     }
 

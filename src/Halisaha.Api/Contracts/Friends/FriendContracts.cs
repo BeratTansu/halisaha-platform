@@ -29,6 +29,11 @@ public sealed record FriendProfileResponse(
     int? Mvps,
     int? Level)
 {
+    /// <summary>Dilim 30: onaylanmış toplam gol ve asist; profil gizliyse boş.</summary>
+    public int? Goals { get; init; }
+
+    public int? Assists { get; init; }
+
     /// <summary>Dilim 29: <c>{ color, number }</c>; seçilmediyse <c>null</c>.</summary>
     public Me.JerseyResponse? Jersey { get; init; }
 
@@ -38,6 +43,8 @@ public sealed record FriendProfileResponse(
         result.Details?.Matches, result.Details?.Mvps, result.Details?.Level)
     {
         Jersey = Me.JerseyResponse.From(result.Jersey),
+        Goals = result.Details?.Goals,
+        Assists = result.Details?.Assists,
     };
 }
 

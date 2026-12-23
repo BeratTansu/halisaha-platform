@@ -3,6 +3,8 @@ using FluentValidation;
 using Halisaha.Api.Authentication;
 using Halisaha.Application.Errors;
 using Halisaha.Domain.Common;
+using Halisaha.Domain.Errors;
+using Halisaha.Domain.Rules;
 using Halisaha.Infrastructure.Email;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -51,6 +53,14 @@ internal sealed class ApiExceptionHandler(
         if (exception is DomainException { Code: AuthErrors.SuspendedCode })
         {
             details.Extensions["supportEmail"] = email.Value.SupportAddress;
+        }
+
+        // Dilim 30: hangi takımda neyin kaç fazla olduğu; istemci cümleyi bundan kurar.
+        if (exception is DomainException { Code: StatsErrors.ExceedsScoreCode } && exception.Data["overflows"] is IReadOnlyList<StatOverflow> overflows)
+        {
+            details.Extensions["overflows"] = overflows
+                .Select(o => new Dictionary<string, object> { ["team"] = o.Team.ToString(), ["kind"] = o.Kind.ToString(), ["excess"] = o.Excess })
+                .ToList();
         }
 
         httpContext.Response.StatusCode = details.Status!.Value;

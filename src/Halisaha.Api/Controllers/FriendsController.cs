@@ -29,6 +29,20 @@ public sealed class FriendsController : ControllerBase
     }
 
     /// <summary>
+    /// Arkadaşlar arasında sıralama (Dilim 30): <c>?by=Goals</c> (varsayılan) ya da <c>Assists</c>. Ben ve profili arkadaşlarına açık
+    /// arkadaşlarım; yalnızca onaylanmış değerler. 403 <c>profile.required</c>.
+    /// </summary>
+    [HttpGet("friends/ranking")]
+    [ProducesResponseType<IReadOnlyList<Contracts.Me.RankedPlayerResponse>>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<IReadOnlyList<Contracts.Me.RankedPlayerResponse>>> Ranking(
+        [FromQuery] Application.Queries.Stats.RankBy? by, [FromServices] Application.Queries.Stats.RankFriendsHandler handler,
+        CancellationToken cancellationToken) =>
+        Ok((await handler.HandleAsync(new Application.Queries.Stats.RankFriendsQuery(User.GetActorId(), by), cancellationToken))
+            .Select(Contracts.Me.RankedPlayerResponse.From).ToList());
+
+    /// <summary>
     /// 200: arkadaşın profili (A6): pozisyonlar, taraf, maç ve MVP sayısı, seviye (3 puandan sonra tam sayı). Gizlediyse yalnızca ad
     /// (<c>hidden</c>). 404 <c>friend.not_found</c> arkadaşın değil (kim olduğu sızmaz).
     /// </summary>

@@ -93,6 +93,14 @@ public static class DependencyInjection
         services.AddScoped<IValidator<RecordAttendanceCommand>, RecordAttendanceCommandValidator>();
         services.AddScoped<RecordAttendanceHandler>();
         services.AddScoped<GetAttendanceHandler>();
+
+        // Skor, gol, asist (Dilim 30).
+        services.AddScoped<Commands.Stats.EnterScoreHandler>();
+        services.AddScoped<Commands.Stats.DeclareStatsHandler>();
+        services.AddScoped<Commands.Stats.ApproveStatsHandler>();
+        services.AddScoped<Queries.Stats.GetMatchStatsHandler>();
+        services.AddScoped<Queries.Stats.GetMyStatsHandler>();
+        services.AddScoped<Queries.Stats.RankFriendsHandler>();
         services.AddScoped<IValidator<Halisaha.Application.Commands.Ratings.RatePlayerCommand>, Halisaha.Application.Commands.Ratings.RatePlayerCommandValidator>();
         services.AddScoped<Halisaha.Application.Commands.Ratings.RatePlayerHandler>();
         services.AddScoped<IValidator<Commands.Mvp.VoteMvpCommand>, Commands.Mvp.VoteMvpCommandValidator>();

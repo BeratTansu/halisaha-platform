@@ -42,7 +42,7 @@ public sealed class FriendProfileEndpointTests(ApiFixture fixture) : IAsyncLifet
         using var profile = await ProfileAsync(ahmet.Token, mert.UserId);
         var root = profile.RootElement;
         Assert.Equal(
-            ["displayName", "hidden", "jersey", "level", "matches", "mvps", "position", "secondaryPosition", "side", "since", "userId"],
+            ["assists", "displayName", "goals", "hidden", "jersey", "level", "matches", "mvps", "position", "secondaryPosition", "side", "since", "userId"],
             root.EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal(("Mert K.", false, "Forward", 0, 0, JsonValueKind.Null),
             (root.GetProperty("displayName").GetString(), root.GetProperty("hidden").GetBoolean(), root.GetProperty("position").GetString(),

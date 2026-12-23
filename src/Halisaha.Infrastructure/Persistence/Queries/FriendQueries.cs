@@ -56,6 +56,11 @@ internal sealed class FriendQueries(HalisahaDbContext context) : IFriendQueries
                         && m.Participations.Any(p => p.PlayerId == friendId && p.Attendance == Domain.Enums.Attendance.Present)),
                     context.Matches.SelectMany(m => m.Mvps).Count(x => x.PlayerId == friendId))
                 {
+                    // StatsQueries'teki toplamla aynı: tamamlanmış maç, "geldi", onaylanmış değer.
+                    Goals = context.Matches.Where(m => m.Status == Domain.Enums.MatchStatus.Completed).SelectMany(m => m.Participations)
+                        .Where(p => p.PlayerId == friendId && p.Attendance == Domain.Enums.Attendance.Present).Sum(p => p.ApprovedGoals ?? 0),
+                    Assists = context.Matches.Where(m => m.Status == Domain.Enums.MatchStatus.Completed).SelectMany(m => m.Participations)
+                        .Where(p => p.PlayerId == friendId && p.Attendance == Domain.Enums.Attendance.Present).Sum(p => p.ApprovedAssists ?? 0),
                     Jersey = profile.JerseyColor != null && profile.JerseyNumber != null
                         ? new JerseySummary(profile.JerseyColor.Value, profile.JerseyNumber.Value)
                         : null,
