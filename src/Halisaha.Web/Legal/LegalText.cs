@@ -10,10 +10,10 @@ public static class LegalText
     /// <summary>Hukukçu onaylayana kadar doğru: iki sayfanın başında "taslak" uyarısı durur.</summary>
     public const bool IsDraft = true;
 
-    public const string Version = "Taslak 1, 23 Aralık 2026";
+    public const string Version = "Taslak 2, 23 Aralık 2026";
 
-    public const string Product = "[ÜRÜN ADI]";
-    public const string Website = "[ALAN ADI]";
+    public const string Product = Brand.Name;
+    public const string Website = "sahayagel.com.tr";
     public const string Controller = "[VERİ SORUMLUSUNUN ADI VE ADRESİ]";
     public const string Contact = "[DESTEK E-POSTASI]";
     public const string HostingProvider = "[SUNUCU SAĞLAYICISI, ÜLKE]";
@@ -22,7 +22,7 @@ public static class LegalText
     public const string ListingAiProvider = "Groq (ABD)";
 
     public static readonly IReadOnlyList<string> ToBeDecided =
-        [Product, Website, Controller, Contact, HostingProvider, EmailProvider, BackupProvider];
+        [Controller, Contact, HostingProvider, EmailProvider, BackupProvider];
 
     // Süreler sunucudaki kuralların aynısı. Web o projelere referans vermez; eşitliği LegalTextTests (Api) denetler (sıfırlama bağlantısı hariç):
     // kuralın süresi değişirse metin sessizce yanlış kalmasın.

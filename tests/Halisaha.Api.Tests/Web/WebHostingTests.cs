@@ -45,7 +45,7 @@ public sealed partial class WebHostingTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
         var html = await response.Content.ReadAsStringAsync();
         Assert.Contains("<html lang=\"tr\">", html, StringComparison.Ordinal);
-        Assert.Contains("<title>Halısaha</title>", html, StringComparison.Ordinal);
+        Assert.Contains("<title>Sahaya Gel</title>", html, StringComparison.Ordinal);
     }
 
     [Fact]

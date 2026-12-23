@@ -18,7 +18,7 @@ public sealed class EmailOptions
     /// <summary>Gönderen adres. Canlıda sağlayıcıda doğrulanmış bir adres olmalı (yoksa mail gereksize düşer ya da reddedilir).</summary>
     public string FromAddress { get; set; } = string.Empty;
 
-    public string FromName { get; set; } = "Halısaha";
+    public string FromName { get; set; } = ProductName.Value;
 
     /// <summary>
     /// Destek ve itiraz adresi (Dilim 26 Parti 2): askı mailinde ve askıdaki hesabın giriş ekranında (V2 A) görünür. Kişilerin yazacağı,
