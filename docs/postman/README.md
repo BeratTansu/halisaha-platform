@@ -1,6 +1,6 @@
 # Postman collection
 
-`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları → maç sonrası: oynanan kadro, özellik puanı, maçın oyuncusu → arkadaşlar, engelle ve bildir → kadro kartı ve askıya alma → müsaitlik ve havuz) ve hata durumlarını sırayla dener:
+`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları → maç sonrası: oynanan kadro, özellik puanı, maçın oyuncusu → arkadaşlar, engelle ve bildir → kadro kartı ve askıya alma → müsaitlik ve havuz → sağlık kontrolü) ve hata durumlarını sırayla dener:
 
 | # | İstek | Beklenen |
 |---|---|---|
@@ -283,6 +283,7 @@
 | 272 | Müsaitlik (giriş yok) | 401 `auth.unauthenticated` |
 | 273 | Havuz maçını iptal et (Ahmet) | 204 |
 | 274 | İkinci havuz maçını iptal et (Ahmet) | 204 |
+| 275 | Sağlık kontrolü (anonim) | 200 `Healthy` (düz metin; veritabanı kapalı ya da il listesi boşsa 503 `Unhealthy`) |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -372,7 +373,7 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
   "kadroda maç · MVP"yi açar.
 - Parolamı unuttum (190–192) IP başına dakikada 5 istekle sınırlı (ayrı kota) ve aynı adrese dakikada bir mail; bir çalıştırma
   3 istek harcar. 191 Development'ta Mailpit'e bir mail bırakır (Mailpit kapalıysa API log'a uyarı yazar, cevap yine 202).
-- İlan çözümleme (152–154) IP başına dakikada 10 istek ve uygulama çapında günde `Ai:DailyLimit` (200) çözümle sınırlı; bir
+- İlan çözümleme (152–154) IP başına dakikada 10 istek ve uygulama çapında günde `Ai:DailyLimit` (80) çözümle sınırlı; bir
   çalıştırma 1 çözüm harcar (153). Anahtar yoksa 153 `503 ai.unavailable` döner ve test yine geçer. Anahtarsız denemek için
   Development'ta `Ai__Provider=Fake` (kurallı taklit, gerçek model değil).
 - Dilim 27: müsaitlik ve havuz uçları (250–256, 258, 260–261, 264, 268, 270–272) IP başına dakikada 30 istekle sınırlı (ayrı

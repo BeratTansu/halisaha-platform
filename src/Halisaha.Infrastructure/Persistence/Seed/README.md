@@ -54,5 +54,5 @@ değişen bir ilçenin bizim Id'si korunur.
 - Seed her `Migrate` / `MigrateAsync` / `EnsureCreated` / `dotnet ef database update` / migration bundle
   çalıştırmasında, bekleyen migration olmasa bile çalışır ve EF'in migration kilidi altındadır.
 - Migration geri alındığında (ör. `database update 0`) seed yine çağrılır; tablolar yoksa hiçbir şey yapmaz.
-- **Harici bir SQL script ile yapılan deploy'da seed çalışmaz.** Production deploy yöntemi seçilirken bu
-  dikkate alınmalı (migration bundle ya da `Migrate` seed'i çalıştırır).
+- **Harici bir SQL script ile yapılan deploy'da seed çalışmaz.** Canlıda bu yüzden uygulamanın kendi komutu kullanılır:
+  `dotnet Halisaha.Api.dll migrate` (Dilim 28); migration'ları ve bu veriyi aynı adımda uygular.

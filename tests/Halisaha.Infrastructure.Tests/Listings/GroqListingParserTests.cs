@@ -33,12 +33,27 @@ public class GroqListingParserTests
         var root = body.RootElement;
         Assert.Equal("test-model", root.GetProperty("model").GetString());
         Assert.Equal(0, root.GetProperty("temperature").GetInt32());
-        Assert.Equal(400, root.GetProperty("max_tokens").GetInt32());
+        Assert.Equal(1000, root.GetProperty("max_completion_tokens").GetInt32());
+        Assert.False(root.TryGetProperty("max_tokens", out _)); // eski ad
+        Assert.Equal("low", root.GetProperty("reasoning_effort").GetString());
         Assert.Equal("json_object", root.GetProperty("response_format").GetProperty("type").GetString());
         var user = root.GetProperty("messages")[1].GetProperty("content").GetString()!;
         Assert.Contains("TODAY: 2026-12-10 (Perşembe)", user, StringComparison.Ordinal);
         Assert.Contains(Input.MaskedText, user, StringComparison.Ordinal);
         Assert.Contains("JSON", root.GetProperty("messages")[0].GetProperty("content").GetString(), StringComparison.Ordinal); // JSON modu şartı
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")] // ortam değişkeniyle boşaltma: Ai__ReasoningEffort=
+    public async Task AModelWithoutReasoning_GetsNoReasoningField(string? effort)
+    {
+        var handler = new StubHandler(_ => Ok("""{"date": null}"""));
+
+        await Parser(handler, reasoningEffort: effort).ParseAsync(Input, CancellationToken.None);
+
+        using var body = JsonDocument.Parse(handler.Requests.Single().Body);
+        Assert.False(body.RootElement.TryGetProperty("reasoning_effort", out _));
     }
 
     [Fact]
@@ -140,9 +155,9 @@ public class GroqListingParserTests
         Assert.DoesNotContain("Kartal", line, StringComparison.Ordinal);
     }
 
-    private GroqListingParser Parser(StubHandler handler, int timeoutSeconds = 8) => new(
+    private GroqListingParser Parser(StubHandler handler, int timeoutSeconds = 8, string? reasoningEffort = "low") => new(
         new HttpClient(handler) { BaseAddress = new Uri("https://api.groq.test/openai/v1/") },
-        Options.Create(new ListingParsingOptions { ApiKey = "test-key", Model = "test-model", TimeoutSeconds = timeoutSeconds }),
+        Options.Create(new ListingParsingOptions { ApiKey = "test-key", Model = "test-model", TimeoutSeconds = timeoutSeconds, ReasoningEffort = reasoningEffort }),
         _logger);
 
     private static HttpResponseMessage Ok(string content) => Json(JsonSerializer.Serialize(new

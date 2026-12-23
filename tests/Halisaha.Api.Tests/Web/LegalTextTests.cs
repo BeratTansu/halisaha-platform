@@ -1,0 +1,26 @@
+using Halisaha.Application.Queries.Notifications;
+using Halisaha.Domain.Rules;
+using Halisaha.Infrastructure.Authentication.RefreshTokens;
+using Halisaha.Web.Legal;
+
+namespace Halisaha.Api.Tests.Web;
+
+/// <summary>
+/// Aydınlatma metnindeki süreler sunucudaki kuralların aynısı (Dilim 28). Web o projelere referans vermediği için sayılar iki yerde;
+/// biri değişip diğeri kalırsa kullanıcıya yanlış süre söylenmiş olurdu.
+/// </summary>
+public class LegalTextTests
+{
+    [Fact]
+    public void TheDurationsInTheNotice_AreTheOnesTheServerApplies()
+    {
+        Assert.Equal(LegalText.SessionDays, new RefreshTokenOptions().SessionLifetimeDays);
+        Assert.Equal(NotificationLimits.RetentionDays, LegalText.NotificationDays);
+        Assert.Equal(ReportPolicy.Retention, TimeSpan.FromDays(LegalText.ReportDays));
+        Assert.Equal(SuspensionPolicy.RetentionAfterLift, TimeSpan.FromDays(LegalText.SuspensionDaysAfterLift));
+        Assert.Equal(AvailabilityWindow.RepeatDuration, TimeSpan.FromDays(7 * LegalText.AvailabilityWeeks));
+        Assert.Equal(FriendshipPolicy.Cooldown, TimeSpan.FromDays(LegalText.FriendRequestDays));
+        Assert.Equal(LegalText.MinimumRatings, FriendshipPolicy.MinRatingsForVisibleLevel);
+        Assert.Equal(RosterPhones.VisibleAfterStart, TimeSpan.FromHours(LegalText.PhoneHoursAfterStart));
+    }
+}

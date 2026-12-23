@@ -9,7 +9,7 @@ namespace Halisaha.Infrastructure.Tests.Email;
 /// <summary>Dilim 23a: eksik ya da güvensiz e-posta ayarıyla uygulama açılmaz; şifresiz SMTP yalnızca Development'ta.</summary>
 public class EmailRegistrationTests
 {
-    private static ServiceProvider Build(Action<EmailOptions> change, bool allowInsecureSmtp = false)
+    private static ServiceProvider Build(Action<EmailOptions> change, bool allowInsecure = false)
     {
         var services = new ServiceCollection();
         services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
@@ -20,7 +20,7 @@ public class EmailRegistrationTests
             (options.PublicBaseUrl, options.FromAddress, options.SupportAddress, options.FromName, options.Smtp) =
                 (valid.PublicBaseUrl, valid.FromAddress, valid.SupportAddress, valid.FromName, valid.Smtp);
             change(options);
-        }, allowInsecureSmtp);
+        }, allowInsecure);
         return services.BuildServiceProvider();
     }
 
@@ -47,7 +47,7 @@ public class EmailRegistrationTests
     [Fact]
     public void PlainSmtp_IsAllowedOnlyInDevelopment()
     {
-        using (var development = Build(o => o.Smtp.Security = SmtpOptions.None, allowInsecureSmtp: true))
+        using (var development = Build(o => o.Smtp.Security = SmtpOptions.None, allowInsecure: true))
         {
             Assert.Equal(SmtpOptions.None, development.GetRequiredService<IOptions<EmailOptions>>().Value.Smtp.Security);
         }
@@ -65,6 +65,18 @@ public class EmailRegistrationTests
         using var provider = Build(o => o.PublicBaseUrl = publicBaseUrl);
 
         Assert.Contains("PublicBaseUrl", Refusal(provider), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnHttpLinkRoot_IsAllowedOnlyInDevelopment() // sıfırlama token'ı ağda düz metin giderdi
+    {
+        using (var development = Build(o => o.PublicBaseUrl = "http://localhost:5243", allowInsecure: true))
+        {
+            Assert.Equal("http://localhost:5243", development.GetRequiredService<IOptions<EmailOptions>>().Value.PublicBaseUrl);
+        }
+
+        using var production = Build(o => o.PublicBaseUrl = "http://halisaha.test");
+        Assert.Contains("PublicBaseUrl must be https", Refusal(production), StringComparison.Ordinal);
     }
 
     [Theory]

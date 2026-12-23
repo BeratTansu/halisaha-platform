@@ -24,6 +24,12 @@ internal static class EvalListingsCommandLine
     public const int Failed = 1;
     public const int MissingModel = 2;
 
+    /// <summary>
+    /// İki istek arası (Dilim 28). Sınırlar dakikada 10 istek ve 8.000 token (Groq dokümanı, 22 Aralık 2026). İstek sayısına 7 sn yeterdi;
+    /// ama istek başına yaklaşık 1.000 token (tahmin) ile dakikada 8 istek token sınırına dayanır ve ölçüm yarıda 429 alırdı.
+    /// </summary>
+    public static readonly TimeSpan Pause = TimeSpan.FromSeconds(10);
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private static readonly string[] Fields = ["venue", "date", "time", "type", "teamSize", "guests"];
@@ -57,7 +63,7 @@ internal static class EvalListingsCommandLine
             var item = set.Cases[i];
             if (i > 0 && pause > TimeSpan.Zero)
             {
-                await Task.Delay(pause); // bedava katmanın dakikalık sınırı
+                await Task.Delay(pause); // sağlayıcının dakikalık sınırları
             }
 
             ListingParseResult result;

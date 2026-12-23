@@ -19,8 +19,8 @@ namespace Halisaha.Api.RateLimiting;
 /// <item>Sayaçlar bu sürecin belleğinde: API birden fazla kopya çalışırsa her kopya kendi sayacını tutar. Kova sayısı
 /// gelen IP sayısıyla büyür; boşta kalan kovalar temizlenir (.NET'in DefaultPartitionedRateLimiter'ı, 10 sn boşta
 /// sınırı; 8 Kasım'da kontrol edildi), ama çok sayıda IP'den gelen saldırı (DDoS) bu katmanın değil edge/WAF'ın işi.</item>
-/// <item>Canlıya çıkış şartı: API bir proxy (nginx vb.) arkasında ForwardedHeaders olmadan çalışırsa
-/// RemoteIpAddress proxy'nin adresi olur ve bütün kullanıcılar tek kovaya düşer.</item>
+/// <item>İstemci adresi proxy arkasında X-Forwarded-For'dan gelir, yalnızca bilinen ağdan
+/// (<see cref="Hosting.ReverseProxy"/>): yoksa bütün kullanıcılar proxy'nin adresiyle tek kovaya düşerdi.</item>
 /// </list>
 /// </summary>
 internal static class AuthRateLimiting

@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Halisaha.Api.Administration;
 using Halisaha.Api.Authentication;
 using Halisaha.Api.Errors;
+using Halisaha.Api.Hosting;
 using Halisaha.Api.OpenApi;
 using Halisaha.Api.RateLimiting;
 using Halisaha.Application;
@@ -10,6 +11,7 @@ using Halisaha.Infrastructure.Authentication;
 using Halisaha.Infrastructure.Authentication.RefreshTokens;
 using Halisaha.Infrastructure.Email;
 using Halisaha.Infrastructure.Listings;
+using Halisaha.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -54,15 +56,21 @@ builder.Services.AddListingParsing(
 
 // E-posta (Dilim 23a): SMTP ayarları Email bölümünden; kullanıcı adı ve parola repoda değil (Email__Smtp__Username/Password).
 // Development'ta Mailpit'e şifresiz gider (docker compose up -d mailpit, gelen kutusu http://localhost:8025). Eksik ayarla açılmaz.
+// Başka ortamda SMTP şifreli, maildeki bağlantılar https olmak zorunda.
 builder.Services.AddEmail(
     email => builder.Configuration.GetSection(EmailOptions.SectionName).Bind(email),
-    allowInsecureSmtp: builder.Environment.IsDevelopment());
+    allowInsecure: builder.Environment.IsDevelopment());
+
+// Canlı ortamın iki şartı (Dilim 28): gerçek istemci adresini proxy'den almak ve bağlantıları imzalayan anahtarları yeni
+// sürümde kaybetmemek. İkisi de Production'da zorunlu; eksikse uygulama açılmaz.
+builder.Services.AddReverseProxy(required: builder.Environment.IsProduction());
+builder.Services.AddPersistentDataProtectionKeys(builder.Configuration, required: builder.Environment.IsProduction());
 
 // Uygulamanın saati (Karar 7): handler'lar "şimdi"yi buradan alır; testler sahte saat verebilir.
 builder.Services.AddSingleton(TimeProvider.System);
 
 // Bildirimlerin saklama süresi (Dilim 21): 30 günden eskiler açılışta ve 6 saatte bir silinir. Komut satırı modları
-// (create-admin, seed-demo, eval-listings) host'u başlatmadığı için onlarda çalışmaz.
+// (create-admin, migrate, seed-demo, eval-listings) host'u başlatmadığı için onlarda çalışmaz.
 if (builder.Configuration.GetValue(Halisaha.Api.Notifications.NotificationCleanupService.EnabledSetting, defaultValue: true))
 {
     builder.Services.AddHostedService<Halisaha.Api.Notifications.NotificationCleanupService>();
@@ -109,6 +117,10 @@ builder.Services.AddListingParseRateLimiting();
 // Şifremi unuttum (Dilim 23a): IP başına ayrı kota; adres başına sınır ayrıca uygulamada.
 builder.Services.AddPasswordResetRateLimiting();
 
+// Sağlık kontrolü (Dilim 28): dışarıdan izleyen ve deploy betiği buna bakar. 5 sn'de cevap vermeyen veritabanı sağlıksızdır;
+// Npgsql'in 15 saniyelik bağlantı süresi beklenmez.
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", timeout: TimeSpan.FromSeconds(5));
+
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
@@ -142,20 +154,29 @@ if (args is [CreateAdminCommandLine.Verb])
     return await CreateAdminCommandLine.RunAsync(app.Services, app.Configuration, app.Logger);
 }
 
+// Deploy adımı (Dilim 28): şema ve il/ilçe verisi. Yalnızca bağlantı ister; e-posta, JWT ve proxy ayarları sunucu açılırken denetlenir.
+if (args is [MigrateCommandLine.Verb])
+{
+    return await MigrateCommandLine.RunAsync(app.Services, app.Logger);
+}
+
 // Takım dengelemeyi gösteren hazır maç (Dilim 28): yalnızca Development'ta, başka ortamda veritabanına gitmeden 2 döner.
 if (args is [SeedDemoCommandLine.Verb])
 {
     return await SeedDemoCommandLine.RunAsync(app.Services, app.Environment, Console.Out);
 }
 
-// Altın set ölçümü (Dilim 19): gerçek modelle, uçla aynı yoldan; HTTP sunucusu ve veritabanı açılmaz. İstekler arasında 2 sn
-// (bedava katmanın dakikalık sınırı).
+// Altın set ölçümü (Dilim 19): gerçek modelle, uçla aynı yoldan; HTTP sunucusu ve veritabanı açılmaz. İstekler arasında
+// 10 sn: sağlayıcının dakikalık istek ve token sınırlarının ikisine de sığar (EvalListingsCommandLine.Pause).
 if (args is [EvalListingsCommandLine.Verb, var goldenSetPath])
 {
-    return await EvalListingsCommandLine.RunAsync(app.Services, goldenSetPath, Console.Out, TimeSpan.FromSeconds(2));
+    return await EvalListingsCommandLine.RunAsync(app.Services, goldenSetPath, Console.Out, EvalListingsCommandLine.Pause);
 }
 
-// En başta: sonraki middleware'lerde ve controller'larda fırlayan her exception ApiExceptionHandler'a gelir.
+// Her şeyden önce: istemcinin adresi ve şeması. Hız sınırı ve https yönlendirmesi bunlara bakar.
+app.UseReverseProxy();
+
+// Sonraki middleware'lerde ve controller'larda fırlayan her exception ApiExceptionHandler'a gelir.
 app.UseExceptionHandler();
 
 // API haritası yalnızca Development'ta: production'da hangi endpoint'lerin olduğu dışarı açılmaz. Fallback policy
@@ -178,6 +199,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Anonim: izleme servisi giriş yapamaz. Cevap tek kelime (Healthy / Unhealthy, 200 / 503); nedeni yalnızca log'da.
+app.MapHealthChecks("/health").AllowAnonymous();
 
 // Uygulama (Blazor WebAssembly, Dilim 12) aynı adresten: CORS gerekmez, SameSite=Strict refresh çerezi kendiliğinden
 // gider. Statik dosyalar herkese açık (giriş ekranı da bir dosya). Bilinmeyen sayfa adresi (/matches/…) uygulamanın

@@ -53,7 +53,9 @@ public sealed partial class WebHostingTests(ApiFixture fixture) : IAsyncLifetime
     {
         var html = await _client.GetStringAsync("/");
 
-        // index.html derlemede parmak izli adresle yazılır (blazor.webassembly.<iz>.js); sayfa onu bulabilmeli.
+        // Dilim 28: yer tutucu kalmamalı. Derlemede doluyor ama yayımlanan sürümde kalıyordu: site canlıda boş açılırdı, bu test
+        // ise yeşildi. Sayfa artık iki yerde de aynı dosya.
+        Assert.DoesNotContain("#[", html, StringComparison.Ordinal);
         var script = ScriptSource().Match(html);
         Assert.True(script.Success, "index.html references the Blazor script");
         var response = await _client.GetAsync("/" + script.Groups["src"].Value);

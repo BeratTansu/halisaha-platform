@@ -1,7 +1,12 @@
 @inherits LayoutComponentBase
+@inject AccessTokenStore Tokens
 
 <SessionWatcher />
 
 <main>
     @Body
+    @if (!Tokens.IsSignedIn)
+    {
+        <LegalLinks />
+    }
 </main>
