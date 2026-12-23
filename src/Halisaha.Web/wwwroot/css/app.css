@@ -2979,3 +2979,279 @@ form > .button.wide {
     background: var(--amber-soft);
     color: var(--amber);
 }
+
+/* ---------- Dilim 29: tanıtım sayfası (girişsiz) ---------- */
+main:has(.landing) {
+    max-width: 1080px;
+    padding-bottom: var(--space-6);
+}
+
+.landing > section {
+    margin-top: 48px;
+}
+
+.landing > section:first-child {
+    margin-top: 0;
+}
+
+.landing h2 {
+    margin: 0 0 var(--space-4);
+    font-size: 2rem;
+    font-weight: 900;
+}
+
+.landing h3 {
+    margin: 0 0 var(--space-1);
+    font-size: 1.1rem;
+}
+
+.landing-hero, .landing-balance {
+    display: grid;
+    gap: var(--space-5);
+    justify-items: center;
+}
+
+/* Telefonda önce başlık ve anlatım, sonra görüntü. */
+.landing-balance > .landing-shot {
+    order: 1;
+}
+
+.landing-hero .hero {
+    width: 100%;
+    margin: 0;
+    padding: var(--space-4) 0 0;
+    border: 0;
+    background: none;
+}
+
+.landing-hero h1 {
+    margin-top: 0;
+    font-size: clamp(3.6rem, 17vw, 6.5rem);
+    line-height: 0.85;
+}
+
+.landing-slogan {
+    margin: 0;
+    color: var(--amber);
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+.landing-lead {
+    margin: var(--space-3) 0 0;
+    max-width: 34ch;
+    font-size: 1.1rem;
+}
+
+.landing-more {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch);
+    margin-top: var(--space-2);
+}
+
+.landing-cards, .landing-steps, .landing-criteria {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.landing-cards {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.landing-cards .card {
+    margin: 0;
+}
+
+.landing-cards .icon {
+    width: 28px;
+    height: 28px;
+    margin-bottom: var(--space-2);
+    color: var(--turf-text);
+}
+
+.landing-cards p, .landing-steps p {
+    margin: 0;
+    color: var(--muted);
+}
+
+.landing-steps {
+    display: grid;
+    gap: var(--space-5);
+}
+
+.landing-steps li {
+    display: flex;
+    gap: var(--space-4);
+}
+
+.step-number {
+    flex: none;
+    width: 52px;
+    height: 60px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--board);
+    color: var(--amber);
+    font-family: var(--font-display);
+    font-size: 2.4rem;
+    font-weight: 900;
+    line-height: 1;
+}
+
+.landing-shot {
+    margin: 0;
+    width: 100%;
+    max-width: 270px;
+}
+
+.landing-shot img {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: auto;
+    border: 6px solid var(--board);
+    border-radius: 28px;
+    outline: 1px solid var(--line);
+    background: var(--board);
+}
+
+.landing-shot figcaption {
+    margin-top: var(--space-2);
+    font-weight: 600;
+    text-align: center;
+}
+
+/* Telefonda yana kayan şerit: kenardan kenara, dördüncü görüntü yarım görünür ki kaydırılacağı anlaşılsın. */
+.landing-gallery {
+    display: flex;
+    gap: var(--space-4);
+    margin: 0 -20px;
+    padding: 2px 20px var(--space-2);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding: 0 20px;
+}
+
+.landing-gallery .landing-shot {
+    flex: none;
+    width: 230px;
+    scroll-snap-align: start;
+}
+
+.landing-criteria li {
+    margin-bottom: var(--space-2);
+    padding-left: var(--space-4);
+    position: relative;
+}
+
+.landing-criteria li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.55em;
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--turf);
+}
+
+.landing-faq details {
+    border-bottom: 1px solid var(--line);
+}
+
+.landing-faq summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 56px;
+    font-weight: 600;
+    cursor: pointer;
+    list-style: none;
+}
+
+.landing-faq summary::-webkit-details-marker {
+    display: none;
+}
+
+.landing-faq summary::after {
+    content: "+";
+    color: var(--amber);
+    font-size: 1.5rem;
+    font-weight: 400;
+}
+
+.landing-faq details[open] summary::after {
+    content: "–";
+}
+
+.landing-faq p {
+    margin: 0 0 var(--space-4);
+    max-width: 65ch;
+    color: var(--muted);
+}
+
+.landing-end {
+    text-align: center;
+}
+
+.landing-end .button {
+    margin-top: var(--space-4);
+    min-width: 220px;
+}
+
+@media (min-width: 800px) {
+    .landing > section {
+        margin-top: 88px;
+    }
+
+    .landing-hero {
+        grid-template-columns: 1fr 300px;
+        align-items: center;
+        padding-top: var(--space-5);
+    }
+
+    .landing-hero .actions {
+        max-width: 380px;
+    }
+
+    .landing-balance {
+        grid-template-columns: 300px 1fr;
+        gap: 64px;
+        align-items: center;
+    }
+
+    .landing-balance > .landing-shot {
+        order: 0;
+    }
+
+    .landing-shot {
+        max-width: 300px;
+    }
+
+    .landing-cards, .landing-steps {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--space-5);
+    }
+
+    .landing-gallery {
+        margin: 0;
+        padding: 2px;
+    }
+
+    .landing-gallery .landing-shot {
+        flex: 1;
+        width: auto;
+    }
+
+    .landing-faq {
+        max-width: 720px;
+    }
+}

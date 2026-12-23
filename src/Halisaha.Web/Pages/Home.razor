@@ -6,15 +6,7 @@
 
 @if (!Tokens.IsSignedIn)
 {
-    <section class="hero">
-        <h1>@Brand.Name</h1>
-        <p>@Brand.Slogan</p>
-
-        <div class="actions">
-            <a class="button primary" href="/register">Kayıt ol</a>
-            <a class="button secondary" href="/login">Giriş yap</a>
-        </div>
-    </section>
+    <Landing />
 }
 
 @code {
