@@ -1,5 +1,6 @@
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Commands.Availability;
+using Halisaha.Application.Commands.Chat;
 using Halisaha.Application.Commands.Friends;
 using Halisaha.Application.Commands.Matches;
 using Halisaha.Application.Commands.Mvp;
@@ -85,7 +86,37 @@ internal sealed class DemoStory(IServiceProvider services, DemoClock clock, IRea
 
         await TellTodaysNewsAsync(needsPlayers, firstRun);
         await MakeAvailableAsync(now);
+        await TalkAsync(now, fullMatch, firstRun);
+        clock.Reset();
         return fullMatch;
+    }
+
+    // ---- Sohbet (Dilim 32) ----
+
+    /// <summary>Dolu maçın kadrosu konuşur (Ahmet son ikisini okumamış); ilk kurulumda Mert ve Kerem Ahmet'e de yazar.</summary>
+    private async Task TalkAsync(DateTimeOffset now, Guid fullMatch, bool firstRun)
+    {
+        await SayAsync("Ahmet", "20:45'te sahada olalım, takımları orada bölüşürüz.", 50);
+        await SayAsync("Mert", "Tamam. Topu ben getiriyorum.", 42);
+        await SayAsync("Can", "Yeleklerin yarısı bende, kalanı kimde?", 35);
+        if (firstRun)
+        {
+            await WriteAsync("Ahmet", "Kerem", "Kaleci buldun mu?", 30);
+            await WriteAsync("Kerem", "Ahmet", "Buldum. Seni de davet ettim, bakarsın.", 25);
+            await WriteAsync("Mert", "Ahmet", "Dünkü golleri yazdım, onaylar mısın?", 15);
+        }
+
+        async Task SayAsync(string from, string text, int minutesAgo)
+        {
+            clock.Set(now.AddMinutes(-minutesAgo));
+            await RunAsync<SendMatchMessageHandler, Guid>(h => h.HandleAsync(new SendMatchMessageCommand(ids[from], fullMatch, text), default));
+        }
+
+        async Task WriteAsync(string from, string to, string text, int minutesAgo)
+        {
+            clock.Set(now.AddMinutes(-minutesAgo));
+            await RunAsync<SendDirectMessageHandler, Guid>(h => h.HandleAsync(new SendDirectMessageCommand(ids[from], ids[to], text), default));
+        }
     }
 
     // ---- Arkadaşlar ----
