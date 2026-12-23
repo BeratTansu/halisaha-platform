@@ -17,6 +17,7 @@ public class ReportConfiguration : IEntityTypeConfiguration<Report>
         builder.ToTable("Reports");
         builder.Property(r => r.Id).ValueGeneratedNever();
         builder.Property(r => r.Note).HasMaxLength(ReportPolicy.MaxNoteLength);
+        builder.Property(r => r.MessageText).HasMaxLength(ChatPolicy.MaxLength);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.ReporterId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.ReportedId).OnDelete(DeleteBehavior.Cascade);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(r => r.ReviewedById).OnDelete(DeleteBehavior.SetNull);

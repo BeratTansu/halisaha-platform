@@ -22,6 +22,45 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Halisaha.Domain.Entities.ChatMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("MatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RecipientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "MatchId", "SentAt" }, "IX_ChatMessages_MatchId_SentAt");
+
+                    b.HasIndex(new[] { "RecipientId", "SentAt" }, "IX_ChatMessages_RecipientId_SentAt");
+
+                    b.HasIndex(new[] { "SenderId", "SentAt" }, "IX_ChatMessages_SenderId_SentAt");
+
+                    b.ToTable("ChatMessages", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ChatMessages_OneTarget", "(\"MatchId\" IS NULL) <> (\"RecipientId\" IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("Halisaha.Domain.Entities.District", b =>
                 {
                     b.Property<int>("Id")
@@ -203,6 +242,24 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Matches_Score", "(\"ScoreA\" IS NULL) = (\"ScoreB\" IS NULL)");
                         });
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.MatchChatRead", b =>
+                {
+                    b.Property<Guid>("MatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ReadUpTo")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("MatchId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("MatchChatReads", (string)null);
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.MatchGuest", b =>
@@ -595,6 +652,10 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MessageText")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<string>("Note")
                         .HasMaxLength(280)
@@ -1008,6 +1069,25 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Halisaha.Domain.Entities.ChatMessage", b =>
+                {
+                    b.HasOne("Halisaha.Domain.Entities.Match", null)
+                        .WithMany()
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Halisaha.Domain.Entities.District", b =>
                 {
                     b.HasOne("Halisaha.Domain.Entities.Province", "Province")
@@ -1116,6 +1196,21 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Navigation("Mvps");
 
                     b.Navigation("Venue");
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.MatchChatRead", b =>
+                {
+                    b.HasOne("Halisaha.Domain.Entities.Match", null)
+                        .WithMany()
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.MatchGuest", b =>
