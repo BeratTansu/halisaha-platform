@@ -70,6 +70,23 @@ public sealed class MeController : ControllerBase
     }
 
     /// <summary>
+    /// Formanı seç (Dilim 29): hazır avatarın rengi ve numarası (1–99); ikisi de <c>null</c> formayı kaldırır. 204. 400
+    /// <c>validation.failed</c> (bilinmeyen renk adı), <c>profile.jersey_incomplete</c>, <c>profile.invalid_jersey_number</c>;
+    /// 403 <c>profile.required</c>. Kadroda ve arkadaş listesinde adının yanında görünür.
+    /// </summary>
+    [HttpPut("jersey")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ChooseJersey(
+        ChooseJerseyRequest request, [FromServices] ChooseJerseyHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request.ToCommand(User.GetActorId()), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
     /// Profil soruların (Dilim 22, N22-5): cevaplar, hatlar ve seviyenin hesabı. 200. 403 <c>profile.required</c>: oyuncu
     /// profili yok (admin) ya da hesap silinmiş. Yalnızca kendisi.
     /// </summary>

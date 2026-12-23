@@ -75,6 +75,12 @@ public enum Team { A = 1, B = 2 }
 /// </summary>
 public enum PlayedLineupSource { Plan = 1, OrganizerConfirmed = 2 }
 
+/// <summary>Hazır avatarın forma rengi (Dilim 29). Sayı olarak saklanır: yeniden numaralanmaz, yalnızca sona eklenir.</summary>
+public enum JerseyColor
+{
+    Red = 1, Orange = 2, Yellow = 3, Green = 4, Turquoise = 5, Blue = 6, Purple = 7, Pink = 8, White = 9, Black = 10,
+}
+
 public enum Attendance { NotRecorded = 0, Present = 1, Absent = 2 }
 
 /// <summary>

@@ -1,4 +1,5 @@
 using Halisaha.Application.Abstractions.Persistence;
+using Halisaha.Application.Queries.Me;
 using Halisaha.Domain.Entities;
 using Halisaha.Domain.Enums;
 using Halisaha.Domain.Rules;
@@ -6,7 +7,11 @@ using Halisaha.Domain.Rules;
 namespace Halisaha.Application.Queries.Friends;
 
 /// <summary>Bir arkadaş, listede: "Ad S.", birinci pozisyon, ne zamandan beri.</summary>
-public sealed record FriendResult(Guid UserId, string DisplayName, Position Position, DateTimeOffset Since);
+public sealed record FriendResult(Guid UserId, string DisplayName, Position Position, DateTimeOffset Since)
+{
+    /// <summary>Dilim 29: forma rengi ve numarası; seçilmediyse <c>null</c> (baş harfler görünür).</summary>
+    public JerseySummary? Jersey { get; init; }
+}
 
 public sealed record ListFriendsQuery(Guid ActorId);
 

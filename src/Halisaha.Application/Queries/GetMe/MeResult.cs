@@ -1,4 +1,5 @@
 using System.Text;
+using Halisaha.Application.Queries.Me;
 using Halisaha.Domain.Enums;
 using Halisaha.Domain.Rules;
 
@@ -51,6 +52,9 @@ public sealed record PlayerProfileSummary(
 
     /// <summary>Dilim 26: profilim arkadaşlarıma görünsün mü.</summary>
     public bool ShowProfileToFriends { get; init; } = true;
+
+    /// <summary>Dilim 29: forma rengi ve numarası; seçilmediyse <c>null</c> (baş harfler görünür).</summary>
+    public JerseySummary? Jersey { get; init; }
 }
 
 /// <summary>

@@ -30,6 +30,7 @@ public sealed record RosterResponse(
             ParticipationId = p.ParticipationId,
             FriendId = p.FriendId,
             FriendRequestSent = p.FriendRequestSent,
+            Jersey = Me.JerseyResponse.From(p.Jersey),
         })],
         roster.ExternalPlayerCount,
         LineupResponse.From(roster.Lineup ?? throw new InvalidOperationException("The roster handler sets the lineup.")),
@@ -82,6 +83,9 @@ public sealed record RosterPlayerResponse(string DisplayName, Position Position,
 
     /// <summary>Kart: bu kişiye bekleyen isteğin var.</summary>
     public bool FriendRequestSent { get; init; }
+
+    /// <summary>Dilim 29: <c>{ color, number }</c>; seçilmediyse <c>null</c>.</summary>
+    public Me.JerseyResponse? Jersey { get; init; }
 
     // Kişisel veri ToString'de görünmez.
     private bool PrintMembers(System.Text.StringBuilder builder)
