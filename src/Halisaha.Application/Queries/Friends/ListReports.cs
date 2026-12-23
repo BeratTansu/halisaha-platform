@@ -17,6 +17,9 @@ public sealed record AdminReportResult(
     DateTimeOffset CreatedAt,
     DateTimeOffset? ReviewedAt)
 {
+    /// <summary>Dilim 32: bir mesajdan bildirildiyse o mesajın metni.</summary>
+    public string? MessageText { get; init; }
+
     /// <summary>Parti 2 (V1 A): bildirilen hakkındaki açık bildirim sayısı ("3 açık bildirim").</summary>
     public int ReportedOpenReports { get; init; }
 

@@ -7,7 +7,16 @@ using Halisaha.Domain.Rules;
 
 namespace Halisaha.Application.Commands.Friends;
 
-public sealed record ReportPlayerCommand(Guid ActorId, Guid PlayerId, ReportReason Reason, string? Note);
+/// <param name="MessageText">Dilim 32: bir mesajdan bildirildiyse metni (sunucu okur, istemci göndermez).</param>
+public sealed record ReportPlayerCommand(Guid ActorId, Guid PlayerId, ReportReason Reason, string? Note, string? MessageText = null)
+{
+    // Not ve mesaj kişisel veri: ToString'de görünmez.
+    private bool PrintMembers(System.Text.StringBuilder builder)
+    {
+        builder.Append($"ActorId = {ActorId}, PlayerId = {PlayerId}, Reason = {Reason}");
+        return true;
+    }
+}
 
 /// <summary>
 /// Bildir = sebep + not + engel (A8, V4 B'nin ikinci adımı). Sıra: kendin (400 <c>report.self</c>) → çift kilidi (profilin yoksa 403,
@@ -36,7 +45,8 @@ public sealed class ReportPlayerHandler(
                 await reports.AreAcquaintedAsync(command.ActorId, command.PlayerId, now - ReportPolicy.SharedMatchWindow, ct),
                 await reports.HasOpenReportAsync(command.ActorId, command.PlayerId, ct),
                 await reports.CountSinceAsync(command.ActorId, now.AddDays(-1), ct),
-                now);
+                now,
+                command.MessageText);
 
             await BlockSteps.RunAsync(friends, matches, command.ActorId, command.PlayerId, now, ct);
             reports.Add(report);

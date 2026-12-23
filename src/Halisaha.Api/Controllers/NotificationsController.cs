@@ -29,7 +29,8 @@ public sealed class NotificationsController : ControllerBase
     }
 
     /// <summary>
-    /// 200 <c>{ count, friendRequests }</c>: okunmamış bildirim sayısı (son 30 gün) ve (Dilim 26) bana gelen açık arkadaşlık isteği.
+    /// 200 <c>{ count, friendRequests, messages }</c>: okunmamış bildirim sayısı (son 30 gün) (Dilim 26) bana gelen açık arkadaşlık
+    /// isteği ve (Dilim 32) okunmamış mesaj.
     /// 401 token yok.
     /// </summary>
     [HttpGet("unread-count")]
@@ -37,11 +38,12 @@ public sealed class NotificationsController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<UnreadCountResponse>> UnreadCount(
         [FromServices] CountUnreadNotificationsHandler handler, [FromServices] Halisaha.Application.Queries.Friends.CountOpenFriendRequestsHandler friendRequests,
-        CancellationToken cancellationToken)
+        [FromServices] Halisaha.Application.Queries.Chat.CountUnreadMessagesHandler messages, CancellationToken cancellationToken)
     {
         var count = await handler.HandleAsync(new CountUnreadNotificationsQuery(User.GetActorId()), cancellationToken);
         var requests = await friendRequests.HandleAsync(new Halisaha.Application.Queries.Friends.CountOpenFriendRequestsQuery(User.GetActorId()), cancellationToken);
-        return Ok(new UnreadCountResponse(count, requests));
+        var unreadMessages = await messages.HandleAsync(new Halisaha.Application.Queries.Chat.CountUnreadMessagesQuery(User.GetActorId()), cancellationToken);
+        return Ok(new UnreadCountResponse(count, requests, unreadMessages));
     }
 
     /// <summary>

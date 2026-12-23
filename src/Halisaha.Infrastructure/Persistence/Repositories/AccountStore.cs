@@ -89,6 +89,14 @@ internal sealed class AccountStore(HalisahaDbContext context) : IAccountStore
             .Where(a => a.UserId == userId)
             .ExecuteDeleteAsync(cancellationToken);
 
+        // Dilim 32 (KVKK envanteri): yazdığı ve aldığı mesajlar iki tarafta da gider; maç sohbetinde yazdıkları da.
+        await context.ChatMessages
+            .Where(m => m.SenderId == userId || m.RecipientId == userId)
+            .ExecuteDeleteAsync(cancellationToken);
+        await context.MatchChatReads
+            .Where(r => r.UserId == userId)
+            .ExecuteDeleteAsync(cancellationToken);
+
         // Bildirimler (A8, KVKK envanteri): yaptığı bildirim kalır ama kimin yaptığı gider; hakkındaki bildirim admin için 180 gün
         // saklama süresine kadar kalır (bildirilen hesabını silerek kaydı silemez).
         await context.Reports
