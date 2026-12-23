@@ -299,6 +299,8 @@ else
         {
             <ManagePlayedLineup Roster="played" Busy="busy" OnConfirm="ConfirmPlayedAsync" OnSave="CorrectPlayedAsync" />
         }
+        @* Dilim 30: yoklamadan sonra, çünkü listede yalnızca "geldi" olanlar var. *@
+        <ManageStats MatchId="MatchId" Version="attendance" />
     }
     else
     {
@@ -326,6 +328,17 @@ else
         <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="complete-title">
             <h2 id="complete-title">Maç oynandı mı?</h2>
             <p>Tamamlayınca yoklamayı girersin. Geri alınamaz.</p>
+            <label class="check">
+                <input id="with-score" type="checkbox" checked="@(finalScore is not null)" @onchange="e => finalScore = e.Value is true ? new MatchScore(0, 0) : null" />
+                Skoru şimdi gir (isteğe bağlı)
+            </label>
+            @if (finalScore is { } final && match is not null)
+            {
+                <div class="score-inputs">
+                    <span class="stat-input"><span class="muted">@StatsText.Team(match.Type, Team.A)</span><NumberStepper Label="@StatsText.Team(match.Type, Team.A)" Key="final-a" Value="final.A" ValueChanged="a => finalScore = final with { A = a }" /></span>
+                    <span class="stat-input"><span class="muted">@StatsText.Team(match.Type, Team.B)</span><NumberStepper Label="@StatsText.Team(match.Type, Team.B)" Key="final-b" Value="final.B" ValueChanged="b => finalScore = final with { B = b }" /></span>
+                </div>
+            }
             <div class="actions">
                 <button type="button" class="secondary" @onclick="() => confirming = Confirm.None">Vazgeç</button>
                 <button type="button" class="primary" @onclick="CompleteMatchAsync">Tamamla</button>
@@ -420,6 +433,7 @@ else
     private Confirm confirming;
     private MatchRoster? roster;
     private AttendanceSheet? attendance;
+    private MatchScore? finalScore;
     private bool editingCapacity;
     private int? teamSize;
     private List<GuestRow> guests = [];
@@ -454,7 +468,7 @@ else
     private async Task CompleteMatchAsync()
     {
         confirming = Confirm.None;
-        await RunAsync(ct => Matches.CompleteAsync(MatchId, ct), "Maç tamamlandı. Şimdi kimin geldiğini işaretle.");
+        await RunAsync(ct => Matches.CompleteAsync(MatchId, finalScore, ct), "Maç tamamlandı. Şimdi kimin geldiğini işaretle.");
     }
 
     private Task ConfirmPlayedAsync() =>

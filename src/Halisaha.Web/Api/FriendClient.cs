@@ -24,7 +24,7 @@ public sealed record RosterFriendRequestSent(string DisplayName, bool BecameFrie
 /// <summary>Arkadaşın profili (A6). <c>Hidden</c> ise yalnızca ad ve tarih; <c>Level</c> boş = "Henüz belli değil".</summary>
 public sealed record FriendProfile(
     Guid UserId, string DisplayName, DateTimeOffset Since, bool Hidden, Position? Position, Position? SecondaryPosition,
-    PlayingSide? Side, int? Matches, int? Mvps, int? Level, Jersey? Jersey = null);
+    PlayingSide? Side, int? Matches, int? Mvps, int? Level, Jersey? Jersey = null, int? Goals = null, int? Assists = null);
 
 /// <summary>Davet bağlantım: belirteç (adres <c>/f/{token}</c>), ne zamana kadar, kaç kişi katıldı.</summary>
 public sealed record FriendLink(string Token, DateTimeOffset ExpiresAt, int JoinedCount);

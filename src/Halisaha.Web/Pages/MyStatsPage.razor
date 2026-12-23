@@ -1,0 +1,137 @@
+@page "/me/stats"
+@layout AppLayout
+@implements IDisposable
+@inject StatsClient StatsApi
+
+<PageTitle>İstatistiklerim · @Brand.Name</PageTitle>
+
+@* İstatistiklerim (Dilim 30): toplamlar ve oynadığım maçlar. Yalnızca onaylanmış gol ve asist sayılır; bekleyen satırında yazar. *@
+
+<BackLink Href="/me" Text="Profile dön" />
+<h1>İstatistiklerim</h1>
+
+@if (problem is not null && totals is null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (totals is null)
+{
+    <LoadingSkeleton Rows="4" />
+}
+else if (totals.Matches == 0)
+{
+    <EmptyState Title="Henüz oynanmış maçın yok." Text="Bir maç tamamlanıp “geldi” işaretlenince gollerin, asistlerin ve maç geçmişin burada görünür." ActionText="Maç ara" ActionHref="/search" />
+}
+else
+{
+    <div class="stat-tiles" data-totals>
+        <div class="stat-tile"><span class="stat-value">@totals.Matches</span><span class="stat-label">Maç</span></div>
+        <div class="stat-tile"><span class="stat-value">@totals.Goals</span><span class="stat-label">Gol</span></div>
+        <div class="stat-tile"><span class="stat-value">@totals.Assists</span><span class="stat-label">Asist</span></div>
+    </div>
+    <div class="stat-tiles">
+        <div class="stat-tile"><span class="stat-value">@totals.Mvps</span><span class="stat-label">MVP</span></div>
+        <div class="stat-tile"><span class="stat-value">@PerMatch(totals.Goals)</span><span class="stat-label">Maç başı gol</span></div>
+        <div class="stat-tile"><span class="stat-value">@PerMatch(totals.Assists)</span><span class="stat-label">Maç başı asist</span></div>
+    </div>
+
+    @if (Scored > 0)
+    {
+        <section class="card record" aria-label="Sonuçlar" data-record>
+            <div class="record-bar" aria-hidden="true">
+                @foreach (var (count, css) in new[] { (totals.Won, "won"), (totals.Drawn, "drawn"), (totals.Lost, "lost") }.Where(x => x.Item1 > 0))
+                {
+                    <span class="@css" style="flex-grow: @count"></span>
+                }
+            </div>
+            <p><b>@totals.Won</b> galibiyet · <b>@totals.Drawn</b> beraberlik · <b>@totals.Lost</b> mağlubiyet</p>
+            @if (Scored < totals.Matches)
+            {
+                <p class="hint">Skoru girilen @Scored maçtan.</p>
+            }
+        </section>
+    }
+
+    <h2 class="list-title">Maç geçmişi</h2>
+    @foreach (var match in matches)
+    {
+        <a class="match-row played-row" href="/matches/@match.MatchId" data-played="@match.MatchId">
+            <span class="played-score @(match.Outcome?.ToString().ToLowerInvariant())">
+                @if (match.OurScore is { } ours && match.TheirScore is { } theirs)
+                {
+                    <b>@ours–@theirs</b>
+                }
+                else
+                {
+                    <b aria-hidden="true">–</b>
+                }
+            </span>
+            <span class="match-row-main">
+                <span class="match-row-when"><When StartsAt="match.StartsAt" /></span>
+                <span class="muted">@match.VenueName@(match.Outcome is { } outcome ? $" · {StatsText.Outcome(outcome)}" : "")</span>
+                @if (match.Line is { } line && (line.Goals + line.Assists > 0 || match.Pending))
+                {
+                    <span>@StatsText.Line(line)@(match.Pending ? " · onay bekliyor" : "")</span>
+                }
+            </span>
+            @if (match.Mvp)
+            {
+                <span class="badge badge-amber">MVP</span>
+            }
+        </a>
+    }
+
+    @if (problem is not null)
+    {
+        <ErrorBox Message="@problem" OnRetry="MoreAsync" />
+    }
+    else if (hasMore)
+    {
+        <button type="button" class="secondary wide" data-more disabled="@busy" @onclick="MoreAsync">@(busy ? "Yükleniyor…" : "Daha fazla göster")</button>
+    }
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private StatTotals? totals;
+    private readonly List<PlayedMatch> matches = [];
+    private int page;
+    private bool hasMore;
+    private bool busy;
+    private string? problem;
+
+    private int Scored => totals is null ? 0 : totals.Won + totals.Drawn + totals.Lost;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    private string PerMatch(int count) =>
+        (count / (double)totals!.Matches).ToString("0.0", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
+
+    private Task LoadAsync()
+    {
+        matches.Clear();
+        page = 0;
+        return MoreAsync();
+    }
+
+    private async Task MoreAsync()
+    {
+        (busy, problem) = (true, null);
+        var result = await StatsApi.MineAsync(page + 1, disposed.Token);
+        busy = false;
+        if (result.Value is not { } value)
+        {
+            problem = MatchText.Problem(result);
+            return;
+        }
+
+        (totals, page, hasMore) = (value.Totals, value.Page, value.HasMore);
+        matches.AddRange(value.Matches);
+    }
+}

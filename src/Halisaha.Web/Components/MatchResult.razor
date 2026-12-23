@@ -1,0 +1,48 @@
+@* Sonuç ve golcüler (Dilim 30): herkese aynı. Onaylanmamış beyan "onay bekliyor" diye görünür; istatistiğe girmedi. *@
+@if (Stats.Score is not null || Stats.Scorers.Count > 0)
+{
+    <section class="match-result" aria-label="Sonuç" data-result>
+        @if (Stats.Score is { } score)
+        {
+            <p class="result-score" data-score aria-label="@($"{StatsText.Team(Stats.Type, Team.A)} {score.A}, {StatsText.Team(Stats.Type, Team.B)} {score.B}")">
+                <span class="result-team">@StatsText.Team(Stats.Type, Team.A)</span>
+                <b>@score.A</b><span aria-hidden="true">–</span><b>@score.B</b>
+                <span class="result-team">@StatsText.Team(Stats.Type, Team.B)</span>
+            </p>
+        }
+        else
+        {
+            <p class="muted result-none">Skor girilmedi.</p>
+        }
+
+        @if (Stats.Scorers.Count > 0)
+        {
+            <div class="@(Teams.Count > 1 ? "scorers two" : "scorers")">
+                @foreach (var team in Teams)
+                {
+                    <ul aria-label="@($"{StatsText.Team(Stats.Type, team)} golcüleri")">
+                        @foreach (var scorer in Stats.Scorers.Where(s => s.Team == team))
+                        {
+                            <li class="@(scorer.Pending ? "pending" : "")" data-scorer>
+                                <b>@MatchText.MvpName(scorer.DisplayName, scorer.IsGuest, Stats.OrganizerName)@(scorer.IsMe ? " (sen)" : "")</b>
+                                <span>@StatsText.Line(scorer.Goals, scorer.Assists)</span>
+                                @if (scorer.Pending)
+                                {
+                                    <span class="pending-tag">onay bekliyor</span>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public MatchStats Stats { get; set; } = null!;
+
+    // Rakipli maçta tek sütun: karşı takımın golcüleri uygulamada yok.
+    private IReadOnlyList<Team> Teams => Stats.Type == MatchType.WithOpponent ? [Team.A] : [Team.A, Team.B];
+}

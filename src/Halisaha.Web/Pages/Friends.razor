@@ -19,12 +19,13 @@
 </div>
 
 <div class="segments friend-tabs" role="group" aria-label="Görünüm">
-    <button type="button" class="segment" aria-pressed="@((!showRequests) ? "true" : "false")" data-tab="friends" @onclick="() => showRequests = false">
+    <button type="button" class="segment" aria-pressed="@((!showRequests && !showRanking) ? "true" : "false")" data-tab="friends" @onclick="() => (showRequests, showRanking) = (false, false)">
         Arkadaşlar @(friends?.Count.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")
     </button>
-    <button type="button" class="segment" aria-pressed="@(showRequests ? "true" : "false")" data-tab="requests" @onclick="() => showRequests = true">
+    <button type="button" class="segment" aria-pressed="@(showRequests ? "true" : "false")" data-tab="requests" @onclick="() => (showRequests, showRanking) = (true, false)">
         İstekler @if (IncomingCount > 0) {<span class="count-dot" aria-label="@($"{IncomingCount} yeni")">@IncomingCount</span>}
     </button>
+    <button type="button" class="segment" aria-pressed="@(showRanking ? "true" : "false")" data-tab="ranking" @onclick="() => (showRequests, showRanking) = (false, true)">Sıralama</button>
 </div>
 
 @if (done is not null)
@@ -39,6 +40,10 @@
 else if (friends is null || requests is null)
 {
     <LoadingSkeleton Rows="3" />
+}
+else if (showRanking)
+{
+    <FriendRanking />
 }
 else if (!showRequests)
 {
@@ -194,6 +199,7 @@ else
     private FriendRequests? requests;
     private FriendLink? link;
     private bool showRequests;
+    private bool showRanking;
     private bool adding;
     private bool busy;
     private string? code;

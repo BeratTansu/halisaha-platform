@@ -1,0 +1,28 @@
+@* − 3 +: gol, asist ve skor için (Dilim 30). Dokunma alanı 44 px; klavye ve ekran okuyucu için iki düğme ve canlı değer. *@
+<span class="number-stepper" role="group" aria-label="@Label" data-stepper="@Key">
+    <button type="button" class="secondary" aria-label="@($"{Label}: azalt")" data-minus disabled="@(Disabled || Value <= 0)" @onclick="() => ChangeAsync(-1)">−</button>
+    <b aria-live="polite">@Value</b>
+    <button type="button" class="secondary" aria-label="@($"{Label}: artır")" data-plus disabled="@(Disabled || Value >= Max)" @onclick="() => ChangeAsync(1)">+</button>
+</span>
+
+@code {
+    /// <summary>Sunucudaki yazım sınırının aynısı.</summary>
+    private const int Max = 99;
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public string? Key { get; set; }
+
+    [Parameter]
+    public int Value { get; set; }
+
+    [Parameter]
+    public EventCallback<int> ValueChanged { get; set; }
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    private Task ChangeAsync(int by) => ValueChanged.InvokeAsync(Math.Clamp(Value + by, 0, Max));
+}
