@@ -1,0 +1,122 @@
+@page "/me/jersey"
+@layout AppLayout
+@inject MeClient MeApi
+@inject NavigationManager Navigation
+
+<PageTitle>Formanı seç · @Brand.Name</PageTitle>
+
+@* Hazır avatar (Dilim 29): renk ve numara. Fotoğraf yüklenmez. Kaydedince Profil'e döner. *@
+
+<BackLink Href="/me" Text="Profile dön" />
+<h1>Formanı seç</h1>
+
+@if (me is null)
+{
+    @if (loadFailed)
+    {
+        <ErrorBox Message="Profil yüklenemedi." OnRetry="LoadAsync" />
+    }
+    else
+    {
+        <LoadingSkeleton Rows="2" />
+    }
+}
+else
+{
+    <form class="jersey-form" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
+        <div class="jersey-preview">
+            <Avatar Name="@me.FirstName" Jersey="Preview" Size="huge" />
+            <p class="name">@me.FirstName @(me.LastName.Length > 0 ? me.LastName[..1] + "." : "")</p>
+        </div>
+
+        <p class="label" id="color-label">Renk</p>
+        <div class="swatches" role="group" aria-labelledby="color-label">
+            @foreach (var (value, name) in JerseyText.Colors)
+            {
+                <button type="button" class="swatch @JerseyText.Css(value)" data-color="@value" aria-label="@name" title="@name"
+                        aria-pressed="@(color == value ? "true" : "false")" @onclick="() => color = value"></button>
+            }
+        </div>
+
+        <label for="number">Numara</label>
+        <input id="number" class="jersey-number-input" type="text" inputmode="numeric" maxlength="2" autocomplete="off" value="@number"
+               @oninput="NumberChanged" aria-invalid="@(numberError is null ? null : "true")" />
+        <FieldError Id="number-error" Message="@numberError" />
+        <p class="hint">Forman maç kadrosunda ve arkadaş listelerinde adının yanında görünür.</p>
+
+        @if (problem is not null)
+        {
+            <p class="form-error" role="alert">@problem</p>
+        }
+
+        <div class="actions">
+            @if (me.Profile?.Jersey is not null)
+            {
+                <button type="button" class="secondary" data-remove-jersey disabled="@busy" @onclick="() => SendAsync(null)">Formayı kaldır</button>
+            }
+            <button type="submit" class="primary" disabled="@busy">@(busy ? "Kaydediliyor…" : "Kaydet")</button>
+        </div>
+    </form>
+}
+
+@code {
+    private Me? me;
+    private bool loadFailed;
+    private bool busy;
+    private JerseyColor color = JerseyColor.Red;
+    private string number = "10";
+    private string? numberError;
+    private string? problem;
+
+    // Numara yazılırken (boş ya da 0) son geçerli hâli değil "1" çizilir: önizleme hiç kaybolmaz.
+    private Jersey Preview => new(color, ParsedNumber ?? 1);
+
+    private int? ParsedNumber => int.TryParse(number, System.Globalization.NumberStyles.None, null, out var n) && n is >= 1 and <= 99 ? n : null;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        loadFailed = false;
+        me = await MeApi.GetAsync();
+        loadFailed = me is null;
+        if (me?.Profile?.Jersey is { } jersey)
+        {
+            (color, number) = (jersey.Color, jersey.Number.ToString());
+        }
+    }
+
+    private void NumberChanged(ChangeEventArgs e) => (number, numberError) = (e.Value?.ToString()?.Trim() ?? "", null);
+
+    private Task SaveAsync()
+    {
+        if (ParsedNumber is not { } valid)
+        {
+            numberError = "1 ile 99 arasında bir numara yaz.";
+            return Task.CompletedTask;
+        }
+
+        return SendAsync(new Jersey(color, valid));
+    }
+
+    private async Task SendAsync(Jersey? jersey)
+    {
+        if (busy)
+        {
+            return;
+        }
+
+        (busy, problem) = (true, null);
+        var result = await MeApi.ChooseJerseyAsync(jersey);
+        busy = false;
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo("/me?saved=jersey");
+            return;
+        }
+
+        problem = result.Unreachable
+            ? "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene."
+            : "Kaydedilemedi. Tekrar dene.";
+    }
+}

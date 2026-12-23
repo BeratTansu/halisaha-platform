@@ -25,7 +25,7 @@ else if (profile is null)
 else
 {
     <div class="friend-head">
-        <span class="avatar large" aria-hidden="true">@FriendText.Initials(profile.DisplayName)</span>
+        <Avatar Name="@profile.DisplayName" Jersey="profile.Jersey" Size="large" />
         <span class="col">
             <h1>@profile.DisplayName</h1>
             <span class="muted">Arkadaşsınız · @FriendText.Since(profile.Since)</span>

@@ -1,0 +1,26 @@
+@* Oyuncunun avatarı (Dilim 29): seçtiyse formanın rengi ve numarası, seçmediyse adının baş harfleri. Süs: adı hep yanında yazar. *@
+@if (Jersey is { } jersey)
+{
+    <span class="avatar has-jersey @Size @JerseyText.Css(jersey.Color)" aria-hidden="true">
+        <svg viewBox="0 0 48 48" focusable="false">
+            <path class="jersey-body" d="M17 6 L6 11 L2.5 21 L10 24 L12 21.5 V42 H36 V21.5 L38 24 L45.5 21 L42 11 L31 6 C29.5 10.5 18.5 10.5 17 6 Z"></path>
+            <text class="jersey-number" x="24" y="34" text-anchor="middle">@jersey.Number</text>
+        </svg>
+    </span>
+}
+else
+{
+    <span class="avatar @Size" aria-hidden="true">@FriendText.Initials(Name)</span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = "";
+
+    [Parameter]
+    public Jersey? Jersey { get; set; }
+
+    /// <summary>Boş (40 px), <c>large</c>, <c>small</c>.</summary>
+    [Parameter]
+    public string? Size { get; set; }
+}

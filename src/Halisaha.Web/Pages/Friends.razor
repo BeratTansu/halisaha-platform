@@ -53,7 +53,7 @@ else if (!showRequests)
             {
                 <li>
                     <a class="friend-row" href="/friends/@friend.UserId" data-friend="@friend.UserId">
-                        <span class="avatar" aria-hidden="true">@FriendText.Initials(friend.DisplayName)</span>
+                        <Avatar Name="@friend.DisplayName" Jersey="friend.Jersey" />
                         <span class="col">
                             <span class="name">@friend.DisplayName</span>
                             <span class="muted">@PositionNames.Of(friend.Position)</span>

@@ -937,6 +937,29 @@ form.code-row input {
     font-size: 0.9rem;
 }
 
+section + button.wide {
+    margin-top: var(--space-3);
+}
+
+/* Dilim 29: solda avatar. Satırın sonunda yazılı (süs), yeri burada. */
+.roster li.with-avatar {
+    grid-template-columns: 36px 1fr auto;
+}
+
+.with-avatar > .avatar {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
+}
+
+.with-avatar > span:first-child, .with-avatar .roster-meta {
+    grid-column: 2;
+}
+
+.roster .with-avatar .call {
+    grid-column: 3;
+}
+
 .tag {
     padding: 1px 8px;
     border-radius: var(--radius-pill);
@@ -2322,6 +2345,112 @@ form > .button.wide {
     width: 64px;
     height: 64px;
     font-size: 1.3rem;
+}
+
+.avatar.small {
+    width: 36px;
+    height: 36px;
+    font-size: 0.75rem;
+}
+
+.avatar.huge {
+    width: 112px;
+    height: 112px;
+    font-size: 2.2rem;
+}
+
+/* ---------- Dilim 29: hazır avatar (forma rengi + numara) ---------- */
+.avatar.has-jersey {
+    background: var(--surface-sunk);
+    border: 1px solid var(--line);
+    box-sizing: border-box;
+}
+
+.has-jersey svg {
+    width: 78%;
+    height: 78%;
+    display: block;
+}
+
+.jersey-body {
+    fill: var(--jersey);
+    stroke: rgba(244, 246, 248, 0.35);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+}
+
+.jersey-number {
+    fill: var(--jersey-ink);
+    font-family: var(--font-display);
+    font-size: 19px;
+    font-weight: 900;
+}
+
+.jersey-red { --jersey: #C62F2F; --jersey-ink: #FFFFFF; }
+.jersey-orange { --jersey: #E8761C; --jersey-ink: #1B1300; }
+.jersey-yellow { --jersey: #F4C524; --jersey-ink: #1B1300; }
+.jersey-green { --jersey: #1F7A43; --jersey-ink: #FFFFFF; }
+.jersey-turquoise { --jersey: #2CB5AE; --jersey-ink: #08201F; }
+.jersey-blue { --jersey: #2459C4; --jersey-ink: #FFFFFF; }
+.jersey-purple { --jersey: #6C3FB5; --jersey-ink: #FFFFFF; }
+.jersey-pink { --jersey: #E58BB4; --jersey-ink: #2A0E1B; }
+.jersey-white { --jersey: #F4F6F8; --jersey-ink: #0E1A2B; }
+.jersey-black { --jersey: #14181F; --jersey-ink: #F4F6F8; }
+
+.identity {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.identity-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.edit-jersey {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch);
+    margin-bottom: -10px;
+    font-weight: 600;
+}
+
+.jersey-preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.jersey-preview .name {
+    margin: 0;
+}
+
+.swatches {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--space-2);
+}
+
+.swatch {
+    min-height: var(--touch-main);
+    padding: 0;
+    border: 1px solid rgba(244, 246, 248, 0.35);
+    background: var(--jersey);
+}
+
+.swatch[aria-pressed="true"] {
+    outline: 3px solid var(--amber);
+    outline-offset: 2px;
+}
+
+.jersey-number-input {
+    width: 96px;
+    font-family: var(--font-display);
+    font-size: 1.8rem;
+    font-weight: 900;
+    text-align: center;
 }
 
 .avatar.tiny {

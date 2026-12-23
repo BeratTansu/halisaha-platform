@@ -26,7 +26,8 @@ public sealed record MeProfile(
     bool AssessmentPending = false,
     IReadOnlyList<AttributeScore>? Attributes = null,
     MatchRecord? MatchRecord = null,
-    bool ShowProfileToFriends = true);
+    bool ShowProfileToFriends = true,
+    Jersey? Jersey = null);
 
 /// <summary>Dilim 22: "geldi" olduğun tamamlanmış maçlar, MVP sayısı ve kadroda gösterme tercihi.</summary>
 public sealed record MatchRecord(bool ShowOnRoster, int Matches, int Mvps);
@@ -132,6 +133,11 @@ public sealed class MeClient(HttpClient http)
         ArgumentNullException.ThrowIfNull(form);
         return ApiCall.SendAsync(ct => http.PutAsJsonAsync("api/me/profile", form.ToRequest(), ApiJson.Options, ct), cancellationToken);
     }
+
+    /// <summary><c>PUT /api/me/jersey</c> (Dilim 29): forma rengi ve numarası; <c>null</c> formayı kaldırır.</summary>
+    public Task<ApiResult> ChooseJerseyAsync(Jersey? jersey, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(
+            ct => http.PutAsJsonAsync("api/me/jersey", new { color = jersey?.Color, number = jersey?.Number }, ApiJson.Options, ct), cancellationToken);
 
     /// <summary>
     /// <c>POST /api/auth/password</c> (Dilim 17). Adres /api/auth: tarayıcı bu cihazın oturum çerezini gönderir, sunucu bu
