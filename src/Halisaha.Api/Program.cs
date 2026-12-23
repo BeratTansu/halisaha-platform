@@ -67,7 +67,9 @@ builder.Services.AddReverseProxy(required: builder.Environment.IsProduction());
 builder.Services.AddPersistentDataProtectionKeys(builder.Configuration, required: builder.Environment.IsProduction());
 
 // Uygulamanın saati (Karar 7): handler'lar "şimdi"yi buradan alır; testler sahte saat verebilir.
-builder.Services.AddSingleton(TimeProvider.System);
+// Dilim 31: seed-demo geçmiş maçları kurarken saati oynatır; yalnızca o komutta ve yalnızca Development'ta.
+builder.Services.AddSingleton<TimeProvider>(
+    args is [SeedDemoCommandLine.Verb] && builder.Environment.IsDevelopment() ? new DemoClock() : TimeProvider.System);
 
 // Bildirimlerin saklama süresi (Dilim 21): 30 günden eskiler açılışta ve 6 saatte bir silinir. Komut satırı modları
 // (create-admin, migrate, seed-demo, eval-listings) host'u başlatmadığı için onlarda çalışmaz.

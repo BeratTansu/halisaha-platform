@@ -3,10 +3,8 @@ using FluentValidation;
 using Halisaha.Application.Abstractions.Identity;
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Commands.Availability;
-using Halisaha.Application.Commands.Matches;
 using Halisaha.Application.Commands.Me;
 using Halisaha.Application.Commands.Register;
-using Halisaha.Application.Commands.Requests;
 using Halisaha.Application.Queries.Venues;
 using Halisaha.Domain.Common;
 using Halisaha.Domain.Entities;
@@ -16,13 +14,13 @@ using MatchType = Halisaha.Domain.Enums.MatchType;
 namespace Halisaha.Api.Administration;
 
 /// <summary>
-/// Takım dengelemeyi göstermek için hazır sahne (Dilim 28): <c>dotnet run --project src/Halisaha.Api -- seed-demo</c>. Dengeleme
-/// kadroda en az iki üye ister ve +1'ler sayılmaz; tek hesapla gösterilemez. Komut 14 üyeli, dolu, 7'ye 7 bir karma maç kurar ve
-/// organizatörün girişini yazar. HTTP sunucusu açılmaz.
+/// Gösterime hazır sahne (Dilim 28, Dilim 31'de genişledi): <c>dotnet run --project src/Halisaha.Api -- seed-demo</c>. On sekiz hesap,
+/// oynanmış ve yaklaşan maçlar (<see cref="DemoStory"/>) ve yarın için dolu, dengelenmemiş, 7'ye 7 bir karma maç. Girişi ve adresleri
+/// yazar; HTTP sunucusu açılmaz.
 /// <para>
 /// Yalnızca Development'ta: hesapların parolası bu dosyada, yani herkesçe biliniyor. Satırlar veritabanına elle yazılmaz, uygulamanın
-/// kendi komutlarıyla oluşur (kayıt, profil soruları, maç, başvuru, kabul): kurallar bir gün değişirse demo da onlara uyar ya da
-/// burada hata verir. Tekrar çalıştırılabilir: hesaplar ve saha yeniden kullanılır, her seferinde yeni, dengelenmemiş bir maç açılır.
+/// kendi komutlarıyla oluşur: kurallar bir gün değişirse demo da onlara uyar ya da burada hata verir. Tekrar çalıştırılabilir: hesaplar,
+/// sahalar ve geçmiş yeniden kullanılır, her seferinde yeni, dengelenmemiş bir maç açılır.
 /// </para>
 /// </summary>
 internal static class SeedDemoCommandLine
@@ -39,9 +37,14 @@ internal static class SeedDemoCommandLine
 
     public const string Password = "halisaha-demo-1";
     public const string VenueName = "Demo Halı Saha";
+    public const string SecondVenueName = "Demo Arena";
+    public const string FullMatchDescription = "Demo maçı";
 
     private const int TeamSize = 7;
     private const int StartHour = 21;
+
+    /// <summary>Hesaplar geçmişteki ilk maçtan önce açılmış olsun.</summary>
+    private const int MemberSinceDays = 42;
     private const string Province = "İstanbul";
     private const string District = "Kadıköy";
 
@@ -52,6 +55,9 @@ internal static class SeedDemoCommandLine
         int[] Attributes, int? Goalkeeping, int Frequency, int TeamHistory, JerseyColor? Color, int? Number)
     {
         public string Email => $"{Ascii(FirstName)}@demo.halisaha.local";
+
+        /// <summary>1–5: takım arkadaşlarının ona vereceği puanın ortası. Kalecide kalecilik cevabı.</summary>
+        public int Strength => 1 + (Position == Position.Goalkeeper ? Goalkeeping!.Value : (int)Math.Round(Attributes.Average()));
 
         private static string Ascii(string name) =>
             string.Concat(name.ToLowerInvariant().Select(c => c switch { 'ş' => 's', 'ı' => 'i', 'ö' => 'o', 'ü' => 'u', 'ç' => 'c', 'ğ' => 'g', _ => c }));
@@ -79,6 +85,17 @@ internal static class SeedDemoCommandLine
         new("Yusuf", "Özkan", Position.Forward, PlayingSide.Any, Position.Defender, [2, 1, 1, 1, 1], null, 1, 1, null, null),
     ];
 
+    /// <summary>Dolu maçta olmayanlar: başvuranlar ve müsait oyuncular.</summary>
+    internal static readonly IReadOnlyList<DemoPlayer> Extras =
+    [
+        new("Cem", "Uçar", Position.Midfielder, PlayingSide.Right, Position.Forward, [3, 2, 3, 3, 2], null, 3, 2, JerseyColor.Pink, 20),
+        new("Umut", "Işık", Position.Forward, PlayingSide.Center, null, [3, 3, 2, 2, 1], null, 2, 1, JerseyColor.Green, 99),
+        new("Selim", "Güneş", Position.Goalkeeper, PlayingSide.Any, null, [2, 1, 2, 2, 2], 3, 3, 2, JerseyColor.Orange, 1),
+        new("Kaan", "Şen", Position.Forward, PlayingSide.Left, Position.Midfielder, [4, 3, 3, 3, 1], null, 3, 2, JerseyColor.Turquoise, 17),
+    ];
+
+    internal static IEnumerable<DemoPlayer> Everyone => Players.Concat(Extras);
+
     public static async Task<int> RunAsync(IServiceProvider services, IHostEnvironment environment, TextWriter output)
     {
         if (!environment.IsDevelopment())
@@ -90,22 +107,32 @@ internal static class SeedDemoCommandLine
 
         try
         {
+            // Program.cs bu komutta gerçek saatin yerine DemoClock koyar; koymadıysa geçmiş maçlar kurulamaz, yarım bir demo bırakmayalım.
+            var clock = services.GetRequiredService<TimeProvider>() as DemoClock
+                ?? throw new InvalidOperationException($"{Verb} needs the {nameof(DemoClock)}.");
+            clock.Reset();
+            var now = clock.GetUtcNow();
             var districtId = await FindDistrictAsync(services);
-            var memberIds = new List<Guid>();
-            foreach (var player in Players)
+
+            clock.Set(now.AddDays(-MemberSinceDays));
+            var ids = new Dictionary<string, Guid>();
+            foreach (var player in Everyone)
             {
-                memberIds.Add(await EnsureMemberAsync(services, player, districtId));
+                ids[player.FirstName] = await EnsureMemberAsync(services, player, districtId);
             }
 
-            var venueId = await EnsureVenueAsync(services, districtId);
-            var startsAt = TomorrowEvening(services.GetRequiredService<TimeProvider>().GetUtcNow());
-            var matchId = await CreateFullMatchAsync(services, memberIds, venueId, startsAt);
+            clock.Reset();
+            var venueId = await EnsureVenueAsync(services, districtId, VenueName, "Demo Sokak 1", 40.9819, 29.0576);
+            var secondVenueId = await EnsureVenueAsync(services, districtId, SecondVenueName, "Demo Caddesi 7", 40.9903, 29.0290);
+            var story = new DemoStory(services, clock, ids, districtId, venueId, secondVenueId);
+            var startsAt = DemoStory.AtHour(now, 1, StartHour);
+            var matchId = await story.TellAsync(now, startsAt);
 
             var local = TimeZoneInfo.ConvertTime(startsAt, AvailabilityClock.Zone);
-            await output.WriteLineAsync($"Demo match is ready: {memberIds.Count} members, {TeamSize} v {TeamSize}, {local.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}, {VenueName}.");
-            await output.WriteLineAsync($"  Sign in : {Players[0].Email} / {Password}");
-            await output.WriteLineAsync($"  Open    : /matches/{matchId}/manage");
-            await output.WriteLineAsync("  The other members use the same password.");
+            await output.WriteLineAsync($"Demo is ready: {ids.Count} members with played and upcoming matches.");
+            await output.WriteLineAsync($"  Sign in : {Players[0].Email} / {Password} (the other members use the same password)");
+            await output.WriteLineAsync($"  Balance : /matches/{matchId}/manage ({Players.Count} members, {TeamSize} v {TeamSize}, {local.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}, {VenueName})");
+            await output.WriteLineAsync("  Approve : yesterday's match waits for the organizer; open it from Notifications.");
             return Success;
         }
         catch (ValidationException exception)
@@ -180,16 +207,17 @@ internal static class SeedDemoCommandLine
     /// <summary>
     /// Saha doğrudan depoyla: <c>CreateVenueHandler</c> "Admin … created venue" diye işlem kaydı düşer, burada admin yok.
     /// </summary>
-    private static async Task<int> EnsureVenueAsync(IServiceProvider services, int districtId)
+    private static async Task<int> EnsureVenueAsync(
+        IServiceProvider services, int districtId, string name, string address, double latitude, double longitude)
     {
         var venues = await InScopeAsync<IVenueQueries, IReadOnlyList<VenueResult>>(
             services, queries => queries.ListActiveAsync(districtId, CancellationToken.None));
-        if (venues.FirstOrDefault(v => v.Name == VenueName) is { } existing)
+        if (venues.FirstOrDefault(v => v.Name == name) is { } existing)
         {
             return existing.Id;
         }
 
-        var venue = new Venue(VenueName, "Demo Sokak 1", 40.9819, 29.0576, districtId);
+        var venue = new Venue(name, address, latitude, longitude, districtId);
         await using var scope = services.CreateAsyncScope();
         var repository = scope.ServiceProvider.GetRequiredService<IVenueRepository>();
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().ExecuteInTransactionAsync(_ =>
@@ -198,34 +226,6 @@ internal static class SeedDemoCommandLine
             return Task.CompletedTask;
         }, CancellationToken.None);
         return venue.Id;
-    }
-
-    /// <summary>Organizatör maçı açar (kendisi kadroda), öbürleri başvurur, organizatör kabul eder.</summary>
-    private static async Task<Guid> CreateFullMatchAsync(IServiceProvider services, List<Guid> memberIds, int venueId, DateTimeOffset startsAt)
-    {
-        var organizerId = memberIds[0];
-        var matchId = await InScopeAsync<CreateMatchHandler, Guid>(services, handler => handler.HandleAsync(
-            new CreateMatchCommand(organizerId, venueId, MatchType.Mixed, startsAt, TeamSize, ExternalPlayerCount: 0, "Demo maçı"), CancellationToken.None));
-
-        foreach (var playerId in memberIds.Skip(1))
-        {
-            var requestId = await InScopeAsync<ApplyToMatchHandler, Guid>(
-                services, handler => handler.HandleAsync(new ApplyToMatchCommand(playerId, matchId), CancellationToken.None));
-            await InScopeAsync<AcceptRequestHandler, object?>(services, async handler =>
-            {
-                await handler.HandleAsync(new RespondToRequestCommand(organizerId, matchId, requestId), CancellationToken.None);
-                return null;
-            });
-        }
-
-        return matchId;
-    }
-
-    /// <summary>Yarın 21:00, Türkiye saatiyle: komut ne zaman çalışırsa çalışsın maç başlamamış olur.</summary>
-    private static DateTimeOffset TomorrowEvening(DateTimeOffset now)
-    {
-        var local = AvailabilityClock.Today(now).AddDays(1).ToDateTime(new TimeOnly(StartHour, 0));
-        return new DateTimeOffset(local, AvailabilityClock.Zone.GetUtcOffset(local)).ToUniversalTime();
     }
 
     /// <summary>Her adım kendi scope'unda, tıpkı ayrı bir HTTP isteği gibi: maç kilidi, önceden izlenen varlık yokken alınmalı.</summary>

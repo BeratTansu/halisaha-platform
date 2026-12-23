@@ -7,6 +7,7 @@ using Halisaha.Api.Tests.Fixtures;
 using Halisaha.Domain.Enums;
 using Halisaha.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -42,11 +43,12 @@ public sealed class SeedDemoCommandLineTests(ApiFixture fixture)
     [Fact]
     public async Task InDevelopment_AFullMixedMatchIsReady_AndTheOrganizerCanBalanceIt()
     {
-        await using var factory = await fixture.CreateFactoryWithEmptyDatabaseAsync();
+        await using var factory = await CreateFactoryAsync();
 
         Assert.Equal(SeedDemoCommandLine.Success, await RunAsync(factory));
 
-        var match = await QueryAsync(factory, c => c.Matches.Include(m => m.Participations).Include(m => m.Guests).SingleAsync());
+        var match = await QueryAsync(factory, c => c.Matches.Include(m => m.Participations).Include(m => m.Guests)
+            .SingleAsync(m => m.Description == "Demo maçı"));
         Assert.Equal((MatchType.Mixed, 14, 14, 0), (match.Type, match.Capacity, match.Participations.Count, match.Guests.Count));
 
         var client = factory.CreateClient();
@@ -63,10 +65,12 @@ public sealed class SeedDemoCommandLineTests(ApiFixture fixture)
     [Fact]
     public async Task TheMembers_DifferInLevelLineAndAttributes_AndAnsweredTheProfileQuestions()
     {
-        await using var factory = await fixture.CreateFactoryWithEmptyDatabaseAsync();
+        await using var factory = await CreateFactoryAsync();
         await RunAsync(factory);
 
-        var profiles = await QueryAsync(factory, c => c.PlayerProfiles.AsNoTracking().ToListAsync());
+        var roster = await QueryAsync(factory, c => c.Matches.Where(m => m.Description == "Demo maçı")
+            .SelectMany(m => m.Participations).Select(p => p.PlayerId).ToListAsync());
+        var profiles = await QueryAsync(factory, c => c.PlayerProfiles.AsNoTracking().Where(p => roster.Contains(p.UserId)).ToListAsync());
 
         Assert.Equal(14, profiles.Count);
         Assert.All(profiles, p => Assert.False(p.IsAssessmentPending));
@@ -81,21 +85,109 @@ public sealed class SeedDemoCommandLineTests(ApiFixture fixture)
     [Fact]
     public async Task ASecondRun_ReusesTheAccountsAndTheVenue_AndOpensANewMatch()
     {
-        await using var factory = await fixture.CreateFactoryWithEmptyDatabaseAsync();
+        await using var factory = await CreateFactoryAsync();
         Assert.Equal(SeedDemoCommandLine.Success, await RunAsync(factory));
 
         Assert.Equal(SeedDemoCommandLine.Success, await RunAsync(factory));
 
-        Assert.Equal((14, 1, 2), (
+        Assert.Equal((18, 2, 2, 6, 4), (
             await QueryAsync(factory, c => c.PlayerProfiles.CountAsync()),
             await QueryAsync(factory, c => c.Venues.CountAsync()),
-            await QueryAsync(factory, c => c.Matches.CountAsync(m => m.Participations.Count() == 14))));
+            await QueryAsync(factory, c => c.Matches.CountAsync(m => m.Description == "Demo maçı")),
+            await QueryAsync(factory, c => c.Matches.CountAsync(m => m.Status == MatchStatus.Completed)),
+            await QueryAsync(factory, c => c.Matches.CountAsync(m => m.Status == MatchStatus.Open && m.Description != "Demo maçı"))));
+    }
+
+    [Fact]
+    public async Task TheHistory_HasScoresGoalsRatingsAndWinners_AndYesterdayWaitsForApproval()
+    {
+        await using var factory = await CreateFactoryAsync();
+        await RunAsync(factory);
+
+        var played = await QueryAsync(factory, c => c.Matches.AsNoTracking().Include(m => m.Participations).Include(m => m.Guests).Include(m => m.Mvps)
+            .Where(m => m.Status == MatchStatus.Completed).OrderBy(m => m.StartsAt).ToListAsync());
+        Assert.Equal(6, played.Count);
+        Assert.All(played, m => Assert.NotNull(m.Score));
+        Assert.All(played, m => Assert.True(m.StartsAt < DateTimeOffset.UtcNow));
+
+        var finished = played[..^1];
+        Assert.All(finished, m => Assert.All(m.Participations, p => Assert.False(p.IsAwaitingApproval)));
+        Assert.All(finished, m => Assert.NotEmpty(m.Mvps));
+        Assert.All(finished, m => Assert.Contains(m.Participations, p => p.Approved is { Goals: > 0 }));
+        Assert.All(played[^1].Participations, p => Assert.True(p.IsAwaitingApproval));
+
+        // Dünkü maçta "Hepsi doğru" gerçekten geçer: yazılan goller skoru aşmıyor.
+        var client = factory.CreateClient();
+        var token = await LoginAsync(client);
+        var last = played[^1];
+        var body = new
+        {
+            players = last.Participations.Select(p => new
+            {
+                playerId = p.PlayerId, declaredGoals = p.DeclaredGoals, declaredAssists = p.DeclaredAssists, goals = p.DeclaredGoals, assists = p.DeclaredAssists,
+            }),
+        };
+        var request = new HttpRequestMessage(HttpMethod.Put, $"/api/matches/{last.Id}/stats/approvals") { Content = JsonContent.Create(body) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(request)).StatusCode);
+    }
+
+    /// <summary>Provada görülen, sunumda da çıkar: golcüler ve maçın oyuncuları rastgele Id'lere bağlı değil.</summary>
+    [Fact]
+    public async Task EveryNewDatabase_TellsTheSameStory()
+    {
+        var stories = new List<string[]>();
+        for (var i = 0; i < 2; i++)
+        {
+            await using var factory = await CreateFactoryAsync();
+            Assert.Equal(SeedDemoCommandLine.Success, await RunAsync(factory));
+            stories.Add(await QueryAsync(factory, async c =>
+            {
+                var names = await c.Users.ToDictionaryAsync(u => u.Id, u => u.FirstName);
+                var played = await c.Matches.AsNoTracking().Include(m => m.Participations).Include(m => m.Mvps)
+                    .Where(m => m.Status == MatchStatus.Completed).OrderBy(m => m.StartsAt).ToListAsync();
+                return played.SelectMany((m, n) => m.Participations.Select(p => $"{n} {names[p.PlayerId]} {p.DeclaredGoals}-{p.DeclaredAssists}")
+                    .Concat(m.Mvps.Select(v => $"{n} MVP {(v.PlayerId is { } id ? names[id] : "+1")}"))
+                    .Order(StringComparer.Ordinal)).ToArray();
+            }));
+        }
+
+        Assert.Equal(stories[0], stories[1]);
+    }
+
+    [Fact]
+    public async Task ThereAreFriendsApplicationsAnInvitationAndAvailablePlayers()
+    {
+        await using var factory = await CreateFactoryAsync();
+        await RunAsync(factory);
+
+        var ahmet = await QueryAsync(factory, c => c.Users.Where(u => u.Email == SeedDemoCommandLine.Players[0].Email).Select(u => u.Id).SingleAsync());
+        Assert.Equal((6, 1, 2, 1, 3), (
+            await QueryAsync(factory, c => c.Friendships.CountAsync(f => f.UserAId == ahmet || f.UserBId == ahmet)),
+            await QueryAsync(factory, c => c.FriendRequests.CountAsync(r => r.RecipientId == ahmet && r.Status == FriendRequestStatus.Pending)),
+            await QueryAsync(factory, c => c.MatchRequests.CountAsync(r => r.Type == RequestType.Application && r.Status == RequestStatus.Pending)),
+            await QueryAsync(factory, c => c.MatchRequests.CountAsync(r => r.Type == RequestType.Invitation && r.Status == RequestStatus.Pending && r.PlayerId == ahmet)),
+            await QueryAsync(factory, c => c.PlayerAvailabilities.CountAsync())));
+
+        // Zilde yalnızca cevap bekleyenler: kadroların kurulurkenki başvuruları okunmuş.
+        Assert.Equal(
+            [NotificationType.ApplicationReceived, NotificationType.ApplicationReceived, NotificationType.InvitationReceived,
+                NotificationType.FriendRequestReceived, NotificationType.StatsAwaitingApproval],
+            await QueryAsync(factory, c => c.Notifications.Where(n => n.RecipientUserId == ahmet && n.ReadAt == null).Select(n => n.Type).OrderBy(t => t).ToListAsync()));
+    }
+
+    [Fact]
+    public async Task TheRunningServer_NeverUsesTheDemoClock()
+    {
+        await using var factory = TestApp.Create(TestApp.UnusedConnectionString);
+
+        Assert.Same(TimeProvider.System, factory.Services.GetRequiredService<TimeProvider>());
     }
 
     [Fact]
     public async Task AnAccountWithAnotherPassword_Returns1_AndSaysWhy()
     {
-        await using var factory = await fixture.CreateFactoryWithEmptyDatabaseAsync();
+        await using var factory = await CreateFactoryAsync();
         var districtId = await QueryAsync(factory, c => c.Districts.OrderBy(d => d.Id).Select(d => d.Id).FirstAsync());
         var registered = await factory.CreateClient().PostAsJsonAsync("/api/auth/register", new
         {
@@ -114,6 +206,11 @@ public sealed class SeedDemoCommandLineTests(ApiFixture fixture)
         Assert.Contains("auth.email_taken", _output.ToString());
         Assert.Equal(0, await QueryAsync(factory, c => c.Matches.CountAsync()));
     }
+
+    // Program.cs'in seed-demo komutunda yaptığı: gerçek saat yerine DemoClock.
+    private Task<WebApplicationFactory<Program>> CreateFactoryAsync() =>
+        fixture.CreateFactoryWithEmptyDatabaseAsync(builder => builder.ConfigureTestServices(
+            services => services.AddSingleton<TimeProvider>(new DemoClock())));
 
     private Task<int> RunAsync(WebApplicationFactory<Program> factory, string environment = "Development") =>
         SeedDemoCommandLine.RunAsync(factory.Services, new Env(environment), _output);
