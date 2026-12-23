@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Bu repoda çalışan yapay zekâ araçları (Claude, Codex, …) ve yeni gelenler için kısa kurallar. Ürün: halısahada eksik oyuncu
-bulma, takım dengeleme ve ilan çözümleme. .NET 10, ASP.NET Core Web API, EF Core, PostgreSQL 17, Blazor WebAssembly.
+Bu repoda çalışan yapay zekâ araçları (Claude, Codex, …) ve yeni gelenler için kısa kurallar. Ürün: Sahaya Gel; halısahada eksik
+oyuncu bulma, takım dengeleme ve ilan çözümleme. .NET 10, ASP.NET Core Web API, EF Core, PostgreSQL 17, Blazor WebAssembly.
 
 ## Komutlar
 
@@ -13,12 +13,14 @@ bulma, takım dengeleme ve ilan çözümleme. .NET 10, ASP.NET Core Web API, EF 
 | Derle | `dotnet build Halisaha.slnx -warnaserror` |
 | Test | `dotnet test Halisaha.slnx` (Docker açık olmalı: Testcontainers) |
 | Dengeleme demosu | `dotnet run --project src/Halisaha.Api -- seed-demo` (yalnızca Development) |
+| Canlı imajı ve betikleri dene | `docker build -t ghcr.io/berattansu/halisaha-platform:local .`, sonra `deploy/test/smoke.sh local` ve `deploy/test/ops.sh local` (Linux; CI da koşar) |
 
 ## Mimari
 
 - `Api → Application ← Infrastructure`, hepsi `→ Domain`. Domain hiçbir projeye, EF'e ya da HTTP'ye bağımlı değildir.
 - **İş kuralı API tarafındadır**: durum geçişi ve koşullar `Domain`'de, akış `Application` handler'ında. Controller yalnızca çevirir.
 - `Halisaha.Web` ayrı bir istemcidir; diğer projelere referans vermez, iş kuralı taşımaz. Mobil de aynı API'yi kullanacak.
+- Kullanıcının gördüğü ad `Brand` (Web) ve `ProductName` (mailler) sabitlerinden gelir; metne elle yazılmaz.
 - Handler'lar somut sınıftır; MediatR ve AutoMapper yok. Yeni soyutlama ancak ikinci gerçek kullanımda.
 - Yazma `IUnitOfWork.ExecuteInTransactionAsync` içinde. Maçı değiştiren komut önce maç satırını kilitler (`LockedMatch`).
   Profil ve maç birlikte kilitlenecekse sıra **profil → maç**. Ters sıra deadlock demektir.
@@ -31,7 +33,10 @@ bulma, takım dengeleme ve ilan çözümleme. .NET 10, ASP.NET Core Web API, EF 
 - Repo herkese açık. Parola, anahtar, IP ya da gerçek kişi verisi yazılmaz; testte ve belgede de. Örnek ayar `.env.example`'a boş girer.
 - Yeni uç varsayılan olarak giriş ister. `[AllowAnonymous]` bilinçli karardır; yetkisiz herkes için olumsuz test yazılır.
 - E-posta, telefon, konum, parola, token ve ilan metni log'a yazılmaz.
-- Geliştirme ayarları (`docker-compose.yml`, `appsettings.Development.json`, `seed-demo`) canlıda kullanılmaz.
+- Geliştirme ayarları (`docker-compose.yml`, `appsettings.Development.json`, `seed-demo`) canlıda kullanılmaz. Canlının dosyaları `deploy/`,
+  anlatımı `docs/deploy.md`.
+- Migration bir önceki sürümü bozmaz: `deploy.sh` şemayı eski sürüm çalışırken günceller. Kolon silmek iki sürümde yapılır.
+- Uygulamanın veritabanı rolü tablo açamaz ve değiştiremez; çalışma anında DDL yazılmaz.
 
 ## Değişiklik yaparken
 

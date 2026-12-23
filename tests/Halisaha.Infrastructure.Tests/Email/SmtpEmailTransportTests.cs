@@ -18,7 +18,7 @@ public class SmtpEmailTransportTests
         var raw = await server.Received.Task.WaitAsync(TimeSpan.FromSeconds(5));
         var mail = MimeMessage.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(raw)));
         Assert.Equal("mert@example.test", Assert.IsType<MailboxAddress>(Assert.Single(mail.To)).Address);
-        Assert.Equal("Halısaha parolanı sıfırla", mail.Subject);
+        Assert.Equal("Sahaya Gel parolanı sıfırla", mail.Subject);
         Assert.Equal(["EHLO", "MAIL", "RCPT", "DATA", "QUIT"], server.Commands);
     }
 

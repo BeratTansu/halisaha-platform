@@ -93,7 +93,7 @@ public sealed class SignUpForm
         return errors;
     }
 
-    public const string AdultRule = "Halısaha 18 yaş ve üstü içindir. Devam etmek için onayla.";
+    public const string AdultRule = Brand.Name + " 18 yaş ve üstü içindir. Devam etmek için onayla.";
 
     public const string PasswordRule = "Parola en az 8 karakter olmalı; en az bir rakam ve bir küçük harf içermeli.";
 

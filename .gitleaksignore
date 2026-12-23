@@ -5,3 +5,5 @@
 83011042fba49c0c18aac85bb4be75fc4928a884:tests/Halisaha.Api.Tests/Auth/LoginEndpointTests.cs:generic-api-key:153
 # "ToString parolayı göstermiyor" testinin uydurma parolası.
 8da46f6e6b7b11a72310cdf8ea664b653455b5f4:tests/Halisaha.Application.Tests/Commands/Register/RegisterCommandTests.cs:generic-api-key:53
+# CI'ın imajı denerken açtığı geçici hesabın uydurma parolası; veritabanı deneme bitince silinir.
+a428fd55e6883e799e3cd12eb9fc3f1bb5da78a5:deploy/test/smoke.sh:generic-api-key:23

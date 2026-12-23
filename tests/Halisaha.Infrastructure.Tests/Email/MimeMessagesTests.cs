@@ -11,10 +11,10 @@ public class MimeMessagesTests
         var mime = MimeMessages.Create(EmailTestData.Options(), EmailTestData.Message());
 
         var from = Assert.IsType<MailboxAddress>(Assert.Single(mime.From));
-        Assert.Equal(("Halısaha", "no-reply@halisaha.test"), (from.Name, from.Address));
+        Assert.Equal(("Sahaya Gel", "no-reply@halisaha.test"), (from.Name, from.Address));
         var to = Assert.IsType<MailboxAddress>(Assert.Single(mime.To));
         Assert.Equal(("Mert", "mert@example.test"), (to.Name, to.Address));
-        Assert.Equal("Halısaha parolanı sıfırla", mime.Subject);
+        Assert.Equal("Sahaya Gel parolanı sıfırla", mime.Subject);
         Assert.Equal("Merhaba Mert, bağlantı: https://halisaha.test/x", mime.TextBody);
         Assert.Equal("<p>Merhaba Mert</p>", mime.HtmlBody);
         Assert.IsType<MultipartAlternative>(mime.Body); // istemci HTML gösteremiyorsa düz metni gösterir

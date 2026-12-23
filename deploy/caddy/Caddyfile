@@ -1,0 +1,38 @@
+{
+	# Erişim logu kapalı (varsayılan). Hata logunda isteğin adresi durur ve bizde adresin kendisi gizli olabilir:
+	# /reset-password?token=…, /f/{token}, /api/friend-links/{token}. Tek tek yol saymak yerine adres hiç yazılmaz; yarın eklenen
+	# bir bağlantı unutulmaz. IP ve başlıklar da kişisel veri. Hatanın kendisi ve durum kodu kalır.
+	log {
+		format filter {
+			wrap json
+			fields {
+				request>uri delete
+				request>headers delete
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+			}
+		}
+	}
+	skip_install_trust
+}
+
+# http → https yönlendirmesi kendiliğinden.
+{$SITE_DOMAIN} {
+	header {
+		# Alt alan adları kapsanmaz (posta sunucusu gibi başkasının yönettiği bir ad olabilir).
+		Strict-Transport-Security "max-age=31536000"
+		# wasm-unsafe-eval: .NET çalışma zamanı WebAssembly derler; JavaScript eval'i açmaz. Stil özniteliği yalnızca öğe üstünde.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		# Sıfırlama ve davet bağlantısının adresi başka bir siteye "nereden geldi" diye gitmesin.
+		Referrer-Policy no-referrer
+		Permissions-Policy "geolocation=(self), camera=(), microphone=(), payment=()"
+		-Server
+		-Via
+	}
+
+	# Yabancıdan gelen X-Forwarded-* silinir, gerçek adres yazılır (Caddy'nin varsayılanı; trusted_proxies bilerek yok).
+	reverse_proxy api:8080
+}

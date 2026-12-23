@@ -403,6 +403,16 @@ legend {
     color: var(--amber);
 }
 
+/* Slogan adın altına yapışık durur; karttan uzaklığı adınki kadar. */
+.wordmark:has(+ .slogan) {
+    margin-bottom: var(--space-1);
+}
+
+.slogan {
+    margin: 0 0 var(--space-5);
+    color: var(--muted);
+}
+
 .switch {
     margin: 20px 0 0;
     color: var(--muted);

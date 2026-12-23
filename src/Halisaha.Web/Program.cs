@@ -38,7 +38,7 @@ var host = builder.Build();
 
 // Oturumu geri yükle: sayfa yenilenince bellek boşalır ama refresh çerezi durur. Çerez yoksa ya da reddedilirse
 // ziyaretçi anonim kalır (SessionEnded tetiklenmez); sunucuya ulaşılamazsa da anonim açılır, ilk 401 yeniden dener.
-// Bu süre boyunca index.html'deki "Halısaha yükleniyor…" görünür.
+// Bu süre boyunca index.html'deki "Sahaya Gel yükleniyor…" görünür.
 await host.Services.GetRequiredService<SessionRefresher>().RefreshAsync();
 
 await host.RunAsync();

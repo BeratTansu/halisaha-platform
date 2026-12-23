@@ -1,5 +1,6 @@
 # Her PR'da ve main'e her push'ta solution'ı derler ve bütün testleri (Testcontainers dahil) çalıştırır. Uyarı, bilinen açığı
-# olan paket (dolaylı olanlar dahil) ya da git geçmişine girmiş bir sır koşuyu kırar.
+# olan paket (dolaylı olanlar dahil) ya da git geçmişine girmiş bir sır koşuyu kırar. Sonra canlının imajı derlenir ve canlı
+# compose ile açılır; main'de aynı imaj GHCR'a konur. Sunucuya kurulum burada değil: elle, deploy/deploy.sh ile.
 name: CI
 
 on:
@@ -89,3 +90,49 @@ jobs:
       # --redact: bulunan değer CI log'una yazılmaz (repo herkese açık).
       - name: Scan the git history
         run: '"$RUNNER_TEMP/gitleaks/gitleaks" git --redact --verbose --no-banner .'
+
+  image:
+    name: Image
+    # Test edilmemiş ya da içinde sır olan bir commit'in imajı yayımlanmaz.
+    needs: [build-and-test, secrets]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/berattansu/halisaha-platform
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Hazır docker action'ları yerine düz komut: imajı yazma yetkisi olan işe dışarıdan kod girmez.
+      - name: Build the image
+        run: docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" --tag "$IMAGE:$GITHUB_SHA" .
+
+      - name: Start it with the production files
+        run: deploy/test/smoke.sh "$GITHUB_SHA"
+
+      # Kurulum, yedek ve geri yükleme betikleri: yedek alınamazsa durma, bozuk yedeği reddetme gibi kötü günler dahil.
+      - name: Try deploy, backup and restore
+        run: |
+          sudo apt-get update --quiet && sudo apt-get install --quiet --yes age rclone
+          deploy/test/ops.sh "$GITHUB_SHA"
+
+      # Etiket commit'in kendisi, "latest" yok: sunucuda hangi kodun çalıştığı hep belli, geri dönmek eski etiketi yazmaktır.
+      - name: Publish to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+
+      # Sunucunun yapacağı gibi: yereldeki silinir, depodaki indirilir ve açılır.
+      - name: Start the published image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker image rm "$IMAGE:$GITHUB_SHA"
+          deploy/test/smoke.sh "$GITHUB_SHA"
+          echo "Kurmak için sunucuda: \`deploy/deploy.sh $GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"

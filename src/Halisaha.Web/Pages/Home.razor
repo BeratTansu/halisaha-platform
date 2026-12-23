@@ -2,13 +2,13 @@
 @inject AccessTokenStore Tokens
 @inject NavigationManager Navigation
 
-<PageTitle>Halısaha</PageTitle>
+<PageTitle>@Brand.Name</PageTitle>
 
 @if (!Tokens.IsSignedIn)
 {
     <section class="hero">
-        <h1>Halısaha</h1>
-        <p>Eksik oyuncu mu? Bu akşam tamamla.</p>
+        <h1>@Brand.Name</h1>
+        <p>@Brand.Slogan</p>
 
         <div class="actions">
             <a class="button primary" href="/register">Kayıt ol</a>

@@ -1,0 +1,4 @@
+# Linux'ta (konteynerde, VPS'te) çalışan dosyalar Windows'ta da LF kalır: CRLF'li betik "bad interpreter" ile açılmaz.
+*.sh        text eol=lf
+Dockerfile  text eol=lf
+deploy/**   text eol=lf

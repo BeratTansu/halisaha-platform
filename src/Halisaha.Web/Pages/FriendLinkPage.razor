@@ -4,7 +4,7 @@
 @inject AccessTokenStore Tokens
 @inject NavigationManager Navigation
 
-<PageTitle>Arkadaş daveti · Halısaha</PageTitle>
+<PageTitle>Arkadaş daveti · @Brand.Name</PageTitle>
 
 @* Davet bağlantısının açıldığı sayfa (Dilim 26, A3 + B1). Girişsiz de görünür: kim ekliyor. Giriş yapmışsa tek dokunuş
    ("Ahmet Y. ile arkadaş ol"); yapmamışsa giriş ya da kayıt, sonra buraya dönülür. Tıklamak tek başına arkadaş yapmaz (B1). *@
@@ -23,7 +23,7 @@
     }
     else
     {
-        <p class="invite-line"><strong>@preview.OwnerName</strong> seni Halısaha'da arkadaş olarak ekliyor.</p>
+        <p class="invite-line"><strong>@preview.OwnerName</strong> seni @Brand.Name'de arkadaş olarak ekliyor.</p>
         <p class="muted">Arkadaş olunca birbirinizin pozisyonunu, maç sayısını ve seviyesini görürsünüz; maça davet etmek kolaylaşır.</p>
 
         @if (Tokens.IsSignedIn)

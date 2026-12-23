@@ -6,7 +6,7 @@
 @inject IJSRuntime Js
 @inject NavigationManager Navigation
 
-<PageTitle>Maç · Halısaha</PageTitle>
+<PageTitle>Maç · @Brand.Name</PageTitle>
 
 @* Maç detayı (Dilim 13). Düğmeleri sunucu seçer (viewer.actions); sayfa yalnızca çizer ve her işten sonra maçı yeniden
    okur: doğru olan sunucudaki durum. Paylaşılan link girişsiz açılırsa AppLayout girişe, girişten sonra buraya getirir. *@
@@ -445,7 +445,7 @@ else
         string outcome;
         try
         {
-            outcome = await Js.InvokeAsync<string>("halisahaShare.share", Navigation.Uri, "Halısaha maçı");
+            outcome = await Js.InvokeAsync<string>("halisahaShare.share", Navigation.Uri, $"{Brand.Name} maçı");
         }
         catch (JSException)
         {
