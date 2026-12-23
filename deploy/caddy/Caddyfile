@@ -1,7 +1,7 @@
 {
 	# Erişim logu kapalı (varsayılan). Hata logunda isteğin adresi durur ve bizde adresin kendisi gizli olabilir:
 	# /reset-password?token=…, /f/{token}, /api/friend-links/{token}. Tek tek yol saymak yerine adres hiç yazılmaz; yarın eklenen
-	# bir bağlantı unutulmaz. IP ve başlıklar da kişisel veri. Hatanın kendisi ve durum kodu kalır, izi API log'undaki traceId'de.
+	# bir bağlantı unutulmaz. IP ve başlıklar da kişisel veri. Hatanın kendisi ve durum kodu kalır.
 	log {
 		format filter {
 			wrap json

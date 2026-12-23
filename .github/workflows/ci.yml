@@ -114,6 +114,12 @@ jobs:
       - name: Start it with the production files
         run: deploy/test/smoke.sh "$GITHUB_SHA"
 
+      # Kurulum, yedek ve geri yükleme betikleri: yedek alınamazsa durma, bozuk yedeği reddetme gibi kötü günler dahil.
+      - name: Try deploy, backup and restore
+        run: |
+          sudo apt-get update --quiet && sudo apt-get install --quiet --yes age rclone
+          deploy/test/ops.sh "$GITHUB_SHA"
+
       # Etiket commit'in kendisi, "latest" yok: sunucuda hangi kodun çalıştığı hep belli, geri dönmek eski etiketi yazmaktır.
       - name: Publish to GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

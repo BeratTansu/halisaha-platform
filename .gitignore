@@ -13,3 +13,4 @@ TestResults/
 deploy/.release
 deploy/.lock
 deploy/backups/
+deploy/.check.log

@@ -14,11 +14,14 @@ failures=0
 
 finish() {
     local status=$?
+    # Compose etiketi temizlikte de ister; kurulum yarıda kaldıysa .release yoktur ve volume bir sonraki koşuya kalırdı.
+    export IMAGE_TAG="${IMAGE_TAG:-$(sed -n 's/^IMAGE_TAG=//p' .release 2>/dev/null || true)}"
+    export IMAGE_TAG="${IMAGE_TAG:-yok}"
     if [[ $status -ne 0 || $failures -ne 0 ]]; then
         ./dc.sh logs --tail 60 || true
     fi
     ./dc.sh --profile tools down --volumes --remove-orphans >/dev/null 2>&1 || true
-    rm -rf .env .release .lock backups "${work:-/nonexistent}"
+    rm -rf .env .release .lock .check.log backups "${work:-/nonexistent}"
     [[ $status -eq 0 && $failures -ne 0 ]] && status=1
     exit "$status"
 }
@@ -39,12 +42,13 @@ write_env() {
         .env.example > .env)
 }
 
-# check "ne beklendiği" komut…: hepsi denenir, ilk hatada durulmaz.
+# check "ne beklendiği" komut…: hepsi denenir, ilk hatada durulmaz. Çıktı yalnızca hatada görünür.
 check() {
-    if "${@:2}" >/dev/null 2>&1; then
+    if "${@:2}" > .check.log 2>&1; then
         echo "ok    $1"
     else
         echo "HATA  $1"
+        sed 's/^/      | /' .check.log | tail -n 30
         failures=$((failures + 1))
     fi
 }
