@@ -1,0 +1,8 @@
+# Önce hiçbir şey, sonra yalnızca derlemenin istediği: .env, .git, yedek ya da yarın eklenen bir dosya imaja kendiliğinden girmesin.
+*
+!src/
+**/bin/
+**/obj/
+# Geliştirme ayarı (repoda açık parola, şifresiz SMTP) canlı imajda bulunmaz.
+**/appsettings.Development.json
+**/Properties/launchSettings.json

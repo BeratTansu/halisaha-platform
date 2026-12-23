@@ -8,3 +8,8 @@ appsettings.*.local.json
 .env.*
 !.env.example
 TestResults/
+
+# Canlı sunucuda oluşanlar: çalışan sürüm, kilit, yedekler.
+deploy/.release
+deploy/.lock
+deploy/backups/
