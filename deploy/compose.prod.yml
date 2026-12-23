@@ -17,10 +17,11 @@ services:
   caddy:
     <<: *service
     image: caddy:2.11.9-alpine
+    # Canlıda hep 80 ve 443 (sertifika bunları ister). Yalnızca deploy/test değiştirir: CI makinesinde 443 dolu olabiliyor.
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
     environment:
       SITE_DOMAIN: ${SITE_DOMAIN:?}
     volumes:
@@ -117,7 +118,7 @@ services:
     # sayılmamalı. psql rolün ve veritabanının gerçekten var olduğuna bakar: kurulum betiği yarıda kalırsa PostgreSQL yeniden
     # başlayıp rolsüz de çalışır, pg_isready buna "hazır" der ve hata ancak migrate'te "parola yanlış" diye görünürdü.
     healthcheck:
-      test: [CMD-SHELL, "pg_isready --quiet --host=127.0.0.1 && psql --quiet --username=halisaha_owner --dbname=halisaha --command='SELECT 1'"]
+      test: [CMD-SHELL, "pg_isready --quiet --host=127.0.0.1 --username=halisaha_owner --dbname=halisaha && psql --quiet --username=halisaha_owner --dbname=halisaha --command='SELECT 1'"]
       interval: 10s
       timeout: 5s
       retries: 5

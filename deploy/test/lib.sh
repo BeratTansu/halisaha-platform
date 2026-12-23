@@ -9,6 +9,7 @@ if [[ -e .env || -e .release ]]; then
     exit 1
 fi
 export COMPOSE_PROJECT_NAME=sahayagel-test
+export HTTP_PORT=18080 HTTPS_PORT=18443
 
 failures=0
 
@@ -53,7 +54,8 @@ check() {
     fi
 }
 
-# --insecure: localhost'un sertifikasını Caddy kendisi üretir, kimse tanımaz.
-site() { curl --silent --insecure --max-time 15 "$@"; }
+# --insecure: localhost'un sertifikasını Caddy kendisi üretir, kimse tanımaz. --connect-to: adres canlıdaki gibi https://localhost
+# kalır, bağlantı denemenin portuna gider.
+site() { curl --silent --insecure --max-time 15 --connect-to "localhost:443:127.0.0.1:$HTTPS_PORT" "$@"; }
 healthy() { [[ "$(site --fail https://localhost/health)" == Healthy ]]; }
 sql() { ./dc.sh exec -T db psql -v ON_ERROR_STOP=1 --no-align --tuples-only --username="$1" --dbname=halisaha --command="$2"; }
