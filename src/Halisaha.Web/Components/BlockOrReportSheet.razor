@@ -1,5 +1,6 @@
 @using Halisaha.Web.Matches
 @inject FriendClient FriendApi
+@inject ChatClient ChatApi
 
 @* "Engelle ya da bildir" (Dilim 26, V4 B). Önce seçim: yalnızca engelle ya da bildir (bildir de engeller, A8). Bildirde sebep ve
    isteğe bağlı not. Karşı taraf hiçbirinden haberdar olmaz. StartWithReport: "Engellediklerim"den yeniden bildirmek (zaten
@@ -20,7 +21,7 @@
                     <span class="muted">Sebep seçersin, yönetici inceler. Ayrıca engellenir.</span>
                 </button>
             </div>
-            <p class="muted">@PlayerName hiçbirinden haberdar olmaz. Aynı maçta oynamanızı engellemez.</p>
+            <p class="muted">@PlayerName hiçbirinden haberdar olmaz. Aynı maçta oynamanızı engellemez; kadro sohbetinde birbirinizin yazdığını görmezsiniz.</p>
         }
         else
         {
@@ -43,6 +44,10 @@
             <label for="report-note">Kısa not (isteğe bağlı)</label>
             <textarea id="report-note" rows="3" maxlength="280" @bind="note" @bind:event="oninput"></textarea>
             <p class="hint">@(note?.Length ?? 0) / 280 · sağlık gibi özel bilgi yazma.</p>
+            @if (MessageId is not null)
+            {
+                <p class="hint" data-with-message>Mesajın metni bildirime eklenir; yönetici sohbetin gerisini göremez.</p>
+            }
             <p class="notice info">@PlayerName engellenir@(StartWithReport ? "" : " ve arkadaşlığınız biter"). Bildirdiğini bilmez.</p>
         }
 
@@ -80,6 +85,10 @@
     [Parameter]
     public (Guid MatchId, Guid ParticipationId)? Roster { get; set; }
 
+    /// <summary>Dilim 32: bir mesajdan; kişinin Id'si istemcide yok, mesajın metnini sunucu ekler.</summary>
+    [Parameter]
+    public Guid? MessageId { get; set; }
+
     [Parameter, EditorRequired]
     public string PlayerName { get; set; } = "";
 
@@ -111,9 +120,11 @@
         }
 
         busy = true;
-        var result = Roster is { } spot
-            ? await FriendApi.BlockFromRosterAsync(spot.MatchId, spot.ParticipationId)
-            : await FriendApi.BlockAsync(PlayerId);
+        var result = MessageId is { } message
+            ? await ChatApi.BlockSenderAsync(message)
+            : Roster is { } spot
+                ? await FriendApi.BlockFromRosterAsync(spot.MatchId, spot.ParticipationId)
+                : await FriendApi.BlockAsync(PlayerId);
         busy = false;
         if (!result.Succeeded)
         {
@@ -133,9 +144,11 @@
 
         busy = true;
         var cleaned = string.IsNullOrWhiteSpace(note) ? null : note;
-        var result = Roster is { } spot
-            ? await FriendApi.ReportFromRosterAsync(spot.MatchId, spot.ParticipationId, chosen, cleaned)
-            : await FriendApi.ReportAsync(PlayerId, chosen, cleaned);
+        var result = MessageId is { } message
+            ? await ChatApi.ReportAsync(message, chosen, cleaned)
+            : Roster is { } spot
+                ? await FriendApi.ReportFromRosterAsync(spot.MatchId, spot.ParticipationId, chosen, cleaned)
+                : await FriendApi.ReportAsync(PlayerId, chosen, cleaned);
         busy = false;
         if (!result.Succeeded)
         {

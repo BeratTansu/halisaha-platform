@@ -1,0 +1,19 @@
+@implements IDisposable
+@inject NotificationBadge Badge
+@inject NavigationManager Navigation
+
+@* Zil sekmesinin iki yarısı (Dilim 32): Bildirimler ve Mesajlar. Alttaki beş sekmeye altıncısı sığmaz. *@
+<nav class="segments inbox-tabs" aria-label="Bildirimler ve mesajlar">
+    <a class="segment" href="/notifications" aria-current="@(OnMessages ? null : "page")">Bildirimler</a>
+    <a class="segment" href="/messages" aria-current="@(OnMessages ? "page" : null)">Mesajlar @if (Badge.Messages > 0) {<span class="count-dot" aria-label="@($"{Badge.Messages} yeni")">@NotificationText.Count(Badge.Messages)</span>}</a>
+</nav>
+
+@code {
+    private bool OnMessages => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("messages", StringComparison.Ordinal);
+
+    protected override void OnInitialized() => Badge.Changed += OnBadgeChanged;
+
+    public void Dispose() => Badge.Changed -= OnBadgeChanged;
+
+    private void OnBadgeChanged() => _ = InvokeAsync(StateHasChanged);
+}

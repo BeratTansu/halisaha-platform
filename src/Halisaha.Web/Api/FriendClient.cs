@@ -47,7 +47,7 @@ public enum ReportReason { Harassment = 1, FakeAccount = 2, NoShow = 3, Other = 
 /// </summary>
 public sealed record AdminReport(
     Guid Id, string? ReporterName, Guid ReportedId, string ReportedName, ReportReason Reason, string? Note,
-    DateTimeOffset CreatedAt, DateTimeOffset? ReviewedAt, int ReportedOpenReports = 0, bool ReportedSuspended = false);
+    DateTimeOffset CreatedAt, DateTimeOffset? ReviewedAt, int ReportedOpenReports = 0, bool ReportedSuspended = false, string? MessageText = null);
 
 /// <summary>Arkadaşlar, istekler, davet bağlantısı, engel ve bildir uçları (Dilim 26).</summary>
 public sealed class FriendClient(HttpClient http)

@@ -31,7 +31,7 @@ else if (Tokens.IsSignedIn)
         @* Dilim 26 (V1 B): beşinci sekme, bana gelen açık istek sayısıyla. *@
         <NavLink href="/friends" Match="NavLinkMatch.Prefix" aria-label="@FriendsLabel"><span class="bell"><Icon Name="users" />@if (Badge.FriendRequests > 0) {<span class="bell-count" aria-hidden="true">@NotificationText.Count(Badge.FriendRequests)</span>}</span>Arkadaşlar</NavLink>
         @* Dilim 21 (21-8 A): dördüncü sekme, zil ve okunmamış sayısı. Sayı yoksa rozet hiç çizilmez. *@
-        <NavLink href="/notifications" Match="NavLinkMatch.All" aria-label="@BellLabel"><span class="bell"><Icon Name="bell" />@if (Badge.Unread > 0) {<span class="bell-count" aria-hidden="true">@NotificationText.Count(Badge.Unread)</span>}</span>Bildirimler</NavLink>
+        <NavLink href="/notifications" Match="NavLinkMatch.All" class="@BellClass" aria-label="@BellLabel"><span class="bell"><Icon Name="bell" />@if (Badge.Unread + Badge.Messages > 0) {<span class="bell-count" aria-hidden="true">@NotificationText.Count(Badge.Unread + Badge.Messages)</span>}</span>Bildirimler</NavLink>
         <NavLink href="/me" Match="NavLinkMatch.All"><Icon Name="user" />Profil</NavLink>
     </nav>
 }
@@ -43,7 +43,17 @@ else if (Tokens.IsSignedIn)
 
     private string FriendsLabel => Badge.FriendRequests > 0 ? $"Arkadaşlar, {Badge.FriendRequests} yeni istek" : "Arkadaşlar";
 
-    private string BellLabel => Badge.Unread > 0 ? $"Bildirimler, {Badge.Unread} okunmamış" : "Bildirimler";
+    // Dilim 32: mesajlar da bu sekmede; sayı ikisinin toplamı.
+    private string BellLabel => (Badge.Unread, Badge.Messages) switch
+    {
+        (0, 0) => "Bildirimler",
+        (var unread, 0) => $"Bildirimler, {unread} okunmamış",
+        (0, var messages) => $"Bildirimler, {messages} yeni mesaj",
+        var (unread, messages) => $"Bildirimler, {unread} okunmamış, {messages} yeni mesaj",
+    };
+
+    private string? BellClass =>
+        Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0] is "messages" ? "active" : null;
 
     protected override void OnInitialized()
     {

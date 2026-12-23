@@ -13,14 +13,17 @@ public sealed class NotificationBadge(NotificationClient notifications)
     /// <summary>Dilim 26 (V1 B): "Arkadaşlar" sekmesindeki rozet, bana gelen açık istek.</summary>
     public int FriendRequests { get; private set; }
 
+    /// <summary>Dilim 32: okunmamış mesaj; zil sekmesinin sayısına eklenir.</summary>
+    public int Messages { get; private set; }
+
     public event Action? Changed;
 
     public async Task RefreshAsync(CancellationToken cancellationToken = default)
     {
         if (await notifications.UnreadCountAsync(cancellationToken) is { } counts
-            && (counts.Count != Unread || counts.FriendRequests != FriendRequests))
+            && (counts.Count != Unread || counts.FriendRequests != FriendRequests || counts.Messages != Messages))
         {
-            (Unread, FriendRequests) = (counts.Count, counts.FriendRequests);
+            (Unread, FriendRequests, Messages) = (counts.Count, counts.FriendRequests, counts.Messages);
             Changed?.Invoke();
         }
     }
