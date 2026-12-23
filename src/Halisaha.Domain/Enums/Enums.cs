@@ -52,6 +52,12 @@ public enum NotificationType
     FriendRequestReceived = 11,
     FriendRequestAccepted = 12,
     FriendLinkJoined = 13,
+
+    // Dilim 30: skor, gol ve asist. Oyuncuya "golünü ve asistini yaz" (geldi işaretlenince), organizatöre "onay bekleyen var",
+    // beyanı değiştirilerek onaylanan oyuncuya haber.
+    StatsRequested = 14,
+    StatsAwaitingApproval = 15,
+    StatsCorrected = 16,
 }
 
 /// <summary>Bir arkadaşlığın nasıl kurulduğu (Dilim 26): kodla gönderilen istek kabul edildi ya da davet bağlantısı. Sayı olarak saklanır.</summary>
@@ -74,6 +80,11 @@ public enum Team { A = 1, B = 2 }
 /// said "we played like this", or corrected it. Stored as a number: never renumber.
 /// </summary>
 public enum PlayedLineupSource { Plan = 1, OrganizerConfirmed = 2 }
+
+/// <summary>Maçın bir takım için sonucu (Dilim 30). Hesaplanır, saklanmaz.</summary>
+public enum MatchOutcome { Won = 1, Drawn = 2, Lost = 3 }
+
+public enum StatKind { Goals = 1, Assists = 2 }
 
 /// <summary>Hazır avatarın forma rengi (Dilim 29). Sayı olarak saklanır: yeniden numaralanmaz, yalnızca sona eklenir.</summary>
 public enum JerseyColor

@@ -1,4 +1,5 @@
 ﻿using Halisaha.Domain.Enums;
+using Halisaha.Domain.Rules;
 
 namespace Halisaha.Domain.Entities;
 
@@ -26,6 +27,28 @@ public class MatchParticipation
     public Position? PlayedLine { get; private set; }
 
     public int? PlayedOrder { get; private set; }
+
+    /// <summary>
+    /// Oyuncunun kendi beyanı (Dilim 30): attığı gol ve yaptığı asist; ikisi birlikte dolu ya da boş. Onaylanan değer ayrı durur:
+    /// organizatör düzeltince oyuncunun ne yazdığı kaybolmaz.
+    /// </summary>
+    public int? DeclaredGoals { get; private set; }
+
+    public int? DeclaredAssists { get; private set; }
+
+    /// <summary>Organizatörün onayladığı değer; istatistiğe yalnızca bu girer. Boşsa beyan (varsa) onay bekliyor.</summary>
+    public int? ApprovedGoals { get; private set; }
+
+    public int? ApprovedAssists { get; private set; }
+
+    /// <summary>"Golünü ve asistini yaz" bildirimi gitti: yoklama düzeltilince ikinci kez gitmesin.</summary>
+    public DateTimeOffset? StatsRequestedAt { get; private set; }
+
+    public StatLine? Declared => DeclaredGoals is { } g && DeclaredAssists is { } a ? new StatLine(g, a) : null;
+
+    public StatLine? Approved => ApprovedGoals is { } g && ApprovedAssists is { } a ? new StatLine(g, a) : null;
+
+    public bool IsAwaitingApproval => Attendance == Attendance.Present && Declared is not null && Approved is null;
     public DateTimeOffset JoinedAt { get; private set; }
 
     private MatchParticipation() { } // EF Core
@@ -46,5 +69,20 @@ public class MatchParticipation
     internal void ClearPlace() => (Team, Line, SlotOrder) = (null, null, null);
 
     internal void RecordPlayed(Team team, Position line, int order) => (PlayedTeam, PlayedLine, PlayedOrder) = (team, line, order);
-    internal void SetAttendance(Attendance attendance) => Attendance = attendance;
+
+    /// <summary>"Gelmedi"ye dönerse onay düşer, beyan kalır (Dilim 30): yeniden "geldi" olunca yine onay bekler.</summary>
+    internal void SetAttendance(Attendance attendance)
+    {
+        Attendance = attendance;
+        if (attendance != Attendance.Present)
+        {
+            (ApprovedGoals, ApprovedAssists) = (null, null);
+        }
+    }
+
+    internal void Declare(StatLine line) => (DeclaredGoals, DeclaredAssists) = (line.Goals, line.Assists);
+
+    internal void Approve(StatLine line) => (ApprovedGoals, ApprovedAssists) = (line.Goals, line.Assists);
+
+    internal void MarkStatsRequested(DateTimeOffset now) => StatsRequestedAt = now;
 }

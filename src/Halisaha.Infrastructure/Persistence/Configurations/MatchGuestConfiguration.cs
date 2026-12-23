@@ -14,7 +14,9 @@ public class MatchGuestConfiguration : IEntityTypeConfiguration<MatchGuest>
 
     public void Configure(EntityTypeBuilder<MatchGuest> builder)
     {
-        builder.ToTable("MatchGuests");
+        builder.ToTable("MatchGuests", table => table.HasCheckConstraint(
+            "CK_MatchGuests_Stats", "(\"Goals\" IS NULL) = (\"Assists\" IS NULL)"));
+        builder.Ignore(g => g.Stats);
 
         // Id'yi domain üretir (Karar 10: ValueGeneratedNever, yoksa yüklenmiş maça eklenen +1 UPDATE sanılır).
         builder.Property(g => g.Id).ValueGeneratedNever();

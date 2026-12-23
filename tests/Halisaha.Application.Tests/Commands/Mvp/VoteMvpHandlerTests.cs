@@ -70,7 +70,7 @@ public class VoteMvpHandlerTests
 
         Assert.Equal(CompletedAt.AddHours(1), _match.MvpRevealedAt);
         Assert.Equal(Emre, Assert.Single(_match.Mvps).PlayerId);
-        var told = Assert.Single(_match.TakeNotifications());
+        var told = Assert.Single(_match.TakeNotifications(), n => n.Type == NotificationType.MvpAwarded);
         Assert.Equal((NotificationType.MvpAwarded, Emre, (Guid?)null), (told.Type, told.RecipientUserId, told.ActorUserId));
     }
 
