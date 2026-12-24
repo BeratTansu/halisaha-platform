@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using Halisaha.Web.Forms;
 
@@ -22,7 +23,25 @@ public sealed record FriendsInMatch(string FirstName, int Count);
 
 public sealed record MatchVenueSummary(int Id, string Name, string District);
 
-public sealed record MatchSearchPage(IReadOnlyList<MatchSummary> Items, int Page, int PageSize, bool HasMore);
+/// <summary>Dilim 34: <see cref="Days"/> ve <see cref="Nearby"/> yalnızca ilk sayfada gelir.</summary>
+public sealed record MatchSearchPage(
+    IReadOnlyList<MatchSummary> Items, int Page, int PageSize, bool HasMore,
+    IReadOnlyList<MatchDayCount>? Days = null, NearbyMatches? Nearby = null);
+
+/// <summary>Bir günün (Türkiye saatiyle) katılınabilir maç sayısı ve toplam eksik oyuncusu.</summary>
+public sealed record MatchDayCount(DateOnly Date, int Matches, int MissingPlayers);
+
+/// <summary>İlçede az maç varken çevredekiler; <see cref="Scope"/> başlığı seçer.</summary>
+public sealed record NearbyMatches(NearbyScope Scope, IReadOnlyList<MatchSummary> Items);
+
+public enum NearbyScope
+{
+    /// <summary>Yakın ilçeler.</summary>
+    Near = 1,
+
+    /// <summary>İlçede saha yok: ilin öteki ilçeleri.</summary>
+    Province = 2,
+}
 
 /// <summary>"Sana uygun" (Dilim 20): arama satırının aynısı ve en fazla iki gerekçe. Puan gelmez.</summary>
 /// <summary>
@@ -226,7 +245,8 @@ public sealed class MatchClient(HttpClient http)
     /// Yalnızca verilen alanlar gönderilir; boş gövde "profil ilçem" demektir. Yarıçap gönderilmez: sunucunun
     /// varsayılanı (10 km) kullanılır.
     /// </summary>
-    public Task<ApiResult<MatchSearchPage>> SearchAsync(SearchArea area, int page, CancellationToken cancellationToken = default)
+    public Task<ApiResult<MatchSearchPage>> SearchAsync(
+        SearchArea area, int page, DateOnly? day = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(area);
         var body = new Dictionary<string, object> { ["page"] = page };
@@ -238,6 +258,11 @@ public sealed class MatchClient(HttpClient http)
         else if (area.DistrictId is { } districtId)
         {
             body["districtId"] = districtId;
+        }
+
+        if (day is { } date)
+        {
+            body["day"] = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
         return ApiCall.ReadAsync<MatchSearchPage>(ct => http.PostAsJsonAsync("api/matches/search", body, ApiJson.Options, ct), cancellationToken);

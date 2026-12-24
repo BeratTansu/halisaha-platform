@@ -297,6 +297,156 @@ public sealed class SearchPageTests : PageTestContext
         Assert.DoesNotContain(Suggestions, Api.Routes);
     }
 
+    // ---- gün çipleri (Dilim 34); saat: 4 Aralık 2026 Cuma ----
+
+    private const string Days = """
+        [{"date":"2026-12-04","matches":3,"missingPlayers":7},{"date":"2026-12-05","matches":5,"missingPlayers":20},
+         {"date":"2026-12-07","matches":1,"missingPlayers":2}]
+        """;
+
+    [Fact]
+    public void DayChips_SayHowManyMatchesEachDayHas_AndTheCardSaysTodaysNeed()
+    {
+        Api.On(Search, HttpStatusCode.OK, FirstPageJson(hasMore: false, Days, "null", Item("Arena", 3, null)));
+
+        var page = Open<Search>("/search");
+
+        page.WaitForAssertion(() => Assert.Equal(["Hepsi", "Bugün 3 maç", "Yarın 5 maç", "Pzt 1 maç"], Chips(page)));
+        Assert.Equal("Hepsi", PressedChip(page));
+        Assert.StartsWith("Bugün 3 maça 7 kişi lazım", page.Find(".today-card").TextContent.Trim());
+    }
+
+    [Fact]
+    public void ChoosingADay_FiltersTheList_StaysInTheAddress_AndTappingItAgainShowsAll()
+    {
+        Api.On(Search, HttpStatusCode.OK, FirstPageJson(hasMore: false, Days, "null", Item("Arena", 3, null)));
+        var page = Open<Search>("/search?district=440&name=Üsküdar");
+        page.WaitForElement(".day-chip");
+
+        page.FindAll(".day-chip")[2].Click();
+
+        page.WaitForAssertion(() => Assert.Equal("{\"page\":1,\"districtId\":440,\"day\":\"2026-12-05\"}", Body()));
+        Assert.EndsWith("&day=2026-12-05", CurrentPath);
+        page.WaitForAssertion(() => Assert.StartsWith("Yarın", PressedChip(page)));
+        Assert.Empty(page.FindAll(".today-card")); // gün seçildi, kart işini bitirdi
+
+        page.FindAll(".day-chip")[2].Click();
+
+        page.WaitForAssertion(() => Assert.Equal("{\"page\":1,\"districtId\":440}", Body()));
+        page.WaitForAssertion(() => Assert.Equal("Hepsi", PressedChip(page)));
+    }
+
+    [Fact]
+    public void TheTodayCard_ChoosesToday_AndLoadMoreKeepsTheDay()
+    {
+        Api.On(Search, HttpStatusCode.OK, FirstPageJson(hasMore: true, Days, "null", Item("Arena", 3, null)));
+        var page = Open<Search>("/search");
+        page.WaitForElement(".today-card").Click();
+        page.WaitForAssertion(() => Assert.Equal("{\"page\":1,\"day\":\"2026-12-04\"}", Body()));
+
+        page.WaitForElement(".wide").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("{\"page\":2,\"day\":\"2026-12-04\"}", Body()));
+    }
+
+    [Fact]
+    public void ChoosingADay_NearMe_DoesNotAskForTheLocationAgain_ButSwitchingTheAreaKeepsTheDay()
+    {
+        JSInterop.Setup<DeviceLocationResult>("halisahaLocation.current").SetResult(new DeviceLocationResult(true, 41, 29, null));
+        Api.On(Search, HttpStatusCode.OK, FirstPageJson(hasMore: false, Days, "null", Item("Arena", 3, null, distance: 1)));
+        var page = Open<Search>("/search?near=true");
+        page.WaitForElement(".day-chip");
+
+        page.FindAll(".day-chip")[1].Click();
+
+        page.WaitForAssertion(() => Assert.Contains("\"day\":\"2026-12-04\"", Body()));
+        Assert.Contains("\"latitude\":41", Body());
+        Assert.Single(JSInterop.Invocations);
+
+        page.FindAll(".segment")[0].Click();
+        page.WaitForAssertion(() => Assert.Equal("{\"page\":1,\"day\":\"2026-12-04\"}", Body()));
+        Assert.Equal("/search?day=2026-12-04", CurrentPath);
+    }
+
+    [Theory]
+    [InlineData("2026-12-03")] // dün: kaydedilmiş adres ya da açık unutulmuş sekme
+    [InlineData("yarin")]
+    public void AnOldOrBrokenDayInTheAddress_ShowsAll(string day)
+    {
+        Api.On(Search, HttpStatusCode.OK, FirstPageJson(hasMore: false, Days, "null", Item("Arena", 3, null)));
+
+        var page = Open<Search>($"/search?day={day}");
+
+        page.WaitForElement(".match-card");
+        Assert.Equal("{\"page\":1}", Body());
+        Assert.Equal("Hepsi", PressedChip(page));
+    }
+
+    [Fact]
+    public void AChosenDayWithoutMatches_KeepsItsChip_AndSaysSo()
+    {
+        Api.On(Search, HttpStatusCode.OK, FirstPageJson(hasMore: false, Days, "null"));
+
+        var page = Open<Search>("/search?day=2026-12-06");
+
+        page.WaitForAssertion(() => Assert.Equal("O gün maç yok.", page.Find(".empty-title").TextContent));
+        Assert.Equal("Paz 0 maç", PressedChip(page));
+        Assert.Equal(["Hepsi", "Bugün 3 maç", "Yarın 5 maç", "Paz 0 maç", "Pzt 1 maç"], Chips(page));
+    }
+
+    [Fact]
+    public void WithoutAnyMatch_ThereAreNoChips()
+    {
+        Api.On(Search, HttpStatusCode.OK, FirstPageJson(hasMore: false, "[]", "null"));
+
+        var page = Open<Search>("/search");
+
+        page.WaitForElement(".empty-title");
+        Assert.Empty(page.FindAll(".day-chip"));
+        Assert.Empty(page.FindAll(".today-card"));
+    }
+
+    // ---- yakın ilçeler (Dilim 34) ----
+
+    [Theory]
+    [InlineData("Near", "Yakın ilçelerden")]
+    [InlineData("Province", "İlin öteki ilçelerinden")]
+    public void Neighbours_AreUnderTheirOwnHeading_BelowTheDistrictsList(string scope, string heading)
+    {
+        var nearby = $$"""{"scope":"{{scope}}","items":[{{Item("Üsküdar Arena", 2, null)}}]}""";
+        Api.On(Search, HttpStatusCode.OK, FirstPageJson(hasMore: false, Days, nearby, Item("Arena", 3, null)));
+
+        var page = Open<Search>("/search");
+
+        page.WaitForAssertion(() => Assert.Equal(heading, page.Find(".nearby h2").TextContent));
+        Assert.Equal(["Arena · Kadıköy", "Üsküdar Arena · Kadıköy"], page.FindAll(".match-card .where").Select(w => w.TextContent));
+        Assert.EndsWith("?from=search", page.Find(".nearby .match-card").GetAttribute("href"));
+    }
+
+    [Fact]
+    public void OnlyNeighbours_AShortLineReplacesTheBigEmptyBox()
+    {
+        var nearby = $$"""{"scope":"Near","items":[{{Item("Üsküdar Arena", 2, null)}}]}""";
+        Api.On(Search, HttpStatusCode.OK, FirstPageJson(hasMore: false, "[]", nearby));
+
+        var page = Open<Search>("/search");
+
+        page.WaitForAssertion(() => Assert.Equal("Bu ilçede katılabileceğin maç yok.", page.Find(".list-note").TextContent));
+        Assert.Empty(page.FindAll(".empty-title"));
+        Assert.Single(page.FindAll(".nearby .match-card"));
+    }
+
+    private static string[] Chips(IRenderedComponent<Search> page) => [.. page.FindAll(".day-chip").Select(Label)];
+
+    private static string PressedChip(IRenderedComponent<Search> page) =>
+        Label(page.FindAll(".day-chip").Single(c => c.GetAttribute("aria-pressed") == "true"));
+
+    private static string Label(AngleSharp.Dom.IElement chip) =>
+        string.Join(' ', chip.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    private static string FirstPageJson(bool hasMore, string days, string nearby, params string[] items) =>
+        PageJson(hasMore, items).TrimEnd()[..^1] + $",\"days\":{days},\"nearby\":{nearby}}}";
+
     private string Body() => Api.Requests.Last(r => r.Route == Search).Body!;
 
     private static string Pressed(IRenderedComponent<Search> page) =>

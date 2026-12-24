@@ -6,11 +6,13 @@
 @inject LocationClient Locations
 @inject DeviceLocation Device
 @inject NavigationManager Navigation
+@inject TimeProvider Clock
+@using System.Globalization
 
 <PageTitle>Ara · @Brand.Name</PageTitle>
 
 @* Ara (Dilim 13, karar 1A): profil ilçesiyle açılır; konum yalnızca "Yakınımda"ya dokununca istenir. Seçilen bölge
-   adreste durur (?near=true ya da ?district=…): maça bakıp geri gelince aynı liste. Konumun kendisi adrese yazılmaz. *@
+   ve gün (Dilim 34) adreste durur (?near=true ya da ?district=…, &day=…): maça bakıp geri gelince aynı liste. Konumun kendisi adrese yazılmaz. *@
 
 <h1>Maç bul</h1>
 
@@ -62,6 +64,8 @@
     <SuggestionStrip @key="suggestionsVersion" />
 }
 
+<DayChips Days="days" Selected="day" OnSelect="SelectDay" />
+
 @if (needsDistrict)
 {
     <EmptyState Title="Aramak için bir ilçe seç." Text="Oyuncu profilin olmadığı için ilçen bilinmiyor." />
@@ -74,18 +78,28 @@ else if (items is null)
 {
     <LoadingSkeleton Rows="3" />
 }
-else if (items.Count == 0)
-{
-    <EmptyState Title="Yakında maç yok." Text="Bu bölgede katılabileceğin maç yok." ActionText="Sen aç?" ActionHref="/matches/new" />
-}
 else
 {
-    <p class="muted list-note">@(showingNear ? "10 km içinde · yakından uzağa" : "En erken üstte")</p>
-    @foreach (var match in items)
+    @if (items.Count > 0)
     {
-        <MatchCard Id="match.Id" StartsAt="match.StartsAt" Venue="@match.Venue.Name" District="@match.Venue.District"
-                   MissingPlayers="match.MissingPlayers" Type="match.Type" Capacity="match.Capacity" TeamSize="match.TeamSize"
-                   DistanceKm="match.DistanceKm" PricePerPlayer="match.PricePerPlayer" MyStatus="match.MyStatus" Friends="match.Friends" From="search" />
+        <p class="muted list-note">@(showingNear ? "10 km içinde · yakından uzağa" : "En erken üstte")</p>
+        @foreach (var match in items)
+        {
+            @Card(match)
+        }
+    }
+    else if (nearby is not null)
+    {
+        @* Aşağıda gösterecek maç varken büyük "maç yok" kutusu onları gölgelemesin. *@
+        <p class="muted list-note">@(day is null ? "Bu ilçede katılabileceğin maç yok." : "Bu ilçede o gün maç yok.")</p>
+    }
+    else if (day is not null)
+    {
+        <EmptyState Title="O gün maç yok." Text="Başka bir gün seç ya da maçı sen aç." ActionText="Sen aç?" ActionHref="/matches/new" />
+    }
+    else
+    {
+        <EmptyState Title="Yakında maç yok." Text="Bu bölgede katılabileceğin maç yok." ActionText="Sen aç?" ActionHref="/matches/new" />
     }
 
     @if (moreProblem is not null)
@@ -98,9 +112,26 @@ else
             @(loadingMore ? "Yükleniyor…" : "Daha fazla göster")
         </button>
     }
+
+    @* Dilim 34: ilçede az maç varsa çevresi de. Uzaklık yazmaz (ilçenin ortasına göre ölçülür, sana göre değil). *@
+    @if (nearby is not null)
+    {
+        <section class="nearby" aria-labelledby="nearby-title">
+            <h2 id="nearby-title" class="list-title">@(nearby.Scope == NearbyScope.Near ? "Yakın ilçelerden" : "İlin öteki ilçelerinden")</h2>
+            @foreach (var match in nearby.Items)
+            {
+                @Card(match)
+            }
+        </section>
+    }
 }
 
 @code {
+    private static RenderFragment<MatchSummary> Card => match => @<MatchCard @key="match.Id" Id="match.Id" StartsAt="match.StartsAt"
+        Venue="@match.Venue.Name" District="@match.Venue.District" MissingPlayers="match.MissingPlayers" Type="match.Type"
+        Capacity="match.Capacity" TeamSize="match.TeamSize" DistanceKm="match.DistanceKm" PricePerPlayer="match.PricePerPlayer"
+        MyStatus="match.MyStatus" Friends="match.Friends" From="search" />;
+
     [SupplyParameterFromQuery]
     public bool Near { get; set; }
 
@@ -109,6 +140,10 @@ else
 
     [SupplyParameterFromQuery(Name = "name")]
     public string? DistrictName { get; set; }
+
+    /// <summary>"2026-12-25". Metin: bozuk ya da geçmiş bir gün (eski sekme, kaydedilmiş adres) hata değil, "hepsi" demek.</summary>
+    [SupplyParameterFromQuery(Name = "day")]
+    public string? DayText { get; set; }
 
     private readonly CancellationTokenSource disposed = new();
     private Me? me;
@@ -127,6 +162,10 @@ else
     private IReadOnlyList<LocationOption> districts = [];
     private int generation;
     private int suggestionsVersion;
+    private DateOnly? day;
+    private IReadOnlyList<MatchDayCount> days = [];
+    private NearbyMatches? nearby;
+    private (bool Near, int? DistrictId)? loadedArea;
 
     private string DistrictLabel => DistrictId is not null && DistrictName is not null
         ? $"İlçe: {DistrictName}"
@@ -138,11 +177,21 @@ else
         disposed.Dispose();
     }
 
-    // Adres değişince (bölge seçimi, geri tuşu) arama baştan yapılır.
+    // Adres değişince (bölge ya da gün seçimi, geri tuşu) arama baştan yapılır.
     protected override async Task OnParametersSetAsync()
     {
         var mine = ++generation;
-        (items, problem, moreProblem, notice, needsDistrict, page, hasMore) = (null, null, null, null, false, 0, false);
+        (items, problem, moreProblem, nearby, page, hasMore) = (null, null, null, null, 0, false);
+        day = ParseDay(DayText);
+
+        // Yalnızca gün değiştiyse bölge aynı: konum yeniden istenmez, çipler yerinde kalır.
+        if (loadedArea == (Near, DistrictId))
+        {
+            await LoadPageAsync(1, mine);
+            return;
+        }
+
+        (notice, needsDistrict, days, loadedArea) = (null, false, [], null);
 
         if (DistrictId is null)
         {
@@ -190,12 +239,22 @@ else
             return;
         }
 
+        loadedArea = (Near, DistrictId);
         await LoadPageAsync(1, mine);
     }
 
+    private DateOnly? ParseDay(string? text) =>
+        DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+        && parsed >= DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Clock.GetUtcNow(), Clock.LocalTimeZone).DateTime)
+            ? parsed
+            : null;
+
+    private void SelectDay(DateOnly? chosen) => Navigation.NavigateTo(
+        Navigation.GetUriWithQueryParameter("day", chosen is { } date ? Format(date) : null), replace: true);
+
     private async Task LoadPageAsync(int number, int mine)
     {
-        var result = await Matches.SearchAsync(area, number, disposed.Token);
+        var result = await Matches.SearchAsync(area, number, day, disposed.Token);
 
         // Bu arada bölge değiştiyse eski cevap yeni listenin üstüne yazılmaz.
         if (mine != generation)
@@ -219,11 +278,20 @@ else
 
         items = number == 1 ? [.. found.Items] : [.. items ?? [], .. found.Items];
         page = number;
+        if (number == 1)
+        {
+            (days, nearby) = (found.Days ?? [], found.Nearby);
+        }
+
         hasMore = found.HasMore;
         moreProblem = null;
     }
 
-    private Task RetryAsync() => OnParametersSetAsync();
+    private Task RetryAsync()
+    {
+        loadedArea = null; // konum da yeniden alınsın: tekrar denemenin nedeni o olabilir
+        return OnParametersSetAsync();
+    }
 
     private async Task LoadMoreAsync()
     {
@@ -232,9 +300,19 @@ else
         loadingMore = false;
     }
 
-    private void UseDistrict() => Navigation.NavigateTo("/search", replace: true);
+    private void UseDistrict() => GoTo("/search");
 
-    private void UseNear() => Navigation.NavigateTo("/search?near=true", replace: true);
+    private void UseNear() => GoTo("/search?near=true");
+
+    /// <summary>Bölge değişince seçili gün kalır ("bugün" → "bugün, yakınımda"). Aynı bölgeye dokunmak da konumu yeniden sorar.</summary>
+    private void GoTo(string address)
+    {
+        loadedArea = null;
+        Navigation.NavigateTo(
+            day is { } chosen ? $"{address}{(address.Contains('?') ? '&' : '?')}day={Format(chosen)}" : address, replace: true);
+    }
+
+    private static string Format(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     private async Task ToggleChooser()
     {
@@ -270,8 +348,7 @@ else
         if (int.TryParse(e.Value?.ToString(), out var districtId) && districts.FirstOrDefault(d => d.Id == districtId) is { } district)
         {
             chooserOpen = false;
-            Navigation.NavigateTo(
-                $"/search?district={district.Id}&name={Uri.EscapeDataString(district.Name)}", replace: true);
+            GoTo($"/search?district={district.Id}&name={Uri.EscapeDataString(district.Name)}");
         }
     }
 }
