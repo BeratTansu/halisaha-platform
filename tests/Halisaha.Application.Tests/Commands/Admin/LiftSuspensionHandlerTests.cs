@@ -21,6 +21,7 @@ public class LiftSuspensionHandlerTests
     private readonly FakePlayerProfileRepository _profiles;
     private readonly FakeSuspensionStore _suspensions;
     private readonly FakeSuspensionMailer _mailer;
+    private readonly FakeAdminActionLog _actions;
     private readonly PlayerProfile _mert = new(Mert, Position.Forward, 34023);
 
     public LiftSuspensionHandlerTests()
@@ -29,12 +30,13 @@ public class LiftSuspensionHandlerTests
         _profiles = new FakePlayerProfileRepository(_log, _unitOfWork);
         _suspensions = new FakeSuspensionStore(_log, _unitOfWork);
         _mailer = new FakeSuspensionMailer(_log);
+        _actions = new FakeAdminActionLog(_unitOfWork);
         _profiles.Stored[Mert] = _mert;
         _suspensions.Contacts[Mert] = new("mert@example.test", "Mert");
     }
 
     private Task Lift() =>
-        new LiftSuspensionHandler(_profiles, _suspensions, _mailer, _unitOfWork, new FixedTimeProvider(Now))
+        new LiftSuspensionHandler(_profiles, _suspensions, _mailer, _unitOfWork, new FixedTimeProvider(Now), _actions)
             .HandleAsync(new LiftSuspensionCommand(Admin, Mert), CancellationToken.None);
 
     [Fact]
@@ -45,6 +47,7 @@ public class LiftSuspensionHandlerTests
 
         await Lift();
 
+        Assert.Equal((AdminActionType.SuspensionLifted, (Guid?)Mert), (_actions.Added.Single().Type, _actions.Added.Single().UserId));
         Assert.Equal(
             ["uow.begin", "profiles.lock (in transaction)", "profiles.get (in transaction)", "suspensions.get_active (in transaction)",
              "suspensions.contact (in transaction)", "uow.commit", "mailer.send Lifted"],

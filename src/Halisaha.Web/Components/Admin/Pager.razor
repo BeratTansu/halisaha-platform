@@ -1,0 +1,32 @@
+@inject NavigationManager Navigation
+
+@* Panel tablolarının altı (Dilim 36b): "1–25 / 140" ve sayfa düğmeleri. Sayfa adreste durur. *@
+<div class="pager">
+    <span data-range>@AdminText.Range(Page, PageSize, Shown, Total, Noun)</span>
+    @if (Total > PageSize)
+    {
+        <button type="button" class="secondary" data-prev disabled="@(Page <= 1)" @onclick="() => GoTo(Page - 1)">Önceki</button>
+        <button type="button" class="secondary" data-next disabled="@(Page * PageSize >= Total)" @onclick="() => GoTo(Page + 1)">Sonraki</button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public int Page { get; set; }
+
+    [Parameter, EditorRequired]
+    public int PageSize { get; set; }
+
+    /// <summary>Bu sayfadaki satır.</summary>
+    [Parameter, EditorRequired]
+    public int Shown { get; set; }
+
+    [Parameter, EditorRequired]
+    public int Total { get; set; }
+
+    /// <summary>"üye", "maç".</summary>
+    [Parameter, EditorRequired]
+    public string Noun { get; set; } = "";
+
+    private void GoTo(int page) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("page", page == 1 ? null : (int?)page));
+}

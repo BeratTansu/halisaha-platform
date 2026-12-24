@@ -1,4 +1,5 @@
 using FluentValidation;
+using Halisaha.Domain.Enums;
 
 namespace Halisaha.Application.Commands.Venues;
 
@@ -10,6 +11,13 @@ public interface IVenueDetails
     double? Latitude { get; }
     double? Longitude { get; }
     int DistrictId { get; }
+
+    /// <summary>Dilim 36: telefon ve özellikler, hepsi isteğe bağlı; kuralları domain'de (Venue.SetAmenities).</summary>
+    string? Phone { get; }
+    VenueCover? Cover { get; }
+    IReadOnlyList<int>? TeamSizes { get; }
+    bool? HasShower { get; }
+    bool? HasParking { get; }
 }
 
 /// <summary>

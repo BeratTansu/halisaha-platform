@@ -134,7 +134,7 @@ public sealed class AdminPanelPageTests : PageTestContext
 
         page.Find("form").Submit();
         page.WaitForAssertion(() => Assert.Equal("/admin/venues", CurrentPath));
-        Assert.Equal("""{"name":"Arena","address":"Moda Cd. 1","latitude":40.98,"longitude":29.03,"districtId":3401}""",
+        Assert.Equal("""{"name":"Arena","address":"Moda Cd. 1","latitude":40.98,"longitude":29.03,"districtId":3401,"phone":null,"cover":null,"teamSizes":[],"hasShower":null,"hasParking":null,"suggestionId":null}""",
             Api.Requests.Single(r => r.Route == "POST api/venues").Body);
     }
 

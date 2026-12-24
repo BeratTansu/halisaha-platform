@@ -10,6 +10,7 @@
    arkadaşlıklar ve geçmiş döner; iptal edilen maçlar dönmez). Kaldırmadan önce aynı kartta onay. *@
 
 <h1>Askılar</h1>
+<p class="muted admin-lead">Şu an askıda olanlar. Kaldırılan askılar üyenin sayfasındaki geçmişte ve <a href="/admin/actions?group=Members">işlem kaydında</a> durur.</p>
 
 @if (done is not null)
 {
@@ -34,7 +35,7 @@ else
     @foreach (var suspension in suspensions)
     {
         <section class="card suspension" data-suspension="@suspension.UserId">
-            <p class="report-head"><strong>@suspension.FullName</strong></p>
+            <p class="report-head"><strong><a href="/admin/members/@suspension.UserId">@suspension.FullName</a></strong></p>
             <p class="muted">@NotificationText.Age(suspension.SuspendedAt, Clock) · Askıya alan: @(suspension.SuspendedByName ?? "silinmiş hesap") · @suspension.ReportCount şikâyet</p>
             <p class="report-note">“@suspension.Note”</p>
             @if (confirming == suspension.UserId)

@@ -3,6 +3,7 @@ using FluentValidation;
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Errors;
 using Halisaha.Domain.Entities;
+using Halisaha.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
 namespace Halisaha.Application.Commands.Venues;
@@ -11,6 +12,15 @@ namespace Halisaha.Application.Commands.Venues;
 public sealed record CreateVenueCommand(
     Guid ActorId, string Name, string Address, double? Latitude, double? Longitude, int DistrictId) : IVenueDetails
 {
+    public string? Phone { get; init; }
+    public VenueCover? Cover { get; init; }
+    public IReadOnlyList<int>? TeamSizes { get; init; }
+    public bool? HasShower { get; init; }
+    public bool? HasParking { get; init; }
+
+    /// <summary>Saha bir öneriden ekleniyorsa (Dilim 36c): aynı transaction'da öneri onaylanır ve öneren haber alır.</summary>
+    public Guid? SuggestionId { get; init; }
+
     public CreateVenueCommand Normalize() => this with { Name = Name?.Trim() ?? "", Address = Address?.Trim() ?? "" };
 
     // Kişisel veri yok, ama loglanacaksa okunur kalsın diye alan alan yazılır.
@@ -31,6 +41,9 @@ public sealed class CreateVenueHandler(
     ILocationQueries locations,
     IVenueRepository venues,
     IUnitOfWork unitOfWork,
+    IVenueSuggestionStore suggestions,
+    IAdminActionLog actions,
+    TimeProvider timeProvider,
     ILogger<CreateVenueHandler> logger)
 {
     /// <returns>Yeni sahanın Id'si (veritabanı üretir).</returns>
@@ -53,11 +66,21 @@ public sealed class CreateVenueHandler(
         var venue = new Venue(
             normalized.Name, normalized.Address, normalized.Latitude!.Value, normalized.Longitude!.Value, normalized.DistrictId);
         VenueHandlerGuards.EnsureInTurkey(venue);
+        VenueHandlerGuards.SetAmenities(venue, normalized);
 
-        await unitOfWork.ExecuteInTransactionAsync(_ =>
+        await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
+            var now = timeProvider.GetUtcNow();
+            var action = AdminActionType.VenueCreated;
+            if (normalized.SuggestionId is { } suggestionId)
+            {
+                var suggestion = await suggestions.GetForUpdateAsync(suggestionId, ct) ?? throw VenueSuggestionErrors.NotFound();
+                suggestion.Approve(venue, now);
+                action = AdminActionType.SuggestionApproved;
+            }
+
             venues.Add(venue);
-            return Task.CompletedTask;
+            actions.Add(AdminAction.OnVenue(command.ActorId, action, venue, now));
         }, cancellationToken);
 
         // Admin işlem kaydı (Güvenlik ve KVKK dokümanı): kim, ne, hangi saha. Commit'ten sonra: olmayan bir iş loglanmaz.

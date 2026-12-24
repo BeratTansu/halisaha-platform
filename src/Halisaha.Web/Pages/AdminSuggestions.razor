@@ -1,0 +1,137 @@
+@page "/admin/venues/suggestions"
+@layout AdminLayout
+@implements IDisposable
+@inject AdminClient AdminApi
+@inject TimeProvider Clock
+@inject AdminState State
+
+<PageTitle>Saha önerileri (yönetici) · @Brand.Name</PageTitle>
+
+@* "Saham listede yok" önerileri (Dilim 36c). Onay ayrı bir düğme değil: "Sahayı ekle" formu açar, kaydedilince öneri onaylanır ve
+   öneren haber alır. *@
+
+<BackLink />
+<h1>Saha önerileri</h1>
+
+<div class="segments admin-filter" role="group" aria-label="Süzgeç">
+    <button type="button" class="segment" aria-pressed="@(pendingOnly ? "true" : "false")" data-filter="pending" @onclick="() => SwitchAsync(true)">Bekleyen</button>
+    <button type="button" class="segment" aria-pressed="@(pendingOnly ? "false" : "true")" data-filter="all" @onclick="() => SwitchAsync(false)">Tümü</button>
+</div>
+
+@if (done is not null)
+{
+    <p class="notice" role="status" data-done>@done</p>
+}
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (suggestions is null)
+{
+    <LoadingSkeleton Rows="2" />
+}
+else if (suggestions.Count == 0)
+{
+    <EmptyState Title="@(pendingOnly ? "Bekleyen öneri yok." : "Henüz öneri yok.")" Text="Oyuncular maç açarken sahasını bulamazsa buradan öneri gelir." />
+}
+else
+{
+    <div class="admin-cards">
+        @foreach (var suggestion in suggestions)
+        {
+            <section class="card" @key="suggestion.Id" data-suggestion="@suggestion.Id">
+                <p class="report-head">
+                    <strong>@suggestion.Name</strong>
+                    @if (suggestion.Status != VenueSuggestionStatus.Pending)
+                    {
+                        <span class="badge @VenueText.SuggestionBadge(suggestion.Status)">@VenueText.SuggestionStatus(suggestion.Status)</span>
+                    }
+                </p>
+                <p class="muted">@suggestion.District.Name, @suggestion.Province.Name · @NotificationText.Age(suggestion.CreatedAt, Clock)</p>
+                <p class="muted">
+                    Öneren:
+                    @if (suggestion.SuggestedById is { } playerId)
+                    {
+                        <a href="/admin/members/@playerId">@suggestion.SuggestedByName</a>
+                    }
+                    else
+                    {
+                        <text>silinmiş hesap</text>
+                    }
+                </p>
+                @if (suggestion.Note is { } note)
+                {
+                    @* Düz metin: oyuncunun yazdığı adres bağlantıya çevrilmez. *@
+                    <p class="report-note">“@note”</p>
+                }
+                @if (suggestion.Status == VenueSuggestionStatus.Pending)
+                {
+                    <p><a href="@SearchUrl(suggestion)" target="_blank" rel="noopener noreferrer">Google Haritalar'da ara</a></p>
+                    <div class="actions">
+                        <a class="button primary" data-approve href="/admin/venues/new?suggestionId=@suggestion.Id">Sahayı ekle</a>
+                        <button type="button" class="secondary" data-listed disabled="@busy" @onclick="() => DeclineAsync(suggestion, VenueSuggestionStatus.AlreadyListed)">Zaten listede</button>
+                        <button type="button" class="secondary" data-not-verified disabled="@busy" @onclick="() => DeclineAsync(suggestion, VenueSuggestionStatus.NotVerified)">Doğrulanamadı</button>
+                    </div>
+                }
+                else if (suggestion.VenueId is { } venueId)
+                {
+                    <p><a href="/admin/venues/@venueId">Sahayı gör</a></p>
+                }
+            </section>
+        }
+    </div>
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private List<AdminVenueSuggestion>? suggestions;
+    private string? problem;
+    private string? done;
+    private bool pendingOnly = true;
+    private bool busy;
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnInitializedAsync()
+    {
+        done = State.TakeNotice(); // "Arena eklendi." saha formundan
+        return LoadAsync();
+    }
+
+    private Task SwitchAsync(bool pending)
+    {
+        (pendingOnly, done) = (pending, null);
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        (problem, suggestions) = (null, null);
+        var result = await AdminApi.SuggestionsAsync(pendingOnly, disposed.Token);
+        suggestions = result.Value;
+        problem = suggestions is null ? AdminText.Of(result.Error, result.Unreachable) : null;
+    }
+
+    private async Task DeclineAsync(AdminVenueSuggestion suggestion, VenueSuggestionStatus reason)
+    {
+        busy = true;
+        var result = await AdminApi.DeclineSuggestionAsync(suggestion.Id, reason, disposed.Token);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            problem = AdminText.Of(result.Error, result.Unreachable);
+            return;
+        }
+
+        done = $"{suggestion.Name} önerisi kapatıldı: {VenueText.SuggestionStatus(reason)}.";
+        await LoadAsync();
+    }
+
+    private static string SearchUrl(AdminVenueSuggestion s) =>
+        "https://www.google.com/maps/search/?api=1&query=" + Uri.EscapeDataString($"{s.Name} {s.District.Name} {s.Province.Name}");
+}

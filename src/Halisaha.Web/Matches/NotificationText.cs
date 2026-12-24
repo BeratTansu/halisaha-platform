@@ -41,6 +41,7 @@ public static class NotificationText
             NotificationType.WeeklyOpened => "Haftalık maçın açıldı, kadrona soruldu",
             NotificationType.WeeklyStopped => "Haftalık maçın durdu: saha artık listede yok",
             NotificationType.MatchReminder => "Maçın yaklaşıyor",
+            NotificationType.VenueSuggestionApproved => "Önerdiğin saha eklendi, artık orada maç açabilirsin",
             _ => "Maçında bir gelişme var",
         };
     }
@@ -49,7 +50,7 @@ public static class NotificationText
     public static string Tone(NotificationType type) => type switch
     {
         NotificationType.ApplicationAccepted or NotificationType.InvitationAccepted or NotificationType.MvpAwarded
-            or NotificationType.FriendRequestAccepted or NotificationType.FriendLinkJoined => "ok",
+            or NotificationType.FriendRequestAccepted or NotificationType.FriendLinkJoined or NotificationType.VenueSuggestionApproved => "ok",
         NotificationType.ApplicationReceived or NotificationType.InvitationReceived or NotificationType.FriendRequestReceived
             or NotificationType.StatsRequested or NotificationType.StatsAwaitingApproval
             or NotificationType.WeeklyCall or NotificationType.WeeklyOpened or NotificationType.MatchReminder => "info",
@@ -70,6 +71,7 @@ public static class NotificationText
             // Dilim 26: gelen istek cevap bekler (Arkadaşlar > İstekler); kabul ve bağlantı arkadaşın profiline.
             NotificationType.FriendRequestReceived => "/friends?tab=requests",
             NotificationType.FriendRequestAccepted or NotificationType.FriendLinkJoined => $"/friends/{notification.ActorId}",
+            NotificationType.VenueSuggestionApproved => "/venues/suggest",
             _ => $"/matches/{notification.MatchId}",
         };
     }

@@ -1,0 +1,118 @@
+@page "/admin/matches/{MatchId:guid}"
+@layout AdminLayout
+@implements IDisposable
+@inject AdminClient AdminApi
+@inject TimeProvider Clock
+
+<PageTitle>Maç (yönetici) · @Brand.Name</PageTitle>
+
+@* Tek maç (Dilim 36b), salt okunur. Kadro sohbeti ve telefonlar burada yok; sunucu göndermez. *@
+
+<BackLink />
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (detail is null)
+{
+    <LoadingSkeleton Rows="4" />
+}
+else
+{
+    var match = detail.Match;
+    <div class="admin-head">
+        <h1>@MatchText.When(match.StartsAt, Clock)</h1>
+        <StateBadge State="match.State" />
+    </div>
+    <p class="muted admin-lead">@MatchText.Type(match.Type) maç@(match.RepeatsWeekly ? " · her hafta tekrarlanıyor" : "")</p>
+
+    <div class="admin-columns">
+        <section class="panel">
+            <h2>Bilgiler</h2>
+            <dl class="admin-facts">
+                <div><dt>Saha</dt><dd><a href="/admin/venues/@match.VenueId">@match.VenueName</a>, @match.DistrictName@(match.VenueIsActive ? "" : " (kapalı)")</dd></div>
+                <div><dt>Organizatör</dt><dd><a href="/admin/members/@match.OrganizerId">@match.OrganizerName</a></dd></div>
+                <div><dt>Kadro</dt><dd>@match.Filled / @match.Capacity</dd></div>
+                @if (detail.PendingRequests > 0)
+                {
+                    <div><dt>Cevap bekleyen</dt><dd>@detail.PendingRequests başvuru ya da davet</dd></div>
+                }
+                @if (detail.PricePerPlayer is { } price)
+                {
+                    <div><dt>Ücret</dt><dd>@MatchText.Price(price)</dd></div>
+                }
+                @if (detail is { ScoreA: { } a, ScoreB: { } b })
+                {
+                    <div><dt>Skor</dt><dd>@a – @b</dd></div>
+                }
+                <div><dt>Açıldı</dt><dd>@MatchText.When(detail.CreatedAt, Clock)</dd></div>
+                @if (detail.CancelledAt is { } cancelled)
+                {
+                    <div><dt>İptal edildi</dt><dd>@MatchText.When(cancelled, Clock)</dd></div>
+                }
+                @if (detail.CompletedAt is { } completed)
+                {
+                    <div><dt>Tamamlandı</dt><dd>@MatchText.When(completed, Clock)</dd></div>
+                }
+            </dl>
+            @if (detail.Description is { } description)
+            {
+                <p class="description" data-description>@description</p>
+            }
+        </section>
+
+        <section class="panel" data-roster>
+            <h2>Kadro</h2>
+            <ul class="panel-list">
+                @foreach (var player in detail.Players)
+                {
+                    <li>
+                        @if (player.IsDeleted)
+                        {
+                            <span>@player.FullName</span>
+                        }
+                        else
+                        {
+                            <a href="/admin/members/@player.UserId">@player.FullName</a>
+                        }
+                        <span class="muted">@(player.IsOrganizer ? "Organizatör" : "")</span>
+                        @if (player.Attendance != Attendance.NotRecorded)
+                        {
+                            <strong>@MatchText.Attendance(player.Attendance)</strong>
+                        }
+                    </li>
+                }
+                @foreach (var guest in detail.Guests)
+                {
+                    <li><span>@(guest ?? "+1")</span><span class="muted">dışarıdan</span></li>
+                }
+            </ul>
+        </section>
+    </div>
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private AdminMatchDetail? detail;
+    private string? problem;
+
+    [Parameter]
+    public Guid MatchId { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        problem = null;
+        var result = await AdminApi.MatchAsync(MatchId, disposed.Token);
+        detail = result.Value;
+        problem = detail is null ? AdminText.Of(result.Error, result.Unreachable) : null;
+    }
+}

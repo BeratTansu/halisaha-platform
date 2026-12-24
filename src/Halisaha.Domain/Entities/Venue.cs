@@ -1,4 +1,6 @@
 ﻿using Halisaha.Domain.Common;
+using Halisaha.Domain.Enums;
+using Halisaha.Domain.Rules;
 
 namespace Halisaha.Domain.Entities;
 
@@ -13,6 +15,21 @@ public class Venue
     public int DistrictId { get; private set; }
     public District? District { get; private set; }
     public bool IsActive { get; private set; }
+
+    /// <summary>
+    /// İşletmenin yayımladığı numara (Dilim 36b), isteğe bağlı; giriş yapan herkes görür. Sahibinin kişisel numarası buraya yazılmaz.
+    /// Biçimi <see cref="VenuePhones"/>.
+    /// </summary>
+    public string? Phone { get; private set; }
+
+    /// <summary>Özellikler (Dilim 36c). Hepsi isteğe bağlı: boş "yok" değil "bilinmiyor" demek, oyuncuya da öyle gösterilir.</summary>
+    public VenueCover? Cover { get; private set; }
+
+    /// <summary>"Kaça kaç" oynanır: işletmedeki sahaların takım büyüklükleri, küçükten büyüğe. Boş: bilinmiyor.</summary>
+    public int[] TeamSizes { get; private set; } = [];
+
+    public bool? HasShower { get; private set; }
+    public bool? HasParking { get; private set; }
 
     private Venue() { } // EF Core
 
@@ -40,6 +57,25 @@ public class Venue
         Latitude = latitude;
         Longitude = longitude;
         DistrictId = districtId;
+    }
+
+    /// <summary>Telefon ve özellikler (Dilim 36), birlikte ve tam güncelleme: verilmeyen alan boşalır.</summary>
+    public void SetAmenities(string? phone, VenueCover? cover, IReadOnlyCollection<int> teamSizes, bool? hasShower, bool? hasParking)
+    {
+        ArgumentNullException.ThrowIfNull(teamSizes);
+        if (cover is { } value && !Enum.IsDefined(value))
+            throw DomainException.Validation("venue.invalid_cover", "Cover must be one of the defined values.");
+
+        if (teamSizes.Any(size => size is < MatchRules.MinTeamSize or > MatchRules.MaxTeamSize))
+            throw DomainException.Validation(
+                "venue.invalid_team_size", $"Team sizes must be between {MatchRules.MinTeamSize} and {MatchRules.MaxTeamSize}.");
+
+        var normalized = VenuePhones.Normalize(phone); // fırlatabilir: ilk değişiklikten önce
+        Phone = normalized;
+        Cover = cover;
+        TeamSizes = [.. teamSizes.Distinct().Order()];
+        HasShower = hasShower;
+        HasParking = hasParking;
     }
 
     public void Deactivate() => IsActive = false;

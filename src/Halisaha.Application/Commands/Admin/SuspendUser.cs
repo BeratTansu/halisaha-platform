@@ -2,6 +2,8 @@ using Halisaha.Application.Abstractions.Email;
 using Halisaha.Application.Abstractions.Identity;
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Errors;
+using Halisaha.Domain.Entities;
+using Halisaha.Domain.Enums;
 using Halisaha.Domain.Rules;
 
 namespace Halisaha.Application.Commands.Admin;
@@ -67,7 +69,8 @@ public sealed class SuspendUserHandler(
     IRefreshTokenStore sessions,
     ISuspensionMailer mailer,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IAdminActionLog actions)
 {
     public async Task<SuspendUserResult> HandleAsync(SuspendUserCommand command, CancellationToken cancellationToken)
     {
@@ -99,6 +102,7 @@ public sealed class SuspendUserHandler(
             var profile = await profiles.GetAsync(command.UserId, ct) ?? throw PlayerErrors.NotFound();
             var open = await reports.GetOpenAboutAsync(command.UserId, ct);
             suspensions.Add(SuspensionPolicy.Suspend(profile, command.AdminId, command.Note, open, now));
+            actions.Add(AdminAction.OnMember(command.AdminId, AdminActionType.MemberSuspended, command.UserId, now));
 
             await sessions.EndAllSessionsAsync(command.UserId, ct);
             contact = await suspensions.GetContactAsync(command.UserId, ct);

@@ -32,6 +32,11 @@ else if (form is null)
 else
 {
     <form class="admin-form" @onsubmit="() => SaveAsync(another: false)" novalidate>
+        @if (suggestion is not null)
+        {
+            <p class="notice info" data-from-suggestion>@(suggestion.SuggestedByName ?? "Bir oyuncu") önerdi.@(suggestion.Note is { } note ? $" Yazdığı yer: “{note}”." : "") Kaydedince öneri onaylanır ve önerene bildirim gider.</p>
+        }
+
         @if (Error("") is { } formError)
         {
             <p class="form-error" role="alert">@formError</p>
@@ -81,6 +86,50 @@ else
             <p id="location-hint" class="hint">Google Haritalar'da sahaya sağ tıkla, en üstteki koordinata tıklayınca kopyalanır. Haritanın adres çubuğundaki uzun bağlantı da olur.</p>
         }
 
+        <label for="phone">Telefon (isteğe bağlı)</label>
+        <input id="phone" type="tel" maxlength="30" autocomplete="off" placeholder="0216 555 12 34" @bind="form.Phone" aria-invalid="@Invalid(nameof(VenueForm.Phone))" aria-describedby="phone-hint phone-error" />
+        <FieldError Id="phone-error" Message="@Error(nameof(VenueForm.Phone))" />
+        <p id="phone-hint" class="hint">Yalnızca işletmenin yayımladığı numara (Google Haritalar, tabela, site): giriş yapan herkes görür. Sahibinin kişisel numarasını yazma.</p>
+
+        <fieldset class="features">
+            <legend>Özellikler (isteğe bağlı)</legend>
+            <p class="hint">Bilmediğini boş bırak, oyuncuya gösterilmez.</p>
+            <div class="row">
+                <div class="col">
+                    <label for="cover">Üstü</label>
+                    <select id="cover" value="@form.Cover" @onchange="@(e => form.Cover = Enum.TryParse<VenueCover>(e.Value?.ToString(), out var cover) ? cover : null)">
+                        <option value="">Bilinmiyor</option>
+                        <option value="@VenueCover.Open">Açık</option>
+                        <option value="@VenueCover.Covered">Kapalı</option>
+                        <option value="@VenueCover.Both">İkisi de var</option>
+                    </select>
+                </div>
+                <div class="col">
+                    <label for="shower">Duş</label>
+                    <select id="shower" value="@YesNo(form.HasShower)" @onchange="@(e => form.HasShower = YesNo(e))">
+                        <option value="">Bilinmiyor</option>
+                        <option value="yes">Var</option>
+                        <option value="no">Yok</option>
+                    </select>
+                </div>
+                <div class="col">
+                    <label for="parking">Otopark</label>
+                    <select id="parking" value="@YesNo(form.HasParking)" @onchange="@(e => form.HasParking = YesNo(e))">
+                        <option value="">Bilinmiyor</option>
+                        <option value="yes">Var</option>
+                        <option value="no">Yok</option>
+                    </select>
+                </div>
+            </div>
+            <div class="size-chips" role="group" aria-label="Kaça kaç oynanıyor">
+                @for (var i = NewMatchForm.MinTeamSize; i <= NewMatchForm.MaxTeamSize; i++)
+                {
+                    var size = i;
+                    <button type="button" class="segment" data-size="@size" aria-pressed="@(form.TeamSizes.Contains(size) ? "true" : "false")" @onclick="() => Toggle(size)">@MatchText.Size(size)</button>
+                }
+            </div>
+        </fieldset>
+
         @if (twin is not null)
         {
             <p class="notice info" role="alert" data-twin>Bu ilçede aynı adla bir saha var: <a href="/admin/venues/@twin.Id">@twin.Name</a>, @twin.Address@(twin.IsActive ? "" : " (kapalı)"). Başka bir sahaysa yeniden kaydet.</p>
@@ -88,7 +137,7 @@ else
 
         <div class="actions">
             <button type="submit" class="primary" data-save disabled="@busy">@(busy ? "Kaydediliyor…" : "Kaydet")</button>
-            @if (VenueId is null)
+            @if (VenueId is null && SuggestionId is null)
             {
                 <button type="button" class="secondary" data-save-another disabled="@busy" @onclick="() => SaveAsync(another: true)">Kaydet ve yenisini ekle</button>
             }
@@ -103,6 +152,7 @@ else
     private Dictionary<string, string> errors = [];
     private VenueForm? form;
     private AdminVenue? twin;
+    private AdminVenueSuggestion? suggestion;
     private (string Name, int? DistrictId)? twinAccepted;
     private string? problem;
     private string? saved;
@@ -116,6 +166,10 @@ else
 
     [SupplyParameterFromQuery(Name = "districtId")]
     private int? StartDistrictId { get; set; }
+
+    /// <summary>Dilim 36c: form bir oyuncunun önerisinden açıldı.</summary>
+    [SupplyParameterFromQuery(Name = "suggestionId")]
+    private Guid? SuggestionId { get; set; }
 
     private string Heading => VenueId is null ? "Saha ekle" : "Sahayı düzenle";
 
@@ -140,6 +194,17 @@ else
             }
 
             form = VenueForm.From(venue);
+        }
+        else if (SuggestionId is { } suggestionId)
+        {
+            var result = await AdminApi.SuggestionAsync(suggestionId, disposed.Token);
+            if (result.Value is not { } found)
+            {
+                problem = AdminText.Of(result.Error, result.Unreachable);
+                return;
+            }
+
+            (suggestion, form) = (found, VenueForm.From(found));
         }
         else
         {
@@ -220,7 +285,7 @@ else
         }
 
         State.LeaveNotice(sentence);
-        Navigation.NavigateTo("/admin/venues");
+        Navigation.NavigateTo(SuggestionId is null ? "/admin/venues" : "/admin/venues/suggestions");
     }
 
     // Aynı saha iki kez girilmesin: uyarır, engellemez (aynı adlı iki saha gerçekten olabilir). İkinci "Kaydet" geçer.
@@ -238,6 +303,18 @@ else
         twinAccepted = twin is null ? null : key;
         return twin is not null;
     }
+
+    private void Toggle(int size)
+    {
+        if (!form!.TeamSizes.Remove(size))
+        {
+            form.TeamSizes.Add(size);
+        }
+    }
+
+    private static string YesNo(bool? value) => value switch { true => "yes", false => "no", _ => "" };
+
+    private static bool? YesNo(ChangeEventArgs e) => e.Value?.ToString() switch { "yes" => true, "no" => false, _ => null };
 
     private string? Error(string field) => errors.GetValueOrDefault(field);
 

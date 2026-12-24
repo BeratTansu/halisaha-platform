@@ -77,7 +77,7 @@ public sealed class VenueEndpointTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, read.StatusCode);
         using var venue = await ReadJsonAsync(read);
         var root = venue.RootElement;
-        Assert.Equal(["address", "district", "id", "isActive", "latitude", "longitude", "name", "province"], Names(root));
+        Assert.Equal(["address", "district", "features", "id", "isActive", "latitude", "longitude", "name", "phone", "province"], Names(root));
         Assert.Equal("Arena Halısaha", root.GetProperty("name").GetString());
         Assert.True(root.GetProperty("isActive").GetBoolean());
         Assert.Equal(fixture.SeededDistrictId, root.GetProperty("district").GetProperty("id").GetInt32());

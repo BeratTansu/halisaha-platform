@@ -27,4 +27,26 @@ public sealed class FakeAdminQueries : IAdminQueries
 
     public Task<AdminVenueResult?> GetVenueAsync(int venueId, DateTimeOffset now, CancellationToken cancellationToken) =>
         Task.FromResult<AdminVenueResult?>(null);
+
+    public AdminMemberFilter? MemberFilter { get; private set; }
+
+    public Task<AdminMemberPage> ListMembersAsync(AdminMemberFilter filter, CancellationToken cancellationToken)
+    {
+        MemberFilter = filter;
+        return Task.FromResult(new AdminMemberPage([], ActiveCount: 40, SuspendedCount: 2));
+    }
+
+    public Task<AdminMemberDetail?> GetMemberAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        Task.FromResult<AdminMemberDetail?>(null);
+
+    public AdminMatchFilter? MatchFilter { get; private set; }
+    public List<AdminMatchRow> Matches { get; } = [];
+
+    public Task<AdminMatchPage> ListMatchesAsync(AdminMatchFilter filter, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        MatchFilter = filter;
+        return Task.FromResult(new AdminMatchPage(Matches, UpcomingCount: 5, PastCount: 70, CancelledCount: 1));
+    }
+
+    public Task<AdminMatchDetail?> GetMatchAsync(Guid matchId, CancellationToken cancellationToken) => Task.FromResult<AdminMatchDetail?>(null);
 }

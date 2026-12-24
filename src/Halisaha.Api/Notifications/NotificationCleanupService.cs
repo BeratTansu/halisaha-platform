@@ -59,6 +59,13 @@ public sealed class NotificationCleanupService(IServiceScopeFactory scopes, ILog
             {
                 logger.LogInformation("Deleted {Count} chat messages past their retention.", messages);
             }
+
+            // Dilim 36: karar verilmiş saha önerileri ve yönetici işlem kaydı.
+            var adminData = await scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Venues.CleanUpAdminDataHandler>().HandleAsync(cancellationToken);
+            if (adminData > 0)
+            {
+                logger.LogInformation("Deleted {Count} venue suggestions and admin actions past their retention.", adminData);
+            }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

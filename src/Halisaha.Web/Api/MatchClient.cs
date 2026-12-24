@@ -103,7 +103,10 @@ public sealed record MvpWinner(string? DisplayName, bool IsGuest);
 
 public sealed record MatchOrganizer(string DisplayName);
 
-public sealed record MatchVenue(int Id, string Name, string Address, LocationOption District, LocationOption Province);
+/// <summary>Dilim 36: yol tarifi için koordinat, işletmenin yayımladığı telefon ve özellikler.</summary>
+public sealed record MatchVenue(
+    int Id, string Name, string Address, LocationOption District, LocationOption Province, double Latitude = 0, double Longitude = 0,
+    string? Phone = null, VenueFeatures? Features = null);
 
 /// <summary>İsteyenin ilişkisi ve basabileceği düğmeler; <see cref="RequestId"/> yalnızca bekleyen istek varken.</summary>
 public sealed record MatchViewer(ViewerRelation Relation, Guid? RequestId, IReadOnlyList<ViewerAction> Actions);
@@ -185,7 +188,7 @@ public sealed record BalanceScore(int Total, IReadOnlyList<CriterionScore> Crite
 public sealed record CriterionScore(string Criterion, int Weight, int Score);
 
 /// <summary>Maç aç formundaki saha: <c>GET /api/venues?districtId=</c> elemanının kullanılan kısmı (yalnızca aktifler gelir).</summary>
-public sealed record VenueOption(int Id, string Name, string Address);
+public sealed record VenueOption(int Id, string Name, string Address, VenueFeatures? Features = null);
 
 public sealed record MatchCreated(Guid Id);
 

@@ -8,7 +8,7 @@ namespace Halisaha.Domain.Entities;
 /// Holds only ids (21-2 A2): the text is made by the client, the names come from the users table, so a deleted actor
 /// shows as the anonymous name with nothing left to clean up here.
 /// Born only inside a <see cref="INotificationSource"/> (a <see cref="Match"/>, or since Dilim 26 a friend request or a
-/// friendship), in the same change as the event; never edited except for <see cref="ReadAt"/>.
+/// friendship, Dilim 36 a venue suggestion), in the same change as the event; never edited except for <see cref="ReadAt"/>.
 /// </summary>
 public class Notification
 {
@@ -19,7 +19,7 @@ public class Notification
 
     public NotificationType Type { get; private set; }
 
-    /// <summary>The match it is about; <c>null</c> exactly for the friendship events (Dilim 26), which belong to no match.</summary>
+    /// <summary>The match it is about; <c>null</c> exactly for the events that belong to no match: friendship (Dilim 26), venue suggestion (Dilim 36).</summary>
     public Guid? MatchId { get; private set; }
 
     /// <summary>
@@ -47,7 +47,7 @@ public class Notification
             throw new ArgumentException("Recipient, actor and match are required.");
         }
 
-        if ((matchId is null) != IsAboutFriendship(type))
+        if ((matchId is null) != (IsAboutFriendship(type) || type == NotificationType.VenueSuggestionApproved))
         {
             // Dilim 26: arkadaşlık olayları maça bağlı değil; diğer her olay bir maçta oldu.
             throw new ArgumentException($"A {type} notification {(matchId is null ? "needs" : "has no")} match.", nameof(matchId));
@@ -74,7 +74,8 @@ public class Notification
     }
 
     private static bool HasNoActor(NotificationType type) =>
-        type is NotificationType.MvpAwarded or NotificationType.WeeklyOpened or NotificationType.WeeklyStopped or NotificationType.MatchReminder;
+        type is NotificationType.MvpAwarded or NotificationType.WeeklyOpened or NotificationType.WeeklyStopped or NotificationType.MatchReminder
+            or NotificationType.VenueSuggestionApproved;
 
     /// <summary>Dilim 26: arkadaşlık olayı mı (maça bağlı olmayan).</summary>
     public static bool IsAboutFriendship(NotificationType type) =>

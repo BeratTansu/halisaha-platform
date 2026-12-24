@@ -24,13 +24,20 @@
         <nav class="admin-nav" aria-label="Yönetici menüsü">
             <NavLink href="/admin" Match="NavLinkMatch.All"><Icon Name="overview" />Özet</NavLink>
             <NavLink href="/admin/venues" Match="NavLinkMatch.Prefix"><Icon Name="pitch" />Sahalar</NavLink>
+            <NavLink href="/admin/members" Match="NavLinkMatch.Prefix"><Icon Name="users" />Üyeler</NavLink>
             <NavLink href="/admin/reports" Match="NavLinkMatch.Prefix" aria-label="@ReportsLabel"><Icon Name="flag" /><span>Şikâyetler</span>
                 @if (State.OpenReports > 0)
                 {
                     <span class="nav-count" aria-hidden="true">@NotificationText.Count(State.OpenReports)</span>
                 }
             </NavLink>
-            <NavLink href="/admin/suspensions" Match="NavLinkMatch.Prefix"><Icon Name="ban" />Askılar</NavLink>
+            @* Dar ekranda yedi başlık sığmaz: son üçü "Diğer"in içinde açılır; geniş ekranda hep görünür (yalnızca CSS). *@
+            <button type="button" class="nav-more@(IsUnderMore ? " active" : "")" aria-expanded="@(moreOpen ? "true" : "false")" aria-controls="admin-more" data-more @onclick="() => moreOpen = !moreOpen"><Icon Name="more" />Diğer</button>
+            <div id="admin-more" class="nav-rest@(moreOpen ? " open" : "")">
+                <NavLink href="/admin/matches" Match="NavLinkMatch.Prefix"><Icon Name="calendar" />Maçlar</NavLink>
+                <NavLink href="/admin/suspensions" Match="NavLinkMatch.Prefix"><Icon Name="ban" />Askılar</NavLink>
+                <NavLink href="/admin/actions" Match="NavLinkMatch.Prefix"><Icon Name="log" />İşlem kaydı</NavLink>
+            </div>
         </nav>
 
         <div class="admin-body">
@@ -44,6 +51,8 @@
 }
 
 @code {
+    private static readonly string[] UnderMore = ["admin/matches", "admin/suspensions", "admin/actions"];
+    private bool moreOpen;
     private bool signingOut;
     private string? signOutError;
 
@@ -51,8 +60,18 @@
 
     private string ReportsLabel => State.OpenReports > 0 ? $"Şikâyetler, {State.OpenReports} açık" : "Şikâyetler";
 
+    private bool IsUnderMore =>
+        UnderMore.Any(path => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith(path, StringComparison.Ordinal));
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        moreOpen = false;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
     protected override void OnInitialized()
     {
+        Navigation.LocationChanged += OnLocationChanged;
         Tokens.Changed += OnTokensChanged;
         State.Changed += OnStateChanged;
         SendAwayIfNotAdmin();
@@ -64,6 +83,7 @@
 
     public void Dispose()
     {
+        Navigation.LocationChanged -= OnLocationChanged;
         Tokens.Changed -= OnTokensChanged;
         State.Changed -= OnStateChanged;
         stopped.Cancel();

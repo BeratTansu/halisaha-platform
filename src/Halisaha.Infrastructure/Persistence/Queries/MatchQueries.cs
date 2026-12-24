@@ -39,7 +39,14 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                  match.Venue.Longitude,
                  match.Venue.IsActive,
                  new LocationSummary(match.Venue.District!.Id, match.Venue.District.Name),
-                 new LocationSummary(match.Venue.District.Province!.Id, match.Venue.District.Province.Name)),
+                 new LocationSummary(match.Venue.District.Province!.Id, match.Venue.District.Province.Name))
+             {
+                 Phone = match.Venue.Phone,
+                 Cover = match.Venue.Cover,
+                 TeamSizes = match.Venue.TeamSizes,
+                 HasShower = match.Venue.HasShower,
+                 HasParking = match.Venue.HasParking,
+             },
              // İsteyenin gerçekleri (Dilim 13): yalnızca kendisininki, aynı SQL komutunda alt sorgularla.
              new MatchViewerRow(
                  match.OrganizerUserId == viewerId,

@@ -1,0 +1,15 @@
+@* Sahanın bilinen özellikleri (Dilim 36c); hiçbiri bilinmiyorsa hiçbir şey çizilmez. *@
+@if (VenueText.Features(Features) is { Count: > 0 } known)
+{
+    <span class="venue-chips" data-features>
+        @foreach (var feature in known)
+        {
+            <span class="venue-chip">@feature</span>
+        }
+    </span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public VenueFeatures? Features { get; set; }
+}

@@ -82,7 +82,7 @@ else
             }
             else if (form.DistrictId is not null && venues.Count == 0)
             {
-                <p class="muted">Bu ilçede kayıtlı saha yok. Başka bir ilçe seç.</p>
+                <p class="muted">Bu ilçede kayıtlı saha yok. Başka bir ilçe seç ya da sahanı öner.</p>
             }
             @foreach (var venue in venues)
             {
@@ -92,9 +92,11 @@ else
                     <span>
                         <span class="venue-name">@venue.Name</span>
                         <span class="muted">@venue.Address</span>
+                        <VenueChips Features="venue.Features" />
                     </span>
                 </label>
             }
+            <p class="hint"><a href="@SuggestUrl" data-suggest-venue>Sahan listede yok mu? Öner</a></p>
             <FieldError Id="venue-error" Message="@Error(nameof(NewMatchForm.VenueId))" />
         </fieldset>
 
@@ -191,6 +193,10 @@ else
         disposed.Cancel();
         disposed.Dispose();
     }
+
+    private string SuggestUrl => form.DistrictId is { } district
+        ? $"/venues/suggest?provinceId={form.ProvinceId}&districtId={district}"
+        : "/venues/suggest";
 
     private DateOnly LocalToday => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Clock.GetUtcNow(), Clock.LocalTimeZone).DateTime);
 

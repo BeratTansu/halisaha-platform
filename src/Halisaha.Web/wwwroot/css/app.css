@@ -912,6 +912,56 @@ form.code-row input {
     font-size: 0.9rem;
 }
 
+/* Dilim 36: sahanın özellikleri, yol tarifi, sahayı ara */
+.place-actions {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+}
+
+.place-actions .button {
+    flex: 1;
+    gap: var(--space-2);
+}
+
+.venue-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: var(--space-2);
+}
+
+.venue-chip {
+    padding: 2px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--neutral-soft);
+    color: var(--neutral-text);
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.suggestion-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.suggestion-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--line);
+}
+
+.suggestion-list li > span:first-child {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .viewer {
     margin: var(--space-4) 0;
     display: flex;
@@ -3810,7 +3860,7 @@ main:has(.admin-shell) {
     padding-bottom: env(safe-area-inset-bottom);
 }
 
-.admin-nav a {
+.admin-nav a, .nav-more {
     position: relative;
     flex: 1;
     min-height: 56px;
@@ -3825,8 +3875,43 @@ main:has(.admin-shell) {
     text-decoration: none;
 }
 
-.admin-nav a.active {
+.admin-nav a.active, .nav-more.active {
     color: var(--amber);
+}
+
+.nav-more {
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+}
+
+/* Dar ekranda "Diğer"in açtığı liste, menünün hemen üstünde. */
+.nav-rest {
+    display: none;
+    position: absolute;
+    right: var(--space-2);
+    bottom: calc(100% + var(--space-2));
+    min-width: 200px;
+    padding: var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: #08111D;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 50%);
+}
+
+.nav-rest.open {
+    display: block;
+}
+
+.nav-rest a {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: var(--space-3);
+    min-height: var(--touch);
+    padding: 0 var(--space-3);
+    font-size: 0.95rem;
 }
 
 .nav-count {
@@ -3876,6 +3961,104 @@ main:has(.admin-shell) {
 
 .admin-head h1 {
     margin: 0;
+}
+
+.admin-head-actions {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.admin-lead {
+    margin: 0 0 var(--space-4);
+}
+
+.admin-head + .admin-lead {
+    margin-top: calc(-1 * var(--space-3));
+}
+
+.admin-tile dt a {
+    color: inherit;
+    text-decoration-color: var(--line);
+    text-underline-offset: 3px;
+}
+
+.admin-tiles + .admin-columns {
+    margin-top: var(--space-5);
+}
+
+.admin-columns > .panel h2 + .panel-list, .admin-columns > .panel h2 + .admin-facts, .admin-columns > .panel h2 + .history-item, .admin-columns > .panel h2 + .panel-empty {
+    margin-top: var(--space-3);
+}
+
+.admin-member-actions {
+    margin-top: var(--space-5);
+}
+
+.history-item + .history-item {
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--line);
+}
+
+.history-item p {
+    margin: 0 0 2px;
+}
+
+.admin-facts {
+    margin: 0;
+}
+
+.admin-facts > div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: 8px 0;
+    border-top: 1px solid var(--line);
+}
+
+.admin-facts > div:first-child {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.admin-facts dt {
+    flex: none;
+    color: var(--muted);
+}
+
+.admin-facts dd {
+    margin: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+.admin-facts a, .report-head a, .admin-log a {
+    color: var(--ink);
+    text-decoration-color: var(--muted);
+    text-underline-offset: 3px;
+}
+
+.features {
+    margin-top: var(--space-4);
+}
+
+.features .row {
+    flex-wrap: wrap;
+}
+
+.size-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+}
+
+.size-chips .segment {
+    flex: 0 1 auto;
+    min-height: 40px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
 }
 
 /* Özet: yapılacaklar */
@@ -4245,7 +4428,7 @@ main:has(.admin-shell) {
     margin: var(--space-4) 0 0;
 }
 
-.admin-form .actions {
+.admin-form .actions, .admin-cards .actions, .admin-member-actions {
     flex-wrap: wrap;
 }
 
@@ -4304,6 +4487,15 @@ main:has(.admin-shell) {
         padding: 0 var(--space-3);
         border-radius: var(--radius-control);
         font-size: 0.95rem;
+    }
+
+    .nav-more {
+        display: none;
+    }
+
+    .nav-rest, .nav-rest.open {
+        position: static;
+        display: contents;
     }
 
     .admin-nav a:hover {
@@ -4366,6 +4558,10 @@ main:has(.admin-shell) {
 
     .admin-tools input {
         grid-column: auto;
+    }
+
+    .admin-tools.one {
+        grid-template-columns: minmax(0, 440px);
     }
 
     .admin-table { display: table; border-collapse: collapse; }

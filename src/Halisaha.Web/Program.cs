@@ -19,6 +19,7 @@ builder.Services.AddScoped<AuthClient>();
 builder.Services.AddScoped<LocationClient>();
 builder.Services.AddScoped<MeClient>();
 builder.Services.AddScoped<MatchClient>();
+builder.Services.AddScoped<VenueClient>();
 builder.Services.AddScoped<StatsClient>();
 builder.Services.AddScoped<ChatClient>();
 builder.Services.AddScoped<NotificationClient>();

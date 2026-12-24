@@ -40,6 +40,15 @@
         case "ban":
             <circle cx="12" cy="12" r="8.5"></circle><path d="M6 6l12 12"></path>
             break;
+        case "log":
+            <path d="M8 6h12M8 12h12M8 18h12"></path><path d="M4 6h.01M4 12h.01M4 18h.01"></path>
+            break;
+        case "more":
+            <circle cx="5" cy="12" r="1"></circle><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle>
+            break;
+        case "route":
+            <circle cx="6" cy="18" r="2.5"></circle><circle cx="18" cy="6" r="2.5"></circle><path d="M8.5 18H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"></path>
+            break;
         case "pin":
             <path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle>
             break;
@@ -47,7 +56,7 @@
 </svg>
 
 @code {
-    /// <summary>search, calendar, user, bell, back, phone, pin, balance; yönetici: overview, pitch, flag, ban.</summary>
+    /// <summary>search, calendar, user, bell, back, phone, pin, balance; route; yönetici: overview, pitch, flag, ban, log, more.</summary>
     [Parameter, EditorRequired]
     public string Name { get; set; } = "";
 }

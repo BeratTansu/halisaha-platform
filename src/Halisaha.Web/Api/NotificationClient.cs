@@ -27,6 +27,7 @@ public enum NotificationType
     MatchReminder = 20,
     WeeklyCallReminder = 21,
     WeeklyDeclined = 22,
+    VenueSuggestionApproved = 23,
 }
 
 /// <summary>

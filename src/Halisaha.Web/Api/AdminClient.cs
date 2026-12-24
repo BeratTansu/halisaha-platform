@@ -21,7 +21,7 @@ public sealed record AdminOverview(
     IReadOnlyList<AdminBusyVenue> BusyVenues,
     IReadOnlyList<AdminDistrictWithoutVenue> DistrictsWithoutVenue);
 
-public sealed record AdminAttention(int OpenReports, DateTimeOffset? OldestOpenReportAt, int MatchesAtClosedVenues);
+public sealed record AdminAttention(int OpenReports, DateTimeOffset? OldestOpenReportAt, int MatchesAtClosedVenues, int PendingSuggestions = 0);
 
 public sealed record AdminMembers(int Active, int NewLast7Days, int Suspended);
 
@@ -47,13 +47,70 @@ public sealed record AdminVenue(
     LocationOption Province,
     int UpcomingMatches,
     int WeeklySeries,
-    int TotalMatches);
+    int TotalMatches,
+    string? Phone = null,
+    VenueFeatures? Features = null);
 
 public sealed record AdminVenueList(IReadOnlyList<AdminVenue> Items, int Page, int PageSize, int Total, int ActiveCount, int ClosedCount);
 
 public sealed record VenueCreated(int Id);
 
 internal sealed record OpenReportCount(int Count);
+
+/// <summary>Yönetici tablosunda bir üye (Dilim 36b). Telefon ve e-posta sunucudan gelmez.</summary>
+public sealed record AdminMember(
+    Guid UserId, string FullName, string DistrictName, string ProvinceName, Forms.Position Position, DateTimeOffset JoinedAt, DateTimeOffset? SuspendedAt,
+    int OpenReports, int PlayedMatches, int OrganizedMatches);
+
+public sealed record AdminMemberList(IReadOnlyList<AdminMember> Items, int Page, int PageSize, int Total, int ActiveCount, int SuspendedCount);
+
+public sealed record AdminMemberReport(Guid Id, ReportReason Reason, DateTimeOffset CreatedAt, DateTimeOffset? ReviewedAt);
+
+public sealed record AdminMemberSuspension(
+    DateTimeOffset SuspendedAt, string? SuspendedByName, string Note, DateTimeOffset? LiftedAt, string? LiftedByName);
+
+public sealed record AdminMemberDetail(
+    AdminMember Member, int UpcomingMatches, int AbsentMatches, IReadOnlyList<AdminMemberReport> Reports,
+    IReadOnlyList<AdminMemberSuspension> Suspensions);
+
+/// <summary>Yönetici tablosunda bir maç (Dilim 36b), salt okunur.</summary>
+public sealed record AdminMatch(
+    Guid Id, DateTimeOffset StartsAt, MatchType Type, MatchState State, int Capacity, int Filled, int VenueId, string VenueName, bool VenueIsActive,
+    string DistrictName, Guid OrganizerId, string OrganizerName, bool RepeatsWeekly);
+
+public sealed record AdminMatchList(
+    IReadOnlyList<AdminMatch> Items, int Page, int PageSize, int Total, int UpcomingCount, int PastCount, int CancelledCount);
+
+public sealed record AdminMatchPlayer(Guid UserId, string FullName, bool IsOrganizer, bool IsDeleted, Attendance Attendance);
+
+public sealed record AdminMatchDetail(
+    AdminMatch Match, string? Description, int? PricePerPlayer, DateTimeOffset CreatedAt, DateTimeOffset? CancelledAt, DateTimeOffset? CompletedAt,
+    int? ScoreA, int? ScoreB, int PendingRequests, IReadOnlyList<AdminMatchPlayer> Players, IReadOnlyList<string?> Guests);
+
+public enum AdminActionType
+{
+    VenueCreated = 1,
+    VenueUpdated = 2,
+    VenueClosed = 3,
+    VenueReopened = 4,
+    MemberSuspended = 5,
+    SuspensionLifted = 6,
+    ReportReviewed = 7,
+    SuggestionApproved = 8,
+    SuggestionDeclined = 9,
+}
+
+/// <summary>İşlem kaydının satırı (Dilim 36b).</summary>
+public sealed record AdminAction(
+    Guid Id, DateTimeOffset CreatedAt, AdminActionType Type, string AdminName, int? VenueId, string? VenueName, Guid? UserId, string? UserName,
+    string? Detail);
+
+public sealed record AdminActionList(IReadOnlyList<AdminAction> Items, int Page, int PageSize, int Total);
+
+/// <summary>Oyuncunun saha önerisi, yöneticinin gördüğü (Dilim 36c).</summary>
+public sealed record AdminVenueSuggestion(
+    Guid Id, string Name, LocationOption District, LocationOption Province, string? Note, VenueSuggestionStatus Status, DateTimeOffset CreatedAt,
+    DateTimeOffset? DecidedAt, int? VenueId, Guid? SuggestedById, string? SuggestedByName);
 
 /// <summary>Yönetici uçları (Dilim 26 Parti 2, 36a). Yalnızca admin; başkasına API 403 der.</summary>
 public sealed class AdminClient(HttpClient http)
@@ -84,6 +141,32 @@ public sealed class AdminClient(HttpClient http)
 
     public Task<ApiResult<AdminVenue>> VenueAsync(int venueId, CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<AdminVenue>(ct => http.GetAsync($"api/admin/venues/{venueId}", ct), cancellationToken);
+
+    public Task<ApiResult<AdminMemberList>> MembersAsync(string query, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<AdminMemberList>(ct => http.GetAsync("api/admin/members" + query, ct), cancellationToken);
+
+    public Task<ApiResult<AdminMemberDetail>> MemberAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<AdminMemberDetail>(ct => http.GetAsync($"api/admin/members/{userId}", ct), cancellationToken);
+
+    public Task<ApiResult<AdminMatchList>> MatchesAsync(string query, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<AdminMatchList>(ct => http.GetAsync("api/admin/matches" + query, ct), cancellationToken);
+
+    public Task<ApiResult<AdminMatchDetail>> MatchAsync(Guid matchId, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<AdminMatchDetail>(ct => http.GetAsync($"api/admin/matches/{matchId}", ct), cancellationToken);
+
+    public Task<ApiResult<AdminActionList>> ActionsAsync(string query, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<AdminActionList>(ct => http.GetAsync("api/admin/actions" + query, ct), cancellationToken);
+
+    public Task<ApiResult<List<AdminVenueSuggestion>>> SuggestionsAsync(bool pendingOnly, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<List<AdminVenueSuggestion>>(
+            ct => http.GetAsync("api/admin/venue-suggestions" + (pendingOnly ? "?status=pending" : ""), ct), cancellationToken);
+
+    public Task<ApiResult<AdminVenueSuggestion>> SuggestionAsync(Guid suggestionId, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<AdminVenueSuggestion>(ct => http.GetAsync($"api/admin/venue-suggestions/{suggestionId}", ct), cancellationToken);
+
+    public Task<ApiResult> DeclineSuggestionAsync(Guid suggestionId, VenueSuggestionStatus reason, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(
+            ct => http.PostAsJsonAsync($"api/admin/venue-suggestions/{suggestionId}/decline", new { reason }, ApiJson.Options, ct), cancellationToken);
 
     public Task<ApiResult<VenueCreated>> CreateVenueAsync(object body, CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<VenueCreated>(ct => http.PostAsJsonAsync("api/venues", body, ApiJson.Options, ct), cancellationToken);
