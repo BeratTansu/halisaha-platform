@@ -331,6 +331,12 @@
 | 323 | Tekrarı kapat (Ahmet) | 204 |
 | 324 | Başvuru, `source=Weekly` | 400 `request.source_reserved` |
 | 325 | Haftalık maçı iptal et (Ahmet) | 204 |
+| 326 | Özet (admin) | 200, toplamlar ve sekiz hafta; ad, e-posta, telefon yok (Dilim 36a) |
+| 327 | Özet (Mert, admin değil) | 403 `auth.forbidden` |
+| 328 | Açık şikâyet sayısı (admin) | 200 `{ count }` |
+| 329 | Sahalar, `status=Closed` (admin) | 200, 13'te kapatılan saha da; `total`, `activeCount`, `closedCount` |
+| 330 | Saha (admin) | 200, `upcomingMatches`, `weeklySeries`, `totalMatches` ile |
+| 331 | Saha ekle, enlem ve boylam ters | 400 `venue.outside_turkey` |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -433,3 +439,4 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Dilim 34: 316–318 gün süzgeci ve ücret sınırı; kayıt bırakmaz. 17. istekteki maç 350 TL ile açılır.
 - Dilim 35: 319–325 haftalık maç anahtarı; açtığı maçın tekrarını kapatır ve iptal eder, geriye yeni hafta bırakmaz. Yeni haftanın
   açılması saat ister: `WeeklyMatchEndpointTests`.
+- Dilim 36a: 326–331 yönetici paneli; yalnızca okur, 331 de kayıt bırakmaz.

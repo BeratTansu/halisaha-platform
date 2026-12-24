@@ -1,0 +1,56 @@
+@* Haftalık çubuklar (Dilim 36a): tek seri, tek renk, sıfırdan başlar. Üstüne gelince o haftanın sayısı; son haftanın sayısı hep
+   yazar. Ekran okuyucu aynı veriyi gizli tablodan okur. *@
+<section class="panel week-bars" data-chart="@Id">
+    <h2>@Title</h2>
+    <p class="muted">@Subtitle</p>
+    @if (Values.All(v => v.Count == 0))
+    {
+        <p class="panel-empty">Son sekiz haftada kayıt yok.</p>
+    }
+    else
+    {
+        <div class="bars" aria-hidden="true">
+            @for (var i = 0; i < Values.Count; i++)
+            {
+                var (day, count) = Values[i];
+                <div class="bar-slot @(i == Values.Count - 1 ? "now" : null)">
+                    <span class="bar-value">@AdminText.Number(count)</span>
+                    <span class="bar" style="height:@Height(count)"></span>
+                    <span class="bar-day">@(i == Values.Count - 1 ? "Bu hafta" : MatchText.ShortDate(day))</span>
+                </div>
+            }
+        </div>
+        <table class="visually-hidden">
+            <caption>@Title, haftalık</caption>
+            <thead><tr><th scope="col">Hafta</th><th scope="col">Sayı</th></tr></thead>
+            <tbody>
+                @foreach (var (day, count) in Values)
+                {
+                    <tr><th scope="row">@MatchText.ShortDate(day)</th><td>@count</td></tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Subtitle { get; set; } = "";
+
+    /// <summary>Haftanın Pazartesi'si ve sayısı, eskiden yeniye.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<(DateOnly StartsOn, int Count)> Values { get; set; } = [];
+
+    // Çubuğun alanı 120 px (CSS). Sıfır olmayan en küçük değer de görünsün: en az 3 px.
+    private string Height(int count)
+    {
+        var pixels = count == 0 ? 0 : Math.Max(3, (int)Math.Round(120.0 * count / Values.Max(v => v.Count)));
+        return $"{pixels}px";
+    }
+}

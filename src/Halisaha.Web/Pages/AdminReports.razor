@@ -1,19 +1,19 @@
-@page "/admin"
 @page "/admin/reports"
 @layout AdminLayout
 @implements IDisposable
 @inject FriendClient FriendApi
 @inject TimeProvider Clock
+@inject AdminState State
 
-<PageTitle>Bildirimler (yönetici) · @Brand.Name</PageTitle>
+<PageTitle>Şikâyetler (yönetici) · @Brand.Name</PageTitle>
 
-@* Yöneticinin bildirim listesi (Dilim 26, B7) ve askıya alma (Parti 2, V1 A): kim kimi, sebep, not, ne zaman; "İncelendi" ve
+@* Oyuncuların şikâyetleri (Dilim 26, B7; 36a'ya kadar adı "Bildirimler") ve askıya alma (Parti 2, V1 A): kim kimi, sebep, not, ne zaman; "İncelendi" ve
    "Askıya al". Kartta bildirilen hakkındaki açık bildirim sayısı. Askıya al alt sayfası sonucu önceden söyler ve iç not ister. Erişimi
-   API korur (yalnızca Admin rolü); 403 gelirse yalnızca bir cümle görünür. Girişten sonra yöneticinin ilk sayfası (/admin). *@
+   API korur (yalnızca Admin rolü); 403 gelirse yalnızca bir cümle görünür. *@
 
-<h1>Bildirimler</h1>
+<h1>Şikâyetler</h1>
 
-<div class="segments" role="group" aria-label="Süzgeç">
+<div class="segments admin-filter" role="group" aria-label="Süzgeç">
     <button type="button" class="segment" aria-pressed="@(openOnly ? "true" : "false")" data-filter="open" @onclick="() => SwitchAsync(true)">Açık</button>
     <button type="button" class="segment" aria-pressed="@((!openOnly) ? "true" : "false")" data-filter="all" @onclick="() => SwitchAsync(false)">Tümü</button>
 </div>
@@ -33,10 +33,11 @@ else if (reports is null)
 }
 else if (reports.Count == 0)
 {
-    <EmptyState Title="Bildirim yok." Text="Oyuncuların bildirdikleri burada görünür. 180 gün saklanır." />
+    <EmptyState Title="@(openOnly ? "Açık şikâyet yok." : "Şikâyet yok.")" Text="Oyuncuların bildirdikleri burada görünür. 180 gün saklanır." />
 }
 else
 {
+    <div class="admin-cards">
     @foreach (var report in reports)
     {
         <section class="card report" data-report="@report.Id">
@@ -48,7 +49,7 @@ else
                 }
                 else if (report.ReportedOpenReports > 0)
                 {
-                    <span class="open-count" data-open-count>@report.ReportedOpenReports açık bildirim</span>
+                    <span class="open-count" data-open-count>@report.ReportedOpenReports açık şikâyet</span>
                 }
             </p>
             <p class="muted">@FriendText.Reason(report.Reason) · Bildiren: @(report.ReporterName ?? "silinmiş hesap") · @NotificationText.Age(report.CreatedAt, Clock)</p>
@@ -76,6 +77,7 @@ else
             </div>
         </section>
     }
+    </div>
 }
 
 @if (suspending is { } chosen)
@@ -119,6 +121,7 @@ else
         }
 
         reports = found;
+        await State.RefreshAsync(disposed.Token);
     }
 
     private async Task ReviewAsync(AdminReport report)

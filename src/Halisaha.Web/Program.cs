@@ -24,6 +24,7 @@ builder.Services.AddScoped<ChatClient>();
 builder.Services.AddScoped<NotificationClient>();
 builder.Services.AddScoped<FriendClient>();
 builder.Services.AddScoped<AdminClient>();
+builder.Services.AddScoped<AdminState>();
 builder.Services.AddScoped<AvailabilityClient>();
 builder.Services.AddScoped<NotificationBadge>();
 // Canlı bağlantı (Dilim 33): uygulama başına bir tane; oturumla başlar, çıkışta durur.

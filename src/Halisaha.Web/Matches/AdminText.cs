@@ -14,9 +14,14 @@ public static class AdminText
         (_, "suspension.not_active") => "Bu hesap askıda değil.",
         (_, "profile.deleted") => "Bu hesap silinmiş.",
         (_, "player.not_found") => "Bu oyuncu bulunamadı.",
+        (_, "venue.not_found") => "Bu saha bulunamadı.",
         _ when error?.Status == System.Net.HttpStatusCode.Forbidden => "Bu işlem yalnızca yöneticiler için.",
         _ => "İşlem yapılamadı. Biraz sonra tekrar dene.",
     };
+
+    /// <summary>"1.240": binlik ayırıcı nokta. Kültür verisine bağlı değil (MatchText'teki gibi).</summary>
+    public static string Number(int value) =>
+        value.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', '.');
 
     /// <summary>"Mert Kaya askıya alındı. 1 maç iptal edildi, 2 maçtan çıktı."</summary>
     public static string Suspended(string name, SuspensionDone done)

@@ -14,4 +14,8 @@ public static class VenueErrors
     // 404 değil 400: ilçe URL'de değil, istek gövdesinde. ProfileErrors.DistrictNotFound ile aynı ilke.
     public static DomainException DistrictNotFound() =>
         DomainException.Validation("venue.district_not_found", "The selected district does not exist.");
+
+    /// <summary>Koordinat geçerli ama Türkiye'nin dışında: çoğu zaman enlem ve boylam yer değiştirmiştir (400).</summary>
+    public static DomainException OutsideTurkey() =>
+        DomainException.Validation("venue.outside_turkey", "The coordinates are outside Turkey.");
 }

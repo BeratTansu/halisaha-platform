@@ -4,46 +4,85 @@
 @inject AccessTokenStore Tokens
 @inject AuthClient Auth
 @inject NavigationManager Navigation
+@inject AdminState State
 
-@* Yöneticinin çerçevesi (Dilim 26 Parti 2, admin alanı A): aynı site, aynı giriş. İki sekme: Bildirimler ve Askıdakiler; oyuncu
-   sekmeleri yok. Oturum yoksa giriş sayfasına, oyuncu buraya gelirse Ara'ya gider. Bu yalnızca arayüz: veriyi koruyan API'nin Admin
-   rolü kontrolü (oyuncuya 403). *@
+@* Yöneticinin çerçevesi (Dilim 26 Parti 2; 36a'da yeniden): aynı site, aynı giriş. Tek menü, iki yer: geniş ekranda solda, dar
+   ekranda altta (yalnızca CSS). Oturum yoksa giriş sayfasına, oyuncu buraya gelirse Ara'ya gider. Bu yalnızca arayüz: veriyi koruyan
+   API'nin Admin rolü kontrolü (oyuncuya 403). *@
 
 @if (Tokens.IsSignedIn && Tokens.IsAdmin)
 {
-    <div class="app admin">
-        <div class="admin-bar">
-            <span class="muted">Yönetici</span>
-            <a href="/me/password" data-admin-password>Parola</a>
-            <button type="button" class="link-button" data-admin-sign-out disabled="@signingOut" @onclick="SignOutAsync">@(signingOut ? "Çıkılıyor…" : "Çıkış yap")</button>
-        </div>
-        @if (signOutError is not null)
-        {
-            <p class="form-error" role="alert">@signOutError</p>
-        }
-        @Body
-    </div>
+    <div class="admin-shell">
+        <header class="admin-top">
+            <p class="admin-brand">@Brand.Name <span>Yönetici</span></p>
+            <div class="admin-account">
+                <a href="/me/password" data-admin-password>Parola</a>
+                <button type="button" class="link-button" data-admin-sign-out disabled="@signingOut" @onclick="SignOutAsync">@(signingOut ? "Çıkılıyor…" : "Çıkış yap")</button>
+            </div>
+        </header>
 
-    <nav class="tabs admin-tabs" aria-label="Yönetici menüsü">
-        <NavLink href="/admin" Match="NavLinkMatch.All" class="@ReportsTabClass"><Icon Name="bell" />Bildirimler</NavLink>
-        <NavLink href="/admin/suspensions" Match="NavLinkMatch.Prefix"><Icon Name="users" />Askıdakiler</NavLink>
-    </nav>
+        <nav class="admin-nav" aria-label="Yönetici menüsü">
+            <NavLink href="/admin" Match="NavLinkMatch.All"><Icon Name="overview" />Özet</NavLink>
+            <NavLink href="/admin/venues" Match="NavLinkMatch.Prefix"><Icon Name="pitch" />Sahalar</NavLink>
+            <NavLink href="/admin/reports" Match="NavLinkMatch.Prefix" aria-label="@ReportsLabel"><Icon Name="flag" /><span>Şikâyetler</span>
+                @if (State.OpenReports > 0)
+                {
+                    <span class="nav-count" aria-hidden="true">@NotificationText.Count(State.OpenReports)</span>
+                }
+            </NavLink>
+            <NavLink href="/admin/suspensions" Match="NavLinkMatch.Prefix"><Icon Name="ban" />Askılar</NavLink>
+        </nav>
+
+        <div class="admin-body">
+            @if (signOutError is not null)
+            {
+                <p class="form-error" role="alert">@signOutError</p>
+            }
+            @Body
+        </div>
+    </div>
 }
 
 @code {
     private bool signingOut;
     private string? signOutError;
 
-    // Eski adres (/admin/reports, Parti 1) de Bildirimler sekmesini yakar.
-    private string? ReportsTabClass => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("admin/reports", StringComparison.Ordinal) ? "active" : null;
+    private readonly CancellationTokenSource stopped = new();
+
+    private string ReportsLabel => State.OpenReports > 0 ? $"Şikâyetler, {State.OpenReports} açık" : "Şikâyetler";
 
     protected override void OnInitialized()
     {
         Tokens.Changed += OnTokensChanged;
+        State.Changed += OnStateChanged;
         SendAwayIfNotAdmin();
+        if (Tokens.IsSignedIn && Tokens.IsAdmin)
+        {
+            _ = CountReportsAsync();
+        }
     }
 
-    public void Dispose() => Tokens.Changed -= OnTokensChanged;
+    public void Dispose()
+    {
+        Tokens.Changed -= OnTokensChanged;
+        State.Changed -= OnStateChanged;
+        stopped.Cancel();
+        stopped.Dispose();
+    }
+
+    private async Task CountReportsAsync()
+    {
+        try
+        {
+            await State.RefreshAsync(stopped.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Çerçeve kapandı.
+        }
+    }
+
+    private void OnStateChanged() => _ = InvokeAsync(StateHasChanged);
 
     private void OnTokensChanged() => _ = InvokeAsync(() =>
     {

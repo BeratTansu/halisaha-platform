@@ -4,12 +4,12 @@
 @inject AdminClient AdminApi
 @inject TimeProvider Clock
 
-<PageTitle>Askıdakiler (yönetici) · @Brand.Name</PageTitle>
+<PageTitle>Askılar (yönetici) · @Brand.Name</PageTitle>
 
 @* Askıdakiler (Dilim 26 Parti 2): kim, ne zamandan beri, kim aldı, iç not, kaç bildirime dayanıyor; "Askıyı kaldır" (D7: profil,
    arkadaşlıklar ve geçmiş döner; iptal edilen maçlar dönmez). Kaldırmadan önce aynı kartta onay. *@
 
-<h1>Askıdakiler</h1>
+<h1>Askılar</h1>
 
 @if (done is not null)
 {
@@ -26,15 +26,16 @@ else if (suspensions is null)
 }
 else if (suspensions.Count == 0)
 {
-    <EmptyState Title="Askıda kimse yok." Text="Bildirimler sekmesinden askıya aldığın hesaplar burada görünür." />
+    <EmptyState Title="Askıda kimse yok." Text="Şikâyetler sayfasından askıya aldığın hesaplar burada görünür." />
 }
 else
 {
+    <div class="admin-cards">
     @foreach (var suspension in suspensions)
     {
         <section class="card suspension" data-suspension="@suspension.UserId">
             <p class="report-head"><strong>@suspension.FullName</strong></p>
-            <p class="muted">@NotificationText.Age(suspension.SuspendedAt, Clock) · Askıya alan: @(suspension.SuspendedByName ?? "silinmiş hesap") · @suspension.ReportCount bildirim</p>
+            <p class="muted">@NotificationText.Age(suspension.SuspendedAt, Clock) · Askıya alan: @(suspension.SuspendedByName ?? "silinmiş hesap") · @suspension.ReportCount şikâyet</p>
             <p class="report-note">“@suspension.Note”</p>
             @if (confirming == suspension.UserId)
             {
@@ -50,6 +51,7 @@ else
             }
         </section>
     }
+    </div>
 }
 
 @code {

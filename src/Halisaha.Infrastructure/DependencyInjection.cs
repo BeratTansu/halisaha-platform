@@ -45,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<IAccountDeletionQueries, AccountDeletionQueries>();
         services.AddScoped<IVenueRepository, VenueRepository>();
         services.AddScoped<IVenueQueries, VenueQueries>();
+        services.AddScoped<IAdminQueries, AdminQueries>();
         services.AddScoped<IMatchQueries, MatchQueries>();
         services.AddScoped<IMatchScheduleQueries, MatchScheduleQueries>();
         services.AddScoped<IMatchRequestQueries, MatchRequestQueries>();

@@ -52,6 +52,7 @@ public sealed class CreateVenueHandler(
         // 3. Domain kuralları (ad, adres, koordinat aralığı) burada; DB'ye gitmeden reddedilir.
         var venue = new Venue(
             normalized.Name, normalized.Address, normalized.Latitude!.Value, normalized.Longitude!.Value, normalized.DistrictId);
+        VenueHandlerGuards.EnsureInTurkey(venue);
 
         await unitOfWork.ExecuteInTransactionAsync(_ =>
         {

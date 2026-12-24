@@ -55,6 +55,7 @@ public sealed class UpdateVenueHandler(
             var venue = await venues.GetAsync(normalized.VenueId, ct) ?? throw VenueErrors.NotFound();
             venue.SetDetails(
                 normalized.Name, normalized.Address, normalized.Latitude!.Value, normalized.Longitude!.Value, normalized.DistrictId);
+            VenueHandlerGuards.EnsureInTurkey(venue); // fırlatırsa transaction geri alınır
         }, cancellationToken);
 
         logger.LogInformation("Admin {ActorId} updated venue {VenueId}.", command.ActorId, command.VenueId);

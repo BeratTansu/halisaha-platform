@@ -48,6 +48,9 @@ public class HalisahaDbContext : IdentityDbContext<ApplicationUser, IdentityRole
         base.OnModelCreating(builder);
 
         builder.ApplyConfigurationsFromAssembly(typeof(HalisahaDbContext).Assembly);
+
+        // PostgreSQL'in kendi işlevi: şema değişikliği değil.
+        builder.HasDbFunction(typeof(SearchText).GetMethod(nameof(SearchText.Translate))!).HasName("translate").IsBuiltIn();
     }
 
     /// <summary>
