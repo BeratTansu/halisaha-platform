@@ -337,6 +337,22 @@
 | 329 | Sahalar, `status=Closed` (admin) | 200, 13'te kapatılan saha da; `total`, `activeCount`, `closedCount` |
 | 330 | Saha (admin) | 200, `upcomingMatches`, `weeklySeries`, `totalMatches` ile |
 | 331 | Saha ekle, enlem ve boylam ters | 400 `venue.outside_turkey` |
+| 332 | Üyeler, ad aramasıyla (admin) | 200; e-posta ve telefon yok (Dilim 36b) |
+| 333 | Üyeler (Mert, admin değil) | 403 `auth.forbidden` |
+| 334 | Üye (admin) | 200, şikâyetler ve askı geçmişi |
+| 335 | Maçlar, `when=Cancelled` (admin) | 200, `upcomingCount`, `pastCount`, `cancelledCount`; telefon yok |
+| 336 | Maç (admin) | 200, kadro tam adla |
+| 337 | Saha öner (Mert) | 201; Id `suggestionId` (Dilim 36c) |
+| 338 | Saha öner, aynısı yeniden | 409 `venue_suggestion.already_suggested` |
+| 339 | Öneriler (Mert, admin değil) | 403 `auth.forbidden` |
+| 340 | Öneriyi kapat, neden `Approved` | 400 `venue_suggestion.invalid_reason` |
+| 341 | Öneriden saha ekle (admin) | 201; telefon ve özelliklerle, Id `suggestedVenueId` |
+| 342 | Saha (Mert) | 200, `phone` tek biçimde, `features` |
+| 343 | Önerilerim (Mert) | 200, `Approved` |
+| 344 | Öneriyi kapat, karar verilmiş | 409 `venue_suggestion.already_decided` |
+| 345 | Sahanın telefonu Türkiye numarası değil | 400 `venue.invalid_phone` |
+| 346 | İşlem kaydı, `group=Venues` (admin) | 200, en üstte `SuggestionApproved` |
+| 347 | Önerilen sahayı pasife al (admin) | 204 (sonraki koşu aynı listeyle başlasın) |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -440,3 +456,4 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Dilim 35: 319–325 haftalık maç anahtarı; açtığı maçın tekrarını kapatır ve iptal eder, geriye yeni hafta bırakmaz. Yeni haftanın
   açılması saat ister: `WeeklyMatchEndpointTests`.
 - Dilim 36a: 326–331 yönetici paneli; yalnızca okur, 331 de kayıt bırakmaz.
+- Dilim 36b ve 36c: 332–347; her koşu bir öneri, bir kapalı saha ve işlem kaydı satırları bırakır.

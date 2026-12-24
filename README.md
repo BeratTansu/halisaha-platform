@@ -22,8 +22,9 @@ Burdur Mehmet Akif Ersoy Üniversitesi, Yazılım Mühendisliği bitirme projesi
 - Kadro sohbeti ve arkadaşlar arası mesaj: anında iletim (SignalR), gönderildi / ulaştı / görüldü tikleri, mesaj silme (yalnızca metin;
   süresi dolunca silinir)
 - Puanlama, maçın oyuncusu, arkadaşlar, hazır avatar (forma ve numara), bildirimler, şikâyet ve askı
-- **Yönetici paneli** (`/admin`): yapılacaklar ve haftalık gidiş, saha ekleme, arama ve kapatma, şikâyetler, askılar. Kişi bilgisi yalnızca
-  şikâyet ve askıda; telefon ve sohbetler hiç
+- **Yönetici paneli** (`/admin`): yapılacaklar ve haftalık gidiş, sahalar ve oyuncuların saha önerileri, üyeler, maçlar (salt
+  okunur), şikâyetler, askılar, işlem kaydı. Üyenin telefonu, e-postası ve sohbetleri panele hiç gelmez
+- Saha sayfasında Google Haritalar'da yol tarifi, işletmenin telefonu ve özellikler (kapalı/açık, kaça kaç, duş, otopark)
 
 ## Çalıştırma
 
