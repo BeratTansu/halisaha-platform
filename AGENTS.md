@@ -25,6 +25,8 @@ oyuncu bulma, takım dengeleme ve ilan çözümleme. .NET 10, ASP.NET Core Web A
 - Yazma `IUnitOfWork.ExecuteInTransactionAsync` içinde. Maçı değiştiren komut önce maç satırını kilitler (`LockedMatch`).
   Profil ve maç birlikte kilitlenecekse sıra **profil → maç**. Ters sıra deadlock demektir.
 - Şimdiki zaman `TimeProvider`'dan; saklanan zaman UTC. Hesaplanabilen değer saklanmaz.
+- Canlı bağlantı (`/api/live`, SignalR) yalnızca "şu sohbet değişti" der; metin ve ad taşımaz, istemci her zamanki uçtan okur. Alıcılar
+  her sinyalde veritabanından. Bağlantılar tek sürecin belleğinde: ikinci API sunucusu ortak kanal ister.
 - Hata cevabı ProblemDetails + `code` + `traceId`. Kontrol sırası 400 → 403 → 409.
 - Okuma sorguları SQL'de DTO'ya projekte edilir; gizlilik filtresi (ad kısaltma, puan eşiği, telefon) de SQL'dedir.
 
@@ -32,7 +34,8 @@ oyuncu bulma, takım dengeleme ve ilan çözümleme. .NET 10, ASP.NET Core Web A
 
 - Repo herkese açık. Parola, anahtar, IP ya da gerçek kişi verisi yazılmaz; testte ve belgede de. Örnek ayar `.env.example`'a boş girer.
 - Yeni uç varsayılan olarak giriş ister. `[AllowAnonymous]` bilinçli karardır; yetkisiz herkes için olumsuz test yazılır.
-- E-posta, telefon, konum, parola, token ve ilan metni log'a yazılmaz.
+- E-posta, telefon, konum, parola, token, mesaj ve ilan metni log'a yazılmaz. Canlı bağlantının token'ı adrestedir: istek adresini
+  yazan bir log açılmaz.
 - Geliştirme ayarları (`docker-compose.yml`, `appsettings.Development.json`, `seed-demo`) canlıda kullanılmaz. Canlının dosyaları `deploy/`,
   anlatımı `docs/deploy.md`.
 - Migration bir önceki sürümü bozmaz: `deploy.sh` şemayı eski sürüm çalışırken günceller. Kolon silmek iki sürümde yapılır.

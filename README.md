@@ -16,7 +16,8 @@ Burdur Mehmet Akif Ersoy Üniversitesi, Yazılım Mühendisliği bitirme projesi
 - **İlan çözümleme:** "Yarın 21:00 Kartal, 7'ye 7, 3 kişi eksik" metninden formu bir dil modeli doldurur (Groq). Anahtar yoksa özellik
   kapalıdır. Kimlik bilgileri gitmeden gizlenir. Şu anki modelin doğruluğu henüz ölçülmedi: [`docs/ai/`](docs/ai/README.md)
 - Skor, gol ve asist (oyuncu yazar, organizatör onaylar), istatistikler, arkadaşlar arasında sıralama
-- Kadro sohbeti ve arkadaşlar arası mesaj (yalnızca metin; süresi dolunca silinir)
+- Kadro sohbeti ve arkadaşlar arası mesaj: anında iletim (SignalR), karşılıklı ve kapatılabilir "görüldü", mesaj silme (yalnızca metin;
+  süresi dolunca silinir)
 - Puanlama, maçın oyuncusu, arkadaşlar, hazır avatar (forma ve numara), bildirimler, şikâyet ve askı
 
 ## Çalıştırma
