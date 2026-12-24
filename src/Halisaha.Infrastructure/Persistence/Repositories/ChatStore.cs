@@ -71,6 +71,27 @@ internal sealed class ChatStore(HalisahaDbContext context) : IChatStore
         return seen;
     }
 
+    public async Task<IReadOnlyList<DeliveredThread>> MarkDeliveredAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        // Yazmadan önce sorulur: yeni ulaşan, önceki andan sonrakilerdir.
+        var previous = await context.ChatDeliveries.Where(d => d.UserId == userId).Select(d => (DateTimeOffset?)d.UpTo)
+            .SingleOrDefaultAsync(cancellationToken);
+        var delivered = await InMyMatches(userId)
+            .Where(m => context.Set<MatchParticipation>().Any(p => p.MatchId == m.MatchId && p.PlayerId == m.SenderId))
+            .Union(WithFriends(userId))
+            .Where(m => m.SenderId != userId && m.DeletedAt == null && m.SentAt <= now && (previous == null || m.SentAt > previous))
+            .Select(m => new { m.MatchId, m.SenderId })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        await context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO "ChatDeliveries" ("UserId", "UpTo") VALUES ({userId}, {now})
+            ON CONFLICT ("UserId") DO UPDATE SET "UpTo" = GREATEST("ChatDeliveries"."UpTo", EXCLUDED."UpTo")
+            """,
+            cancellationToken);
+        return [.. delivered.Select(d => new DeliveredThread(d.MatchId, d.SenderId))];
+    }
+
     public async Task<bool> MarkDirectReadAsync(Guid userId, Guid friendId, DateTimeOffset upTo, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var seen = await WithFriends(userId)
@@ -197,7 +218,7 @@ internal sealed class ChatStore(HalisahaDbContext context) : IChatStore
 
     /// <summary>
     /// "Görüldü" (Dilim 33) karşılıklıdır: gönderenin de okuyanın da ayarı, mesaj gönderildiğinde açık olmalı. Kadroda şu anki, etkin ve
-    /// aramızda engel olmayan oyuncular sayılır.
+    /// aramızda engel olmayan oyuncular sayılır. "Ulaştı" aynı kişilere bakar ama ayara bakmaz.
     /// </summary>
     private IQueryable<ChatMessageRow> Rows(IQueryable<ChatMessage> messages, Guid viewerId, DateTimeOffset? before) =>
         from message in messages
@@ -221,5 +242,13 @@ internal sealed class ChatStore(HalisahaDbContext context) : IChatStore
                         && !context.UserBlocks.Any(b => (b.BlockerId == viewerId && b.BlockedId == r.UserId) || (b.BlockedId == viewerId && b.BlockerId == r.UserId)))
                     : context.PlayerProfiles.Count(p => p.UserId == message.RecipientId && message.ReadAt != null
                         && p.ReadReceipts && (p.ReadReceiptsSince == null || p.ReadReceiptsSince <= message.SentAt)),
+            IsDelivered = message.SenderId != viewerId || message.DeletedAt != null
+                ? null
+                : message.MatchId != null
+                    ? context.ChatDeliveries.Any(d => d.UserId != viewerId && d.UpTo >= message.SentAt
+                        && context.Set<MatchParticipation>().Any(p => p.MatchId == message.MatchId && p.PlayerId == d.UserId)
+                        && context.ActivePlayerProfiles.Any(p => p.UserId == d.UserId)
+                        && !context.UserBlocks.Any(b => (b.BlockerId == viewerId && b.BlockedId == d.UserId) || (b.BlockedId == viewerId && b.BlockerId == d.UserId)))
+                    : context.ChatDeliveries.Any(d => d.UserId == message.RecipientId && d.UpTo >= message.SentAt),
         };
 }

@@ -93,6 +93,7 @@ internal sealed class AccountStore(HalisahaDbContext context) : IAccountStore
         await context.ChatMessages
             .Where(m => m.SenderId == userId || m.RecipientId == userId)
             .ExecuteDeleteAsync(cancellationToken);
+        await context.ChatDeliveries.Where(d => d.UserId == userId).ExecuteDeleteAsync(cancellationToken);
         await context.MatchChatReads
             .Where(r => r.UserId == userId)
             .ExecuteDeleteAsync(cancellationToken);

@@ -98,6 +98,16 @@ public sealed class ChatController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Uygulamam bana şu ana kadar gönderilen mesajları aldı: yazanlarda iki gri tik. 204. "Görüldü" değildir.</summary>
+    [HttpPost("me/messages/delivered")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Delivered([FromServices] MarkMessagesDeliveredHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new MarkMessagesDeliveredCommand(User.GetActorId()), cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>
     /// Kendi mesajımı sil: metin gider, yerinde "silindi" kalır. 204; tekrar silmek de 204. 404 <c>chat.message_not_found</c>: başkasının ya
     /// da artık göremediğin mesaj.

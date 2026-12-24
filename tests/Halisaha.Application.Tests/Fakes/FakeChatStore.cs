@@ -34,6 +34,9 @@ internal sealed class FakeChatStore : IChatStore
 
     public Task<int> CountUnreadAsync(Guid userId, DateTimeOffset matchesAfter, CancellationToken cancellationToken) => throw new NotSupportedException();
 
+    public Task<IReadOnlyList<DeliveredThread>> MarkDeliveredAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
     public Task<MessagePlace?> DeleteMineAsync(Guid messageId, Guid senderId, DateTimeOffset now, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 

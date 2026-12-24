@@ -1,5 +1,6 @@
 using Halisaha.Application.Abstractions.Chat;
 using Halisaha.Application.Abstractions.Persistence;
+using Halisaha.Application.Queries.Chat;
 using Microsoft.Extensions.Logging;
 
 namespace Halisaha.Application.Commands.Chat;
@@ -29,6 +30,19 @@ public sealed class ChatAnnouncer(IChatStore chat, IChatSignals signals, ILogger
 
     public Task DirectReadAsync(Guid readerId, Guid authorId) =>
         QuietlyAsync(() => signals.SendAsync([authorId], new ChatSignal(ChatChange.Read, null, readerId, null)));
+
+    /// <summary>Yalnızca yazarlara, her sohbet için bir sinyal.</summary>
+    public Task DeliveredAsync(Guid receiverId, IReadOnlyCollection<DeliveredThread> threads) => threads.Count == 0
+        ? Task.CompletedTask
+        : QuietlyAsync(async () =>
+        {
+            foreach (var thread in threads.GroupBy(t => t.MatchId is null ? (null, t.AuthorId) : (t.MatchId, Guid.Empty)))
+            {
+                await signals.SendAsync(
+                    [.. thread.Select(t => t.AuthorId)],
+                    new ChatSignal(ChatChange.Delivered, thread.Key.MatchId, thread.Key.MatchId is null ? receiverId : null, null));
+            }
+        });
 
     private async Task QuietlyAsync(Func<Task> send)
     {

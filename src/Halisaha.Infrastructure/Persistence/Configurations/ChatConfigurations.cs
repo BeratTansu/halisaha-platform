@@ -31,6 +31,17 @@ public class ChatMessageConfiguration : IEntityTypeConfiguration<ChatMessage>
     }
 }
 
+/// <summary>Kişi başına tek satır. Yazan tek yer ChatStore (upsert).</summary>
+public class ChatDeliveryConfiguration : IEntityTypeConfiguration<ChatDelivery>
+{
+    public void Configure(EntityTypeBuilder<ChatDelivery> builder)
+    {
+        builder.ToTable("ChatDeliveries");
+        builder.HasKey(d => d.UserId);
+        builder.HasOne<ApplicationUser>().WithOne().HasForeignKey<ChatDelivery>(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
 /// <summary>Maç sohbetinde kişi başına okunan son an. Yazan tek yer ChatStore (upsert).</summary>
 public class MatchChatReadConfiguration : IEntityTypeConfiguration<MatchChatRead>
 {

@@ -20,6 +20,12 @@ public sealed record ChatMessageRow(Guid Id, string SenderName, bool IsMine, str
     /// </summary>
     public int? SeenBy { get; init; }
 
+    /// <summary>
+    /// Dilim 33: mesajım en az bir alıcının cihazına ulaştı. Yalnızca kendi mesajımda; başkasınınkinde ve silinende <c>null</c>. "Görüldü"
+    /// ayarından bağımsız.
+    /// </summary>
+    public bool? IsDelivered { get; init; }
+
     // Metin kişisel veri: ToString'de görünmez.
     private bool PrintMembers(System.Text.StringBuilder builder)
     {
@@ -44,6 +50,9 @@ public sealed record ConversationRow(
         return true;
     }
 }
+
+/// <summary>Bir yazarın mesajının ulaştığı sohbet; <paramref name="MatchId"/> boşsa aramızdaki.</summary>
+public sealed record DeliveredThread(Guid? MatchId, Guid AuthorId);
 
 /// <summary>Mesajın yazıldığı yer: maç ya da arkadaş, tam biri.</summary>
 public sealed record MessagePlace(Guid? MatchId, Guid? RecipientId);

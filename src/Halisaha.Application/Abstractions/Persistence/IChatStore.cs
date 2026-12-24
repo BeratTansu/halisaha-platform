@@ -34,6 +34,10 @@ public interface IChatStore
     /// <returns>Arkadaşımın yeni görülen ve "görüldü"sünü bilebileceği bir mesajı var mı.</returns>
     Task<bool> MarkDirectReadAsync(Guid userId, Guid friendId, DateTimeOffset upTo, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>Bana <paramref name="now"/>'a kadar gönderilenler cihazıma ulaştı (Dilim 33). Geri gitmez.</summary>
+    /// <returns>Mesajı yeni ulaşan yazarlar, sohbetiyle: tikleri değişecek.</returns>
+    Task<IReadOnlyList<DeliveredThread>> MarkDeliveredAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken);
+
     /// <summary>İçinde mesaj olan sohbetlerim, son mesajı yeni olan üstte. <paramref name="matchesAfter"/>: silinmeyi bekleyen eski maçlar yok.</summary>
     Task<IReadOnlyList<ConversationRow>> ListConversationsAsync(Guid userId, DateTimeOffset matchesAfter, CancellationToken cancellationToken);
 

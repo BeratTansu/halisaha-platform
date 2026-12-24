@@ -136,6 +136,22 @@ public sealed class MarkDirectChatReadHandler(IChatStore chat, TimeProvider time
     }
 }
 
+public sealed record MarkMessagesDeliveredCommand(Guid ActorId);
+
+/// <summary>
+/// "Uygulamam şu ana kadarki mesajları aldı" (Dilim 33, iki gri tik). İstemci söyler: sunucunun açık sandığı bağlantı uyuyan bir telefonda
+/// ölmüş olabilir. Zamanı sunucu koyar. "Görüldü" ayarından bağımsız.
+/// </summary>
+public sealed class MarkMessagesDeliveredHandler(IChatStore chat, TimeProvider timeProvider, ChatAnnouncer announcer)
+{
+    public async Task HandleAsync(MarkMessagesDeliveredCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        await announcer.DeliveredAsync(
+            command.ActorId, await chat.MarkDeliveredAsync(command.ActorId, timeProvider.GetUtcNow(), cancellationToken));
+    }
+}
+
 public sealed record ReportMessageCommand(Guid ActorId, Guid MessageId, ReportReason Reason, string? Note)
 {
     private bool PrintMembers(System.Text.StringBuilder builder)

@@ -147,6 +147,29 @@ public sealed class LiveConnectionTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Equal("Message", Change(await emre.NextAsync()));
     }
 
+    [Fact]
+    public async Task Delivery_RingsForEachAuthor_OncePerChat()
+    {
+        await Post(MatchChat, _ahmet.Token, new { text = "bir" });
+        await Post(MatchChat, _ahmet.Token, new { text = "iki" });
+        await Post(MatchChat, _emre.Token, new { text = "üç" });
+        await Post(With(_mert.Id), _ahmet.Token, new { text = "dört" });
+        await Post(With(_can.Id), _ahmet.Token, new { text = "Can'a" });
+        await using var ahmet = await OpenAsync(_ahmet.Token);
+        await using var emre = await OpenAsync(_emre.Token);
+
+        await Post("/api/me/messages/delivered", _mert.Token, null);
+        await Post("/api/me/messages/delivered", _mert.Token, null); // yeni ulaşan yok
+        await Post(MatchChat, _mert.Token, new { text = "son" });
+
+        var heard = new[] { (await ahmet.NextAsync()).GetRawText(), (await ahmet.NextAsync()).GetRawText() };
+        Assert.Contains($$"""{"change":"Delivered","matchId":"{{_match}}","friendId":null,"messageId":null}""", heard);
+        Assert.Contains($$"""{"change":"Delivered","matchId":null,"friendId":"{{_mert.Id}}","messageId":null}""", heard);
+        Assert.Equal("Message", Change(await ahmet.NextAsync()));
+        Assert.Equal("Delivered", Change(await emre.NextAsync()));
+        Assert.Equal("Message", Change(await emre.NextAsync()));
+    }
+
     /// <summary>Silinen mesajın "görüldü"sü yok; okunması yazana haber değil.</summary>
     [Fact]
     public async Task ReadingADeletedMessage_IsSilent()

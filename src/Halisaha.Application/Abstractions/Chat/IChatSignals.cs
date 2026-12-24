@@ -7,6 +7,9 @@ public enum ChatChange
 
     /// <summary>Alıcının bir mesajı görüldü.</summary>
     Read = 3,
+
+    /// <summary>Alıcının bir mesajı karşının cihazına ulaştı.</summary>
+    Delivered = 4,
 }
 
 /// <summary>
