@@ -107,5 +107,8 @@ public sealed class SuggestMatchesHandler(
         match.DistrictName,
         DistanceKm: null,
         // Aday sorgusu ilişkisi olan maçı zaten almaz: rozet yok.
-        MyStatus: null);
+        MyStatus: null)
+    {
+        PricePerPlayer = match.PricePerPlayer,
+    };
 }

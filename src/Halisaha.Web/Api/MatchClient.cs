@@ -14,7 +14,8 @@ public sealed record MatchSummary(
     MatchVenueSummary Venue,
     double? DistanceKm,
     ViewerRelation? MyStatus,
-    FriendsInMatch? Friends = null);
+    FriendsInMatch? Friends = null,
+    int? PricePerPlayer = null);
 
 /// <summary>Dilim 26 (V5 A): kadrodaki ilk arkadaşın "Ad S." adı ve kaç arkadaşın var.</summary>
 public sealed record FriendsInMatch(string FirstName, int Count);
@@ -65,7 +66,8 @@ public sealed record MatchDetail(
     MatchOrganizer Organizer,
     MatchVenue Venue,
     MatchViewer Viewer,
-    MatchMvp? Mvp = null);
+    MatchMvp? Mvp = null,
+    int? PricePerPlayer = null);
 
 /// <summary>Dilim 22: açıklanmış maçın oyuncusu; <see cref="Winners"/> boşsa oy yetmedi. Oy sayısı gelmez.</summary>
 public sealed record MatchMvp(IReadOnlyList<MvpWinner> Winners);

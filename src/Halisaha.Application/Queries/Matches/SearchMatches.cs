@@ -57,7 +57,10 @@ public sealed record MatchSearchRow(
     string VenueName,
     string DistrictName,
     double? DistanceKm,
-    MatchViewerRow Viewer);
+    MatchViewerRow Viewer)
+{
+    public int? PricePerPlayer { get; init; }
+}
 
 /// <param name="MyStatus">
 /// Arayanın bu maçla ilişkisi (Dilim 13, karar 2B): Organizer, Participant, Invited, Applicant; ilişki yoksa ya da
@@ -77,6 +80,9 @@ public sealed record MatchSummaryResult(
 {
     /// <summary>Dilim 26 (A5, V5 A): bu maçın kadrosundaki arkadaşların; yoksa <c>null</c>.</summary>
     public FriendsInMatchResult? Friends { get; init; }
+
+    /// <summary>Dilim 34: kişi başı ücret, TL; yazılmadıysa <c>null</c>.</summary>
+    public int? PricePerPlayer { get; init; }
 }
 
 /// <summary>
@@ -176,7 +182,10 @@ public sealed class SearchMatchesHandler(
             row.DistrictName,
             // 100 m hassasiyet yeter; virgülden sonraki 12 basamak bir şey anlatmaz.
             row.DistanceKm is { } km ? Math.Round(km, 1) : null,
-            MyStatus(row.Viewer))).ToList();
+            MyStatus(row.Viewer))
+        {
+            PricePerPlayer = row.PricePerPlayer,
+        }).ToList();
 
         if (items.Count > 0)
         {

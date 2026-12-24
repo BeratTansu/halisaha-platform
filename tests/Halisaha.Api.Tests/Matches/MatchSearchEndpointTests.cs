@@ -53,12 +53,49 @@ public sealed class MatchSearchEndpointTests(ApiFixture fixture) : IAsyncLifetim
         Assert.Equal(["hasMore", "items", "page", "pageSize"], Names(root));
         Assert.Equal((1, 20, false), (root.GetProperty("page").GetInt32(), root.GetProperty("pageSize").GetInt32(), root.GetProperty("hasMore").GetBoolean()));
         var item = root.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == matchId);
-        Assert.Equal(["capacity", "distanceKm", "friends", "id", "missingPlayers", "myStatus", "startsAt", "teamSize", "type", "venue"], Names(item));
+        Assert.Equal(["capacity", "distanceKm", "friends", "id", "missingPlayers", "myStatus", "pricePerPlayer", "startsAt", "teamSize", "type", "venue"], Names(item));
         Assert.Equal(JsonValueKind.Null, item.GetProperty("myStatus").ValueKind); // Mert'in bu maçla ilişkisi yok: rozet yok
         Assert.Equal(11, item.GetProperty("missingPlayers").GetInt32()); // 14 - (2 + organizatör)
         Assert.Equal(1.1, item.GetProperty("distanceKm").GetDouble());
         Assert.Equal(["district", "id", "name"], Names(item.GetProperty("venue")));
         Assert.Equal(venueId, item.GetProperty("venue").GetProperty("id").GetInt32());
+    }
+
+    /// <summary>Dilim 34: yazılan ücret detayda ve listede; adlı +1'lerle açılınca da (ayrı yol).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ThePrice_IsOnTheMatchAndInTheList(bool withGuests)
+    {
+        var venueId = await AddVenueAsync(Latitude + 0.02, Longitude);
+        var created = await PostAsync(_client, _playerToken, new
+        {
+            venueId, type = "Mixed", startsAt = DateTimeOffset.UtcNow.AddDays(2), teamSize = 7, pricePerPlayer = 350,
+            guests = withGuests ? new[] { new { name = "Eren" } } : null,
+        }, "/api/matches");
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = JsonDocument.Parse(await created.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetGuid();
+
+        var response = await PostAsync(_client, _playerToken, new { latitude = Latitude, longitude = Longitude, pageSize = 50 });
+
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal(350, json.RootElement.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == id).GetProperty("pricePerPlayer").GetInt32());
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/matches/{id}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _playerToken);
+        using var detail = JsonDocument.Parse(await (await _client.SendAsync(request)).Content.ReadAsStringAsync());
+        Assert.Equal(350, detail.RootElement.GetProperty("pricePerPlayer").GetInt32());
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5001)]
+    public async Task APriceOutOfRange_Is400(int price)
+    {
+        var venueId = await AddVenueAsync(Latitude + 0.02, Longitude);
+
+        await AssertProblemAsync(
+            await PostAsync(_client, _playerToken, new { venueId, type = "Mixed", startsAt = DateTimeOffset.UtcNow.AddDays(2), teamSize = 7, pricePerPlayer = price }, "/api/matches"),
+            HttpStatusCode.BadRequest, "match.invalid_price");
     }
 
     [Fact]

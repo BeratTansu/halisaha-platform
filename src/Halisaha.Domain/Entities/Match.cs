@@ -31,6 +31,9 @@ public class Match : INotificationSource
     public int ExternalPlayerCount => _guests.Count;
     public MatchStatus Status { get; private set; }
     public string? Description { get; private set; }
+    /// <summary>Kişi başı ücret, TL (Dilim 34). Boş: yazılmadı (ücretsiz demek değil). Yalnızca bilgi; ödeme uygulamanın dışında.</summary>
+    public int? PricePerPlayer { get; private set; }
+
     public DateTimeOffset? CompletedAt { get; private set; }
     public DateTimeOffset? CancelledAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
@@ -759,9 +762,10 @@ public class Match : INotificationSource
         int capacity,
         int externalPlayerCount,
         string? description,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        int? pricePerPlayer = null)
     {
-        return Create(organizerUserId, venueId, type, startsAt, capacity, externalPlayerCount, guests: null, description, now);
+        return Create(organizerUserId, venueId, type, startsAt, capacity, externalPlayerCount, guests: null, description, now, pricePerPlayer);
     }
 
     /// <summary>Dilim 17: +1'ler adı ve pozisyonuyla (ikisi de isteğe bağlı). Yeni maçta Id'li +1 olmaz (409).</summary>
@@ -773,10 +777,11 @@ public class Match : INotificationSource
         int capacity,
         IReadOnlyList<GuestEntry> guests,
         string? description,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        int? pricePerPlayer = null)
     {
         ArgumentNullException.ThrowIfNull(guests);
-        return Create(organizerUserId, venueId, type, startsAt, capacity, guests.Count, guests, description, now);
+        return Create(organizerUserId, venueId, type, startsAt, capacity, guests.Count, guests, description, now, pricePerPlayer);
     }
 
     private static Match Create(
@@ -788,7 +793,8 @@ public class Match : INotificationSource
         int guestCount,
         IReadOnlyList<GuestEntry>? guests,
         string? description,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        int? pricePerPlayer = null)
     {
         if (organizerUserId == Guid.Empty)
         {
@@ -817,6 +823,13 @@ public class Match : INotificationSource
                 "match.description_too_long", $"Description cannot be longer than {MatchRules.MaxDescriptionLength} characters.");
         }
 
+        if (pricePerPlayer is < MatchRules.MinPricePerPlayer or > MatchRules.MaxPricePerPlayer)
+        {
+            throw DomainException.Validation(
+                "match.invalid_price",
+                $"Price per player must be between {MatchRules.MinPricePerPlayer} and {MatchRules.MaxPricePerPlayer}.");
+        }
+
         var match = new Match
         {
             Id = Guid.NewGuid(),
@@ -828,6 +841,7 @@ public class Match : INotificationSource
             StartsAt = startsAt.ToUniversalTime(),
             Capacity = capacity,
             Description = description,
+            PricePerPlayer = pricePerPlayer,
             Status = MatchStatus.Open,
             CreatedAt = now,
         };

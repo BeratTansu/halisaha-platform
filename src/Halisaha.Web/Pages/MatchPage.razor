@@ -61,6 +61,11 @@ else
 
     <p>Organizatör: <strong>@match.Organizer.DisplayName</strong></p>
 
+    @if (match.PricePerPlayer is { } price)
+    {
+        <p class="price" data-price><b>@MatchText.Price(price)</b> <span class="muted">· sahada ödenir</span></p>
+    }
+
     @if (match.Description is not null)
     {
         @* Düz metin: Blazor kaçışlar, MarkupString yok (XSS). Satır sonları CSS ile korunur. *@

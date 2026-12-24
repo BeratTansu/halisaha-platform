@@ -148,6 +148,10 @@ public static class MatchText
     /// "1,1 km": Türkçe ondalık virgül, kültür verisine bakmadan. 100 metreden yakını "0,0 km" yerine "100 m'den yakın"
     /// (Dilim 15): yuvarlanınca sıfır görünen mesafe "yanlış hesap" gibi okunuyordu.
     /// </summary>
+    /// <summary>Kişi başı ücret (Dilim 34): "Kişi başı 350 TL", "Kişi başı 1.250 TL". Ayırıcı elle: tarayıcıda Türkçe kültür yüklü değil.</summary>
+    public static string Price(int lira) =>
+        $"Kişi başı {lira.ToString("N0", CultureInfo.InvariantCulture).Replace(',', '.')} TL";
+
     public static string Distance(double km) => km < 0.1
         ? "100 m'den yakın"
         : km.ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ',') + " km";

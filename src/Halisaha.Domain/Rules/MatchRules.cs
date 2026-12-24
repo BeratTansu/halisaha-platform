@@ -39,6 +39,13 @@ public static class MatchRules
     /// <summary>The organizer's free text (Karar 10). The API validator uses the same constant for an early error.</summary>
     public const int MaxDescriptionLength = 500;
 
+    /// <summary>
+    /// Price per player in whole lira (Dilim 34), optional and only informative: the app takes no money. The upper limit catches a typing
+    /// mistake (the price of the whole pitch, one zero too many), it is not a market rule.
+    /// </summary>
+    public const int MinPricePerPlayer = 1;
+    public const int MaxPricePerPlayer = 5000;
+
     public const int MinCapacity = 2;
     public const int MaxCapacity = 30;
 

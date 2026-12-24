@@ -252,6 +252,23 @@ public sealed class SearchPageTests : PageTestContext
         Assert.Single(Api.Routes, r => r == Suggestions);
     }
 
+    /// <summary>Dilim 34: ücret yazıldıysa kartta ve öneride; yazılmadıysa hiçbir şey yazmaz ("ücretsiz" değil).</summary>
+    [Fact]
+    public void ThePrice_IsOnTheCards_OnlyWhenItWasWritten()
+    {
+        Api.On(Search, HttpStatusCode.OK, PageJson(hasMore: false, Priced(Item("Arena", 3, null), 350), Item("Moda", 2, null)));
+        Api.On(Suggestions, HttpStatusCode.OK, $$"""[{"match":{{Priced(Item("Göztepe", 1, null), 1250)}},"reasons":[]}]""");
+
+        var page = Open<Search>("/search");
+
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".match-card").Count));
+        Assert.Equal("Kişi başı 350 TL", page.FindAll(".match-card")[0].QuerySelector("[data-price]")!.TextContent);
+        Assert.Null(page.FindAll(".match-card")[1].QuerySelector("[data-price]"));
+        page.WaitForAssertion(() => Assert.Equal("1 kişi eksik · Kişi başı 1.250 TL", page.Find(".suggestion-missing").TextContent));
+    }
+
+    private static string Priced(string item, int lira) => item.TrimEnd()[..^1] + $",\"pricePerPlayer\":{lira}}}";
+
     [Fact]
     public void NoSuggestions_OrAnError_ShowsNoStrip_AndTheListStillWorks()
     {

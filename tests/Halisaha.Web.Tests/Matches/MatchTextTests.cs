@@ -82,6 +82,11 @@ public sealed class MatchTextTests
     public void Distance_UsesTheTurkishDecimalComma(double km, string expected) => Assert.Equal(expected, MatchText.Distance(km));
 
     [Theory]
+    [InlineData(350, "Kişi başı 350 TL")]
+    [InlineData(1250, "Kişi başı 1.250 TL")]
+    public void Price_IsPerPlayer(int lira, string expected) => Assert.Equal(expected, MatchText.Price(lira));
+
+    [Theory]
     [InlineData(3, "3 kişi eksik")]
     [InlineData(1, "1 kişi eksik")]
     [InlineData(0, "Dolu")]

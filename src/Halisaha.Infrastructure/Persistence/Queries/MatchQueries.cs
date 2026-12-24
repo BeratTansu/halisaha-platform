@@ -59,6 +59,7 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
          {
              // Dilim 22: açıklanmış MVP'ler; üyenin adı kullanıcı tablosundan (silinmişse anonim), +1'inki maçtan.
              MvpRevealedAt = match.MvpRevealedAt,
+             PricePerPlayer = match.PricePerPlayer,
              MvpWinners = match.Mvps
                  .Select(x => new MvpWinnerResult(
                      x.PlayerId != null
@@ -259,7 +260,10 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                             && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected),
                         false, // IsPresent: arama yalnızca ilişkiye bakar
                         context.MatchRequests.Any(r => r.MatchId == m.Id && r.PlayerId == viewerId
-                            && r.Status == RequestStatus.Removed)))),
+                            && r.Status == RequestStatus.Removed)))
+                {
+                    PricePerPlayer = m.PricePerPlayer,
+                }),
             NearPoint near => Nearby(joinable, near, viewerId),
             _ => throw new ArgumentOutOfRangeException(nameof(criteria), criteria.Area, "Unknown search area."),
         };
@@ -313,6 +317,9 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                         && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected),
                     false, // IsPresent: arama yalnızca ilişkiye bakar
                     context.MatchRequests.Any(r => r.MatchId == m.Id && r.PlayerId == viewerId
-                        && r.Status == RequestStatus.Removed)));
+                        && r.Status == RequestStatus.Removed)))
+            {
+                PricePerPlayer = m.PricePerPlayer,
+            };
     }
 }

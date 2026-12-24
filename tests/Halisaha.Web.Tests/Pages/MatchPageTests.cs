@@ -462,6 +462,20 @@ public sealed class MatchPageTests : PageTestContext
 
 
     /// <summary>Adrese gidip sayfayı çizer; route parametresini bUnit kendisi doldurmaz, Router'ın verdiği gibi verilir.</summary>
+    [Theory] // Dilim 34
+    [InlineData(350, "Kişi başı 350 TL · sahada ödenir")]
+    [InlineData(null, null)]
+    public void ThePrice_IsShownOnlyWhenItWasWritten(int? lira, string? text)
+    {
+        var json = DetailJson("None", null, "");
+        Api.On($"GET api/matches/{MatchId}", HttpStatusCode.OK, lira is null ? json : json.TrimEnd()[..^1] + $",\"pricePerPlayer\":{lira}}}");
+
+        var page = OpenMatch();
+
+        page.WaitForElement(".description");
+        Assert.Equal(text, page.FindAll("[data-price]").SingleOrDefault()?.TextContent);
+    }
+
     private IRenderedComponent<MatchPage> OpenMatch(string query = "")
     {
         Navigation.NavigateTo($"/matches/{MatchId}{query}");

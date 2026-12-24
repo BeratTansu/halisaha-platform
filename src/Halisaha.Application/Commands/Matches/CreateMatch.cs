@@ -21,7 +21,8 @@ public sealed record CreateMatchCommand(
     int? TeamSize,
     int ExternalPlayerCount,
     string? Description,
-    IReadOnlyList<GuestInput?>? Guests = null)
+    IReadOnlyList<GuestInput?>? Guests = null,
+    int? PricePerPlayer = null)
 {
     /// <summary>Dilim 17: +1'ler listeyle (sayı yerine). Liste yoksa <see cref="ExternalPlayerCount"/> kadar adsız +1.</summary>
     public IReadOnlyList<GuestEntry> GuestEntries => [.. (Guests ?? []).Select(g => g!.ToEntry())];
@@ -106,7 +107,8 @@ public sealed class CreateMatchHandler(
                 capacity,
                 command.ExternalPlayerCount,
                 command.Description,
-                timeProvider.GetUtcNow())
+                timeProvider.GetUtcNow(),
+                command.PricePerPlayer)
             : Match.Create(
                 command.ActorId,
                 command.VenueId,
@@ -115,7 +117,8 @@ public sealed class CreateMatchHandler(
                 capacity,
                 command.GuestEntries,
                 command.Description,
-                timeProvider.GetUtcNow());
+                timeProvider.GetUtcNow(),
+                command.PricePerPlayer);
 
         // 5. Kayıt. Yeni maçı henüz kimse göremediği için kilit gerekmez (Karar 10'daki kilit, var olan maçı
         //    değiştiren komutlar için).

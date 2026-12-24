@@ -465,6 +465,10 @@ legend {
     color: var(--ink);
 }
 
+.price {
+    margin: var(--space-3) 0;
+}
+
 .description {
     padding: var(--space-3) 14px;
     border-radius: var(--radius-control);

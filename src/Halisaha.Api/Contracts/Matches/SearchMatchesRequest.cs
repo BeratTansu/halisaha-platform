@@ -44,7 +44,7 @@ public sealed record MatchSearchResponse(IReadOnlyList<MatchSummaryResponse> Ite
 /// <summary>
 /// Listedeki bir maç: detaydan ince. Durum yok (listede yalnızca katılınabilir maçlar var), organizatör yok (detayda).
 /// <c>distanceKm</c> yalnızca konumla aramada dolu, 0,1 km'ye yuvarlı. <c>myStatus</c> (Dilim 13, karar 2B): arayanın bu
-/// maçla ilişkisi (Organizer, Participant, Invited, Applicant) ya da <c>null</c>; kartta rozet olur.
+/// maçla ilişkisi (Organizer, Participant, Invited, Applicant) ya da <c>null</c>; kartta rozet olur. <c>pricePerPlayer</c> (Dilim 34): TL, yazılmadıysa <c>null</c>.
 /// </summary>
 public sealed record MatchSummaryResponse(
     Guid Id,
@@ -56,7 +56,8 @@ public sealed record MatchSummaryResponse(
     MatchVenueSummaryResponse Venue,
     double? DistanceKm,
     ViewerRelation? MyStatus,
-    FriendsInMatchResponse? Friends)
+    FriendsInMatchResponse? Friends,
+    int? PricePerPlayer)
 {
     public static MatchSummaryResponse From(MatchSummaryResult match) => new(
         match.Id,
@@ -68,7 +69,8 @@ public sealed record MatchSummaryResponse(
         new MatchVenueSummaryResponse(match.VenueId, match.VenueName, match.DistrictName),
         match.DistanceKm,
         match.MyStatus,
-        match.Friends is { } friends ? new FriendsInMatchResponse(friends.FirstName, friends.Count) : null);
+        match.Friends is { } friends ? new FriendsInMatchResponse(friends.FirstName, friends.Count) : null,
+        match.PricePerPlayer);
 }
 
 public sealed record MatchVenueSummaryResponse(int Id, string Name, string District);
