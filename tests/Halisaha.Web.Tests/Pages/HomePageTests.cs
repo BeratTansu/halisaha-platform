@@ -38,7 +38,7 @@ public sealed class HomePageTests : PageTestContext
 
         var shots = page.FindAll(".landing-shot img");
 
-        Assert.Equal(6, shots.Count);
+        Assert.Equal(8, shots.Count);
         Assert.All(shots, img =>
         {
             Assert.True(File.Exists(Path.Combine(root, img.GetAttribute("src")!)), img.GetAttribute("src"));

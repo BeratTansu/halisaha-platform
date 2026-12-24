@@ -12,7 +12,7 @@ oyuncu bulma, takım dengeleme ve ilan çözümleme. .NET 10, ASP.NET Core Web A
 | Çalıştır | `dotnet run --project src/Halisaha.Api --launch-profile https` (https://localhost:7219) |
 | Derle | `dotnet build Halisaha.slnx -warnaserror` |
 | Test | `dotnet test Halisaha.slnx` (Docker açık olmalı: Testcontainers) |
-| Dengeleme demosu | `dotnet run --project src/Halisaha.Api -- seed-demo` (yalnızca Development) |
+| Demo verisi (oynanmış ve yaklaşan maçlar, dengeleme) | `dotnet run --project src/Halisaha.Api -- seed-demo` (yalnızca Development) |
 | Canlı imajı ve betikleri dene | `docker build -t ghcr.io/berattansu/halisaha-platform:local .`, sonra `deploy/test/smoke.sh local` ve `deploy/test/ops.sh local` (Linux; CI da koşar) |
 
 ## Mimari

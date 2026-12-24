@@ -37,8 +37,9 @@ Uygulama: <https://localhost:7219>, API belgesi: <https://localhost:7219/scalar>
 $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
 ```
 
-**Takım dengelemeyi görmek:** `dotnet run --project src/Halisaha.Api -- seed-demo` 14 oyunculu, dengelenmemiş bir maç açar ve giriş
-bilgilerini yazar (yalnızca geliştirmede).
+**Demo verisi:** `dotnet run --project src/Halisaha.Api -- seed-demo` on sekiz hesapla hazır bir sahne kurar: beş haftada oynanmış
+maçlar (skor, gol, asist, puan, maçın oyuncusu), onay bekleyen bir maç, eksik oyuncu arayan maçlar, arkadaşlar ve dengelenmemiş, dolu
+bir karma maç. Giriş bilgilerini yazar; yalnızca geliştirmede çalışır. Sayılar uydurma demo verisidir.
 
 **Testler:** `dotnet test Halisaha.slnx`. Docker açık olmalı; veritabanı testleri gerçek PostgreSQL'de koşar. API'nin uçtan uca
 koleksiyonu: [`docs/postman/`](docs/postman/README.md).
