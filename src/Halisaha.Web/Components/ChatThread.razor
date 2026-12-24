@@ -58,17 +58,19 @@ else
                     {
                         <span class="bubble-text">@message.Text</span>
                     }
-                    <time class="bubble-time" datetime="@message.SentAt.ToString("O")">@TimeZoneInfo.ConvertTime(message.SentAt, Clock.LocalTimeZone).ToString("HH:mm")</time>
+                    <span class="bubble-foot">
+                        <time datetime="@message.SentAt.ToString("O")">@TimeZoneInfo.ConvertTime(message.SentAt, Clock.LocalTimeZone).ToString("HH:mm")</time>
+                        @if (message is { IsMine: true, IsDeleted: false })
+                        {
+                            <MessageTicks Message="message" IsRoster="ShowNames" />
+                        }
+                    </span>
                 </div>
                 @if (message is { IsMine: false, IsDeleted: false })
                 {
                     <button type="button" class="bubble-more" data-more aria-label="@($"{message.SenderName}: engelle ya da bildir")" @onclick="() => acting = message">⋯</button>
                 }
             </li>
-            @if (message.Id == lastSeen)
-            {
-                <li class="chat-seen" data-seen>@ChatText.Seen(message.SeenBy ?? 0, ShowNames)</li>
-            }
         }
     </ol>
 
@@ -121,7 +123,7 @@ else
     [Parameter, EditorRequired]
     public string Thread { get; set; } = "";
 
-    /// <summary>Kadro sohbeti: kimin yazdığı balonda, kaç kişinin gördüğü altta. Birebirde kim olduğu zaten belli.</summary>
+    /// <summary>Kadro sohbeti: kimin yazdığı balonda, kaç kişinin gördüğü tikin yanında. Birebirde kim olduğu zaten belli.</summary>
     [Parameter]
     public bool ShowNames { get; set; }
 
@@ -137,7 +139,6 @@ else
     private ChatThreadPage? page;
     private ChatMessage? acting;
     private ChatMessage? deleting;
-    private Guid? lastSeen;
     private DateTimeOffset? toMark;
     private DateTimeOffset marked;
     private Task? reading;
@@ -219,7 +220,7 @@ else
             // Silinen, son sayfadan eski olabilir; o sayfa yeniden okunmaz.
             if (signal.Change == ChatChange.Deleted && messages.FindIndex(m => m.Id == signal.MessageId) is >= 0 and var index)
             {
-                messages[index] = messages[index] with { Text = "", IsDeleted = true, SeenBy = null };
+                messages[index] = messages[index] with { Text = "", IsDeleted = true, SeenBy = null, IsDelivered = null };
             }
 
             return RefreshAsync();
@@ -326,7 +327,6 @@ else
             (scrollToEnd, forceEnd) = (true, first || fresh.Any(m => m.IsMine));
         }
 
-        lastSeen = messages.LastOrDefault(m => m.SeenBy > 0)?.Id;
         if (messages.LastOrDefault(m => !m.IsMine) is { } theirs && theirs.SentAt > marked)
         {
             toMark = messages[^1].SentAt;

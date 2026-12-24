@@ -31,8 +31,8 @@ public sealed class ChatPagesTests : PageTestContext
     /// <summary>Sayfa ekranda ve sonu görünüyor mu; tarayıcının cevabı.</summary>
     private void OnScreen(bool visible) => JSInterop.Setup<bool>("halisahaChat.canSee").SetResult(visible);
 
-    private static string Row(int minute, string text, bool mine = false, bool deleted = false, string seenBy = "null") => $$"""
-        {"id":"00000000-0000-0000-0000-0000000000{{minute:00}}","senderName":"{{(mine ? "Mert K." : "Ahmet Y.")}}","isMine":{{(mine ? "true" : "false")}},"text":"{{text}}","sentAt":"2026-12-04T11:{{minute:00}}:00+00:00","jersey":null,"isDeleted":{{(deleted ? "true" : "false")}},"seenBy":{{seenBy}}}
+    private static string Row(int minute, string text, bool mine = false, bool deleted = false, string seenBy = "null", string delivered = "null") => $$"""
+        {"id":"00000000-0000-0000-0000-0000000000{{minute:00}}","senderName":"{{(mine ? "Mert K." : "Ahmet Y.")}}","isMine":{{(mine ? "true" : "false")}},"text":"{{text}}","sentAt":"2026-12-04T11:{{minute:00}}:00+00:00","jersey":null,"isDeleted":{{(deleted ? "true" : "false")}},"seenBy":{{seenBy}},"isDelivered":{{delivered}}}
         """;
 
     private static string ThreadOf(bool hasOlder, params string[] rows) => $$"""
@@ -216,23 +216,49 @@ public sealed class ChatPagesTests : PageTestContext
         Assert.True(Live.Woken);
     }
 
-    [Fact]
-    public void Seen_IsUnderTheLastSeenMessageOfMine()
+    [Theory]
+    [InlineData("null", "false", "sent", "Gönderildi")]
+    [InlineData("0", "false", "sent", "Gönderildi")]
+    [InlineData("0", "true", "delivered", "Ulaştı")]
+    [InlineData("null", "true", "delivered", "Ulaştı")] // "görüldü" ayarı kapalı: en çok bu
+    [InlineData("1", "true", "seen", "Görüldü")]
+    public void MyMessage_HasTicks(string seenBy, string delivered, string expected, string label)
     {
-        var page = OpenMatchChat(ThreadOf(false, Row(1, "bir", mine: true, seenBy: "5"), Row(2, "iki", mine: true, seenBy: "3"), Row(3, "üç", mine: true, seenBy: "0")));
+        Api.On($"GET {FriendThread}", HttpStatusCode.OK, ThreadOf(false, Row(1, "onunki"), Row(2, "benimki", mine: true, seenBy: seenBy, delivered: delivered)));
+        Navigation.NavigateTo($"/friends/{FriendId}/messages");
 
-        Assert.Equal("3 kişi gördü", page.Find("[data-seen]").TextContent);
-        Assert.Contains("iki", page.Find("[data-seen]").PreviousElementSibling!.TextContent);
+        var ticks = Assert.Single(Render<DirectChat>(p => p.Add(c => c.FriendId, FriendId)).FindAll("[data-ticks]")); // onunkinde yok
+
+        Assert.Equal((expected, label), (ticks.GetAttribute("data-ticks"), ticks.GetAttribute("aria-label")));
+        Assert.Equal(expected == "sent" ? 1 : 2, ticks.QuerySelectorAll("path").Length);
+        Assert.Equal("", ticks.TextContent.Trim()); // sayı yalnızca kadroda
     }
 
     [Fact]
-    public void WithAFriend_SeenHasNoNumber_AndWithTheSettingOffThereIsNone()
+    public void OnTheRoster_BlueTicksSayHowMany()
     {
-        Api.On($"GET {FriendThread}", HttpStatusCode.OK, ThreadOf(false, Row(1, "bir", mine: true, seenBy: "1")));
-        Navigation.NavigateTo($"/friends/{FriendId}/messages");
-        Assert.Equal("Görüldü", Render<DirectChat>(p => p.Add(c => c.FriendId, FriendId)).Find("[data-seen]").TextContent);
+        var page = OpenMatchChat(ThreadOf(false,
+            Row(1, "bir", mine: true, seenBy: "5", delivered: "true"), Row(2, "iki", mine: true, seenBy: "0", delivered: "true"), Row(3, "", mine: true, deleted: true)));
 
-        Assert.Empty(OpenMatchChat(ThreadOf(false, Row(1, "bir", mine: true))).FindAll("[data-seen]"));
+        Assert.Equal(["5", ""], page.FindAll("[data-ticks]").Select(t => t.TextContent.Trim()));
+        Assert.Equal(["5 kişi gördü", "Ulaştı"], page.FindAll("[data-ticks]").Select(t => t.GetAttribute("aria-label")));
+    }
+
+    /// <summary>İki gri tik: bağlantı açılınca ve her yeni mesajda, hangi sayfada olursa olsun bildirilir; okuma ve ulaşma sinyali bildirmez.</summary>
+    [Fact]
+    public void TheApp_ReportsWhatItReceived()
+    {
+        Navigation.NavigateTo($"/matches/{MatchId}/chat");
+        var layout = Render<Layout.AppLayout>();
+        int Reports() => Api.Routes.Count(r => r == "POST api/me/messages/delivered");
+        layout.WaitForAssertion(() => Assert.Equal(1, Reports()));
+
+        Live.Ring(Signal(ChatChange.Message));
+        layout.WaitForAssertion(() => Assert.Equal(2, Reports()));
+        Live.Ring(Signal(ChatChange.Delivered));
+        Live.Ring(Signal(ChatChange.Read));
+        Live.Reopen();
+        layout.WaitForAssertion(() => Assert.Equal(3, Reports()));
     }
 
     [Fact]

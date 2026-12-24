@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 
 namespace Halisaha.Web.Session;
 
-public enum ChatChange { Message = 1, Deleted = 2, Read = 3 }
+public enum ChatChange { Message = 1, Deleted = 2, Read = 3, Delivered = 4 }
 
 /// <summary>"Bu sohbette bir şey değişti" (Dilim 33). Metin taşımaz; ekran sohbeti her zamanki uçtan yeniden okur.</summary>
 public sealed record ChatSignal(ChatChange Change, Guid? MatchId, Guid? FriendId, Guid? MessageId)

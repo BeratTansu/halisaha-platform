@@ -23,8 +23,13 @@ public static class ChatText
 
     public const string Deleted = "Bu mesaj silindi";
 
-    /// <summary>Son görülen mesajımın altı (Dilim 33): kadroda "5 kişi gördü", birebirde "Görüldü".</summary>
-    public static string Seen(int people, bool isRoster) => isRoster ? $"{people} kişi gördü" : "Görüldü";
+    /// <summary>Tiklerin yazısı (Dilim 33).</summary>
+    public static string State(ChatMessage message, bool isRoster) => message switch
+    {
+        { SeenBy: > 0 } => isRoster ? $"{message.SeenBy} kişi gördü" : "Görüldü",
+        { IsDelivered: true } => "Ulaştı",
+        _ => "Gönderildi",
+    };
 
     /// <summary>Gün ayracı: "Bugün", "Dün", "20 Aralık".</summary>
     public static string Day(DateOnly day, DateOnly today) => (today.DayNumber - day.DayNumber) switch

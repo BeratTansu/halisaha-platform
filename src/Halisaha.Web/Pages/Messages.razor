@@ -80,7 +80,7 @@ else
 
     private void OnChatChanged(ChatSignal signal)
     {
-        if (signal.Change != ChatChange.Read)
+        if (signal.Change is ChatChange.Message or ChatChange.Deleted)
         {
             Refresh();
         }

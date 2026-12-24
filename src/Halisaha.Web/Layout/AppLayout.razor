@@ -5,6 +5,7 @@
 @inject NavigationManager Navigation
 @inject NotificationBadge Badge
 @inject ILiveConnection Live
+@inject ChatClient ChatApi
 
 @* Giriş gerektiren sayfaların çerçevesi (Dilim 12, karar 2): içerik ve alttaki sekmeler (Dilim 26'dan beri beş). Oturum yoksa sayfa
    çizilmez, giriş sayfasına bu sayfanın adresiyle gidilir (karar 3B). Bu yalnızca arayüz: veriyi koruyan API'nin
@@ -41,6 +42,8 @@ else if (Tokens.IsSignedIn)
     // Dakikada bir (21-7 A): bildirim en geç bir dakika ya da bir sayfa değişimi sonra görünür. Mesajın sayısı canlı bağlantıyla hemen (Dilim 33).
     private static readonly TimeSpan PollEvery = TimeSpan.FromMinutes(1);
     private readonly CancellationTokenSource stopped = new();
+    private bool reporting;
+    private bool reportAgain;
 
     private string FriendsLabel => Badge.FriendRequests > 0 ? $"Arkadaşlar, {Badge.FriendRequests} yeni istek" : "Arkadaşlar";
 
@@ -62,10 +65,16 @@ else if (Tokens.IsSignedIn)
         Badge.Changed += OnBadgeChanged;
         Navigation.LocationChanged += OnLocationChanged;
         Live.ChatChanged += OnChatChanged;
+        Live.Opened += ReportDelivered;
         SendAwayIfSignedOut();
         if (Tokens.IsSignedIn && !Tokens.IsAdmin)
         {
             Live.Start();
+            if (Live.IsOpen)
+            {
+                ReportDelivered(); // çerçeve yeniden kuruldu, bağlantı zaten açıktı
+            }
+
             _ = PollAsync();
         }
     }
@@ -79,6 +88,7 @@ else if (Tokens.IsSignedIn)
         Badge.Changed -= OnBadgeChanged;
         Navigation.LocationChanged -= OnLocationChanged;
         Live.ChatChanged -= OnChatChanged;
+        Live.Opened -= ReportDelivered;
         stopped.Cancel();
         stopped.Dispose();
     }
@@ -91,6 +101,10 @@ else if (Tokens.IsSignedIn)
             do
             {
                 await Badge.RefreshAsync(stopped.Token);
+                if (!Live.IsOpen)
+                {
+                    ReportDelivered(); // bağlantı kurulamıyorsa dakikada bir
+                }
             }
             while (await timer.WaitForNextTickAsync(stopped.Token));
         }
@@ -112,11 +126,48 @@ else if (Tokens.IsSignedIn)
     // Sinyal açık duran sohbetinse rozeti o sayfa yeniler (önce okundu der): burası da yenileseydi sayı bir görünüp bir kaybolurdu.
     private void OnChatChanged(ChatSignal signal)
     {
+        if (signal.Change == ChatChange.Message)
+        {
+            ReportDelivered();
+        }
+
         var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
         var open = signal.MatchId is { } match ? $"/matches/{match}/chat" : $"/friends/{signal.FriendId}/messages";
-        if (signal.Change != ChatChange.Read && !string.Equals(path, open, StringComparison.OrdinalIgnoreCase))
+        if (signal.Change is ChatChange.Message or ChatChange.Deleted && !string.Equals(path, open, StringComparison.OrdinalIgnoreCase))
         {
             _ = InvokeAsync(RefreshQuietlyAsync);
+        }
+    }
+
+    // Dilim 33: "uygulamam mesajları aldı" (yazanda iki gri tik). Görünen sayfa gerekmez, "görüldü" ondan ayrı. Gönderilirken gelen
+    // yeni mesajlar için bitince bir kez daha; hata sessiz, sonraki mesaj ya da bağlantı telafi eder.
+    private void ReportDelivered()
+    {
+        reportAgain = true;
+        if (!reporting)
+        {
+            _ = InvokeAsync(ReportDeliveredAsync);
+        }
+    }
+
+    private async Task ReportDeliveredAsync()
+    {
+        reporting = true;
+        try
+        {
+            while (reportAgain && !stopped.IsCancellationRequested)
+            {
+                reportAgain = false;
+                await ChatApi.MarkDeliveredAsync(stopped.Token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Çerçeve kapandı.
+        }
+        finally
+        {
+            reporting = false;
         }
     }
 

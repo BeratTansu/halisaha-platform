@@ -14258,7 +14258,47 @@
           }
         },
         {
-          "name": "308. Okudum (Mert) → 204",
+          "name": "308. Uygulaması mesajları aldı: iki gri tik (Mert) → 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/me/messages/delivered",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "me",
+                "messages",
+                "delivered"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{mertToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "309. Okudum (Mert) → 204",
           "event": [
             {
               "listen": "test",
@@ -14299,7 +14339,7 @@
           }
         },
         {
-          "name": "309. Başkasının mesajını silemez (Ahmet) → 404 chat.message_not_found",
+          "name": "310. Başkasının mesajını silemez (Ahmet) → 404 chat.message_not_found",
           "event": [
             {
               "listen": "test",
@@ -14341,7 +14381,7 @@
           }
         },
         {
-          "name": "310. Kendi mesajını siler (Mert) → 204",
+          "name": "311. Kendi mesajını siler (Mert) → 204",
           "event": [
             {
               "listen": "test",
@@ -14380,7 +14420,7 @@
           }
         },
         {
-          "name": "311. Kadro sohbeti: görülen ve silinen (Ahmet) → 200",
+          "name": "312. Kadro sohbeti: görülen ve silinen (Ahmet) → 200",
           "event": [
             {
               "listen": "test",
@@ -14390,6 +14430,7 @@
                   "pm.test('200', () => {",
                   "    pm.response.to.have.status(200);",
                   "    const [mine, theirs] = pm.response.json().messages;",
+                  "    pm.expect(mine.isDelivered).to.eql(true);",
                   "    pm.expect(mine.seenBy).to.eql(1);",
                   "    pm.expect(theirs.isDeleted).to.eql(true);",
                   "    pm.expect(theirs.text).to.eql('');",
@@ -14427,7 +14468,7 @@
           }
         },
         {
-          "name": "312. Mesaj sil (giriş yok) → 401 auth.unauthenticated",
+          "name": "313. Mesaj sil (giriş yok) → 401 auth.unauthenticated",
           "event": [
             {
               "listen": "test",
@@ -14462,7 +14503,7 @@
           }
         },
         {
-          "name": "313. Sohbet maçını iptal et (Ahmet) → 204",
+          "name": "314. Sohbet maçını iptal et (Ahmet) → 204",
           "event": [
             {
               "listen": "test",
@@ -14509,7 +14550,7 @@
       "name": "Operations",
       "item": [
         {
-          "name": "314. Sağlık kontrolü (anonim) → 200 Healthy",
+          "name": "315. Sağlık kontrolü (anonim) → 200 Healthy",
           "event": [
             {
               "listen": "test",

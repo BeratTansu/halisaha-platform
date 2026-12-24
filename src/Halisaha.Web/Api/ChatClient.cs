@@ -4,10 +4,12 @@ namespace Halisaha.Web.Api;
 
 /// <summary>
 /// Bir mesaj (Dilim 32). Gönderenin Id'si gelmez; engelle ve bildir <see cref="Id"/> ile. Dilim 33: silinmişse metin boş;
-/// <see cref="SeenBy"/> yalnızca kendi mesajımda ve "görüldü" ayarım açıksa dolu.
+/// <see cref="SeenBy"/> yalnızca kendi mesajımda ve "görüldü" ayarım açıksa dolu;
+/// <see cref="IsDelivered"/> kendi mesajımda her zaman.
 /// </summary>
 public sealed record ChatMessage(
-    Guid Id, string SenderName, bool IsMine, string Text, DateTimeOffset SentAt, Jersey? Jersey = null, bool IsDeleted = false, int? SeenBy = null);
+    Guid Id, string SenderName, bool IsMine, string Text, DateTimeOffset SentAt, Jersey? Jersey = null, bool IsDeleted = false, int? SeenBy = null,
+    bool? IsDelivered = null);
 
 /// <summary>Bir sohbet; mesajlar eskiden yeniye. <see cref="Title"/> maçta saha adı, arkadaşta "Ad S.".</summary>
 public sealed record ChatThreadPage(
@@ -36,6 +38,10 @@ public sealed class ChatClient(HttpClient http)
 
     public Task<ApiResult> MarkReadAsync(string thread, DateTimeOffset upTo, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PostAsJsonAsync($"{thread}/read", new { upTo }, ApiJson.Options, ct), cancellationToken);
+
+    /// <summary>Uygulamam şu ana kadarki mesajları aldı: yazanlarda iki gri tik.</summary>
+    public Task<ApiResult> MarkDeliveredAsync(CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PostAsync("api/me/messages/delivered", null, ct), cancellationToken);
 
     public Task<ApiResult> DeleteAsync(Guid messageId, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.DeleteAsync($"api/messages/{messageId}", ct), cancellationToken);
