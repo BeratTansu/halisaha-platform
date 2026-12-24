@@ -34,7 +34,13 @@ public interface IChatStore
 
     Task<int> CountUnreadAsync(Guid userId, DateTimeOffset matchesAfter, CancellationToken cancellationToken);
 
-    /// <summary>Şu an görebildiğim, başkasının yazdığı mesaj; değilse <c>null</c>.</summary>
+    /// <summary>
+    /// Kendi mesajımı sil (Dilim 33): metin gider, satır kalır. Şu an göremediğim ya da başkasının yazdığı mesajda <c>null</c> döner;
+    /// zaten silinmişse ilk silme anı değişmez.
+    /// </summary>
+    Task<MessagePlace?> DeleteMineAsync(Guid messageId, Guid senderId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Şu an görebildiğim, başkasının yazdığı mesaj (silinmişse metinsiz); değilse <c>null</c>.</summary>
     Task<VisibleMessage?> FindVisibleAsync(Guid messageId, Guid viewerId, CancellationToken cancellationToken);
 
     /// <returns>Silinen mesaj sayısı.</returns>

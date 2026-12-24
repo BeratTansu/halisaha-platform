@@ -66,7 +66,10 @@ internal sealed class ChatStore(HalisahaDbContext context) : IChatStore
                              join sender in context.Users on last.SenderId equals sender.Id
                              select new ConversationRow(
                                  match.Id, null, match.Venue!.Name, match.StartsAt, last.Text, sender.ShortName, last.SenderId == userId, last.SentAt,
-                                 UnreadInMatches(userId, matchesAfter).Count(m => m.MatchId == match.Id)))
+                                 UnreadInMatches(userId, matchesAfter).Count(m => m.MatchId == match.Id))
+                             {
+                                 LastIsDeleted = last.DeletedAt != null,
+                             })
             .ToListAsync(cancellationToken);
 
         var direct = WithFriends(userId);
@@ -77,8 +80,9 @@ internal sealed class ChatStore(HalisahaDbContext context) : IChatStore
                              where last != null
                              select new ConversationRow(
                                  null, profile.UserId, friend.ShortName, null, last.Text, friend.ShortName, last.SenderId == userId, last.SentAt,
-                                 direct.Count(m => m.SenderId == profile.UserId && m.ReadAt == null))
+                                 direct.Count(m => m.SenderId == profile.UserId && m.ReadAt == null && m.DeletedAt == null))
                              {
+                                 LastIsDeleted = last.DeletedAt != null,
                                  Jersey = profile.JerseyColor != null && profile.JerseyNumber != null
                                      ? new JerseySummary(profile.JerseyColor.Value, profile.JerseyNumber.Value)
                                      : null,
@@ -90,12 +94,29 @@ internal sealed class ChatStore(HalisahaDbContext context) : IChatStore
 
     public async Task<int> CountUnreadAsync(Guid userId, DateTimeOffset matchesAfter, CancellationToken cancellationToken) =>
         await UnreadInMatches(userId, matchesAfter).CountAsync(cancellationToken)
-        + await WithFriends(userId).CountAsync(m => m.RecipientId == userId && m.ReadAt == null, cancellationToken);
+        + await WithFriends(userId).CountAsync(m => m.RecipientId == userId && m.ReadAt == null && m.DeletedAt == null, cancellationToken);
+
+    // Tek UPDATE, izlenen varlık yok: aynı anda süresi dolup silinen satır hata değil "bulunamadı" olur.
+    public async Task<MessagePlace?> DeleteMineAsync(Guid messageId, Guid senderId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var place = await InMyMatches(senderId).Union(WithFriends(senderId))
+            .Where(m => m.Id == messageId && m.SenderId == senderId)
+            .Select(m => new MessagePlace(m.MatchId, m.RecipientId))
+            .SingleOrDefaultAsync(cancellationToken);
+        if (place is not null)
+        {
+            await context.ChatMessages
+                .Where(m => m.Id == messageId && m.SenderId == senderId && m.DeletedAt == null)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(m => m.Text, "").SetProperty(m => m.DeletedAt, now), cancellationToken);
+        }
+
+        return place;
+    }
 
     public Task<VisibleMessage?> FindVisibleAsync(Guid messageId, Guid viewerId, CancellationToken cancellationToken) =>
         InMyMatches(viewerId).Union(WithFriends(viewerId))
             .Where(m => m.Id == messageId && m.SenderId != viewerId)
-            .Select(m => new VisibleMessage(m.SenderId, m.Text))
+            .Select(m => new VisibleMessage(m.SenderId, m.Text, m.DeletedAt != null))
             .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<int> DeleteExpiredAsync(DateTimeOffset matchStartedBefore, DateTimeOffset directSentBefore, CancellationToken cancellationToken)
@@ -128,9 +149,12 @@ internal sealed class ChatStore(HalisahaDbContext context) : IChatStore
         context.ActivePlayerProfiles.Where(p => context.Friendships.Any(f =>
             (f.UserAId == userId && f.UserBId == p.UserId) || (f.UserBId == userId && f.UserAId == p.UserId)));
 
-    /// <summary>Başkasının yazdığı, okuduğum andan sonraki mesajlar; hiç açmadıysam kadroya girdiğimden sonrakiler.</summary>
+    /// <summary>
+    /// Başkasının yazdığı, okuduğum andan sonraki mesajlar; hiç açmadıysam kadroya girdiğimden sonrakiler. Silinen sayılmaz: rozet, okunacak
+    /// bir şey olmayan bir sohbete çağırmasın.
+    /// </summary>
     private IQueryable<ChatMessage> UnreadInMatches(Guid userId, DateTimeOffset matchesAfter) =>
-        InMyMatches(userId).Where(m => m.SenderId != userId
+        InMyMatches(userId).Where(m => m.SenderId != userId && m.DeletedAt == null
             && context.Matches.Any(x => x.Id == m.MatchId && x.StartsAt > matchesAfter)
             && !context.MatchChatReads.Any(r => r.MatchId == m.MatchId && r.UserId == userId && r.ReadUpTo >= m.SentAt)
             && context.Set<MatchParticipation>().Any(p => p.MatchId == m.MatchId && p.PlayerId == userId && p.JoinedAt <= m.SentAt));
@@ -141,7 +165,7 @@ internal sealed class ChatStore(HalisahaDbContext context) : IChatStore
         join sender in context.Users on message.SenderId equals sender.Id
         join profile in context.PlayerProfiles on message.SenderId equals profile.UserId
         orderby message.SentAt descending, message.Id
-        select new ChatMessageRow(message.Id, sender.ShortName, message.SenderId == viewerId, message.Text, message.SentAt)
+        select new ChatMessageRow(message.Id, sender.ShortName, message.SenderId == viewerId, message.Text, message.SentAt, message.DeletedAt != null)
         {
             Jersey = profile.JerseyColor != null && profile.JerseyNumber != null
                 ? new JerseySummary(profile.JerseyColor.Value, profile.JerseyNumber.Value)

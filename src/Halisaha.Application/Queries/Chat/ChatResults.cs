@@ -6,8 +6,11 @@ public sealed record MatchChatFacts(DateTimeOffset StartsAt, string VenueName, b
 
 public sealed record ChatFriend(string DisplayName, JerseySummary? Jersey);
 
-/// <summary>Gönderenin Id'si istemciye verilmez (kadro gibi): engelle ve bildir mesajın Id'siyle.</summary>
-public sealed record ChatMessageRow(Guid Id, string SenderName, bool IsMine, string Text, DateTimeOffset SentAt)
+/// <summary>
+/// Gönderenin Id'si istemciye verilmez (kadro gibi): engelle ve bildir mesajın Id'siyle. <paramref name="IsDeleted"/> (Dilim 33): gönderen
+/// sildi, metin boş.
+/// </summary>
+public sealed record ChatMessageRow(Guid Id, string SenderName, bool IsMine, string Text, DateTimeOffset SentAt, bool IsDeleted)
 {
     public JerseySummary? Jersey { get; init; }
 
@@ -24,6 +27,9 @@ public sealed record ConversationRow(
     Guid? MatchId, Guid? FriendId, string Title, DateTimeOffset? MatchStartsAt, string LastText, string LastSenderName, bool LastIsMine,
     DateTimeOffset LastAt, int Unread)
 {
+    /// <summary>Son mesaj silindi (Dilim 33); <c>LastText</c> boş.</summary>
+    public bool LastIsDeleted { get; init; }
+
     public JerseySummary? Jersey { get; init; }
 
     private bool PrintMembers(System.Text.StringBuilder builder)
@@ -33,7 +39,10 @@ public sealed record ConversationRow(
     }
 }
 
-public sealed record VisibleMessage(Guid SenderId, string Text)
+/// <summary>Mesajın yazıldığı yer: maç ya da arkadaş, tam biri.</summary>
+public sealed record MessagePlace(Guid? MatchId, Guid? RecipientId);
+
+public sealed record VisibleMessage(Guid SenderId, string Text, bool IsDeleted)
 {
     private bool PrintMembers(System.Text.StringBuilder builder)
     {

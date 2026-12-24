@@ -57,7 +57,7 @@ public sealed class ChatEndpointTests(ApiFixture fixture) : IAsyncLifetime
                 .Select(m => (m.GetProperty("senderName").GetString(), m.GetProperty("isMine").GetBoolean(), m.GetProperty("text").GetString())));
         Assert.True(chat.RootElement.GetProperty("canWrite").GetBoolean());
         Assert.Equal(
-            ["id", "isMine", "jersey", "senderName", "sentAt", "text"],
+            ["id", "isDeleted", "isMine", "jersey", "senderName", "sentAt", "text"],
             chat.RootElement.GetProperty("messages")[0].EnumerateObject().Select(p => p.Name).Order());
     }
 
@@ -235,6 +235,133 @@ public sealed class ChatEndpointTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Contains("Kötü söz", reports.RootElement.GetRawText());
         Assert.DoesNotContain("Başka mesaj", reports.RootElement.GetRawText());
         await Problem("GET", MatchChat, admin, null, HttpStatusCode.Forbidden, "chat.not_on_roster");
+    }
+
+    [Fact]
+    public async Task DeletingMyMessage_RemovesTheTextForEveryone_AndLeavesAMark()
+    {
+        await Send(MatchChat, _ahmet.Token, "numaram 0532");
+        await Send(MatchChat, _mert.Token, "tamam");
+        var id = await IdOfAsync(MatchChat, _ahmet.Token, "numaram 0532");
+
+        await Delete(id, _ahmet.Token);
+        var deletedAt = await _scene.QueryAsync(c => c.ChatMessages.Where(m => m.Id == id).Select(m => m.DeletedAt).SingleAsync());
+        _scene.Clock.Advance(TimeSpan.FromSeconds(1));
+        await Delete(id, _ahmet.Token); // ikinci dokunuş hata değil, an da değişmez
+
+        foreach (var token in new[] { _ahmet.Token, _mert.Token })
+        {
+            using var chat = await Read(MatchChat, token);
+            Assert.Equal(
+                [("", true), ("tamam", false)],
+                chat.RootElement.GetProperty("messages").EnumerateArray()
+                    .Select(m => (m.GetProperty("text").GetString(), m.GetProperty("isDeleted").GetBoolean())));
+        }
+
+        var row = await _scene.QueryAsync(c => c.ChatMessages.SingleAsync(m => m.Id == id));
+        Assert.Equal(("", deletedAt), (row.Text, row.DeletedAt));
+    }
+
+    [Fact]
+    public async Task OnlyMyOwnMessage_CanBeDeleted()
+    {
+        await Send(MatchChat, _ahmet.Token, "kadroya");
+        await Send(With(_mert.Id), _ahmet.Token, "Mert'e");
+        var toRoster = await IdOfAsync(MatchChat, _ahmet.Token, "kadroya");
+        var toMert = await IdOfAsync(With(_mert.Id), _ahmet.Token, "Mert'e");
+
+        await Problem("DELETE", $"/api/messages/{toRoster}", _mert.Token, null, HttpStatusCode.NotFound, "chat.message_not_found");
+        await Problem("DELETE", $"/api/messages/{toRoster}", _can.Token, null, HttpStatusCode.NotFound, "chat.message_not_found");
+        await Problem("DELETE", $"/api/messages/{toMert}", _mert.Token, null, HttpStatusCode.NotFound, "chat.message_not_found");
+        await Problem("DELETE", $"/api/messages/{toRoster}", null, null, HttpStatusCode.Unauthorized, "auth.unauthenticated");
+        Assert.Equal(["kadroya"], await TextsAsync(MatchChat, _mert.Token));
+        Assert.Equal(["Mert'e"], await TextsAsync(With(_ahmet.Id), _mert.Token));
+
+        await Delete(toMert, _ahmet.Token);
+        Assert.Equal([""], await TextsAsync(With(_ahmet.Id), _mert.Token));
+    }
+
+    [Fact]
+    public async Task AMessage_CanBeDeleted_AfterTheChatIsClosed_ButNotAfterLeaving()
+    {
+        await Send(MatchChat, _ahmet.Token, "eski");
+        await Send(MatchChat, _emre.Token, "ayrılanın");
+        var mine = await IdOfAsync(MatchChat, _ahmet.Token, "eski");
+        var emres = await IdOfAsync(MatchChat, _emre.Token, "ayrılanın");
+        Assert.Equal(HttpStatusCode.NoContent, (await _scene.SendAsync("POST", $"/api/matches/{_match}/leave", _emre.Token)).StatusCode);
+
+        await Problem("DELETE", $"/api/messages/{emres}", _emre.Token, null, HttpStatusCode.NotFound, "chat.message_not_found");
+
+        _scene.Clock.Advance(ChatPolicy.MatchWriteWindow + TimeSpan.FromHours(2));
+        await Problem("POST", MatchChat, _ahmet.Token, new { text = "geç" }, HttpStatusCode.Conflict, "chat.closed");
+        await Delete(mine, _ahmet.Token);
+        Assert.Equal(["", "ayrılanın"], await TextsAsync(MatchChat, _ahmet.Token));
+    }
+
+    [Fact]
+    public async Task ADeletedMessage_IsNotUnread_AndTheListSaysSo()
+    {
+        await Send(MatchChat, _ahmet.Token, "kadroya");
+        await Send(With(_mert.Id), _ahmet.Token, "Mert'e");
+        Assert.Equal(2, await UnreadAsync(_mert.Token));
+
+        await Delete(await IdOfAsync(MatchChat, _ahmet.Token, "kadroya"), _ahmet.Token);
+        await Delete(await IdOfAsync(With(_mert.Id), _ahmet.Token, "Mert'e"), _ahmet.Token);
+
+        Assert.Equal(0, await UnreadAsync(_mert.Token));
+        using var json = await Read("/api/me/conversations", _mert.Token);
+        Assert.Equal(
+            [("", true, 0), ("", true, 0)],
+            json.RootElement.EnumerateArray().Select(c => (
+                c.GetProperty("lastText").GetString(), c.GetProperty("lastIsDeleted").GetBoolean(), c.GetProperty("unread").GetInt32())));
+    }
+
+    /// <summary>Satır da silinseydi "yaz, sil, yaz" sınırı aşardı.</summary>
+    [Fact]
+    public async Task Deleting_DoesNotResetTheSpeedLimit()
+    {
+        for (var i = 0; i < ChatPolicy.MaxPerMinute; i++)
+        {
+            await Send(MatchChat, _ahmet.Token, $"{i}");
+        }
+
+        await Delete(await IdOfAsync(MatchChat, _ahmet.Token, "0"), _ahmet.Token);
+
+        await Problem("POST", MatchChat, _ahmet.Token, new { text = "fazla" }, HttpStatusCode.TooManyRequests, "chat.too_fast");
+    }
+
+    [Fact]
+    public async Task DeletingAReportedMessage_KeepsTheAdminsCopy()
+    {
+        await Send(MatchChat, _emre.Token, "Kötü söz");
+        var id = await IdOfAsync(MatchChat, _emre.Token, "Kötü söz");
+        await NoContent($"/api/messages/{id}/report", _ahmet.Token, new { reason = "Harassment" });
+
+        await Delete(id, _emre.Token);
+
+        Assert.Equal("Kötü söz", await _scene.QueryAsync(c => c.Reports.Where(r => r.ReportedId == _emre.Id).Select(r => r.MessageText).SingleAsync()));
+    }
+
+    [Fact]
+    public async Task ADeletedMessage_CannotBeReported_ButItsSenderCanBeBlocked()
+    {
+        await Send(MatchChat, _emre.Token, "Kötü söz");
+        var id = await IdOfAsync(MatchChat, _emre.Token, "Kötü söz");
+        await Delete(id, _emre.Token);
+
+        await Problem("POST", $"/api/messages/{id}/report", _ahmet.Token, new { reason = "Harassment" }, HttpStatusCode.NotFound, "chat.message_not_found");
+        await NoContent($"/api/messages/{id}/block", _ahmet.Token, null);
+
+        Assert.Empty(await TextsAsync(MatchChat, _ahmet.Token));
+    }
+
+    private async Task Delete(Guid messageId, string token) =>
+        Assert.Equal(HttpStatusCode.NoContent, (await _scene.SendAsync("DELETE", $"/api/messages/{messageId}", token)).StatusCode);
+
+    private async Task<Guid> IdOfAsync(string url, string token, string text)
+    {
+        using var chat = await Read(url, token);
+        return chat.RootElement.GetProperty("messages").EnumerateArray().Single(m => m.GetProperty("text").GetString() == text).GetProperty("id").GetGuid();
     }
 
     private async Task<string> AdminTokenAsync()

@@ -99,6 +99,7 @@ public static class DependencyInjection
         services.AddScoped<Commands.Chat.SendDirectMessageHandler>();
         services.AddScoped<Commands.Chat.MarkMatchChatReadHandler>();
         services.AddScoped<Commands.Chat.MarkDirectChatReadHandler>();
+        services.AddScoped<Commands.Chat.DeleteMessageHandler>();
         services.AddScoped<Commands.Chat.ReportMessageHandler>();
         services.AddScoped<Commands.Chat.BlockMessageSenderHandler>();
         services.AddScoped<Commands.Chat.CleanUpChatHandler>();

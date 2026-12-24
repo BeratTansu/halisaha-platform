@@ -20,27 +20,28 @@ public sealed record MessageSentResponse(Guid Id);
 public sealed record MarkChatReadRequest(DateTimeOffset? UpTo);
 
 /// <summary>
-/// <c>{ title, matchStartsAt, jersey, canWrite, messages: [{ id, senderName, isMine, text, sentAt, jersey }], hasOlder }</c>. Mesajlar
-/// eskiden yeniye. Daha eskisi: <c>?before=</c> ilk mesajın <c>sentAt</c>'i. Gönderenin Id'si yok; engelle ve bildir mesajın Id'siyle.
+/// <c>{ title, matchStartsAt, jersey, canWrite, messages: [{ id, senderName, isMine, text, sentAt, jersey, isDeleted }], hasOlder }</c>. Mesajlar
+/// eskiden yeniye; <c>isDeleted</c> ise gönderen sildi ve <c>text</c> boş (Dilim 33). Daha eskisi: <c>?before=</c> ilk mesajın <c>sentAt</c>'i. Gönderenin Id'si yok; engelle ve bildir mesajın Id'siyle.
 /// </summary>
 public sealed record ChatThreadResponse(
     string Title, DateTimeOffset? MatchStartsAt, JerseyResponse? Jersey, bool CanWrite, IReadOnlyList<ChatMessageResponse> Messages, bool HasOlder)
 {
     public static ChatThreadResponse From(ChatThreadResult r) => new(
         r.Title, r.MatchStartsAt, JerseyResponse.From(r.Jersey), r.CanWrite,
-        [.. r.Messages.Select(m => new ChatMessageResponse(m.Id, m.SenderName, m.IsMine, m.Text, m.SentAt, JerseyResponse.From(m.Jersey)))],
+        [.. r.Messages.Select(m => new ChatMessageResponse(m.Id, m.SenderName, m.IsMine, m.Text, m.SentAt, JerseyResponse.From(m.Jersey), m.IsDeleted))],
         r.HasOlder);
 }
 
-public sealed record ChatMessageResponse(Guid Id, string SenderName, bool IsMine, string Text, DateTimeOffset SentAt, JerseyResponse? Jersey);
+public sealed record ChatMessageResponse(Guid Id, string SenderName, bool IsMine, string Text, DateTimeOffset SentAt, JerseyResponse? Jersey, bool IsDeleted);
 
 /// <summary><c>GET /api/me/conversations</c> elemanı: <c>matchId</c> ya da <c>friendId</c> dolu.</summary>
 public sealed record ConversationResponse(
     Guid? MatchId, Guid? FriendId, string Title, DateTimeOffset? MatchStartsAt, string LastText, string LastSenderName, bool LastIsMine,
-    DateTimeOffset LastAt, int Unread, JerseyResponse? Jersey)
+    DateTimeOffset LastAt, int Unread, JerseyResponse? Jersey, bool LastIsDeleted)
 {
     public static ConversationResponse From(ConversationRow r) => new(
-        r.MatchId, r.FriendId, r.Title, r.MatchStartsAt, r.LastText, r.LastSenderName, r.LastIsMine, r.LastAt, r.Unread, JerseyResponse.From(r.Jersey));
+        r.MatchId, r.FriendId, r.Title, r.MatchStartsAt, r.LastText, r.LastSenderName, r.LastIsMine, r.LastAt, r.Unread, JerseyResponse.From(r.Jersey),
+        r.LastIsDeleted);
 }
 
 /// <summary><c>{ reason, note }</c>: mesajdan bildir. Mesajın metnini sunucu ekler.</summary>

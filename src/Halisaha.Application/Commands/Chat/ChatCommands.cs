@@ -133,14 +133,19 @@ public sealed record ReportMessageCommand(Guid ActorId, Guid MessageId, ReportRe
 
 /// <summary>
 /// Mesajdan bildir (Dilim 32): mesajın metni bildirime kopyalanır, gönderen engellenir; bildirmenin bütün kuralları aynı
-/// (<see cref="ReportPlayerHandler"/>). Göremediğin ya da kendi mesajın 404 <c>chat.message_not_found</c>.
+/// (<see cref="ReportPlayerHandler"/>). Göremediğin, kendi ya da silinmiş mesajın 404 <c>chat.message_not_found</c>: boş metin bildirilmez.
 /// </summary>
 public sealed class ReportMessageHandler(IChatStore chat, ReportPlayerHandler reports)
 {
     public async Task HandleAsync(ReportMessageCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var message = await chat.FindVisibleAsync(command.MessageId, command.ActorId, cancellationToken) ?? throw MessageErrors.NotFound();
+        var message = await chat.FindVisibleAsync(command.MessageId, command.ActorId, cancellationToken);
+        if (message is null or { IsDeleted: true })
+        {
+            throw MessageErrors.NotFound();
+        }
+
         await reports.HandleAsync(
             new ReportPlayerCommand(command.ActorId, message.SenderId, command.Reason, command.Note, message.Text), cancellationToken);
     }
@@ -148,7 +153,7 @@ public sealed class ReportMessageHandler(IChatStore chat, ReportPlayerHandler re
 
 public sealed record BlockMessageSenderCommand(Guid ActorId, Guid MessageId);
 
-/// <summary>Mesajı yazanı engelle; Id'si istemciye verilmediği için mesaj üzerinden.</summary>
+/// <summary>Mesajı yazanı engelle; Id'si istemciye verilmediği için mesaj üzerinden. Mesaj silinmiş olsa da olur: yazan bellidir.</summary>
 public sealed class BlockMessageSenderHandler(IChatStore chat, BlockPlayerHandler blocks)
 {
     public async Task HandleAsync(BlockMessageSenderCommand command, CancellationToken cancellationToken)
@@ -156,6 +161,23 @@ public sealed class BlockMessageSenderHandler(IChatStore chat, BlockPlayerHandle
         ArgumentNullException.ThrowIfNull(command);
         var message = await chat.FindVisibleAsync(command.MessageId, command.ActorId, cancellationToken) ?? throw MessageErrors.NotFound();
         await blocks.HandleAsync(new BlockPlayerCommand(command.ActorId, message.SenderId), cancellationToken);
+    }
+}
+
+public sealed record DeleteMessageCommand(Guid ActorId, Guid MessageId);
+
+/// <summary>
+/// Kendi mesajımı sil (Dilim 33, Karar 41): istediğim zaman, yazması kapanmış maç sohbetinde de. Metin veritabanından gider, yerinde
+/// "Bu mesaj silindi" kalır; satır durduğu için silmek dakikada 20 sınırını sıfırlamaz. Bildirilmişse bildirimdeki kopya kalır. Başkasının
+/// ya da artık göremediğim sohbetin mesajı 404 <c>chat.message_not_found</c>. Tekrar çağrılabilir.
+/// </summary>
+public sealed class DeleteMessageHandler(IChatStore chat, TimeProvider timeProvider)
+{
+    public async Task HandleAsync(DeleteMessageCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        _ = await chat.DeleteMineAsync(command.MessageId, command.ActorId, timeProvider.GetUtcNow(), cancellationToken)
+            ?? throw MessageErrors.NotFound();
     }
 }
 
