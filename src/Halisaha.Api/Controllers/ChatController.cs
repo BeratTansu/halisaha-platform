@@ -86,7 +86,7 @@ public sealed class ChatController : ControllerBase
         StatusCode(StatusCodes.Status201Created, new MessageSentResponse(
             await handler.HandleAsync(new SendDirectMessageCommand(User.GetActorId(), friendId, request.Text), cancellationToken)));
 
-    /// <summary>Bana gelenleri buraya kadar okudum. 204. Gönderene "okundu" bilgisi verilmez.</summary>
+    /// <summary>Bana gelenleri buraya kadar okudum. 204. İkinizin de ayarı açıksa gönderen "görüldü" bilgisini alır.</summary>
     [HttpPost("me/friends/{friendId:guid}/messages/read")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]

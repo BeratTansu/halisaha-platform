@@ -23,7 +23,8 @@ public sealed record UpdateProfileCommand(
     Position? SecondaryPosition,
     int? PreferredDistrictId,
     bool? ShowMatchRecord = null,
-    bool? ShowProfileToFriends = null)
+    bool? ShowProfileToFriends = null,
+    bool? ReadReceipts = null)
 {
     public UpdateProfileCommand Normalize() => this with
     {
@@ -72,7 +73,8 @@ public sealed class UpdateProfileHandler(
     ILocationQueries locations,
     IPlayerProfileRepository profiles,
     IAccountStore accounts,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    TimeProvider timeProvider)
 {
     public async Task HandleAsync(UpdateProfileCommand command, CancellationToken cancellationToken)
     {
@@ -109,6 +111,12 @@ public sealed class UpdateProfileHandler(
             if (normalized.ShowProfileToFriends is { } showToFriends)
             {
                 profile.SetProfileVisibility(showToFriends);
+            }
+
+            // Dilim 33: sohbette "görüldü" bilgisi, karşılıklı; gelmezse değişmez.
+            if (normalized.ReadReceipts is { } receipts)
+            {
+                profile.SetReadReceipts(receipts, timeProvider.GetUtcNow());
             }
 
             if (!await accounts.UpdateNameAsync(normalized.ActorId, normalized.FirstName, normalized.LastName, ct))

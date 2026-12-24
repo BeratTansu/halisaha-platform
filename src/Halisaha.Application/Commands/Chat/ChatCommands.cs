@@ -111,7 +111,7 @@ public sealed class MarkMatchChatReadHandler(IChatStore chat, TimeProvider timeP
 
 public sealed record MarkDirectChatReadCommand(Guid ActorId, Guid FriendId, DateTimeOffset? UpTo);
 
-/// <summary>Yalnızca bana gelenler okunur (filtre alıcı). Karşı tarafa "okundu" bilgisi verilmez.</summary>
+/// <summary>Yalnızca bana gelenler okunur (filtre alıcı). Gönderen "görüldü" bilgisini iki tarafın ayarı da açıksa görür (Dilim 33).</summary>
 public sealed class MarkDirectChatReadHandler(IChatStore chat, TimeProvider timeProvider)
 {
     public Task HandleAsync(MarkDirectChatReadCommand command, CancellationToken cancellationToken)

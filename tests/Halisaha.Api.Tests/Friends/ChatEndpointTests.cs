@@ -57,7 +57,7 @@ public sealed class ChatEndpointTests(ApiFixture fixture) : IAsyncLifetime
                 .Select(m => (m.GetProperty("senderName").GetString(), m.GetProperty("isMine").GetBoolean(), m.GetProperty("text").GetString())));
         Assert.True(chat.RootElement.GetProperty("canWrite").GetBoolean());
         Assert.Equal(
-            ["id", "isDeleted", "isMine", "jersey", "senderName", "sentAt", "text"],
+            ["id", "isDeleted", "isMine", "jersey", "seenBy", "senderName", "sentAt", "text"],
             chat.RootElement.GetProperty("messages")[0].EnumerateObject().Select(p => p.Name).Order());
     }
 
@@ -353,6 +353,121 @@ public sealed class ChatEndpointTests(ApiFixture fixture) : IAsyncLifetime
         await NoContent($"/api/messages/{id}/block", _ahmet.Token, null);
 
         Assert.Empty(await TextsAsync(MatchChat, _ahmet.Token));
+    }
+
+    [Fact]
+    public async Task TheSender_SeesHowManyRead_AndNobodyElseDoes()
+    {
+        await Send(MatchChat, _ahmet.Token, "bir");
+        Assert.Equal([0], await SeenAsync(MatchChat, _ahmet.Token));
+
+        await NoContent($"{MatchChat}/read", _ahmet.Token, new { }); // kendim sayılmam
+        await NoContent($"{MatchChat}/read", _mert.Token, new { });
+        await NoContent($"{MatchChat}/read", _emre.Token, new { });
+        await Send(MatchChat, _ahmet.Token, "iki");
+        await NoContent($"{MatchChat}/read", _emre.Token, new { });
+
+        Assert.Equal([2, 1], await SeenAsync(MatchChat, _ahmet.Token));
+        Assert.Equal([null, null], await SeenAsync(MatchChat, _mert.Token));
+    }
+
+    [Fact]
+    public async Task AFriend_ReadsMyMessage_AndISeeIt()
+    {
+        await Send(With(_mert.Id), _ahmet.Token, "Selam");
+        Assert.Equal([0], await SeenAsync(With(_mert.Id), _ahmet.Token));
+
+        await NoContent($"{With(_ahmet.Id)}/read", _mert.Token, new { });
+
+        Assert.Equal([1], await SeenAsync(With(_mert.Id), _ahmet.Token));
+        Assert.Equal([null], await SeenAsync(With(_ahmet.Id), _mert.Token));
+    }
+
+    [Fact]
+    public async Task WithReceiptsOff_NeitherSideSees()
+    {
+        await SetReceiptsAsync(_mert.Token, "Mert", "Kaya", false);
+        await Send(With(_mert.Id), _ahmet.Token, "Ahmet'ten");
+        await Send(With(_ahmet.Id), _mert.Token, "Mert'ten");
+        await Send(MatchChat, _ahmet.Token, "kadroya");
+        await NoContent($"{With(_ahmet.Id)}/read", _mert.Token, new { });
+        await NoContent($"{With(_mert.Id)}/read", _ahmet.Token, new { });
+        await NoContent($"{MatchChat}/read", _mert.Token, new { });
+        await NoContent($"{MatchChat}/read", _emre.Token, new { });
+
+        Assert.Equal([0, null], await SeenAsync(With(_mert.Id), _ahmet.Token)); // Mert gördüğünü söylemez
+        Assert.Equal([null, null], await SeenAsync(With(_ahmet.Id), _mert.Token)); // Ahmet'inkini de görmez
+        Assert.Equal([1], await SeenAsync(MatchChat, _ahmet.Token)); // yalnızca Emre
+        Assert.Equal(0, await UnreadAsync(_mert.Token)); // kendi rozeti yine çalışır
+    }
+
+    /// <summary>Kapalıyken okuduğu, ayarı açınca Ahmet'e belli olmamalı; Mert'in o sırada yazdıkları da öyle.</summary>
+    [Fact]
+    public async Task TurningReceiptsOnAgain_TellsNothingAboutTheTimeTheyWereOff()
+    {
+        await SetReceiptsAsync(_mert.Token, "Mert", "Kaya", false);
+        await Send(With(_mert.Id), _ahmet.Token, "kapalıyken");
+        await Send(MatchChat, _ahmet.Token, "kadroya, kapalıyken");
+        await NoContent($"{With(_ahmet.Id)}/read", _mert.Token, new { });
+        await NoContent($"{MatchChat}/read", _mert.Token, new { });
+        _scene.Clock.Advance(TimeSpan.FromSeconds(1));
+        await SetReceiptsAsync(_mert.Token, "Mert", "Kaya", true);
+        await Send(With(_mert.Id), _ahmet.Token, "açıkken");
+        await Send(MatchChat, _ahmet.Token, "kadroya, açıkken");
+        await NoContent($"{With(_ahmet.Id)}/read", _mert.Token, new { });
+        await NoContent($"{MatchChat}/read", _mert.Token, new { });
+
+        Assert.Equal([0, 1], await SeenAsync(With(_mert.Id), _ahmet.Token));
+        Assert.Equal([0, 1], await SeenAsync(MatchChat, _ahmet.Token));
+    }
+
+    [Fact]
+    public async Task SomeoneBlockedOrGone_IsNotCounted_AndADeletedMessageHasNoCount()
+    {
+        await Send(MatchChat, _ahmet.Token, "bir");
+        await NoContent($"{MatchChat}/read", _mert.Token, new { });
+        await NoContent($"{MatchChat}/read", _emre.Token, new { });
+        Assert.Equal([2], await SeenAsync(MatchChat, _ahmet.Token));
+
+        await NoContent($"/api/messages/{await IdOfAsync(MatchChat, _mert.Token, "bir")}/block", _mert.Token, null);
+        Assert.Equal([1], await SeenAsync(MatchChat, _ahmet.Token));
+        Assert.Equal(HttpStatusCode.NoContent, (await _scene.SendAsync("POST", $"/api/matches/{_match}/leave", _emre.Token)).StatusCode);
+        Assert.Equal([0], await SeenAsync(MatchChat, _ahmet.Token));
+
+        await Delete(await IdOfAsync(MatchChat, _ahmet.Token, "bir"), _ahmet.Token);
+        Assert.Equal([null], await SeenAsync(MatchChat, _ahmet.Token));
+    }
+
+    [Fact]
+    public async Task TheSetting_IsInMyProfile_AndStaysWhenNotSent()
+    {
+        Assert.True(await ReceiptsAsync());
+        await SetReceiptsAsync(_mert.Token, "Mert", "Kaya", false);
+        Assert.False(await ReceiptsAsync());
+        await SetReceiptsAsync(_mert.Token, "Mert", "Kaya", null);
+        Assert.False(await ReceiptsAsync());
+
+        async Task<bool> ReceiptsAsync()
+        {
+            using var me = await Read("/api/me", _mert.Token);
+            return me.RootElement.GetProperty("profile").GetProperty("readReceipts").GetBoolean();
+        }
+    }
+
+    private async Task SetReceiptsAsync(string token, string firstName, string lastName, bool? on)
+    {
+        var response = await _scene.SendAsync("PUT", "/api/me/profile", token, new
+        {
+            firstName, lastName, preferredPosition = "Forward", side = "Any", preferredDistrictId = fixture.SeededDistrictId, readReceipts = on,
+        });
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    private async Task<List<int?>> SeenAsync(string url, string token)
+    {
+        using var chat = await Read(url, token);
+        return [.. chat.RootElement.GetProperty("messages").EnumerateArray()
+            .Select(m => m.GetProperty("seenBy") is { ValueKind: JsonValueKind.Number } n ? n.GetInt32() : (int?)null)];
     }
 
     private async Task Delete(Guid messageId, string token) =>

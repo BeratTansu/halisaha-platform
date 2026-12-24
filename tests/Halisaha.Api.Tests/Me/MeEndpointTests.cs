@@ -48,7 +48,7 @@ public sealed class MeEndpointTests(ApiFixture fixture)
         var profile = root.GetProperty("profile");
         Assert.Equal(
             ["assessmentPending", "attributes", "district", "jersey", "matchRecord", "playerCode", "preferredPosition", "province", "rating",
-             "reliability", "secondaryPosition", "showProfileToFriends", "side", "skillLevel"],
+             "readReceipts", "reliability", "secondaryPosition", "showProfileToFriends", "side", "skillLevel"],
             Names(profile));
         // Dilim 26 (A6): profil arkadaşlara açık başlar.
         Assert.True(profile.GetProperty("showProfileToFriends").GetBoolean());

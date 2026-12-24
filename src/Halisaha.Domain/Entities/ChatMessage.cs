@@ -41,7 +41,7 @@ public class ChatMessage
     }
 }
 
-/// <summary>Bir oyuncunun bir maç sohbetinde okuduğu son an (Dilim 32). Satır yoksa kadroya girdiği andan beri okumadı sayılır.</summary>
+/// <summary>Bir oyuncunun bir maç sohbetinde okuduğu son mesajın anı (Dilim 32); "5 kişi gördü" de buradan sayılır (Dilim 33). Satır yoksa kadroya girdiği andan beri okumadı sayılır.</summary>
 public class MatchChatRead
 {
     public Guid MatchId { get; private set; }

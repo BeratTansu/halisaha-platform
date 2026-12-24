@@ -50,6 +50,7 @@ public sealed record MeResponse(
                 profile.ShowProfileToFriends)
             {
                 Jersey = JerseyResponse.From(profile.Jersey),
+                ReadReceipts = profile.ReadReceipts,
             }
             : null);
 
@@ -78,6 +79,9 @@ public sealed record MeProfileResponse(
 {
     /// <summary>Dilim 29: <c>{ color, number }</c>; seçilmediyse <c>null</c>.</summary>
     public JerseyResponse? Jersey { get; init; }
+
+    /// <summary>Dilim 33: sohbette "görüldü" bilgisi; karşılıklı, varsayılan açık.</summary>
+    public bool ReadReceipts { get; init; }
 }
 
 /// <summary>

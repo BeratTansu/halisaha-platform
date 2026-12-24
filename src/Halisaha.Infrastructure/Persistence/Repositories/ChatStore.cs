@@ -159,6 +159,10 @@ internal sealed class ChatStore(HalisahaDbContext context) : IChatStore
             && !context.MatchChatReads.Any(r => r.MatchId == m.MatchId && r.UserId == userId && r.ReadUpTo >= m.SentAt)
             && context.Set<MatchParticipation>().Any(p => p.MatchId == m.MatchId && p.PlayerId == userId && p.JoinedAt <= m.SentAt));
 
+    /// <summary>
+    /// "Görüldü" (Dilim 33) karşılıklıdır: gönderenin de okuyanın da ayarı, mesaj gönderildiğinde açık olmalı. Kadroda şu anki, etkin ve
+    /// aramızda engel olmayan oyuncular sayılır.
+    /// </summary>
     private IQueryable<ChatMessageRow> Rows(IQueryable<ChatMessage> messages, Guid viewerId, DateTimeOffset? before) =>
         from message in messages
         where before == null || message.SentAt < before
@@ -170,5 +174,16 @@ internal sealed class ChatStore(HalisahaDbContext context) : IChatStore
             Jersey = profile.JerseyColor != null && profile.JerseyNumber != null
                 ? new JerseySummary(profile.JerseyColor.Value, profile.JerseyNumber.Value)
                 : null,
+            SeenBy = message.SenderId != viewerId || message.DeletedAt != null
+                || !profile.ReadReceipts || (profile.ReadReceiptsSince != null && profile.ReadReceiptsSince > message.SentAt)
+                ? null
+                : message.MatchId != null
+                    ? context.MatchChatReads.Count(r => r.MatchId == message.MatchId && r.UserId != viewerId && r.ReadUpTo >= message.SentAt
+                        && context.Set<MatchParticipation>().Any(p => p.MatchId == r.MatchId && p.PlayerId == r.UserId)
+                        && context.ActivePlayerProfiles.Any(p => p.UserId == r.UserId
+                            && p.ReadReceipts && (p.ReadReceiptsSince == null || p.ReadReceiptsSince <= message.SentAt))
+                        && !context.UserBlocks.Any(b => (b.BlockerId == viewerId && b.BlockedId == r.UserId) || (b.BlockedId == viewerId && b.BlockerId == r.UserId)))
+                    : context.PlayerProfiles.Count(p => p.UserId == message.RecipientId && message.ReadAt != null
+                        && p.ReadReceipts && (p.ReadReceiptsSince == null || p.ReadReceiptsSince <= message.SentAt)),
         };
 }

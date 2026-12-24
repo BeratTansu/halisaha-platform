@@ -8,6 +8,7 @@ namespace Halisaha.Api.Contracts.Me;
 /// ve telefon burada yok. Dilim 22: <c>skillLevel</c> yerine <c>side</c> (zorunlu) ve <c>secondaryPosition</c> (yoksa null);
 /// eski istemcinin gönderdiği <c>skillLevel</c> yok sayılır. <c>showMatchRecord</c> (isteğe bağlı): kadroda "12 maç · 3 kez MVP";
 /// gelmezse değişmez. Dilim 26: <c>showProfileToFriends</c> (isteğe bağlı): arkadaşlarım profilimi görsün; gelmezse değişmez.
+/// Dilim 33: <c>readReceipts</c> (isteğe bağlı): sohbette "görüldü" bilgisi, karşılıklı; gelmezse değişmez.
 /// </summary>
 public sealed record UpdateProfileRequest(
     string FirstName,
@@ -17,10 +18,12 @@ public sealed record UpdateProfileRequest(
     Position? SecondaryPosition,
     int? PreferredDistrictId,
     bool? ShowMatchRecord = null,
-    bool? ShowProfileToFriends = null)
+    bool? ShowProfileToFriends = null,
+    bool? ReadReceipts = null)
 {
     public UpdateProfileCommand ToCommand(Guid actorId) =>
-        new(actorId, FirstName, LastName, PreferredPosition, Side, SecondaryPosition, PreferredDistrictId, ShowMatchRecord, ShowProfileToFriends);
+        new(actorId, FirstName, LastName, PreferredPosition, Side, SecondaryPosition, PreferredDistrictId, ShowMatchRecord, ShowProfileToFriends,
+            ReadReceipts);
 
     // Kişi verisi ToString'de görünmez.
     private bool PrintMembers(System.Text.StringBuilder builder)

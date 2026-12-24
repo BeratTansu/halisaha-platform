@@ -29,7 +29,7 @@ public class UpdateProfileHandlerTests
         _profiles.Stored[Mert] = _mertsProfile;
     }
 
-    private UpdateProfileHandler Handler => new(new UpdateProfileCommandValidator(), _users, _locations, _profiles, _accounts, _unitOfWork);
+    private UpdateProfileHandler Handler => new(new UpdateProfileCommandValidator(), _users, _locations, _profiles, _accounts, _unitOfWork, TimeProvider.System);
 
     private static UpdateProfileCommand Valid(
         string first = "Mert", string last = "Kaya", Position? position = Position.Forward, PlayingSide? side = PlayingSide.Left,

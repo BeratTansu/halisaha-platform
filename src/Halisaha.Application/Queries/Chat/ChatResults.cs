@@ -14,6 +14,12 @@ public sealed record ChatMessageRow(Guid Id, string SenderName, bool IsMine, str
 {
     public JerseySummary? Jersey { get; init; }
 
+    /// <summary>
+    /// Dilim 33: mesajımı kaç kişi gördü (birebirde 0 ya da 1). Yalnızca kendi mesajımda; başkasınınkinde, silinende ve benim ayarım
+    /// kapalıysa <c>null</c>. Ayarını kapatanlar sayılmaz.
+    /// </summary>
+    public int? SeenBy { get; init; }
+
     // Metin kişisel veri: ToString'de görünmez.
     private bool PrintMembers(System.Text.StringBuilder builder)
     {
