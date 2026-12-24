@@ -539,6 +539,85 @@ public class Match : INotificationSource
         }
     }
 
+    // Açarken ve düzenlerken (Dilim 38) aynı üç kural.
+    private static void EnsureCanStartAt(DateTimeOffset startsAt, DateTimeOffset now)
+    {
+        if (now >= startsAt)
+        {
+            throw DomainException.Validation("match.start_in_past", "Match must start in the future.");
+        }
+
+        if (startsAt > now + MatchRules.MaxScheduleAhead)
+        {
+            throw DomainException.Validation(
+                "match.start_too_far", $"Match must start within {MatchRules.MaxScheduleAhead.TotalDays} days.");
+        }
+    }
+
+    // Blank text means "no description". The length rule lives only here (Karar 10); the database column is text.
+    private static string? CleanDescription(string? description)
+    {
+        var cleaned = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        return cleaned?.Length > MatchRules.MaxDescriptionLength
+            ? throw DomainException.Validation(
+                "match.description_too_long", $"Description cannot be longer than {MatchRules.MaxDescriptionLength} characters.")
+            : cleaned;
+    }
+
+    private static void EnsureValidPrice(int? pricePerPlayer)
+    {
+        if (pricePerPlayer is < MatchRules.MinPricePerPlayer or > MatchRules.MaxPricePerPlayer)
+        {
+            throw DomainException.Validation(
+                "match.invalid_price",
+                $"Price per player must be between {MatchRules.MinPricePerPlayer} and {MatchRules.MaxPricePerPlayer}.");
+        }
+    }
+
+    /// <summary>Düzenlenebilir mi (Dilim 38): Kim (403) → Ne zaman (409, açık ve başlamamış).</summary>
+    public void EnsureCanEdit(Guid actorId, DateTimeOffset now)
+    {
+        EnsureOrganizer(actorId);
+        EnsureOpenAndNotStarted(now);
+    }
+
+    /// <summary>
+    /// Maçı düzenler (Dilim 38): saha, başlangıç, açıklama ve ücret. Tür ve kişi sayısı burada değil: tür değişmez, sayı
+    /// <see cref="UpdateTeamSize(Guid, int, int, DateTimeOffset)"/>'da. Kadro ve istekler kalır; saat, saha ya da ücret değiştiyse kadrodakiler ve cevap bekleyenler
+    /// haber alır (açıklama sessiz). Saat ileri alınıp hatırlatma anı yeniden gelecekse hatırlatma bir kez daha gider.
+    /// </summary>
+    /// <param name="pendingPlayers">Bekleyen başvuru ve davetlerin oyuncuları: eski saate göre istemiş ya da çağrılmışlardı.</param>
+    public void Edit(
+        Guid actorId, int venueId, DateTimeOffset startsAt, string? description, int? pricePerPlayer,
+        IReadOnlyCollection<Guid> pendingPlayers, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(pendingPlayers);
+        EnsureCanEdit(actorId, now);
+        var newStart = startsAt.ToUniversalTime();
+        if (newStart != StartsAt)
+        {
+            EnsureCanStartAt(newStart, now);
+        }
+
+        var cleaned = CleanDescription(description);
+        EnsureValidPrice(pricePerPlayer);
+
+        var tell = newStart != StartsAt || venueId != VenueId || pricePerPlayer != PricePerPlayer;
+        if (newStart != StartsAt && now < newStart - MatchRules.ReminderBefore)
+        {
+            ReminderSentAt = null;
+        }
+
+        (VenueId, StartsAt, Description, PricePerPlayer) = (venueId, newStart, cleaned, pricePerPlayer);
+        if (tell)
+        {
+            foreach (var playerId in _participations.Select(p => p.PlayerId).Union(pendingPlayers))
+            {
+                Notify(NotificationType.MatchChanged, playerId, actorId, now);
+            }
+        }
+    }
+
     /// <summary>
     /// Tekrarı açar ya da kapatır (Dilim 35). Sıra: Kim (403) → Ne zaman (409: haftayanın maçı açıldıysa anahtar onda; açmak için maç
     /// çok eskiyse). İptal edilen haftada da çalışır: iptal o haftanındır, tekrar sürer.
@@ -897,34 +976,12 @@ public class Match : INotificationSource
             throw DomainException.Validation("match.organizer_required", "Organizer is required.");
         }
 
-        if (now >= startsAt)
-        {
-            throw DomainException.Validation("match.start_in_past", "Match must start in the future.");
-        }
-
-        if (startsAt > now + MatchRules.MaxScheduleAhead)
-        {
-            throw DomainException.Validation(
-                "match.start_too_far", $"Match must start within {MatchRules.MaxScheduleAhead.TotalDays} days.");
-        }
-
+        EnsureCanStartAt(startsAt, now);
         ValidateCapacity(type, capacity, guestCount, rosterCount: 1);
         var described = Describe(guests ?? [.. Enumerable.Repeat(GuestEntry.Anonymous, guestCount)], existing: []);
 
-        // Blank text means "no description". The length rule lives only here (Karar 10); the database column is text.
-        description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
-        if (description?.Length > MatchRules.MaxDescriptionLength)
-        {
-            throw DomainException.Validation(
-                "match.description_too_long", $"Description cannot be longer than {MatchRules.MaxDescriptionLength} characters.");
-        }
-
-        if (pricePerPlayer is < MatchRules.MinPricePerPlayer or > MatchRules.MaxPricePerPlayer)
-        {
-            throw DomainException.Validation(
-                "match.invalid_price",
-                $"Price per player must be between {MatchRules.MinPricePerPlayer} and {MatchRules.MaxPricePerPlayer}.");
-        }
+        description = CleanDescription(description);
+        EnsureValidPrice(pricePerPlayer);
 
         var match = new Match
         {

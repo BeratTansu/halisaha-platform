@@ -65,3 +65,28 @@ public class PlayerProfileTests
         Assert.Equal(34001, profile.PreferredDistrictId);
     }
 }
+
+/// <summary>Kısa kayıtta sorulmayan pozisyon (Dilim 37).</summary>
+public sealed class ProfileWithoutPositionTests
+{
+    [Fact]
+    public void ItIsNotChosen_UntilThePlayerChooses()
+    {
+        var profile = Halisaha.Domain.Entities.PlayerProfile.WithoutPosition(Guid.NewGuid(), 34);
+        Assert.False(profile.PositionChosen);
+
+        profile.ChoosePosition(Halisaha.Domain.Enums.Position.Goalkeeper);
+
+        Assert.Equal((true, Halisaha.Domain.Enums.Position.Goalkeeper), (profile.PositionChosen, profile.PreferredPosition));
+    }
+
+    [Fact]
+    public void AnUnknownPosition_IsRefused_AndStaysUnchosen()
+    {
+        var profile = Halisaha.Domain.Entities.PlayerProfile.WithoutPosition(Guid.NewGuid(), 34);
+
+        Assert.ThrowsAny<Halisaha.Domain.Common.DomainException>(() => profile.ChoosePosition((Halisaha.Domain.Enums.Position)99));
+
+        Assert.False(profile.PositionChosen);
+    }
+}

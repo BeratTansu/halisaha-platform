@@ -634,6 +634,9 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<int?>("JerseyNumber")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("PositionChosen")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("PreferredDistrictId")
                         .HasColumnType("integer");
 
