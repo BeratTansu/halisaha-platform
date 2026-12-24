@@ -1,4 +1,5 @@
 using Halisaha.Api.Contracts.Me;
+using Halisaha.Api.Contracts.Venues;
 using Halisaha.Application.Queries.Admin;
 
 namespace Halisaha.Api.Contracts.Admin;
@@ -15,7 +16,9 @@ public sealed record AdminVenueResponse(
     LocationResponse Province,
     int UpcomingMatches,
     int WeeklySeries,
-    int TotalMatches)
+    int TotalMatches,
+    string? Phone,
+    VenueFeaturesResponse Features)
 {
     public static AdminVenueResponse From(AdminVenueResult row) => new(
         row.Venue.Id,
@@ -28,7 +31,9 @@ public sealed record AdminVenueResponse(
         new LocationResponse(row.Venue.Province.Id, row.Venue.Province.Name),
         row.UpcomingMatches,
         row.WeeklySeries,
-        row.TotalMatches);
+        row.TotalMatches,
+        row.Venue.Phone,
+        VenueFeaturesResponse.From(row.Venue));
 }
 
 public sealed record AdminVenueListResponse(

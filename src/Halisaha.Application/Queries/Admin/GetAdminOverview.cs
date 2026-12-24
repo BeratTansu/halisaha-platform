@@ -27,7 +27,11 @@ public sealed record AdminOverviewResult(
     IReadOnlyList<AdminWeekCount> MatchWeeks,
     IReadOnlyList<AdminWeekCount> MemberWeeks,
     IReadOnlyList<AdminBusyVenue> BusyVenues,
-    IReadOnlyList<AdminDistrictWithoutVenue> DistrictsWithoutVenue);
+    IReadOnlyList<AdminDistrictWithoutVenue> DistrictsWithoutVenue)
+{
+    /// <summary>Dilim 36c: karar bekleyen saha önerisi.</summary>
+    public int PendingSuggestions { get; init; }
+}
 
 /// <summary>Grafikte bir hafta: Pazartesi'nin tarihi (Türkiye), o hafta başlayan maç ve kayıt olan üye.</summary>
 public sealed record AdminWeek(DateOnly StartsOn, int Matches, int NewMembers);

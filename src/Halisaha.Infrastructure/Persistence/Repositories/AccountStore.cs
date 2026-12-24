@@ -98,6 +98,15 @@ internal sealed class AccountStore(HalisahaDbContext context) : IAccountStore
             .Where(r => r.UserId == userId)
             .ExecuteDeleteAsync(cancellationToken);
 
+        // Dilim 36c: bekleyen önerisi gider (haber verilecek kimse yok); karar verilmişinden kimin önerdiği ve notu gider.
+        await context.VenueSuggestions
+            .Where(s => s.SuggestedById == userId && s.Status == Domain.Enums.VenueSuggestionStatus.Pending)
+            .ExecuteDeleteAsync(cancellationToken);
+        await context.VenueSuggestions
+            .Where(s => s.SuggestedById == userId)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(s => s.SuggestedById, (Guid?)null).SetProperty(s => s.Note, (string?)null), cancellationToken);
+
         // Bildirimler (A8, KVKK envanteri): yaptığı bildirim kalır ama kimin yaptığı gider; hakkındaki bildirim admin için 180 gün
         // saklama süresine kadar kalır (bildirilen hesabını silerek kaydı silemez).
         await context.Reports

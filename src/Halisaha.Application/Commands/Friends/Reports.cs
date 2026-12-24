@@ -1,6 +1,7 @@
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Errors;
 using Halisaha.Application.Queries.Friends;
+using Halisaha.Domain.Entities;
 using Halisaha.Domain.Enums;
 using Halisaha.Domain.Errors;
 using Halisaha.Domain.Rules;
@@ -76,7 +77,7 @@ public sealed class ReportParticipantHandler(IMatchQueries matches, ReportPlayer
 public sealed record ReviewReportCommand(Guid AdminId, Guid ReportId);
 
 /// <summary>Admin bildirime baktı (B7). Yoksa 404 <c>report.not_found</c>; tekrar çağrılabilir.</summary>
-public sealed class ReviewReportHandler(IReportStore reports, IUnitOfWork unitOfWork, TimeProvider timeProvider)
+public sealed class ReviewReportHandler(IReportStore reports, IAdminActionLog actions, IUnitOfWork unitOfWork, TimeProvider timeProvider)
 {
     public Task HandleAsync(ReviewReportCommand command, CancellationToken cancellationToken)
     {
@@ -85,7 +86,14 @@ public sealed class ReviewReportHandler(IReportStore reports, IUnitOfWork unitOf
         {
             var report = await reports.GetAsync(command.ReportId, ct)
                 ?? throw Domain.Common.DomainException.NotFound("report.not_found", "No report was found.");
-            report.MarkReviewed(command.AdminId, timeProvider.GetUtcNow());
+            if (report.ReviewedAt is not null)
+            {
+                return; // ilk inceleme kalır, ikinci kez kaydedilmez
+            }
+
+            var now = timeProvider.GetUtcNow();
+            report.MarkReviewed(command.AdminId, now);
+            actions.Add(AdminAction.OnMember(command.AdminId, AdminActionType.ReportReviewed, report.ReportedId, now));
         }, cancellationToken);
     }
 }

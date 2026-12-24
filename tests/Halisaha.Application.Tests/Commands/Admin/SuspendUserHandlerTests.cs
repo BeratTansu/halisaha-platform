@@ -32,6 +32,7 @@ public class SuspendUserHandlerTests
     private readonly FakeSuspensionStore _suspensions;
     private readonly FakeRefreshTokenStore _sessions;
     private readonly FakeSuspensionMailer _mailer;
+    private readonly FakeAdminActionLog _actions;
     private readonly PlayerProfile _mert = new(Mert, Position.Forward, 34023);
 
     public SuspendUserHandlerTests()
@@ -44,15 +45,25 @@ public class SuspendUserHandlerTests
         _suspensions = new FakeSuspensionStore(_log, _unitOfWork);
         _sessions = new FakeRefreshTokenStore(_log, _unitOfWork);
         _mailer = new FakeSuspensionMailer(_log);
+        _actions = new FakeAdminActionLog(_unitOfWork);
         _profiles.Stored[Mert] = _mert;
         _suspensions.Contacts[Mert] = new("mert@example.test", "Mert");
     }
 
     private SuspendUserHandler Handler => new(
-        _profiles, _deletions, _matches, _requests, _reports, _suspensions, _sessions, _mailer, _unitOfWork, new FixedTimeProvider(Now));
+        _profiles, _deletions, _matches, _requests, _reports, _suspensions, _sessions, _mailer, _unitOfWork, new FixedTimeProvider(Now), _actions);
 
     private Task<SuspendUserResult> Suspend(string? note = "İki bildirim, küfür.") =>
         Handler.HandleAsync(new SuspendUserCommand(Admin, Mert, note), CancellationToken.None);
+
+    [Fact]
+    public async Task Suspend_IsRecorded_WithTheMemberButNotTheNote()
+    {
+        await Suspend();
+
+        var action = Assert.Single(_actions.Added);
+        Assert.Equal((AdminActionType.MemberSuspended, Admin, (Guid?)Mert, (string?)null), (action.Type, action.AdminId, action.UserId, action.Detail));
+    }
 
     private static Match OrganizedBy(Guid organizer) =>
         Match.Create(organizer, venueId: 1, MatchType.Mixed, Now.AddDays(1), 14, 0, null, Now.AddMinutes(-5));

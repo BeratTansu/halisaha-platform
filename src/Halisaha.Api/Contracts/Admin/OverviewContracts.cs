@@ -18,7 +18,7 @@ public sealed record AdminOverviewResponse(
     {
         var t = overview.Totals;
         return new AdminOverviewResponse(
-            new AdminAttentionResponse(t.OpenReports, t.OldestOpenReportAt, t.MatchesAtClosedVenues),
+            new AdminAttentionResponse(t.OpenReports, t.OldestOpenReportAt, t.MatchesAtClosedVenues, t.PendingSuggestions),
             new AdminMembersResponse(t.Members, t.NewMembers, t.SuspendedMembers),
             new AdminMatchesResponse(t.UpcomingMatches, t.OpenSpots),
             new AdminVenueTotalsResponse(t.ActiveVenues, t.ClosedVenues),
@@ -29,7 +29,7 @@ public sealed record AdminOverviewResponse(
     }
 }
 
-public sealed record AdminAttentionResponse(int OpenReports, DateTimeOffset? OldestOpenReportAt, int MatchesAtClosedVenues);
+public sealed record AdminAttentionResponse(int OpenReports, DateTimeOffset? OldestOpenReportAt, int MatchesAtClosedVenues, int PendingSuggestions);
 
 public sealed record AdminMembersResponse(int Active, int NewLast7Days, int Suspended);
 

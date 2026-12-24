@@ -1,4 +1,5 @@
 using Halisaha.Application.Queries.GetMe;
+using Halisaha.Domain.Enums;
 
 namespace Halisaha.Application.Queries.Venues;
 
@@ -14,4 +15,13 @@ public sealed record VenueResult(
     double Longitude,
     bool IsActive,
     LocationSummary District,
-    LocationSummary Province);
+    LocationSummary Province)
+{
+    /// <summary>Dilim 36: işletmenin yayımladığı numara ve özellikler. Boş alan "bilinmiyor".</summary>
+    public string? Phone { get; init; }
+
+    public VenueCover? Cover { get; init; }
+    public IReadOnlyList<int> TeamSizes { get; init; } = [];
+    public bool? HasShower { get; init; }
+    public bool? HasParking { get; init; }
+}

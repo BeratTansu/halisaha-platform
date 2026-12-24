@@ -39,5 +39,8 @@ internal sealed class VenueQueries(HalisahaDbContext context) : IVenueQueries
             v.Longitude,
             v.IsActive,
             new LocationSummary(v.District!.Id, v.District.Name),
-            new LocationSummary(v.District.Province!.Id, v.District.Province.Name)));
+            new LocationSummary(v.District.Province!.Id, v.District.Province.Name))
+        {
+            Phone = v.Phone, Cover = v.Cover, TeamSizes = v.TeamSizes, HasShower = v.HasShower, HasParking = v.HasParking,
+        });
 }

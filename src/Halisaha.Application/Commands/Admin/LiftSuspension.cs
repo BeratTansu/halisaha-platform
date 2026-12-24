@@ -1,6 +1,8 @@
 using Halisaha.Application.Abstractions.Email;
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Errors;
+using Halisaha.Domain.Entities;
+using Halisaha.Domain.Enums;
 using Halisaha.Domain.Rules;
 
 namespace Halisaha.Application.Commands.Admin;
@@ -14,7 +16,8 @@ public sealed record LiftSuspensionCommand(Guid AdminId, Guid UserId);
 /// yeniden giriş yapar; commit'ten sonra "hesabın yeniden açık" maili (D5).
 /// </summary>
 public sealed class LiftSuspensionHandler(
-    IPlayerProfileRepository profiles, ISuspensionStore suspensions, ISuspensionMailer mailer, IUnitOfWork unitOfWork, TimeProvider timeProvider)
+    IPlayerProfileRepository profiles, ISuspensionStore suspensions, ISuspensionMailer mailer, IUnitOfWork unitOfWork,
+    TimeProvider timeProvider, IAdminActionLog actions)
 {
     public async Task HandleAsync(LiftSuspensionCommand command, CancellationToken cancellationToken)
     {
@@ -28,7 +31,9 @@ public sealed class LiftSuspensionHandler(
             }
 
             var profile = await profiles.GetAsync(command.UserId, ct) ?? throw PlayerErrors.NotFound();
-            SuspensionPolicy.Lift(profile, await suspensions.GetActiveAsync(command.UserId, ct), command.AdminId, timeProvider.GetUtcNow());
+            var now = timeProvider.GetUtcNow();
+            SuspensionPolicy.Lift(profile, await suspensions.GetActiveAsync(command.UserId, ct), command.AdminId, now);
+            actions.Add(AdminAction.OnMember(command.AdminId, AdminActionType.SuspensionLifted, command.UserId, now));
             contact = await suspensions.GetContactAsync(command.UserId, ct);
         }, cancellationToken);
 

@@ -107,8 +107,9 @@ public sealed class VenueDataAccessTests(PostgresFixture fixture) : IAsyncLifeti
         Assert.NotNull(venue);
         Assert.Equal(
             new VenueResult(venueId, "Eski Saha", "Test Adres", 41.0, 29.0, IsActive: false,
-                new(districtId, $"Test İlçe {districtId}"), new(districtId - 1, $"Test İl {districtId - 1}")),
+                new(districtId, $"Test İlçe {districtId}"), new(districtId - 1, $"Test İl {districtId - 1}")) { TeamSizes = venue.TeamSizes },
             venue);
+        Assert.Empty(venue.TeamSizes);
     }
 
     [Fact]

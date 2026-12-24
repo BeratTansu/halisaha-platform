@@ -202,6 +202,8 @@ public class DependencyInjectionTests
         services.AddScoped<IVenueRepository, FakeVenueRepository>();
         services.AddScoped<IVenueQueries, FakeVenueQueries>();
         services.AddScoped<IAdminQueries, FakeAdminQueries>();
+        services.AddScoped<IAdminActionLog, FakeAdminActionLog>();
+        services.AddScoped<IVenueSuggestionStore, FakeVenueSuggestionStore>();
         services.AddScoped<IMatchRepository, FakeMatchRepository>();
         services.AddScoped<IMatchRequestRepository, FakeMatchRequestRepository>();
         services.AddScoped<IMatchRequestQueries, FakeMatchRequestQueries>();

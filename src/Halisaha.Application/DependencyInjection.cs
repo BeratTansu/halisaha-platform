@@ -190,6 +190,22 @@ public static class DependencyInjection
         services.AddScoped<IValidator<Queries.Admin.ListAdminVenuesQuery>, Queries.Admin.ListAdminVenuesQueryValidator>();
         services.AddScoped<Queries.Admin.ListAdminVenuesHandler>();
         services.AddScoped<Queries.Admin.GetAdminVenueHandler>();
+        // Dilim 36b: üyeler, maçlar, işlem kaydı.
+        services.AddScoped<IValidator<Queries.Admin.ListAdminMembersQuery>, Queries.Admin.ListAdminMembersQueryValidator>();
+        services.AddScoped<Queries.Admin.ListAdminMembersHandler>();
+        services.AddScoped<Queries.Admin.GetAdminMemberHandler>();
+        services.AddScoped<IValidator<Queries.Admin.ListAdminMatchesQuery>, Queries.Admin.ListAdminMatchesQueryValidator>();
+        services.AddScoped<Queries.Admin.ListAdminMatchesHandler>();
+        services.AddScoped<Queries.Admin.GetAdminMatchHandler>();
+        services.AddScoped<IValidator<Queries.Admin.ListAdminActionsQuery>, Queries.Admin.ListAdminActionsQueryValidator>();
+        services.AddScoped<Queries.Admin.ListAdminActionsHandler>();
+        // Dilim 36c: saha önerileri.
+        services.AddScoped<SuggestVenueHandler>();
+        services.AddScoped<DeclineVenueSuggestionHandler>();
+        services.AddScoped<ListMyVenueSuggestionsHandler>();
+        services.AddScoped<ListVenueSuggestionsHandler>();
+        services.AddScoped<GetVenueSuggestionHandler>();
+        services.AddScoped<CleanUpAdminDataHandler>();
         services.AddScoped<Commands.Friends.ReviewReportHandler>();
         services.AddScoped<Commands.Friends.CleanUpFriendDataHandler>();
         services.AddScoped<Commands.Availability.CleanUpAvailabilityHandler>();

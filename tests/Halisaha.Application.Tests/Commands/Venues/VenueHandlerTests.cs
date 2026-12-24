@@ -4,6 +4,8 @@ using Halisaha.Application.Queries.GetMe;
 using Halisaha.Application.Queries.Venues;
 using Halisaha.Application.Tests.Fakes;
 using Halisaha.Domain.Common;
+using Halisaha.Domain.Entities;
+using Halisaha.Domain.Enums;
 
 namespace Halisaha.Application.Tests.Commands.Venues;
 
@@ -19,12 +21,16 @@ public class VenueHandlerTests
     private readonly FakeUnitOfWork _unitOfWork;
     private readonly FakeLocationQueries _locations;
     private readonly FakeVenueRepository _venues;
+    private readonly FakeVenueSuggestionStore _suggestions = new();
+    private readonly FakeAdminActionLog _actions;
+    private static readonly FixedTimeProvider Clock = new(new DateTimeOffset(2026, 12, 25, 12, 0, 0, TimeSpan.Zero));
 
     public VenueHandlerTests()
     {
         _unitOfWork = new FakeUnitOfWork(_log);
         _locations = new FakeLocationQueries(_log, _unitOfWork);
         _venues = new FakeVenueRepository(_log, _unitOfWork);
+        _actions = new FakeAdminActionLog(_unitOfWork);
     }
 
     // ---- oluşturma ----
@@ -205,10 +211,83 @@ public class VenueHandlerTests
         _venues.Seed(7);
         var logger = new ListLogger<ChangeVenueStatusHandler>();
 
-        await new ChangeVenueStatusHandler(_venues, _unitOfWork, logger)
+        await new ChangeVenueStatusHandler(_venues, _unitOfWork, _actions, Clock, logger)
             .HandleAsync(new ChangeVenueStatusCommand(AdminId, 7, false), CancellationToken.None);
 
         Assert.Equal($"Admin {AdminId} deactivated venue 7.", Assert.Single(logger.Messages));
+    }
+
+    // ---- Dilim 36: telefon, özellikler, işlem kaydı, öneriden ekleme ----
+
+    [Fact]
+    public async Task Create_StoresPhoneAndFeatures_AndRecordsTheAction()
+    {
+        await CreateHandler().HandleAsync(
+            ValidCreate() with { Phone = "(0216) 555 12 34", Cover = VenueCover.Covered, TeamSizes = [7, 6, 7], HasShower = true }, CancellationToken.None);
+
+        var venue = Assert.Single(_venues.Added);
+        Assert.Equal(("02165551234", VenueCover.Covered, true, null), (venue.Phone, venue.Cover, venue.HasShower, venue.HasParking));
+        Assert.Equal([6, 7], venue.TeamSizes);
+        var action = Assert.Single(_actions.Added);
+        Assert.Equal((AdminActionType.VenueCreated, AdminId, Clock.GetUtcNow()), (action.Type, action.AdminId, action.CreatedAt));
+        Assert.Same(venue, action.Venue);
+    }
+
+    [Fact]
+    public async Task Create_FromASuggestion_ApprovesIt_AndTellsThePlayerWithoutNamingTheAdmin()
+    {
+        var player = Guid.NewGuid();
+        var suggestion = new VenueSuggestion(player, "Arena", 34001, null, Clock.GetUtcNow().AddDays(-1));
+        _suggestions.Add(suggestion);
+
+        await CreateHandler().HandleAsync(ValidCreate() with { SuggestionId = suggestion.Id }, CancellationToken.None);
+
+        Assert.Equal(VenueSuggestionStatus.Approved, suggestion.Status);
+        Assert.Same(_venues.Added.Single(), suggestion.Venue);
+        var notification = Assert.Single(suggestion.TakeNotifications());
+        Assert.Equal((player, NotificationType.VenueSuggestionApproved, (Guid?)null), (notification.RecipientUserId, notification.Type, notification.ActorUserId));
+        Assert.Equal(AdminActionType.SuggestionApproved, Assert.Single(_actions.Added).Type);
+    }
+
+    [Fact]
+    public async Task Create_FromADecidedSuggestion_Is409_AndAddsNoVenue()
+    {
+        var suggestion = new VenueSuggestion(Guid.NewGuid(), "Arena", 34001, null, Clock.GetUtcNow());
+        suggestion.Decline(VenueSuggestionStatus.NotVerified, Clock.GetUtcNow());
+        _suggestions.Add(suggestion);
+
+        var error = await Assert.ThrowsAsync<DomainException>(() =>
+            CreateHandler().HandleAsync(ValidCreate() with { SuggestionId = suggestion.Id }, CancellationToken.None));
+
+        Assert.Equal("venue_suggestion.already_decided", error.Code);
+        Assert.Empty(_venues.Added);
+        Assert.Empty(_actions.Added);
+    }
+
+    [Fact]
+    public async Task Update_RecordsWhichFieldsChanged_AndNothingWhenNoneDid()
+    {
+        _venues.Seed(7);
+        var same = new UpdateVenueCommand(AdminId, 7, "Arena", "Moda Cd. 1", 40.98, 29.03, 34001);
+
+        await UpdateHandler().HandleAsync(same, CancellationToken.None);
+        Assert.Empty(_actions.Added);
+
+        await UpdateHandler().HandleAsync(same with { Name = "Yeni", Phone = "0216 555 12 34", HasParking = false }, CancellationToken.None);
+        Assert.Equal("name,phone,features", Assert.Single(_actions.Added).Detail);
+    }
+
+    [Theory]
+    [InlineData(true, false, AdminActionType.VenueClosed)]
+    [InlineData(false, true, AdminActionType.VenueReopened)]
+    [InlineData(true, true, null)]
+    public async Task ChangeStatus_IsRecordedOnlyWhenItChanges(bool active, bool requested, AdminActionType? recorded)
+    {
+        _venues.Seed(7, active);
+
+        await StatusHandler().HandleAsync(new ChangeVenueStatusCommand(AdminId, 7, requested), CancellationToken.None);
+
+        Assert.Equal(recorded, _actions.Added.SingleOrDefault()?.Type);
     }
 
     // ---- sorgular ----
@@ -248,11 +327,11 @@ public class VenueHandlerTests
     private static CreateVenueCommand ValidCreate() => new(AdminId, "Arena", "Moda Cd. 1", 40.98, 29.03, 34001);
 
     private CreateVenueHandler CreateHandler(ListLogger<CreateVenueHandler>? logger = null) =>
-        new(new CreateVenueCommandValidator(), _locations, _venues, _unitOfWork, logger ?? new ListLogger<CreateVenueHandler>());
+        new(new CreateVenueCommandValidator(), _locations, _venues, _unitOfWork, _suggestions, _actions, Clock, logger ?? new ListLogger<CreateVenueHandler>());
 
     private UpdateVenueHandler UpdateHandler() =>
-        new(new UpdateVenueCommandValidator(), _locations, _venues, _unitOfWork, new ListLogger<UpdateVenueHandler>());
+        new(new UpdateVenueCommandValidator(), _locations, _venues, _unitOfWork, _actions, Clock, new ListLogger<UpdateVenueHandler>());
 
     private ChangeVenueStatusHandler StatusHandler() =>
-        new(_venues, _unitOfWork, new ListLogger<ChangeVenueStatusHandler>());
+        new(_venues, _unitOfWork, _actions, Clock, new ListLogger<ChangeVenueStatusHandler>());
 }
