@@ -184,6 +184,12 @@ public static class DependencyInjection
         services.AddScoped<Commands.Admin.SuspendUserHandler>();
         services.AddScoped<Commands.Admin.LiftSuspensionHandler>();
         services.AddScoped<Queries.Admin.ListSuspensionsHandler>();
+        // Yönetici paneli (Dilim 36a).
+        services.AddScoped<Queries.Admin.GetAdminOverviewHandler>();
+        services.AddScoped<Queries.Admin.CountOpenReportsHandler>();
+        services.AddScoped<IValidator<Queries.Admin.ListAdminVenuesQuery>, Queries.Admin.ListAdminVenuesQueryValidator>();
+        services.AddScoped<Queries.Admin.ListAdminVenuesHandler>();
+        services.AddScoped<Queries.Admin.GetAdminVenueHandler>();
         services.AddScoped<Commands.Friends.ReviewReportHandler>();
         services.AddScoped<Commands.Friends.CleanUpFriendDataHandler>();
         services.AddScoped<Commands.Availability.CleanUpAvailabilityHandler>();

@@ -40,6 +40,18 @@ public sealed class ChangeVenueStatusHandler(
 
 internal static class VenueHandlerGuards
 {
+    /// <summary>
+    /// Kabaca Türkiye'yi içine alan kutu (Dilim 36a). Sahalar elle giriliyor; "29.03, 40.98" yazılırsa saha Suudi Arabistan'a
+    /// düşer, "Yakınımda"da hiç çıkmaz ve kimse fark etmezdi. Domain'de değil: koordinat geçerli, hizmet bölgemiz değil.
+    /// </summary>
+    public static void EnsureInTurkey(Domain.Entities.Venue venue)
+    {
+        if (venue.Latitude is < 35.8 or > 42.2 || venue.Longitude is < 25.6 or > 44.9)
+        {
+            throw VenueErrors.OutsideTurkey();
+        }
+    }
+
     // API kimliği token'dan verir; boş Id buraya gelmişse bizim hatamızdır (500), kullanıcı hatası değil.
     public static void EnsureActor(Guid actorId)
     {

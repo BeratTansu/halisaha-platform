@@ -201,6 +201,7 @@ public class DependencyInjectionTests
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<IVenueRepository, FakeVenueRepository>();
         services.AddScoped<IVenueQueries, FakeVenueQueries>();
+        services.AddScoped<IAdminQueries, FakeAdminQueries>();
         services.AddScoped<IMatchRepository, FakeMatchRepository>();
         services.AddScoped<IMatchRequestRepository, FakeMatchRequestRepository>();
         services.AddScoped<IMatchRequestQueries, FakeMatchRequestQueries>();
