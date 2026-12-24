@@ -66,6 +66,15 @@ else
     <section class="card place">
         <p class="name">@match.Venue.Name</p>
         <p class="muted">@match.Venue.Address · @match.Venue.District.Name, @match.Venue.Province.Name</p>
+        <VenueChips Features="match.Venue.Features" />
+        <div class="place-actions">
+            <a class="button secondary" data-directions target="_blank" rel="noopener noreferrer"
+               href="@VenueText.DirectionsUrl(match.Venue.Latitude, match.Venue.Longitude)"><Icon Name="route" />Yol tarifi</a>
+            @if (match.Venue.Phone is { } venuePhone)
+            {
+                <a class="button secondary" data-call-venue href="@CallLink(venuePhone)" aria-label="@($"Sahayı ara: {VenueText.Phone(venuePhone)}")"><Icon Name="phone" />Sahayı ara</a>
+            }
+        </div>
     </section>
 
     <p>Organizatör: <strong>@match.Organizer.DisplayName</strong></p>

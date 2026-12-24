@@ -50,7 +50,7 @@ public sealed class NewMatchPageTests : PageTestContext
 
         page.Find("#district").Change("440");
 
-        page.WaitForAssertion(() => Assert.Equal("Bu ilçede kayıtlı saha yok. Başka bir ilçe seç.", page.Find(".venues .muted").TextContent));
+        page.WaitForAssertion(() => Assert.Equal("Bu ilçede kayıtlı saha yok. Başka bir ilçe seç ya da sahanı öner.", page.Find(".venues .muted").TextContent));
         Assert.Contains("/api/venues?districtId=440", Api.Urls);
     }
 

@@ -1,0 +1,140 @@
+@page "/admin/matches"
+@layout AdminLayout
+@implements IDisposable
+@inject AdminClient AdminApi
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+<PageTitle>Maçlar (yönetici) · @Brand.Name</PageTitle>
+
+@* Maçlar (Dilim 36b), salt okunur: yönetici maçı değiştirmez, iptal etmez. Süzgeç ve sayfa adreste. *@
+
+<h1>Maçlar</h1>
+
+<div class="admin-tools one" role="search">
+    <SearchBox Id="match-search" Label="Saha, ilçe ya da organizatörde ara" Placeholder="Saha, ilçe ya da organizatör" Value="@Search" OnSearch="@(text => Go(("search", text)))" />
+</div>
+
+<div class="segments admin-filter" role="group" aria-label="Zaman">
+    @foreach (var (value, label, count) in Whens)
+    {
+        <button type="button" class="segment" aria-pressed="@(When == value ? "true" : "false")" data-when="@(value ?? "Upcoming")"
+                @onclick="@(() => Go(("when", value)))">@label@(count is { } n ? $" ({AdminText.Number(n)})" : "")</button>
+    }
+</div>
+
+@if (MemberId is not null)
+{
+    <p class="admin-lead muted" data-only-member>Yalnızca bir üyenin maçları. <button type="button" class="link-button" @onclick="@(() => Go(("memberId", null)))">Hepsini göster</button></p>
+}
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (list is null)
+{
+    <LoadingSkeleton Rows="4" />
+}
+else if (list.Items.Count == 0)
+{
+    <EmptyState Title="@(string.IsNullOrEmpty(Search) ? EmptyTitle : "Bu aramayla maç bulunamadı.")" Text="Başka bir sekmeye bakabilir ya da aramayı değiştirebilirsin." />
+}
+else
+{
+    <table class="admin-table" aria-busy="@(loading ? "true" : "false")">
+        <thead>
+            <tr>
+                <th scope="col">Maç</th>
+                <th scope="col">Saha</th>
+                <th scope="col">Durum</th>
+                <th scope="col">Organizatör</th>
+                <th scope="col" class="num">Kadro</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var match in list.Items)
+            {
+                <tr @key="match.Id" data-match="@match.Id">
+                    <th scope="row"><a href="/admin/matches/@match.Id">@MatchText.When(match.StartsAt, Clock)</a><span class="cell-note">@MatchText.Type(match.Type)@(match.RepeatsWeekly ? " · her hafta" : "")</span></th>
+                    <td class="cell-district">@match.VenueName<span class="cell-note">@match.DistrictName@(match.VenueIsActive ? "" : " · kapalı saha")</span></td>
+                    <td class="cell-status"><StateBadge State="match.State" /></td>
+                    <td data-label="Organizatör">@match.OrganizerName</td>
+                    <td class="num" data-label="Kadro">@match.Filled / @match.Capacity</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <Pager Page="list.Page" PageSize="list.PageSize" Shown="list.Items.Count" Total="list.Total" Noun="maç" />
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private AdminMatchList? list;
+    private string? loadedQuery;
+    private string? problem;
+    private bool loading;
+
+    [SupplyParameterFromQuery(Name = "search")]
+    private string? Search { get; set; }
+
+    /// <summary>Boşsa yaklaşanlar.</summary>
+    [SupplyParameterFromQuery(Name = "when")]
+    private string? When { get; set; }
+
+    [SupplyParameterFromQuery(Name = "memberId")]
+    private Guid? MemberId { get; set; }
+
+    private string EmptyTitle => When switch
+    {
+        "Past" => "Geçmiş maç yok.",
+        "Cancelled" => "İptal edilen maç yok.",
+        _ => "Yaklaşan maç yok.",
+    };
+
+    private (string? Value, string Label, int? Count)[] Whens =>
+    [
+        (null, "Yaklaşan", list?.UpcomingCount),
+        ("Past", "Geçmiş", list?.PastCount),
+        ("Cancelled", "İptal", list?.CancelledCount),
+    ];
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        var query = Navigation.ToAbsoluteUri(Navigation.Uri).Query;
+        if (query == loadedQuery)
+        {
+            return Task.CompletedTask;
+        }
+
+        loadedQuery = query;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var query = loadedQuery;
+        (problem, loading) = (null, true);
+        var result = await AdminApi.MatchesAsync(query ?? "", disposed.Token);
+        if (query != loadedQuery)
+        {
+            return;
+        }
+
+        (loading, list) = (false, result.Value);
+        problem = list is null ? AdminText.Of(result.Error, result.Unreachable) : null;
+    }
+
+    private void Go(params (string Name, object? Value)[] changes)
+    {
+        var query = changes.ToDictionary(c => c.Name, c => c.Value);
+        query["page"] = null;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(query), replace: true);
+    }
+}

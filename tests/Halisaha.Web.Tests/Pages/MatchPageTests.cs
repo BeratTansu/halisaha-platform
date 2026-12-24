@@ -43,6 +43,24 @@ public sealed class MatchPageTests : PageTestContext
     }
 
     [Fact]
+    public void Venue_LeadsToDirections_AndIsCalledOnlyWhenItHasANumber() // Dilim 36
+    {
+        var json = DetailJson("None", null, "Apply");
+        Api.On(Detail, HttpStatusCode.OK, json);
+        var page = OpenMatch();
+        page.WaitForElement("[data-directions]");
+        Assert.Equal("https://www.google.com/maps/dir/?api=1&destination=40.98%2C29.03", page.Find("[data-directions]").GetAttribute("href"));
+        Assert.Contains("noreferrer", page.Find("[data-directions]").GetAttribute("rel"), StringComparison.Ordinal);
+        Assert.Empty(page.FindAll("[data-call-venue], [data-features]"));
+
+        Api.On(Detail, HttpStatusCode.OK, json.Replace("\"isActive\":true,",
+            """ "isActive":true,"phone":"02165551234","features":{"cover":"Covered","teamSizes":[7],"hasShower":true,"hasParking":null},""", StringComparison.Ordinal));
+        page = OpenMatch();
+        Assert.Equal("tel:02165551234", page.WaitForElement("[data-call-venue]").GetAttribute("href"));
+        Assert.Equal(["Kapalı saha", "7'ye 7", "Duş var"], page.FindAll(".venue-chip").Select(c => c.TextContent));
+    }
+
+    [Fact]
     public void Guests_AreListedByName_WithTheirPosition() // Dilim 17
     {
         Api.On(Detail, HttpStatusCode.OK, DetailJson("None", null, "Apply"));

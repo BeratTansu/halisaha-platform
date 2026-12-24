@@ -1,0 +1,58 @@
+@implements IDisposable
+
+@* Panel araması (Dilim 36b): yazmayı bırakınca arar. Dışarıdan gelen değer yalnızca gerçekten farklıysa yazılır; sondaki boşluk silinmez. *@
+<input type="search" id="@Id" aria-label="@Label" placeholder="@Placeholder" maxlength="100" value="@typed" @oninput="TypedAsync" />
+
+@code {
+    private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(300);
+    private CancellationTokenSource? typing;
+    private string typed = "";
+
+    [Parameter, EditorRequired]
+    public string Id { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter]
+    public string? Placeholder { get; set; }
+
+    [Parameter]
+    public string? Value { get; set; }
+
+    /// <summary>Kırpılmış metin; boşsa <c>null</c>.</summary>
+    [Parameter]
+    public EventCallback<string?> OnSearch { get; set; }
+
+    public void Dispose()
+    {
+        typing?.Cancel();
+        typing?.Dispose();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (typed.Trim() != (Value ?? ""))
+        {
+            typed = Value ?? "";
+        }
+    }
+
+    private async Task TypedAsync(ChangeEventArgs e)
+    {
+        typed = e.Value?.ToString() ?? "";
+        typing?.Cancel();
+        typing?.Dispose();
+        typing = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(Pause, typing.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        await OnSearch.InvokeAsync(string.IsNullOrWhiteSpace(typed) ? null : typed.Trim());
+    }
+}

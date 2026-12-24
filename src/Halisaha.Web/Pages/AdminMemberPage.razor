@@ -1,0 +1,162 @@
+@page "/admin/members/{UserId:guid}"
+@layout AdminLayout
+@using Halisaha.Web.Forms
+@implements IDisposable
+@inject AdminClient AdminApi
+@inject TimeProvider Clock
+
+<PageTitle>@(detail?.Member.FullName ?? "Üye") (yönetici) · @Brand.Name</PageTitle>
+
+@* Tek üye (Dilim 36b): gidişi, hakkındaki şikâyetler, askı geçmişi ve askı düğmeleri. *@
+
+<BackLink />
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (detail is null)
+{
+    <LoadingSkeleton Rows="4" />
+}
+else
+{
+    var member = detail.Member;
+    <div class="admin-head">
+        <h1>@member.FullName</h1>
+        @if (member.SuspendedAt is not null)
+        {
+            <span class="badge badge-red" data-suspended>Askıda</span>
+        }
+    </div>
+    <p class="muted admin-lead">@member.DistrictName, @member.ProvinceName · @PositionNames.Of(member.Position) · Kayıt: @AdminText.Date(member.JoinedAt, Clock)</p>
+
+    @if (done is not null)
+    {
+        <p class="notice" role="status" data-done>@done</p>
+    }
+
+    <dl class="admin-tiles">
+        <div class="admin-tile"><dt>Oynadığı maç</dt><dd>@AdminText.Number(member.PlayedMatches)</dd><dd class="tile-note">@detail.AbsentMatches kez gelmedi</dd></div>
+        <div class="admin-tile"><dt>Açtığı maç</dt><dd>@AdminText.Number(member.OrganizedMatches)</dd><dd class="tile-note">İptaller hariç</dd></div>
+        <div class="admin-tile"><dt>Yaklaşan maç</dt><dd>@AdminText.Number(detail.UpcomingMatches)</dd><dd class="tile-note">Kadrosunda</dd></div>
+        <div class="admin-tile" data-tile="reports"><dt>Açık şikâyet</dt><dd>@AdminText.Number(member.OpenReports)</dd><dd class="tile-note">Son 180 günde toplam @detail.Reports.Count@(detail.Reports.Count == 20 ? "+" : "")</dd></div>
+    </dl>
+
+    <div class="admin-columns">
+        <section class="panel" data-reports>
+            <h2>Hakkındaki şikâyetler</h2>
+            @if (detail.Reports.Count == 0)
+            {
+                <p class="panel-empty">Şikâyet yok.</p>
+            }
+            else
+            {
+                <ul class="panel-list">
+                    @foreach (var report in detail.Reports)
+                    {
+                        <li><span>@FriendText.Reason(report.Reason)</span><span class="muted">@AdminText.Date(report.CreatedAt, Clock)</span><strong>@(report.ReviewedAt is null ? "Açık" : "İncelendi")</strong></li>
+                    }
+                </ul>
+                @if (member.OpenReports > 0)
+                {
+                    <p><a href="/admin/reports">Şikâyetlere git</a></p>
+                }
+            }
+        </section>
+
+        <section class="panel" data-suspensions>
+            <h2>Askı geçmişi</h2>
+            @if (detail.Suspensions.Count == 0)
+            {
+                <p class="panel-empty">Hiç askıya alınmadı.</p>
+            }
+            else
+            {
+                @foreach (var suspension in detail.Suspensions)
+                {
+                    <div class="history-item">
+                        <p><strong>@AdminText.Date(suspension.SuspendedAt, Clock)</strong> <span class="muted">@(suspension.SuspendedByName ?? "silinmiş hesap")</span></p>
+                        <p class="report-note">“@suspension.Note”</p>
+                        <p class="muted">@(suspension.LiftedAt is { } lifted ? $"Kaldırıldı: {AdminText.Date(lifted, Clock)}, {suspension.LiftedByName ?? "silinmiş hesap"}" : "Sürüyor")</p>
+                    </div>
+                }
+            }
+        </section>
+    </div>
+
+    <div class="actions admin-member-actions">
+        <a class="button secondary" data-matches href="/admin/matches?memberId=@member.UserId">Maçlarını gör</a>
+        @if (member.SuspendedAt is null)
+        {
+            <button type="button" class="danger-outline" data-suspend @onclick="() => suspending = true">Askıya al</button>
+        }
+        else if (!confirming)
+        {
+            <button type="button" class="secondary" data-lift @onclick="() => confirming = true">Askıyı kaldır</button>
+        }
+    </div>
+
+    @if (confirming)
+    {
+        <p class="notice info">Profili, arkadaşlıkları ve geçmişi geri gelir; iptal edilen maçlar gelmez. Kişiye e-posta gider.</p>
+        <div class="actions">
+            <button type="button" class="secondary" @onclick="() => confirming = false">Vazgeç</button>
+            <button type="button" class="primary" data-confirm-lift disabled="@busy" @onclick="LiftAsync">Askıyı kaldır</button>
+        </div>
+    }
+
+    @if (suspending)
+    {
+        <SuspendSheet UserId="member.UserId" Name="@member.FullName" OnClose="() => suspending = false" OnDone="ChangedAsync" />
+    }
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private AdminMemberDetail? detail;
+    private string? problem;
+    private string? done;
+    private bool suspending;
+    private bool confirming;
+    private bool busy;
+
+    [Parameter]
+    public Guid UserId { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        problem = null;
+        var result = await AdminApi.MemberAsync(UserId, disposed.Token);
+        detail = result.Value;
+        problem = detail is null ? AdminText.Of(result.Error, result.Unreachable) : null;
+    }
+
+    private Task ChangedAsync(string sentence)
+    {
+        (suspending, confirming, done) = (false, false, sentence);
+        return LoadAsync();
+    }
+
+    private async Task LiftAsync()
+    {
+        busy = true;
+        var result = await AdminApi.LiftAsync(UserId, disposed.Token);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            problem = AdminText.Of(result.Error, result.Unreachable);
+            return;
+        }
+
+        await ChangedAsync($"{detail!.Member.FullName} için askı kaldırıldı.");
+    }
+}

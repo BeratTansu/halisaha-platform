@@ -14,7 +14,7 @@
 <h1>Şikâyetler</h1>
 
 <div class="segments admin-filter" role="group" aria-label="Süzgeç">
-    <button type="button" class="segment" aria-pressed="@(openOnly ? "true" : "false")" data-filter="open" @onclick="() => SwitchAsync(true)">Açık</button>
+    <button type="button" class="segment" aria-pressed="@(openOnly ? "true" : "false")" data-filter="open" @onclick="() => SwitchAsync(true)">Açık@(State.OpenReports > 0 ? $" ({State.OpenReports})" : "")</button>
     <button type="button" class="segment" aria-pressed="@((!openOnly) ? "true" : "false")" data-filter="all" @onclick="() => SwitchAsync(false)">Tümü</button>
 </div>
 
@@ -42,7 +42,7 @@ else
     {
         <section class="card report" data-report="@report.Id">
             <p class="report-head">
-                <strong>@report.ReportedName</strong>
+                <strong><a href="/admin/members/@report.ReportedId">@report.ReportedName</a></strong>
                 @if (report.ReportedSuspended)
                 {
                     <span class="badge badge-red" data-suspended>Askıda</span>

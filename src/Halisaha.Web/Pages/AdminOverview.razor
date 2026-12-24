@@ -37,6 +37,14 @@ else
                 <span class="attention-go">İncele</span>
             </a>
         }
+        @if (overview.Attention.PendingSuggestions > 0)
+        {
+            <a class="attention-row" href="/admin/venues/suggestions" data-attention="suggestions">
+                <Icon Name="pin" />
+                <span><strong>@AdminText.Number(overview.Attention.PendingSuggestions) saha önerisi</strong> Oyuncular listede bulamadıkları sahayı yazdı.</span>
+                <span class="attention-go">Bak</span>
+            </a>
+        }
         @if (overview.Attention.MatchesAtClosedVenues > 0)
         {
             <a class="attention-row" href="/admin/venues?status=Closed&sort=UpcomingMatches" data-attention="closed-venues">
@@ -45,17 +53,17 @@ else
                 <span class="attention-go">Gör</span>
             </a>
         }
-        @if (overview.Venues.Active > 0 && overview.Attention is { OpenReports: 0, MatchesAtClosedVenues: 0 })
+        @if (overview.Venues.Active > 0 && overview.Attention is { OpenReports: 0, MatchesAtClosedVenues: 0, PendingSuggestions: 0 })
         {
             <p class="attention-clear" data-attention="none">Bekleyen iş yok.</p>
         }
     </section>
 
     <dl class="admin-tiles">
-        <div class="admin-tile" data-tile="members"><dt>Üye</dt><dd>@AdminText.Number(overview.Members.Active)</dd><dd class="tile-note">Son 7 günde @AdminText.Number(overview.Members.NewLast7Days) yeni</dd></div>
-        <div class="admin-tile" data-tile="matches"><dt>Yaklaşan maç</dt><dd>@AdminText.Number(overview.Matches.Upcoming)</dd><dd class="tile-note">@AdminText.Number(overview.Matches.OpenSpots) boş yer</dd></div>
-        <div class="admin-tile" data-tile="venues"><dt>Açık saha</dt><dd>@AdminText.Number(overview.Venues.Active)</dd><dd class="tile-note">@AdminText.Number(overview.Venues.Closed) kapalı</dd></div>
-        <div class="admin-tile" data-tile="suspended"><dt>Askıdaki üye</dt><dd>@AdminText.Number(overview.Members.Suspended)</dd><dd class="tile-note">Üye sayısına dahil değil</dd></div>
+        <div class="admin-tile" data-tile="members"><dt><a href="/admin/members">Üye</a></dt><dd>@AdminText.Number(overview.Members.Active)</dd><dd class="tile-note">Son 7 günde @AdminText.Number(overview.Members.NewLast7Days) yeni</dd></div>
+        <div class="admin-tile" data-tile="matches"><dt><a href="/admin/matches">Yaklaşan maç</a></dt><dd>@AdminText.Number(overview.Matches.Upcoming)</dd><dd class="tile-note">@AdminText.Number(overview.Matches.OpenSpots) boş yer</dd></div>
+        <div class="admin-tile" data-tile="venues"><dt><a href="/admin/venues">Açık saha</a></dt><dd>@AdminText.Number(overview.Venues.Active)</dd><dd class="tile-note">@AdminText.Number(overview.Venues.Closed) kapalı</dd></div>
+        <div class="admin-tile" data-tile="suspended"><dt><a href="/admin/suspensions">Askıdaki üye</a></dt><dd>@AdminText.Number(overview.Members.Suspended)</dd><dd class="tile-note">Üye sayısına dahil değil</dd></div>
     </dl>
 
     <div class="admin-columns">

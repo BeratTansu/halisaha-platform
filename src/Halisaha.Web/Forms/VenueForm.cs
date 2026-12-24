@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Halisaha.Web.Api;
+using Halisaha.Web.Matches;
 
 namespace Halisaha.Web.Forms;
 
@@ -26,18 +27,52 @@ public sealed partial class VenueForm
     /// <summary>Yapıştırılan metin.</summary>
     public string Location { get; set; } = "";
 
+    /// <summary>Dilim 36: işletmenin yayımladığı numara, yazıldığı gibi; biçimini sunucu düzeltir.</summary>
+    public string Phone { get; set; } = "";
+
+    public VenueCover? Cover { get; set; }
+
+    /// <summary>Kaça kaç oynanıyor; sunucu sıralar.</summary>
+    public HashSet<int> TeamSizes { get; } = [];
+
+    public bool? HasShower { get; set; }
+
+    public bool? HasParking { get; set; }
+
+    /// <summary>Saha bir öneriden ekleniyorsa: kaydedilince öneri onaylanır.</summary>
+    public Guid? SuggestionId { get; set; }
+
     public (double Latitude, double Longitude)? Point => ParsePoint(Location);
 
     public static VenueForm From(AdminVenue venue)
     {
         ArgumentNullException.ThrowIfNull(venue);
-        return new VenueForm
+        var form = new VenueForm
         {
+            Phone = venue.Phone is null ? "" : VenueText.Phone(venue.Phone),
+            Cover = venue.Features?.Cover,
+            HasShower = venue.Features?.HasShower,
+            HasParking = venue.Features?.HasParking,
             Name = venue.Name,
             Address = venue.Address,
             ProvinceId = venue.Province.Id,
             DistrictId = venue.District.Id,
             Location = Format((venue.Latitude, venue.Longitude)),
+        };
+        form.TeamSizes.UnionWith(venue.Features?.TeamSizes ?? []);
+        return form;
+    }
+
+    /// <summary>Öneriden (Dilim 36c): ad ve ilçe dolu gelir, oyuncunun yazdığı yer notu sayfada görünür; adresi ve konumu yönetici girer.</summary>
+    public static VenueForm From(AdminVenueSuggestion suggestion)
+    {
+        ArgumentNullException.ThrowIfNull(suggestion);
+        return new VenueForm
+        {
+            Name = suggestion.Name,
+            ProvinceId = suggestion.Province.Id,
+            DistrictId = suggestion.District.Id,
+            SuggestionId = suggestion.Id,
         };
     }
 
@@ -115,6 +150,9 @@ public sealed partial class VenueForm
             (_, "venue.district_not_found") => (nameof(DistrictId), "İlçe bulunamadı, yeniden seç."),
             (_, "venue.name_required") => (nameof(Name), "Sahanın adını yaz."),
             (_, "venue.address_required") => (nameof(Address), "Adresi yaz: oyuncular sahayı bununla bulur."),
+            (_, "venue.invalid_phone") => (nameof(Phone), "Türkiye numarası yaz: 0216 555 12 34, 0532 111 22 33 ya da 444 12 34."),
+            (_, "venue_suggestion.already_decided") => ("", "Bu öneriye bu arada karar verilmiş. Öneriler sayfasına dön."),
+            (_, "venue_suggestion.not_found") => ("", "Bu öneri artık yok. Öneriler sayfasına dön."),
             (_, "venue.not_found") => ("", "Bu saha bulunamadı."),
             (_, "validation.failed") when error!.HasFieldError("name") => (nameof(Name), $"Ad en fazla {MaxNameLength} karakter olabilir."),
             (_, "validation.failed") when error!.HasFieldError("address") => (nameof(Address), $"Adres en fazla {MaxAddressLength} karakter olabilir."),
@@ -130,6 +168,12 @@ public sealed partial class VenueForm
         latitude = Point?.Latitude,
         longitude = Point?.Longitude,
         districtId = DistrictId,
+        phone = string.IsNullOrWhiteSpace(Phone) ? null : Phone.Trim(),
+        cover = Cover,
+        teamSizes = TeamSizes.Order().ToList(),
+        hasShower = HasShower,
+        hasParking = HasParking,
+        suggestionId = SuggestionId,
     };
 
     [GeneratedRegex(@"^\(?\s*(-?\d{1,3}\.\d+)\s*[,;\s]\s*(-?\d{1,3}\.\d+)\s*\)?$")]

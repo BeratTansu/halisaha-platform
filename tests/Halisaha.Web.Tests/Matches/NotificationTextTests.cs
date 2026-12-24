@@ -29,6 +29,7 @@ public sealed class NotificationTextTests
     [InlineData(NotificationType.WeeklyOpened, "Haftalık maçın açıldı, kadrona soruldu")]
     [InlineData(NotificationType.WeeklyStopped, "Haftalık maçın durdu: saha artık listede yok")]
     [InlineData(NotificationType.MatchReminder, "Maçın yaklaşıyor")]
+    [InlineData(NotificationType.VenueSuggestionApproved, "Önerdiğin saha eklendi, artık orada maç açabilirsin")]
     public void EveryType_HasItsSentence(NotificationType type, string sentence)
     {
         Assert.Equal(sentence, NotificationText.Sentence(Of(type)));

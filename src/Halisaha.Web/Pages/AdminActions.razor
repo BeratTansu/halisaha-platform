@@ -1,0 +1,121 @@
+@page "/admin/actions"
+@layout AdminLayout
+@implements IDisposable
+@inject AdminClient AdminApi
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+<PageTitle>İşlem kaydı (yönetici) · @Brand.Name</PageTitle>
+
+@* İşlem kaydı (Dilim 36b): kim, ne zaman, neyi değiştirdi. Buradan bir şey değişmez ve silinmez; bir yıl saklanır. *@
+
+<h1>İşlem kaydı</h1>
+
+<div class="segments admin-filter" role="group" aria-label="Tür">
+    @foreach (var (value, label) in Groups)
+    {
+        <button type="button" class="segment" aria-pressed="@(Group == value ? "true" : "false")" data-group="@(value ?? "all")" @onclick="() => Go(value)">@label</button>
+    }
+</div>
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (list is null)
+{
+    <LoadingSkeleton Rows="4" />
+}
+else if (list.Items.Count == 0)
+{
+    <EmptyState Title="Henüz kayıt yok." Text="Yöneticilerin bundan sonraki işlemleri burada görünür. Kayıtlar bir yıl saklanır." />
+}
+else
+{
+    <table class="admin-table admin-log" aria-busy="@(loading ? "true" : "false")">
+        <thead>
+            <tr>
+                <th scope="col">İşlem</th>
+                <th scope="col">Neyi</th>
+                <th scope="col">Yönetici</th>
+                <th scope="col" class="num">Zaman</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var action in list.Items)
+            {
+                <tr @key="action.Id" data-action-type="@action.Type">
+                    <th scope="row">@AdminText.Action(action.Type)</th>
+                    <td class="cell-district">
+                        @if (action.VenueId is { } venueId)
+                        {
+                            <a href="/admin/venues/@venueId">@action.VenueName</a>
+                        }
+                        else if (action.UserId is { } userId)
+                        {
+                            <a href="/admin/members/@userId">@action.UserName</a>
+                        }
+                        else
+                        {
+                            @action.Detail
+                        }
+                        @if (action is { Type: AdminActionType.VenueUpdated, Detail: { } changed })
+                        {
+                            <span class="cell-note">@AdminText.ChangedFields(changed)</span>
+                        }
+                    </td>
+                    <td>@action.AdminName</td>
+                    <td class="num">@MatchText.When(action.CreatedAt, Clock)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <Pager Page="list.Page" PageSize="list.PageSize" Shown="list.Items.Count" Total="list.Total" Noun="kayıt" />
+}
+
+@code {
+    private static readonly (string? Value, string Label)[] Groups = [(null, "Tümü"), ("Venues", "Sahalar"), ("Members", "Üyeler")];
+    private readonly CancellationTokenSource disposed = new();
+    private AdminActionList? list;
+    private string? loadedQuery;
+    private string? problem;
+    private bool loading;
+
+    [SupplyParameterFromQuery(Name = "group")]
+    private string? Group { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        var query = Navigation.ToAbsoluteUri(Navigation.Uri).Query;
+        if (query == loadedQuery)
+        {
+            return Task.CompletedTask;
+        }
+
+        loadedQuery = query;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var query = loadedQuery;
+        (problem, loading) = (null, true);
+        var result = await AdminApi.ActionsAsync(query ?? "", disposed.Token);
+        if (query != loadedQuery)
+        {
+            return;
+        }
+
+        (loading, list) = (false, result.Value);
+        problem = list is null ? AdminText.Of(result.Error, result.Unreachable) : null;
+    }
+
+    private void Go(string? group) =>
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?> { ["group"] = group, ["page"] = null }), replace: true);
+}

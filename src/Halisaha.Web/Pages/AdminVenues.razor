@@ -13,7 +13,10 @@
 
 <div class="admin-head">
     <h1>Sahalar</h1>
-    <a class="button primary" href="/admin/venues/new" data-add>Saha ekle</a>
+    <div class="admin-head-actions">
+        <a class="button secondary" href="/admin/venues/suggestions" data-suggestions>Öneriler</a>
+        <a class="button primary" href="/admin/venues/new" data-add>Saha ekle</a>
+    </div>
 </div>
 
 @if (notice is not null)
@@ -108,14 +111,7 @@ else
         </tbody>
     </table>
 
-    <div class="pager">
-        <span data-range>@Range(list)</span>
-        @if (list.Total > list.PageSize)
-        {
-            <button type="button" class="secondary" data-prev disabled="@(list.Page <= 1)" @onclick="() => GoToPage(list.Page - 1)">Önceki</button>
-            <button type="button" class="secondary" data-next disabled="@(list.Page * list.PageSize >= list.Total)" @onclick="() => GoToPage(list.Page + 1)">Sonraki</button>
-        }
-    </div>
+    <Pager Page="list.Page" PageSize="list.PageSize" Shown="list.Items.Count" Total="list.Total" Noun="saha" />
 }
 
 @if (closing is { } chosen)
@@ -261,15 +257,7 @@ else
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(query), replace: true);
     }
 
-    private void GoToPage(int page) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("page", page == 1 ? null : (int?)page));
-
     private static object? Number(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), out var id) ? id : null;
-
-    private static string Range(AdminVenueList list)
-    {
-        var first = (list.Page - 1) * list.PageSize + 1;
-        return list.Total <= list.PageSize ? $"{AdminText.Number(list.Total)} saha" : $"{first}–{first + list.Items.Count - 1} / {AdminText.Number(list.Total)}";
-    }
 
     private async Task ClosedAsync()
     {

@@ -31,9 +31,10 @@ public sealed class AdminPagesTests : PageTestContext
         Assert.NotNull(layout.Find("#page"));
         layout.WaitForAssertion(() => Assert.Equal("9+", layout.Find(".nav-count").TextContent));
         // Metin birebir: Razor'da "Şikâyetler@if" bitişik yazılırsa kod ekrana düz yazı olarak çıkar.
-        Assert.Equal(["Özet", "Sahalar", "Şikâyetler9+", "Askılar"],
+        Assert.Equal(["Özet", "Sahalar", "Üyeler", "Şikâyetler9+", "Maçlar", "Askılar", "İşlem kaydı"],
             layout.FindAll(".admin-nav a").Select(a => string.Join(' ', a.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))));
-        Assert.Equal(["/admin", "/admin/venues", "/admin/reports", "/admin/suspensions"], layout.FindAll(".admin-nav a").Select(a => a.GetAttribute("href")));
+        Assert.Equal(["/admin", "/admin/venues", "/admin/members", "/admin/reports", "/admin/matches", "/admin/suspensions", "/admin/actions"],
+            layout.FindAll(".admin-nav a").Select(a => a.GetAttribute("href")));
         Assert.Equal("Şikâyetler, 12 açık", layout.Find(".admin-nav a[href='/admin/reports']").GetAttribute("aria-label"));
         Assert.Empty(layout.FindAll(".tabs")); // oyuncu sekmeleri yok
         Assert.Equal("/admin", CurrentPath);

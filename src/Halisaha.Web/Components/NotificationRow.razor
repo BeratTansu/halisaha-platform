@@ -11,7 +11,7 @@
         }
         else
         {
-            <span class="muted">Arkadaşlar</span>
+            <span class="muted">@(Item.Type == NotificationType.VenueSuggestionApproved ? "Sahalar" : "Arkadaşlar")</span>
         }
     </span>
     <span class="notification-age muted">@NotificationText.Age(Item.CreatedAt, Clock)</span>

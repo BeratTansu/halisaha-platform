@@ -1,0 +1,149 @@
+@page "/venues/suggest"
+@layout AppLayout
+@implements IDisposable
+@inject VenueClient Venues
+@inject LocationClient Locations
+@inject MeClient MeApi
+
+<PageTitle>Saha öner · @Brand.Name</PageTitle>
+
+@* "Saham listede yok" (Dilim 36c): ad ve ilçe yeter; koordinatı ve adresi yönetici ekler. Altta kendi önerilerim ve ne oldukları. *@
+
+<BackLink />
+<h1>Saha öner</h1>
+<p class="muted">Listede olmayan sahayı yaz. Kontrol edip ekleyince sana bildirim gelir.</p>
+
+@if (sent is not null)
+{
+    <p class="notice" role="status" data-done>@sent</p>
+}
+
+<form @onsubmit="SendAsync" novalidate>
+    @if (problem is not null)
+    {
+        <p class="form-error" role="alert">@problem</p>
+    }
+
+    <label for="name">Sahanın adı</label>
+    <input id="name" type="text" maxlength="100" autocomplete="off" @bind="name" />
+
+    <div class="row">
+        <div class="col">
+            <label for="province">İl</label>
+            <select id="province" value="@provinceId" @onchange="ProvinceChangedAsync">
+                <option value="">İl seç</option>
+                @foreach (var province in provinces)
+                {
+                    <option value="@province.Id">@province.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col">
+            <label for="district">İlçe</label>
+            <select id="district" value="@districtId" @onchange="@(e => districtId = Number(e))" disabled="@(districts.Count == 0)">
+                <option value="">İlçe seç</option>
+                @foreach (var district in districts)
+                {
+                    <option value="@district.Id">@district.Name</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    <label for="note">Nerede? (isteğe bağlı)</label>
+    <textarea id="note" rows="2" maxlength="250" placeholder="Adres, tarif ya da Google Haritalar bağlantısı" @bind="note"></textarea>
+
+    <button type="submit" class="primary" data-send disabled="@busy">@(busy ? "Gönderiliyor…" : "Öner")</button>
+</form>
+
+@if (mine.Count > 0)
+{
+    <section data-mine>
+        <h2 class="section-title">Önerilerin</h2>
+        <ul class="suggestion-list">
+            @foreach (var suggestion in mine)
+            {
+                <li>
+                    <span><strong>@suggestion.Name</strong><span class="muted">@suggestion.District.Name, @suggestion.Province.Name</span></span>
+                    <span class="badge @VenueText.SuggestionBadge(suggestion.Status)">@VenueText.SuggestionStatus(suggestion.Status)</span>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private IReadOnlyList<LocationOption> provinces = [];
+    private IReadOnlyList<LocationOption> districts = [];
+    private IReadOnlyList<MyVenueSuggestion> mine = [];
+    private string name = "";
+    private string note = "";
+    private int? provinceId;
+    private int? districtId;
+    private string? problem;
+    private string? sent;
+    private bool busy;
+
+    [SupplyParameterFromQuery(Name = "provinceId")]
+    private int? StartProvinceId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "districtId")]
+    private int? StartDistrictId { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var mineTask = LoadMineAsync();
+        provinces = await Locations.ProvincesAsync(disposed.Token) ?? [];
+        (provinceId, districtId) = (StartProvinceId, StartDistrictId);
+        if (provinceId is null && (await MeApi.GetAsync(disposed.Token))?.Profile is { } profile)
+        {
+            (provinceId, districtId) = (profile.Province.Id, profile.District.Id);
+        }
+
+        await LoadDistrictsAsync();
+        await mineTask;
+    }
+
+    private async Task LoadMineAsync() => mine = (await Venues.MySuggestionsAsync(disposed.Token)).Value ?? mine;
+
+    private async Task LoadDistrictsAsync() =>
+        districts = provinceId is { } id ? await Locations.DistrictsAsync(id, disposed.Token) ?? [] : [];
+
+    private Task ProvinceChangedAsync(ChangeEventArgs e)
+    {
+        (provinceId, districtId, districts) = (Number(e), null, []);
+        return LoadDistrictsAsync();
+    }
+
+    private static int? Number(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+
+    private async Task SendAsync()
+    {
+        (problem, sent) = (null, null);
+        if (string.IsNullOrWhiteSpace(name) || districtId is not { } district)
+        {
+            problem = string.IsNullOrWhiteSpace(name) ? "Sahanın adını yaz." : "İl ve ilçe seç.";
+            return;
+        }
+
+        busy = true;
+        var result = await Venues.SuggestAsync(name.Trim(), district, string.IsNullOrWhiteSpace(note) ? null : note.Trim(), disposed.Token);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            problem = VenueText.SuggestionProblem(result.Error, result.Unreachable);
+            return;
+        }
+
+        sent = $"Teşekkürler! {name.Trim()} önerini aldık.";
+        (name, note) = ("", "");
+        await LoadMineAsync();
+    }
+}
