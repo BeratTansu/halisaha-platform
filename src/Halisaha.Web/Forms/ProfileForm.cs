@@ -31,6 +31,9 @@ public sealed class ProfileForm
     /// <summary>Dilim 26 (A6): profilim arkadaşlarıma görünsün; varsayılan açık.</summary>
     public bool ShowProfileToFriends { get; set; } = true;
 
+    /// <summary>Dilim 33: sohbette "görüldü" bilgisi; karşılıklı, varsayılan açık.</summary>
+    public bool ReadReceipts { get; set; } = true;
+
     /// <summary>Sayfa açılırken kayıtlı pozisyon: değişirse kadrodaki yerle ilgili uyarı gösterilir (K2).</summary>
     public Position? SavedPosition { get; private set; }
 
@@ -62,6 +65,7 @@ public sealed class ProfileForm
             DistrictId = profile.District.Id,
             ShowMatchRecord = profile.MatchRecord?.ShowOnRoster ?? false,
             ShowProfileToFriends = profile.ShowProfileToFriends,
+            ReadReceipts = profile.ReadReceipts,
         };
     }
 
@@ -101,6 +105,7 @@ public sealed class ProfileForm
         preferredDistrictId = DistrictId ?? throw new InvalidOperationException("District is required."),
         showMatchRecord = ShowMatchRecord,
         showProfileToFriends = ShowProfileToFriends,
+        readReceipts = ReadReceipts,
     };
 
     private static void AddNameError(Dictionary<string, string> errors, string field, string value, string emptyMessage)

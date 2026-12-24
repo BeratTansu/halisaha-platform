@@ -16,8 +16,11 @@ public sealed record AuthResponse(Guid UserId, string AccessToken, int ExpiresIn
 /// onu oradan alıp sekmenin dışına taşıyamasın. Sayfa yenilenince kaybolur; uygulama açılırken refresh çereziyle
 /// yenisi alınır. WebAssembly'de tek kullanıcı, tek örnek (singleton).
 /// </summary>
-public sealed class AccessTokenStore
+public sealed class AccessTokenStore(TimeProvider? clock = null)
 {
+    private readonly TimeProvider clock = clock ?? TimeProvider.System;
+    private DateTimeOffset expiresAt;
+
     public string? AccessToken { get; private set; }
 
     public Guid? UserId { get; private set; }
@@ -31,6 +34,11 @@ public sealed class AccessTokenStore
     /// </summary>
     public bool IsAdmin { get; private set; }
 
+    /// <summary>
+    /// Dilim 33: canlı bağlantı token'ı baştan ister, 401 görüp yenileyemez (tarayıcı WebSocket'in durum kodunu söylemez). Oturum yoksa doğru.
+    /// </summary>
+    public bool ExpiresWithin(TimeSpan margin) => AccessToken is null || clock.GetUtcNow() + margin >= expiresAt;
+
     /// <summary>Giriş, çıkış ya da oturumun düşmesi: arayüz kendini buna göre çizer.</summary>
     public event Action? Changed;
 
@@ -39,6 +47,7 @@ public sealed class AccessTokenStore
         ArgumentNullException.ThrowIfNull(response);
         AccessToken = response.AccessToken;
         UserId = response.UserId;
+        expiresAt = clock.GetUtcNow().AddSeconds(response.ExpiresIn);
         IsAdmin = TokenRoles.Contains(response.AccessToken, "Admin");
         Changed?.Invoke();
     }

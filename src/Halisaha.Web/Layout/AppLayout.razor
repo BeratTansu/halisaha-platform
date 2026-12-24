@@ -4,6 +4,7 @@
 @inject AccessTokenStore Tokens
 @inject NavigationManager Navigation
 @inject NotificationBadge Badge
+@inject ILiveConnection Live
 
 @* Giriş gerektiren sayfaların çerçevesi (Dilim 12, karar 2): içerik ve alttaki sekmeler (Dilim 26'dan beri beş). Oturum yoksa sayfa
    çizilmez, giriş sayfasına bu sayfanın adresiyle gidilir (karar 3B). Bu yalnızca arayüz: veriyi koruyan API'nin
@@ -37,7 +38,7 @@ else if (Tokens.IsSignedIn)
 }
 
 @code {
-    // Dakikada bir (21-7 A). Gerçek zamanlı değil: bildirim en geç bir dakika ya da bir sayfa değişimi sonra görünür.
+    // Dakikada bir (21-7 A): bildirim en geç bir dakika ya da bir sayfa değişimi sonra görünür. Mesajın sayısı canlı bağlantıyla hemen (Dilim 33).
     private static readonly TimeSpan PollEvery = TimeSpan.FromMinutes(1);
     private readonly CancellationTokenSource stopped = new();
 
@@ -60,9 +61,11 @@ else if (Tokens.IsSignedIn)
         Tokens.Changed += OnTokensChanged;
         Badge.Changed += OnBadgeChanged;
         Navigation.LocationChanged += OnLocationChanged;
+        Live.ChatChanged += OnChatChanged;
         SendAwayIfSignedOut();
         if (Tokens.IsSignedIn && !Tokens.IsAdmin)
         {
+            Live.Start();
             _ = PollAsync();
         }
     }
@@ -75,6 +78,7 @@ else if (Tokens.IsSignedIn)
         Tokens.Changed -= OnTokensChanged;
         Badge.Changed -= OnBadgeChanged;
         Navigation.LocationChanged -= OnLocationChanged;
+        Live.ChatChanged -= OnChatChanged;
         stopped.Cancel();
         stopped.Dispose();
     }
@@ -102,6 +106,17 @@ else if (Tokens.IsSignedIn)
         if (Tokens.IsSignedIn && !Tokens.IsAdmin && !stopped.IsCancellationRequested)
         {
             _ = RefreshQuietlyAsync();
+        }
+    }
+
+    // Sinyal açık duran sohbetinse rozeti o sayfa yeniler (önce okundu der): burası da yenileseydi sayı bir görünüp bir kaybolurdu.
+    private void OnChatChanged(ChatSignal signal)
+    {
+        var path = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0];
+        var open = signal.MatchId is { } match ? $"/matches/{match}/chat" : $"/friends/{signal.FriendId}/messages";
+        if (signal.Change != ChatChange.Read && !string.Equals(path, open, StringComparison.OrdinalIgnoreCase))
+        {
+            _ = InvokeAsync(RefreshQuietlyAsync);
         }
     }
 

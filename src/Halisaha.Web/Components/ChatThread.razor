@@ -1,11 +1,12 @@
-@implements IDisposable
+@implements IAsyncDisposable
 @inject ChatClient ChatApi
 @inject NotificationBadge Badge
+@inject ILiveConnection Live
 @inject IJSRuntime Js
 @inject TimeProvider Clock
 
-@* Bir sohbet (Dilim 32): mesajlar, altta yazma alanı. Açıkken 8 saniyede bir yenilenir (gerçek zamanlı bağlantı yok). Görünen mesajlar
-   okundu sayılır. Metin düz yazılır, Blazor kaçışlar. *@
+@* Bir sohbet (Dilim 32): mesajlar, altta yazma alanı. Canlı bağlantının sinyaliyle yenilenir (Dilim 33); bağlantı yoksa 8 saniyede bir.
+   Sayfa ekrandaysa ve sonu görünüyorsa mesajlar okundu sayılır. Metin düz yazılır, Blazor kaçışlar. *@
 @if (problem is not null && page is null)
 {
     <ErrorBox Message="@problem" OnRetry="LoadAsync" />
@@ -40,19 +41,34 @@ else
                 {
                     <Avatar Name="@message.SenderName" Jersey="message.Jersey" Size="small" />
                 }
+                else if (!message.IsDeleted)
+                {
+                    <button type="button" class="bubble-more" data-delete aria-label="Mesajını sil" @onclick="() => deleting = message">⋯</button>
+                }
                 <div class="bubble">
                     @if (!message.IsMine && ShowNames)
                     {
                         <span class="bubble-name">@message.SenderName</span>
                     }
-                    <span class="bubble-text">@message.Text</span>
+                    @if (message.IsDeleted)
+                    {
+                        <span class="bubble-deleted" data-deleted>@ChatText.Deleted</span>
+                    }
+                    else
+                    {
+                        <span class="bubble-text">@message.Text</span>
+                    }
                     <time class="bubble-time" datetime="@message.SentAt.ToString("O")">@TimeZoneInfo.ConvertTime(message.SentAt, Clock.LocalTimeZone).ToString("HH:mm")</time>
                 </div>
-                @if (!message.IsMine)
+                @if (message is { IsMine: false, IsDeleted: false })
                 {
                     <button type="button" class="bubble-more" data-more aria-label="@($"{message.SenderName}: engelle ya da bildir")" @onclick="() => acting = message">⋯</button>
                 }
             </li>
+            @if (message.Id == lastSeen)
+            {
+                <li class="chat-seen" data-seen>@ChatText.Seen(message.SeenBy ?? 0, ShowNames)</li>
+            }
         }
     </ol>
 
@@ -90,14 +106,22 @@ else
     <BlockOrReportSheet MessageId="target.Id" PlayerName="@target.SenderName" OnClose="() => acting = null" OnDone="BlockedAsync" />
 }
 
+@if (deleting is { } mine)
+{
+    <DeleteMessageSheet MessageId="mine.Id" OnClose="() => deleting = null" OnDone="DeletedAsync" />
+}
+
 @code {
     private static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(8);
+
+    /// <summary>Bağlantı açıkken de arada bir bakılır (32 sn): kaçan bir sinyal ya da kadrodan çıkarılmak ekranda takılı kalmasın.</summary>
+    private const int QuietTurns = 4;
 
     /// <summary><see cref="ChatClient.OfMatch"/> ya da <see cref="ChatClient.OfFriend"/>.</summary>
     [Parameter, EditorRequired]
     public string Thread { get; set; } = "";
 
-    /// <summary>Kadro sohbetinde kimin yazdığı balonda; birebirde zaten belli.</summary>
+    /// <summary>Kadro sohbeti: kimin yazdığı balonda, kaç kişinin gördüğü altta. Birebirde kim olduğu zaten belli.</summary>
     [Parameter]
     public bool ShowNames { get; set; }
 
@@ -112,6 +136,14 @@ else
     private readonly List<ChatMessage> messages = [];
     private ChatThreadPage? page;
     private ChatMessage? acting;
+    private ChatMessage? deleting;
+    private Guid? lastSeen;
+    private DateTimeOffset? toMark;
+    private DateTimeOffset marked;
+    private Task? reading;
+    private bool readAgain;
+    private DotNetObjectReference<ChatThread>? self;
+    private readonly string watchId = Guid.NewGuid().ToString("N");
     private string text = "";
     private string? problem;
     private string? done;
@@ -126,23 +158,72 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        Live.ChatChanged += OnChatChanged;
+        Live.Opened += OnLiveOpened;
         await LoadAsync();
         _ = PollAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender)
+        {
+            self = DotNetObjectReference.Create(this);
+            await Js.InvokeVoidAsync("halisahaChat.watch", watchId, self);
+        }
+
         if (scrollToEnd)
         {
             scrollToEnd = false;
             await Js.InvokeVoidAsync("halisahaChat.toEnd", forceEnd);
         }
+
+        await MarkSeenAsync();
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
-        disposed.Cancel();
-        disposed.Dispose();
+        Live.ChatChanged -= OnChatChanged;
+        Live.Opened -= OnLiveOpened;
+        disposed.Cancel(); // Dispose edilmez: bekleyen bir tarayıcı çağrısı bittiğinde Token'a hâlâ bakar
+        if (self is not null)
+        {
+            await Js.InvokeVoidAsync("halisahaChat.unwatch", watchId);
+            self.Dispose();
+        }
+    }
+
+    /// <summary>Tarayıcıdan: aşağı inildi, son mesaj artık görünüyor.</summary>
+    [JSInvokable]
+    public Task Look() => MarkSeenAsync();
+
+    /// <summary>Tarayıcıdan: sayfa yeniden göründü. Telefon uyurken bağlantı ölmüş, mesajlar kaçmış olabilir.</summary>
+    [JSInvokable]
+    public Task Returned()
+    {
+        Live.Wake();
+        return RefreshAsync();
+    }
+
+    private void OnLiveOpened() => _ = InvokeAsync(RefreshAsync);
+
+    private void OnChatChanged(ChatSignal signal)
+    {
+        if (signal.Thread != Thread)
+        {
+            return;
+        }
+
+        _ = InvokeAsync(() =>
+        {
+            // Silinen, son sayfadan eski olabilir; o sayfa yeniden okunmaz.
+            if (signal.Change == ChatChange.Deleted && messages.FindIndex(m => m.Id == signal.MessageId) is >= 0 and var index)
+            {
+                messages[index] = messages[index] with { Text = "", IsDeleted = true, SeenBy = null };
+            }
+
+            return RefreshAsync();
+        });
     }
 
     private async Task PollAsync()
@@ -150,9 +231,12 @@ else
         try
         {
             using var timer = new PeriodicTimer(PollEvery);
-            while (await timer.WaitForNextTickAsync(disposed.Token))
+            for (var turn = 1; await timer.WaitForNextTickAsync(disposed.Token); turn++)
             {
-                await InvokeAsync(RefreshAsync);
+                if (!Live.IsOpen || turn % QuietTurns == 0)
+                {
+                    await InvokeAsync(RefreshAsync);
+                }
             }
         }
         catch (OperationCanceledException)
@@ -167,9 +251,46 @@ else
         await RefreshAsync();
     }
 
-    /// <summary>Son sayfayı okur, yenileri ekler. Yenileme hatası sessiz: eski mesajlar ekranda, sonraki tur yeniden dener.</summary>
-    private async Task RefreshAsync()
+    /// <summary>Aynı anda tek okuma: okurken gelen sinyaller bitince bir kez daha okutur, sinyal başına bir istek olmaz.</summary>
+    private Task RefreshAsync()
     {
+        if (reading is { IsCompleted: false })
+        {
+            readAgain = true;
+            return reading;
+        }
+
+        return reading = ReadAsync();
+
+        async Task ReadAsync()
+        {
+            try
+            {
+                do
+                {
+                    readAgain = false;
+                    await ReadLastPageAsync();
+                }
+                while (readAgain && !disposed.IsCancellationRequested);
+            }
+            catch (Exception) when (disposed.IsCancellationRequested)
+            {
+                // Sayfa kapandı.
+            }
+        }
+    }
+
+    /// <summary>
+    /// Son sayfayı okur ve ekrandakiyle birleştirir: yeniler eklenir, silinen ve görülenler güncellenir, artık göremediklerim düşer.
+    /// Yenileme hatası sessiz: eski mesajlar ekranda, sonraki tur yeniden dener.
+    /// </summary>
+    private async Task ReadLastPageAsync()
+    {
+        if (disposed.IsCancellationRequested)
+        {
+            return;
+        }
+
         var result = await ChatApi.ReadAsync(Thread, cancellationToken: disposed.Token);
         if (result.Value is not { } value)
         {
@@ -185,22 +306,33 @@ else
         }
 
         var first = page is null;
-        if (first)
-        {
-            hasOlder = value.HasOlder;
-        }
-
         page = value with { HasOlder = false };
         var known = messages.Select(m => m.Id).ToHashSet();
         var fresh = value.Messages.Where(m => !known.Contains(m.Id)).ToList();
+        if (first || (value.HasOlder && fresh.Count == value.Messages.Count))
+        {
+            // İlk açılış, ya da bir sayfadan çok mesaj kaçmış: aradaki boşluk "Daha eski mesajlar" ile okunur.
+            messages.Clear();
+            hasOlder = value.HasOlder;
+        }
+        else
+        {
+            messages.RemoveAll(m => !value.HasOlder || m.SentAt >= value.Messages[0].SentAt);
+        }
+
+        messages.AddRange(value.Messages);
         if (fresh.Count > 0)
         {
-            messages.AddRange(fresh);
             (scrollToEnd, forceEnd) = (true, first || fresh.Any(m => m.IsMine));
-            if (fresh.Any(m => !m.IsMine))
+        }
+
+        lastSeen = messages.LastOrDefault(m => m.SeenBy > 0)?.Id;
+        if (messages.LastOrDefault(m => !m.IsMine) is { } theirs && theirs.SentAt > marked)
+        {
+            toMark = messages[^1].SentAt;
+            if (!first && fresh.Any(m => !m.IsMine) && !await CanSeeAsync())
             {
-                await ChatApi.MarkReadAsync(Thread, messages[^1].SentAt, disposed.Token);
-                await Badge.RefreshAsync(disposed.Token);
+                await Badge.RefreshAsync(disposed.Token); // okunana kadar rozette dursun
             }
         }
 
@@ -211,6 +343,31 @@ else
 
         StateHasChanged();
     }
+
+    /// <summary>Çizildikten ve sona inildikten sonra: kullanıcı gerçekten görüyorsa "buraya kadar okudum". Olmazsa sonraki çizimde yeniden.</summary>
+    private async Task MarkSeenAsync()
+    {
+        if (toMark is not { } upTo || !await CanSeeAsync() || toMark != upTo)
+        {
+            return;
+        }
+
+        toMark = null;
+        try
+        {
+            if ((await ChatApi.MarkReadAsync(Thread, upTo, disposed.Token)).Succeeded)
+            {
+                marked = upTo;
+                await Badge.RefreshAsync(disposed.Token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Sayfa kapandı.
+        }
+    }
+
+    private async Task<bool> CanSeeAsync() => !disposed.IsCancellationRequested && await Js.InvokeAsync<bool>("halisahaChat.canSee");
 
     private async Task OlderAsync()
     {
@@ -244,6 +401,12 @@ else
         }
 
         text = "";
+        await RefreshAsync();
+    }
+
+    private async Task DeletedAsync()
+    {
+        deleting = null;
         await RefreshAsync();
     }
 

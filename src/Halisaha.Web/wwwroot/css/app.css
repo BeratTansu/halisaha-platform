@@ -3609,6 +3609,19 @@ main:has(.landing) {
     overflow-wrap: anywhere;
 }
 
+.bubble-deleted {
+    color: var(--muted);
+    font-style: italic;
+}
+
+/* "Görüldü": son görülen mesajımın altında (Dilim 33). */
+.chat-seen {
+    margin-top: calc(-1 * var(--space-1));
+    color: var(--muted);
+    font-size: 0.75rem;
+    text-align: right;
+}
+
 .bubble-time {
     align-self: flex-end;
     color: var(--muted);

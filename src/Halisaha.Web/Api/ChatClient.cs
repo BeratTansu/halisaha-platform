@@ -2,8 +2,12 @@ using System.Net.Http.Json;
 
 namespace Halisaha.Web.Api;
 
-/// <summary>Bir mesaj (Dilim 32). Gönderenin Id'si gelmez; engelle ve bildir <see cref="Id"/> ile.</summary>
-public sealed record ChatMessage(Guid Id, string SenderName, bool IsMine, string Text, DateTimeOffset SentAt, Jersey? Jersey = null);
+/// <summary>
+/// Bir mesaj (Dilim 32). Gönderenin Id'si gelmez; engelle ve bildir <see cref="Id"/> ile. Dilim 33: silinmişse metin boş;
+/// <see cref="SeenBy"/> yalnızca kendi mesajımda ve "görüldü" ayarım açıksa dolu.
+/// </summary>
+public sealed record ChatMessage(
+    Guid Id, string SenderName, bool IsMine, string Text, DateTimeOffset SentAt, Jersey? Jersey = null, bool IsDeleted = false, int? SeenBy = null);
 
 /// <summary>Bir sohbet; mesajlar eskiden yeniye. <see cref="Title"/> maçta saha adı, arkadaşta "Ad S.".</summary>
 public sealed record ChatThreadPage(
@@ -11,7 +15,7 @@ public sealed record ChatThreadPage(
 
 public sealed record Conversation(
     Guid? MatchId, Guid? FriendId, string Title, DateTimeOffset? MatchStartsAt, string LastText, string LastSenderName, bool LastIsMine,
-    DateTimeOffset LastAt, int Unread, Jersey? Jersey = null);
+    DateTimeOffset LastAt, int Unread, Jersey? Jersey = null, bool LastIsDeleted = false);
 
 /// <summary>Sohbet uçları (Dilim 32). <paramref name="http"/> adresi: maçınki ya da arkadaşınki, <see cref="OfMatch"/> / <see cref="OfFriend"/>.</summary>
 public sealed class ChatClient(HttpClient http)
@@ -32,6 +36,9 @@ public sealed class ChatClient(HttpClient http)
 
     public Task<ApiResult> MarkReadAsync(string thread, DateTimeOffset upTo, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PostAsJsonAsync($"{thread}/read", new { upTo }, ApiJson.Options, ct), cancellationToken);
+
+    public Task<ApiResult> DeleteAsync(Guid messageId, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.DeleteAsync($"api/messages/{messageId}", ct), cancellationToken);
 
     public Task<ApiResult> ReportAsync(Guid messageId, ReportReason reason, string? note, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PostAsJsonAsync($"api/messages/{messageId}/report", new { reason, note }, ApiJson.Options, ct), cancellationToken);

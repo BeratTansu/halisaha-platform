@@ -14,7 +14,7 @@
 </div>
 
 <ChatThread @key="FriendId" Thread="@ChatClient.OfFriend(FriendId)" OnLoaded="p => loaded = p" EmptyHint="Henüz mesaj yok. İlk mesajı sen yaz." />
-<p class="hint">Mesajlar @Legal.LegalText.DirectMessageDays gün sonra silinir.</p>
+<p class="hint">Mesajlar @Legal.LegalText.DirectMessageDays gün sonra silinir. “Görüldü” bilgisini <a href="/me/edit">profilini düzenlerken</a> kapatabilirsin.</p>
 
 @code {
     [Parameter]

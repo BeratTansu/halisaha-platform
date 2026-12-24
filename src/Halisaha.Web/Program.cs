@@ -26,6 +26,9 @@ builder.Services.AddScoped<FriendClient>();
 builder.Services.AddScoped<AdminClient>();
 builder.Services.AddScoped<AvailabilityClient>();
 builder.Services.AddScoped<NotificationBadge>();
+// Canlı bağlantı (Dilim 33): uygulama başına bir tane; oturumla başlar, çıkışta durur.
+builder.Services.AddScoped<ILiveTransport, SignalRTransport>();
+builder.Services.AddScoped<ILiveConnection, LiveConnection>();
 builder.Services.AddScoped<DeviceLocation>();
 
 // API aynı adreste: uygulamayı sunan sunucu API'nin kendisi. CORS yok, refresh çerezi aynı siteye kendiliğinden gider.

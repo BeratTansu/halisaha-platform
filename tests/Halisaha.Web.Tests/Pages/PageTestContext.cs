@@ -38,6 +38,7 @@ public abstract class PageTestContext : BunitContext
         Services.AddScoped<AdminClient>();
         Services.AddScoped<AvailabilityClient>();
         Services.AddScoped<NotificationBadge>();
+        Services.AddSingleton<ILiveConnection>(Live);
         Services.AddScoped<DeviceLocation>();
     }
 
@@ -49,6 +50,9 @@ public abstract class PageTestContext : BunitContext
     protected AccessTokenStore Tokens { get; } = new();
 
     protected FakeCoordinator Coordinator { get; } = new();
+
+    /// <summary>Dilim 33: canlı bağlantı; sinyali test çalar.</summary>
+    protected FakeLiveConnection Live { get; } = new();
 
     protected NavigationManager Navigation => Services.GetRequiredService<NavigationManager>();
 

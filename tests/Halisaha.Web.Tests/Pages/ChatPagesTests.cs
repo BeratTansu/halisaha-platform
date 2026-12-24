@@ -2,6 +2,7 @@ using System.Net;
 using Bunit;
 using Halisaha.Web.Components;
 using Halisaha.Web.Pages;
+using Halisaha.Web.Session;
 
 namespace Halisaha.Web.Tests.Pages;
 
@@ -18,11 +19,34 @@ public sealed class ChatPagesTests : PageTestContext
     {
         SignIn();
         JSInterop.SetupVoid("halisahaChat.toEnd", _ => true).SetVoidResult();
+        JSInterop.SetupVoid("halisahaChat.watch", _ => true).SetVoidResult();
+        JSInterop.SetupVoid("halisahaChat.unwatch", _ => true).SetVoidResult();
+        OnScreen(true);
         Api.On("GET api/me/notifications/unread-count", HttpStatusCode.OK, """{"count":1,"friendRequests":0,"messages":2}""");
         Api.On($"POST {MatchThread}", HttpStatusCode.Created, """{"id":"dddddddd-0000-0000-0000-000000000004"}""");
         Api.On($"POST {MatchThread}/read", () => new HttpResponseMessage(HttpStatusCode.NoContent));
         Api.On($"POST {FriendThread}/read", () => new HttpResponseMessage(HttpStatusCode.NoContent));
     }
+
+    /// <summary>Sayfa ekranda ve sonu görünüyor mu; tarayıcının cevabı.</summary>
+    private void OnScreen(bool visible) => JSInterop.Setup<bool>("halisahaChat.canSee").SetResult(visible);
+
+    private static string Row(int minute, string text, bool mine = false, bool deleted = false, string seenBy = "null") => $$"""
+        {"id":"00000000-0000-0000-0000-0000000000{{minute:00}}","senderName":"{{(mine ? "Mert K." : "Ahmet Y.")}}","isMine":{{(mine ? "true" : "false")}},"text":"{{text}}","sentAt":"2026-12-04T11:{{minute:00}}:00+00:00","jersey":null,"isDeleted":{{(deleted ? "true" : "false")}},"seenBy":{{seenBy}}}
+        """;
+
+    private static string ThreadOf(bool hasOlder, params string[] rows) => $$"""
+        {"title":"Demo Saha","matchStartsAt":"2026-12-05T18:00:00+00:00","jersey":null,"canWrite":true,"hasOlder":{{(hasOlder ? "true" : "false")}},"messages":[{{string.Join(',', rows)}}]}
+        """;
+
+    private void Now(string thread) => Api.On($"GET {MatchThread}", HttpStatusCode.OK, thread);
+
+    private static ChatSignal Signal(ChatChange change, int? minute = null) =>
+        new(change, MatchId, null, minute is { } m ? Guid.Parse($"00000000-0000-0000-0000-0000000000{m:00}") : null);
+
+    private int Reads => Api.Routes.Count(r => r == $"GET {MatchThread}");
+
+    private int Marks => Api.Routes.Count(r => r == $"POST {MatchThread}/read");
 
     private static string Thread(bool canWrite = true, string text = "Sahada buluşalım") => $$"""
         {"title":"Demo Saha","matchStartsAt":"2026-12-05T18:00:00+00:00","jersey":null,"canWrite":{{(canWrite ? "true" : "false")}},"hasOlder":false,"messages":[
@@ -121,6 +145,185 @@ public sealed class ChatPagesTests : PageTestContext
 
         Assert.Equal("""{"reason":"Harassment","note":null}""", Api.Requests.Single(r => r.Route == $"POST api/messages/{MessageId}/report").Body);
         Assert.Contains("bildirildi ve engellendi", page.Find(".notice").TextContent);
+    }
+
+    [Fact]
+    public void ASignal_BringsTheNewMessage_WithoutWaiting()
+    {
+        var page = OpenMatchChat(ThreadOf(false, Row(1, "bir")));
+        Now(ThreadOf(false, Row(1, "bir"), Row(2, "iki")));
+
+        Live.Ring(new ChatSignal(ChatChange.Message, null, FriendId, null)); // başka sohbet
+        Assert.Equal(1, Reads);
+        Live.Ring(Signal(ChatChange.Message));
+
+        page.WaitForAssertion(() => Assert.Equal(["bir", "iki"], page.FindAll(".bubble-text").Select(b => b.TextContent)));
+        page.WaitForAssertion(() => Assert.Equal(2, Marks));
+        Assert.Contains("11:02:00", Api.Requests.Last(r => r.Route == $"POST {MatchThread}/read").Body);
+    }
+
+    [Fact]
+    public async Task SignalsDuringARead_CauseOneMoreRead_NotOneEach()
+    {
+        var page = OpenMatchChat(ThreadOf(false, Row(1, "bir")));
+        var answer = new TaskCompletionSource<HttpResponseMessage>();
+        Api.OnAsync($"GET {MatchThread}", () => answer.Task);
+
+        for (var i = 0; i < 5; i++)
+        {
+            Live.Ring(Signal(ChatChange.Read));
+        }
+
+        page.WaitForAssertion(() => Assert.Equal(2, Reads));
+        Now(ThreadOf(false, Row(1, "bir"), Row(2, "iki")));
+        await page.InvokeAsync(() => answer.SetResult(TestDoubles.FakeApi.Json(HttpStatusCode.OK, ThreadOf(false, Row(1, "bir")))));
+
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".bubble-text").Count));
+        Assert.Equal(3, Reads);
+    }
+
+    [Fact]
+    public void AfterReconnecting_TheOpenChatIsReadOnce()
+    {
+        var page = OpenMatchChat(ThreadOf(false, Row(1, "bir")));
+
+        Live.Reopen();
+
+        page.WaitForAssertion(() => Assert.Equal(2, Reads));
+    }
+
+    /// <summary>Arka plandaki sekme "görüldü" dedirtmez; sayfaya dönünce ya da sona inince dedirtir.</summary>
+    [Fact]
+    public async Task AMessageNobodyLooksAt_IsNotMarkedRead_UntilTheyDo()
+    {
+        OnScreen(false);
+        var page = OpenMatchChat(ThreadOf(false, Row(1, "bir")));
+        Assert.Equal(0, Marks);
+
+        OnScreen(true);
+        await page.InvokeAsync(page.FindComponent<ChatThread>().Instance.Look);
+        Assert.Equal(1, Marks);
+
+        OnScreen(false);
+        Now(ThreadOf(false, Row(1, "bir"), Row(2, "iki")));
+        Live.Ring(Signal(ChatChange.Message));
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".bubble-text").Count));
+        Assert.Equal(1, Marks);
+
+        OnScreen(true);
+        await page.InvokeAsync(page.FindComponent<ChatThread>().Instance.Returned);
+        page.WaitForAssertion(() => Assert.Equal(2, Marks));
+        Assert.True(Live.Woken);
+    }
+
+    [Fact]
+    public void Seen_IsUnderTheLastSeenMessageOfMine()
+    {
+        var page = OpenMatchChat(ThreadOf(false, Row(1, "bir", mine: true, seenBy: "5"), Row(2, "iki", mine: true, seenBy: "3"), Row(3, "üç", mine: true, seenBy: "0")));
+
+        Assert.Equal("3 kişi gördü", page.Find("[data-seen]").TextContent);
+        Assert.Contains("iki", page.Find("[data-seen]").PreviousElementSibling!.TextContent);
+    }
+
+    [Fact]
+    public void WithAFriend_SeenHasNoNumber_AndWithTheSettingOffThereIsNone()
+    {
+        Api.On($"GET {FriendThread}", HttpStatusCode.OK, ThreadOf(false, Row(1, "bir", mine: true, seenBy: "1")));
+        Navigation.NavigateTo($"/friends/{FriendId}/messages");
+        Assert.Equal("Görüldü", Render<DirectChat>(p => p.Add(c => c.FriendId, FriendId)).Find("[data-seen]").TextContent);
+
+        Assert.Empty(OpenMatchChat(ThreadOf(false, Row(1, "bir", mine: true))).FindAll("[data-seen]"));
+    }
+
+    [Fact]
+    public void DeletingMyMessage_AsksOnce_ThenLeavesAMark()
+    {
+        var page = OpenMatchChat(ThreadOf(false, Row(1, "bir"), Row(2, "yanlış", mine: true)));
+        Api.On("DELETE api/messages/00000000-0000-0000-0000-000000000002", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+
+        page.Find("[data-delete]").Click();
+        Assert.Contains("geri alınamaz", page.Find("[role=dialog]").TextContent);
+        Assert.DoesNotContain(Api.Routes, r => r.StartsWith("DELETE", StringComparison.Ordinal));
+        Now(ThreadOf(false, Row(1, "bir"), Row(2, "", mine: true, deleted: true)));
+        page.Find("[data-delete-message]").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Bu mesaj silindi", page.Find("[data-deleted]").TextContent));
+        Assert.Empty(page.FindAll("[role=dialog]"));
+        Assert.Empty(page.FindAll("[data-delete]")); // bir daha silinemez
+        Assert.DoesNotContain("yanlış", page.Markup);
+    }
+
+    /// <summary>Son sayfa yeniden okununca gelmez; sinyaldeki Id bulur.</summary>
+    [Fact]
+    public void ADeletedMessage_DisappearsFromAnOlderPageToo()
+    {
+        var page = OpenMatchChat(ThreadOf(true, Row(5, "yeni")));
+        Now(ThreadOf(false, Row(1, "eski")));
+        page.Find("[data-older]").Click();
+        Now(ThreadOf(true, Row(5, "yeni")));
+
+        Live.Ring(Signal(ChatChange.Deleted, 1));
+
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("[data-deleted]")));
+        Assert.Equal(["yeni"], page.FindAll(".bubble-text").Select(b => b.TextContent));
+    }
+
+    [Fact]
+    public void WhatICannotSeeAnymore_LeavesTheScreen()
+    {
+        var page = OpenMatchChat(ThreadOf(false, Row(1, "engelleyenin"), Row(2, "kalan")));
+        Now(ThreadOf(false, Row(2, "kalan")));
+
+        Live.Ring(Signal(ChatChange.Message));
+
+        page.WaitForAssertion(() => Assert.Equal(["kalan"], page.FindAll(".bubble-text").Select(b => b.TextContent)));
+    }
+
+    /// <summary>Telefon uyurken bir sayfadan çok mesaj gelmiş: aradaki boşluk sessizce atlanmaz, düğmeyle okunur.</summary>
+    [Fact]
+    public void WhenMoreThanAPageWasMissed_TheGapCanBeRead()
+    {
+        var page = OpenMatchChat(ThreadOf(false, Row(1, "bir")));
+        Assert.Empty(page.FindAll("[data-older]"));
+        Now(ThreadOf(true, Row(8, "sekiz"), Row(9, "dokuz")));
+
+        Live.Reopen();
+
+        page.WaitForAssertion(() => Assert.Equal(["sekiz", "dokuz"], page.FindAll(".bubble-text").Select(b => b.TextContent)));
+        Assert.Single(page.FindAll("[data-older]"));
+    }
+
+    [Fact]
+    public void Messages_FollowsNewOnes_AndNamesADeletedLast()
+    {
+        const string row = """[{"matchId":null,"friendId":"bbbbbbbb-0000-0000-0000-000000000002","title":"Mert K.","matchStartsAt":null,"lastText":"$TEXT","lastSenderName":"Mert K.","lastIsMine":false,"lastAt":"2026-12-04T10:00:00+00:00","unread":0,"jersey":null,"lastIsDeleted":$DELETED}]""";
+        Api.On("GET api/me/conversations", HttpStatusCode.OK, row.Replace("$TEXT", "Selam").Replace("$DELETED", "false"));
+        var page = Open<Messages>("/messages");
+        Assert.Equal("Selam", page.Find(".conversation-last").TextContent);
+
+        Api.On("GET api/me/conversations", HttpStatusCode.OK, row.Replace("$TEXT", "").Replace("$DELETED", "true"));
+        Live.Ring(new ChatSignal(ChatChange.Deleted, null, FriendId, Guid.NewGuid()));
+
+        page.WaitForAssertion(() => Assert.Equal("Bu mesaj silindi", page.Find(".conversation-last").TextContent));
+    }
+
+    [Fact]
+    public void TheBell_FollowsASignal_ButLeavesTheOpenChatToItsOwnPage()
+    {
+        const string count = "GET api/me/notifications/unread-count";
+        Navigation.NavigateTo($"/matches/{MatchId}/chat");
+        var layout = Render<Layout.AppLayout>();
+        layout.WaitForAssertion(() => Assert.Equal("3", layout.Find(".bell-count").TextContent));
+        Assert.True(Live.Started);
+        Api.On(count, HttpStatusCode.OK, """{"count":1,"friendRequests":0,"messages":7}""");
+        var before = Api.Routes.Count(r => r == count);
+
+        Live.Ring(Signal(ChatChange.Message));
+        Live.Ring(new ChatSignal(ChatChange.Read, null, FriendId, null));
+        Assert.Equal(before, Api.Routes.Count(r => r == count));
+
+        Live.Ring(new ChatSignal(ChatChange.Message, null, FriendId, null));
+        layout.WaitForAssertion(() => Assert.Equal("8", layout.Find(".bell-count").TextContent));
     }
 
     [Fact]
