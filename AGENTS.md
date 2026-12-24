@@ -33,6 +33,8 @@ oyuncu bulma, takım dengeleme ve ilan çözümleme. .NET 10, ASP.NET Core Web A
 ## Güvenlik
 
 - Repo herkese açık. Parola, anahtar, IP ya da gerçek kişi verisi yazılmaz; testte ve belgede de. Örnek ayar `.env.example`'a boş girer.
+- Aynı e-posta tek başına hesabı açmaz: kayıtta e-posta doğrulanmıyor. Google yalnızca adresi kanıtlanmış hesaba kendiliğinden bağlanır
+  (`GoogleSignInHandler`), gerisinde parola sorulur.
 - Yeni uç varsayılan olarak giriş ister. `[AllowAnonymous]` bilinçli karardır; yetkisiz herkes için olumsuz test yazılır.
 - E-posta, telefon, konum, parola, token, mesaj ve ilan metni log'a yazılmaz. Canlı bağlantının token'ı adrestedir: istek adresini
   yazan bir log açılmaz.

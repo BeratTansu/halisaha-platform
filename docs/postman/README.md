@@ -353,6 +353,17 @@
 | 345 | Sahanın telefonu Türkiye numarası değil | 400 `venue.invalid_phone` |
 | 346 | İşlem kaydı, `group=Venues` (admin) | 200, en üstte `SuggestionApproved` |
 | 347 | Önerilen sahayı pasife al (admin) | 204 (sonraki koşu aynı listeyle başlasın) |
+| 348 | Google düğmesi açık mı (girişsiz) | 200 |
+| 349 | Google'dan dönmeden kayıt | 404 auth.google_expired |
+| 350 | Maç aç (Ahmet) | 201 |
+| 351 | Paylaşılan maç, girişsiz | 200, kişi bilgisi yok |
+| 352 | Maçın kendisi, girişsiz | 401 |
+| 353 | Maçı düzenle (Mert, organizatör değil) | 403 match.not_organizer |
+| 354 | Maçı düzenle, saat yok (Ahmet) | 400 validation.failed |
+| 355 | Maçı düzenle: ücret (Ahmet) | 204 |
+| 356 | Paylaşılan maçta yeni ücret | 250 |
+| 357 | Pozisyon seç, bilinmeyen | 400 |
+| 358 | Maçı iptal et (Ahmet) | 204 |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -457,3 +468,5 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
   açılması saat ister: `WeeklyMatchEndpointTests`.
 - Dilim 36a: 326–331 yönetici paneli; yalnızca okur, 331 de kayıt bırakmaz.
 - Dilim 36b ve 36c: 332–347; her koşu bir öneri, bir kapalı saha ve işlem kaydı satırları bırakır.
+- Dilim 37 ve 38: 348–358; açtığı maçı iptal eder. Google'a gidiş ve dönüş burada denenmez (tarayıcı ve gerçek hesap ister):
+  `GoogleSignInEndpointTests`. 349 kota harcar: bir çalıştırma artık giriş kotasından 20 istek kullanır, **iki çalıştırma arasında bir dakika bekle.**
