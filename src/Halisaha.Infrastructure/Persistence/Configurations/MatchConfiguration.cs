@@ -60,6 +60,16 @@ public class MatchConfiguration : IEntityTypeConfiguration<Match>
         });
         builder.Navigation(m => m.Mvps).UsePropertyAccessMode(PropertyAccessMode.Field);
 
+        // Dilim 35: haftalık zincir. Bir maçın en çok bir "haftaya"sı olur; iş iki kopyada birden çalışırsa ikincisi burada da durur.
+        builder.HasOne<Match>()
+               .WithMany()
+               .HasForeignKey(m => m.PreviousMatchId)
+               .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(m => m.PreviousMatchId, "IX_Matches_PreviousMatchId").IsUnique();
+
+        // Arka plan işi 10 dakikada bir sorar; tekrar eden maç az, index yalnızca onları tutar.
+        builder.HasIndex(m => m.StartsAt, "IX_Matches_StartsAt_RepeatsWeekly").HasFilter("\"RepeatsWeekly\"");
+
         builder.HasMany(m => m.Participations)
                .WithOne()
                .HasForeignKey(p => p.MatchId)

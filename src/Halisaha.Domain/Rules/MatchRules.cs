@@ -36,6 +36,9 @@ public static class MatchRules
     /// </summary>
     public static readonly TimeSpan MaxScheduleAhead = TimeSpan.FromDays(30);
 
+    /// <summary>The roster is reminded of its match this long before the start (Dilim 35), once.</summary>
+    public static readonly TimeSpan ReminderBefore = TimeSpan.FromHours(24);
+
     /// <summary>The organizer's free text (Karar 10). The API validator uses the same constant for an early error.</summary>
     public const int MaxDescriptionLength = 500;
 

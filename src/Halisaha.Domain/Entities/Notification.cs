@@ -24,7 +24,7 @@ public class Notification
 
     /// <summary>
     /// Who caused it (organizer or player). Never the recipient. Dilim 22: <c>null</c> for an event nobody caused, the MVP
-    /// result (the votes decided it, and who voted for whom is never told).
+    /// result (the votes decided it, and who voted for whom is never told); Dilim 35: the reminder and the weekly match opened by the clock.
     /// </summary>
     public Guid? ActorUserId { get; private set; }
 
@@ -53,9 +53,9 @@ public class Notification
             throw new ArgumentException($"A {type} notification {(matchId is null ? "needs" : "has no")} match.", nameof(matchId));
         }
 
-        if ((actorUserId is null) != (type == NotificationType.MvpAwarded))
+        if ((actorUserId is null) != HasNoActor(type))
         {
-            // Yalnızca MVP sonucunun aktörü yok; diğer her olayı biri yaptı.
+            // MVP sonucu ve (Dilim 35) saatin gelmesiyle doğanların aktörü yok; diğer her olayı biri yaptı.
             throw new ArgumentException($"A {type} notification {(actorUserId is null ? "needs" : "has no")} actor.", nameof(actorUserId));
         }
 
@@ -72,6 +72,9 @@ public class Notification
         ActorUserId = actorUserId;
         CreatedAt = now;
     }
+
+    private static bool HasNoActor(NotificationType type) =>
+        type is NotificationType.MvpAwarded or NotificationType.WeeklyOpened or NotificationType.WeeklyStopped or NotificationType.MatchReminder;
 
     /// <summary>Dilim 26: arkadaşlık olayı mı (maça bağlı olmayan).</summary>
     public static bool IsAboutFriendship(NotificationType type) =>

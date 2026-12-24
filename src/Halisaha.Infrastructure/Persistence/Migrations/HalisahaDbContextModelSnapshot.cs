@@ -218,6 +218,9 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("MvpRevealedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("NextOpenedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("OrganizerUserId")
                         .HasColumnType("uuid");
 
@@ -232,8 +235,17 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<int?>("PlayedLineupSource")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("PreviousMatchId")
+                        .HasColumnType("uuid");
+
                     b.Property<int?>("PricePerPlayer")
                         .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ReminderSentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("RepeatsWeekly")
+                        .HasColumnType("boolean");
 
                     b.Property<int?>("ScoreA")
                         .HasColumnType("integer");
@@ -258,6 +270,12 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.HasIndex("OrganizerUserId");
 
                     b.HasIndex("VenueId");
+
+                    b.HasIndex(new[] { "PreviousMatchId" }, "IX_Matches_PreviousMatchId")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "StartsAt" }, "IX_Matches_StartsAt_RepeatsWeekly")
+                        .HasFilter("\"RepeatsWeekly\"");
 
                     b.ToTable("Matches", null, t =>
                         {
@@ -1183,6 +1201,11 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .HasForeignKey("OrganizerUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Halisaha.Domain.Entities.Match", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousMatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Halisaha.Domain.Entities.Venue", "Venue")
                         .WithMany()

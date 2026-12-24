@@ -38,6 +38,18 @@ public class Match : INotificationSource
     public DateTimeOffset? CancelledAt { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
+    /// <summary>"Her hafta" (Dilim 35). Yeni haftanın maçı açılınca burada kapanır, yenisinde açık başlar: zincirde en çok biri açık.</summary>
+    public bool RepeatsWeekly { get; private set; }
+
+    /// <summary>Haftalık zincirde önceki maç; elle açılan maçta boş.</summary>
+    public Guid? PreviousMatchId { get; private set; }
+
+    /// <summary>Haftayanın maçı açıldı. Bir kez olur: iş iki kez çalışsa da ikinci maç açılmaz.</summary>
+    public DateTimeOffset? NextOpenedAt { get; private set; }
+
+    /// <summary>"Maçın yaklaşıyor" gitti (Dilim 35), bir kez.</summary>
+    public DateTimeOffset? ReminderSentAt { get; private set; }
+
     /// <summary>Organizatörün seçtiği diziliş (Dilim 16); boşsa kural seçer. Rakipli maçta yalnızca A.</summary>
     public Formation? FormationA { get; private set; }
 
@@ -525,6 +537,90 @@ public class Match : INotificationSource
                 guests.ForEach(g => g.ClearPlace());
             }
         }
+    }
+
+    /// <summary>
+    /// Tekrarı açar ya da kapatır (Dilim 35). Sıra: Kim (403) → Ne zaman (409: haftayanın maçı açıldıysa anahtar onda; açmak için maç
+    /// çok eskiyse). İptal edilen haftada da çalışır: iptal o haftanındır, tekrar sürer.
+    /// </summary>
+    public void SetRepeatsWeekly(Guid actorId, bool repeats, DateTimeOffset now)
+    {
+        EnsureOrganizer(actorId);
+
+        if (NextOpenedAt is not null)
+        {
+            throw WeeklyErrors.NextAlreadyOpened();
+        }
+
+        if (repeats && !RepeatsWeekly && now > StartsAt + WeeklyMatches.CanStartRepeatingFor)
+        {
+            throw WeeklyErrors.TooLate();
+        }
+
+        RepeatsWeekly = repeats;
+    }
+
+    /// <summary>
+    /// Haftayanın maçını açar (Dilim 35), zamanı geldiyse; değilse <c>null</c> ve hiçbir şey değişmez. Saha, tür, kişi sayısı, açıklama ve
+    /// ücret aynı; +1'ler taşınmaz (gelip gelmeyecekleri sorulmadı, boşuna yer tutarlar). Kadroda yalnızca organizatör.
+    /// </summary>
+    public Match? OpenNextWeek(DateTimeOffset now)
+    {
+        if (!RepeatsWeekly || NextOpenedAt is not null || now < StartsAt + WeeklyMatches.OpensAfterStart)
+        {
+            return null;
+        }
+
+        var next = Create(OrganizerUserId, VenueId, Type, WeeklyMatches.NextStart(StartsAt, now), Capacity, 0, Description, now, PricePerPlayer);
+        (next.RepeatsWeekly, next.PreviousMatchId) = (true, Id);
+        (RepeatsWeekly, NextOpenedAt) = (false, now);
+        next.Notify(NotificationType.WeeklyOpened, OrganizerUserId, actorUserId: null, now);
+        return next;
+    }
+
+    /// <summary>
+    /// Yeni hafta açılamıyor (Dilim 35): tekrar kapanır. Saha kapandıysa organizatör öğrenir; hesabı etkin değilse haber verilecek kimse yok.
+    /// </summary>
+    public void StopRepeating(bool tellOrganizer, DateTimeOffset now)
+    {
+        if (!RepeatsWeekly)
+        {
+            return;
+        }
+
+        RepeatsWeekly = false;
+        if (tellOrganizer)
+        {
+            Notify(NotificationType.WeeklyStopped, OrganizerUserId, actorUserId: null, now);
+        }
+    }
+
+    /// <summary>
+    /// "Maçın yaklaşıyor" (Dilim 35), bir kez: başlamasına <see cref="MatchRules.ReminderBefore"/> kalınca kadrodaki herkese (organizatöre
+    /// de), haftalık soruya cevap vermeyenlere de "cevabın bekleniyor". O süreden daha geç açılan maçta gitmez: herkes yeni haber aldı.
+    /// </summary>
+    /// <param name="unanswered">Haftalık soruya henüz cevap vermeyenler.</param>
+    public bool Remind(IReadOnlyCollection<Guid> unanswered, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(unanswered);
+        var dueAt = StartsAt - MatchRules.ReminderBefore;
+        if (ReminderSentAt is not null || Status != MatchStatus.Open || HasStarted(now) || now < dueAt || CreatedAt > dueAt)
+        {
+            return false;
+        }
+
+        ReminderSentAt = now;
+        foreach (var participation in _participations)
+        {
+            Notify(NotificationType.MatchReminder, participation.PlayerId, actorUserId: null, now);
+        }
+
+        foreach (var playerId in unanswered.Where(id => !IsFull && !IsParticipant(id)))
+        {
+            Notify(NotificationType.WeeklyCallReminder, playerId, OrganizerUserId, now);
+        }
+
+        return true;
     }
 
     public void Cancel(Guid actorId, DateTimeOffset now)

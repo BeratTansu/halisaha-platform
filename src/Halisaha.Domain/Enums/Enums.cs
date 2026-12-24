@@ -20,8 +20,10 @@ public enum RequestType { Application = 1, Invitation = 2 }
 /// invitation by code) or older than this field. Kept only to measure whether recommendations are used; never shown.
 /// Dilim 27: <c>Pool</c> an invitation from the "Müsait" tab; besides measuring (how many pool invitations are accepted) it carries
 /// the pool limits (one in 24 hours per organizer, seven days after a rejection).
+/// Dilim 35: <c>Weekly</c> "are you in this week?", sent by the app in the organizer's name when the next weekly match opens. It holds the
+/// player's spot for a while and its acceptance is not announced to the organizer. A client can never send it.
 /// </summary>
-public enum RequestSource { Search = 1, Suggestion = 2, Pool = 3 }
+public enum RequestSource { Search = 1, Suggestion = 2, Pool = 3, Weekly = 4 }
 
 /// <summary>
 /// <c>Removed</c> (Dilim 16): kabul edilmiş istek, organizatör oyuncuyu kadrodan çıkarınca. Bu çiftte yeni başvuruyu kapatır;
@@ -58,6 +60,14 @@ public enum NotificationType
     StatsRequested = 14,
     StatsAwaitingApproval = 15,
     StatsCorrected = 16,
+
+    // Dilim 35: haftalık maç ve hatırlatma. "Bu hafta var mısın?" ve cevapsız kalana hatırlatması organizatörün adıyla; ötekilerin aktörü yok.
+    WeeklyCall = 17,
+    WeeklyOpened = 18,
+    WeeklyStopped = 19,
+    MatchReminder = 20,
+    WeeklyCallReminder = 21,
+    WeeklyDeclined = 22,
 }
 
 /// <summary>Bir arkadaşlığın nasıl kurulduğu (Dilim 26): kodla gönderilen istek kabul edildi ya da davet bağlantısı. Sayı olarak saklanır.</summary>
