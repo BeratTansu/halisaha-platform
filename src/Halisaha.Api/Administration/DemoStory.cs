@@ -26,7 +26,7 @@ namespace Halisaha.Api.Administration;
 /// komutlarıyla ve <see cref="DemoClock"/> geri alınarak: satır elle yazılmaz, bir kural değişirse demo da ona uyar ya da hata verir.
 /// Sayılar sabit bir tohumdan: her kurulumda aynı hikâye. Gerçek kişi ya da ölçüm değildir, uygulamada yalnızca demo hesaplarında durur.
 /// </summary>
-internal sealed class DemoStory(IServiceProvider services, DemoClock clock, IReadOnlyDictionary<string, Guid> ids, int districtId, int venueId, int secondVenueId)
+internal sealed class DemoStory(IServiceProvider services, DemoClock clock, IReadOnlyDictionary<string, Guid> ids, int districtId, int venueId, int secondVenueId, int neighbourVenueId)
 {
     private const int Seed = 1907;
     private const int TeamSize = 7;
@@ -267,11 +267,13 @@ internal sealed class DemoStory(IServiceProvider services, DemoClock clock, IRea
     /// <returns>Ahmet'in eksik maçı, bu koşuda açıldıysa.</returns>
     private async Task<Guid?> OpenUpcomingAsync(DateTimeOffset now)
     {
-        await OpenOnceAsync(["Mert", "Emre", "Can", "Kerem", "Serkan", "Onur", "Hakan", "Burak"], venueId, AtHour(now, 1, 20), MatchType.Mixed, 7, ["Eren Er", "Okan Su"], "Üç kişi eksik, top bizde.");
-        await OpenOnceAsync(["Burak", "Volkan", "Deniz", "Yusuf"], secondVenueId, AtHour(now, 2, 22), MatchType.WithOpponent, 6, [], "Rakip hazır, iki kişi arıyoruz.");
+        await OpenOnceAsync(["Mert", "Emre", "Can", "Kerem", "Serkan", "Onur", "Hakan", "Burak"], venueId, AtHour(now, 1, 20), MatchType.Mixed, 7, ["Eren Er", "Okan Su"], "Üç kişi eksik, top bizde.", 350);
+        // Dilim 34: "bugün" çipi ve kartı için birkaç saat sonra (gece kurulan demoda yarına düşer); ve komşu ilçede bir maç.
+        await OpenOnceAsync(["Burak", "Volkan", "Deniz", "Yusuf"], secondVenueId, NextHour(now.AddHours(2)), MatchType.WithOpponent, 6, [], "Rakip hazır, iki kişi arıyoruz.", 300);
+        await OpenOnceAsync(["Barış", "Tolga", "Onur", "Yusuf"], neighbourVenueId, AtHour(now, 2, 21), MatchType.Mixed, 6, [], "Yeni saha, herkese açık.", 275);
         await OpenOnceAsync(["Kerem", "Mert", "Onur", "Barış", "Can", "Tolga", "Hakan", "Emre"], venueId, AtHour(now, 3, 21), MatchType.Mixed, 7, ["Efe Taş"], null);
 
-        return await OpenOnceAsync(["Ahmet", "Mert", "Can", "Serkan", "Emre", "Kerem"], secondVenueId, AtHour(now, 4, 20), MatchType.Mixed, 6, ["Eren Er"], "Kaleci ve forvet lazım.");
+        return await OpenOnceAsync(["Ahmet", "Mert", "Can", "Serkan", "Emre", "Kerem"], secondVenueId, AtHour(now, 4, 20), MatchType.Mixed, 6, ["Eren Er"], "Kaleci ve forvet lazım.", 350);
     }
 
     /// <summary>Ahmet'in cevap bekleyenleri: maçına iki başvuru, Kerem'den davet, Tolga'dan arkadaşlık isteği.</summary>
@@ -300,8 +302,8 @@ internal sealed class DemoStory(IServiceProvider services, DemoClock clock, IRea
 
     /// <summary>Organizatörün önümüzde açık bir maçı varsa yenisi açılmaz (komut tekrar çalışınca liste şişmesin).</summary>
     private async Task<Guid?> OpenOnceAsync(
-        string[] players, int venue, DateTimeOffset startsAt, MatchType type, int teamSize, string[] guests, string? description) =>
-        await UpcomingOfAsync(players[0]) is null ? await OpenAsync(players, venue, startsAt, type, teamSize, guests, description) : null;
+        string[] players, int venue, DateTimeOffset startsAt, MatchType type, int teamSize, string[] guests, string? description, int? price = null) =>
+        await UpcomingOfAsync(players[0]) is null ? await OpenAsync(players, venue, startsAt, type, teamSize, guests, description, price) : null;
 
     private async Task<Guid?> UpcomingOfAsync(string organizer) =>
         (await RunAsync<ListMyMatchesHandler, MyMatchesResult>(h => h.HandleAsync(new ListMyMatchesQuery(ids[organizer], MyMatchesWhen.Upcoming, 1, 50), default)))
@@ -322,11 +324,12 @@ internal sealed class DemoStory(IServiceProvider services, DemoClock clock, IRea
 
     /// <summary>İlki açar; öbürleri başvurur, organizatör kabul eder.</summary>
     internal async Task<Guid> OpenAsync(
-        IReadOnlyList<string> players, int venue, DateTimeOffset startsAt, MatchType type, int teamSize, IReadOnlyList<string> guests, string? description)
+        IReadOnlyList<string> players, int venue, DateTimeOffset startsAt, MatchType type, int teamSize, IReadOnlyList<string> guests, string? description,
+        int? price = null)
     {
         var organizer = ids[players[0]];
         var matchId = await RunAsync<CreateMatchHandler, Guid>(h => h.HandleAsync(
-            new CreateMatchCommand(organizer, venue, type, startsAt, teamSize, guests.Count, description, [.. guests.Select(g => new GuestInput(null, g, null))]), default));
+            new CreateMatchCommand(organizer, venue, type, startsAt, teamSize, guests.Count, description, [.. guests.Select(g => new GuestInput(null, g, null))], price), default));
         foreach (var player in players.Skip(1))
         {
             // Bir dakika arayla: aynı anda katılanların sırası (takım ve yer) Id'ye kalır, her kurulumda başka çıkardı.
@@ -353,6 +356,10 @@ internal sealed class DemoStory(IServiceProvider services, DemoClock clock, IRea
         var local = AvailabilityClock.Today(now).AddDays(days).ToDateTime(new TimeOnly(hour, 0));
         return new DateTimeOffset(local, AvailabilityClock.Zone.GetUtcOffset(local)).ToUniversalTime();
     }
+
+    /// <summary>Tam saate yukarı yuvarlar: 18:20 → 19:00.</summary>
+    private static DateTimeOffset NextHour(DateTimeOffset at) =>
+        new DateTimeOffset(at.Year, at.Month, at.Day, at.Hour, 0, 0, at.Offset).AddHours(1).ToUniversalTime();
 
     // Her adım kendi scope'unda, ayrı bir HTTP isteği gibi: maç kilidi, önceden izlenen varlık yokken alınmalı.
     private async Task<TResult> RunAsync<TService, TResult>(Func<TService, Task<TResult>> run)
