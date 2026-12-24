@@ -20,7 +20,7 @@ public sealed class LoginPageTests : PageTestContext
 
         page.WaitForAssertion(() => Assert.Equal("/matches/7", CurrentPath));
         Assert.Equal("new-token", Tokens.AccessToken);
-        Assert.Equal("""{"email":"ahmet@example.com","password":"futbol12"}""", Assert.Single(Api.Requests).Body);
+        Assert.Equal("""{"email":"ahmet@example.com","password":"futbol12"}""", Api.Requests.Single(r => r.Route == LoginRoute).Body);
     }
 
     [Theory]
@@ -125,8 +125,29 @@ public sealed class LoginPageTests : PageTestContext
         Fill(page, " ", string.Empty);
 
         Assert.Equal("E-posta ve parolanı yaz.", page.Find("[role=alert]").TextContent);
-        Assert.Empty(Api.Requests);
+        Assert.DoesNotContain(LoginRoute, Api.Routes);
     }
+
+    [Fact]
+    public void GoogleButton_OnlyWhenTheServerHasIt_LeavesTheAppWithTheReturnAddress() // Dilim 37
+    {
+        Assert.Empty(Open<Login>("/login").FindAll("[data-google]"));
+
+        Api.On("GET api/auth/options", HttpStatusCode.OK, """{"google":true}""");
+        var page = Open<Login>("/login?returnUrl=%2Fmatches%2F7");
+        page.WaitForElement("[data-google]").Click();
+
+        Assert.Equal("/api/auth/google/start?returnUrl=%2Fmatches%2F7", CurrentPath);
+        Assert.True(((Bunit.TestDoubles.BunitNavigationManager)Navigation).History.First().Options.ForceLoad);
+    }
+
+    [Theory]
+    [InlineData("suspended", "askıya alınmış")]
+    [InlineData("unverified", "doğrulamamış")]
+    [InlineData("admin", "yalnızca parolayla")]
+    [InlineData("<b>uydurma</b>", "tamamlanmadı")]
+    public void ARefusalFromGoogle_IsExplained(string reason, string text) =>
+        Assert.Contains(text, Open<Login>("/login?google=" + Uri.EscapeDataString(reason)).Find("[data-google-error]").TextContent, StringComparison.Ordinal);
 
     [Fact]
     public void AlreadySignedIn_SkipsTheForm()

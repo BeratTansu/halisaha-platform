@@ -1,0 +1,35 @@
+@implements IDisposable
+@inject AuthClient Auth
+@inject NavigationManager Navigation
+
+@* "Google ile devam et" (Dilim 37). Sunucuda Google ayarı yoksa hiçbir şey çizilmez. Google'ın betiği sayfaya girmez: tarayıcı sunucunun
+   adresine gider, sunucu Google'a yönlendirir. forceLoad: bu adres uygulamanın sayfası değil, API'nin. *@
+@if (enabled)
+{
+    <button type="button" class="secondary wide google" data-google disabled="@leaving" @onclick="Go">@(leaving ? "Google açılıyor…" : "Google ile devam et")</button>
+    <p class="or" aria-hidden="true"><span>ya da e-postayla</span></p>
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private bool enabled;
+    private bool leaving;
+
+    /// <summary>Girişten sonra dönülecek sayfa; temizlenmiş gelir, sunucu da yeniden denetler.</summary>
+    [Parameter]
+    public string ReturnUrl { get; set; } = "/";
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override async Task OnInitializedAsync() => enabled = await Auth.IsGoogleEnabledAsync(disposed.Token);
+
+    private void Go()
+    {
+        leaving = true;
+        Navigation.NavigateTo("/api/auth/google/start?returnUrl=" + Uri.EscapeDataString(ReturnUrl), forceLoad: true);
+    }
+}

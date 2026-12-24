@@ -83,6 +83,15 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
          })
         .SingleOrDefaultAsync(cancellationToken);
 
+    public Task<PublicMatchRow?> GetPublicAsync(Guid matchId, CancellationToken cancellationToken) =>
+        context.Matches
+            .Where(m => m.Id == matchId)
+            .Select(m => new PublicMatchRow(
+                m.Type, m.Status, m.StartsAt, m.Capacity, m.Guests.Count(), m.Participations.Count(), m.PricePerPlayer,
+                m.Venue!.Name, m.Venue.Address, m.Venue.Latitude, m.Venue.Longitude, m.Venue.District!.Name, m.Venue.District.Province!.Name,
+                m.Venue.Cover, m.Venue.TeamSizes, m.Venue.HasShower, m.Venue.HasParking))
+            .SingleOrDefaultAsync(cancellationToken);
+
     public Task<MatchRosterResult?> GetRosterAsync(Guid matchId, Guid viewerId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         // G2 (RosterPhones): pencere "açık ve now < StartsAt + 3 saat". C# fonksiyonu SQL'e çevrilemez; aynı eşitsizlik

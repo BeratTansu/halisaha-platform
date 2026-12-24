@@ -16,7 +16,8 @@ namespace Halisaha.Web.Session;
 public sealed class AuthorizingHandler(AccessTokenStore tokens, SessionRefresher refresher) : DelegatingHandler
 {
     private static readonly string[] AuthPaths =
-        ["/api/auth/login", "/api/auth/register", "/api/auth/refresh", "/api/auth/logout"];
+        ["/api/auth/login", "/api/auth/register", "/api/auth/refresh", "/api/auth/logout",
+         "/api/auth/google/register", "/api/auth/google/link"];
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {

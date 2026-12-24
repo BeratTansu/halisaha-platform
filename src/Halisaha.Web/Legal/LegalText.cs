@@ -10,7 +10,7 @@ public static class LegalText
     /// <summary>Hukukçu onaylayana kadar doğru: iki sayfanın başında "taslak" uyarısı durur.</summary>
     public const bool IsDraft = true;
 
-    public const string Version = "Taslak 5, 25 Aralık 2026";
+    public const string Version = "Taslak 6, 25 Aralık 2026";
 
     public const string Product = Brand.Name;
     public const string Website = "sahayagel.com.tr";

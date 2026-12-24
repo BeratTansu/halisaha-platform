@@ -187,6 +187,13 @@ public sealed record BalanceScore(int Total, IReadOnlyList<CriterionScore> Crite
 /// <summary>Bir ölçüt: adı (<c>Strength</c>, <c>PositionFit</c>, <c>LineMatchup</c>, <c>AttributeBalance</c>, <c>Variety</c>), ağırlığı ve puanı.</summary>
 public sealed record CriterionScore(string Criterion, int Weight, int Score);
 
+/// <summary>Paylaşılan maçın girişsiz hâli (Dilim 37): kişi bilgisi yok.</summary>
+public sealed record PublicMatch(
+    MatchType Type, MatchState State, DateTimeOffset StartsAt, int Capacity, int TeamSize, int MissingPlayers, int? PricePerPlayer, PublicVenue Venue);
+
+public sealed record PublicVenue(
+    string Name, string Address, string District, string Province, double Latitude, double Longitude, VenueFeatures? Features = null);
+
 /// <summary>Maç aç formundaki saha: <c>GET /api/venues?districtId=</c> elemanının kullanılan kısmı (yalnızca aktifler gelir).</summary>
 public sealed record VenueOption(int Id, string Name, string Address, VenueFeatures? Features = null);
 
@@ -308,6 +315,14 @@ public sealed class MatchClient(HttpClient http)
     }
 
     /// <summary>Bir ilçenin aktif sahaları, ada göre (karar 4A).</summary>
+    /// <summary>Dilim 37: girişsiz maç sayfası.</summary>
+    public Task<ApiResult<PublicMatch>> GetPublicAsync(Guid matchId, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<PublicMatch>(ct => http.GetAsync($"api/public/matches/{matchId}", ct), cancellationToken);
+
+    /// <summary>Dilim 38: maçı düzenle.</summary>
+    public Task<ApiResult> EditAsync(Guid matchId, object body, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PutAsJsonAsync($"api/matches/{matchId}", body, ApiJson.Options, ct), cancellationToken);
+
     public Task<ApiResult<List<VenueOption>>> VenuesAsync(int districtId, CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<List<VenueOption>>(ct => http.GetAsync($"api/venues?districtId={districtId}", ct), cancellationToken);
 

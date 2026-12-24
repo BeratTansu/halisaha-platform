@@ -53,6 +53,23 @@ public interface IIdentityService
     Task<PasswordResetResult> ResetPasswordAsync(Guid userId, string token, string newPassword);
 
     /// <summary>
+    /// Dilim 37: bu Google hesabına bağlı kullanıcı, yoksa aynı e-postalı kullanıcı ve adresinin kanıtlanıp kanıtlanmadığı. Yalnızca okur.
+    /// </summary>
+    Task<GoogleAccountMatch> FindGoogleAccountAsync(string subject, string email);
+
+    /// <summary>Dilim 37: Google hesabını kullanıcıya bağlar. Bir <c>IUnitOfWork</c> transaction'ı içinde çağrılmalıdır.</summary>
+    Task AddGoogleLoginAsync(Guid userId, string subject);
+
+    /// <summary>
+    /// Dilim 37: parolasız kullanıcı ve Google bağı. <paramref name="emailConfirmed"/>: Google adresin sahibinden emin. Bir
+    /// <c>IUnitOfWork</c> transaction'ı içinde çağrılmalıdır.
+    /// </summary>
+    Task<IdentityCreationResult> CreateGoogleUserAsync(NewIdentityUser user, string subject, bool emailConfirmed);
+
+    /// <summary>Dilim 37: hesabın parolası var mı (yalnızca Google'la açılmışsa yok). Kullanıcı yoksa <c>false</c>.</summary>
+    Task<bool> HasPasswordAsync(Guid userId);
+
+    /// <summary>
     /// Bu rolde en az bir kullanıcı var mı (Dilim 6, ilk admin komutu). Rol hiç oluşturulmamışsa <c>false</c>.
     /// Yalnızca okur; transaction gerektirmez.
     /// </summary>

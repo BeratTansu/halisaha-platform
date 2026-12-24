@@ -16,6 +16,10 @@ public static class ProfileErrors
     public static DomainException Required() =>
         DomainException.Forbidden("profile.required", "Only players have a profile to change.");
 
+    /// <summary>Dilim 37: kısa kayıtta sorulmayan pozisyon ilk başvuruda gerekir. İstemci sorar, kaydeder ve isteği yineler.</summary>
+    public static DomainException PositionRequired() =>
+        DomainException.Conflict("profile.position_required", "Choose your position first.");
+
     public static DomainException DistrictNotFound() =>
         DomainException.Validation("profile.district_not_found", "The selected district does not exist.");
 }

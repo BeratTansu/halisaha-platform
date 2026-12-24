@@ -1,0 +1,87 @@
+@implements IDisposable
+@inject MatchClient Matches
+
+@* Paylaşılan maçın girişsiz hâli (Dilim 37): ne zaman, nerede, kaç kişi eksik. Kişi adı, kadro, açıklama ve telefon sunucudan gelmez. *@
+@if (notFound)
+{
+    <EmptyState Title="Bu maç bulunamadı." Text="Silinmiş ya da link hatalı olabilir." ActionText="Ana sayfa" ActionHref="/" />
+}
+else if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (match is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else
+{
+    <p class="wordmark"><a href="/">@Brand.Name</a></p>
+    <section class="scoreboard" data-public-match>
+        <div class="badges"><StateBadge State="match.State" /></div>
+        <h1 class="match-title"><When StartsAt="match.StartsAt" /></h1>
+        <p class="muted">@MatchText.Type(match.Type) maç · @MatchText.Size(match.TeamSize)</p>
+        @if (match.State is MatchState.Open or MatchState.Full)
+        {
+            <div class="tally" aria-hidden="true">
+                <span><b>@(match.Capacity - match.MissingPlayers)</b>kadroda</span>
+                <span class="missing"><b>@match.MissingPlayers</b>eksik</span>
+            </div>
+        }
+    </section>
+    <section class="card place">
+        <p class="name">@match.Venue.Name</p>
+        <p class="muted">@match.Venue.Address · @match.Venue.District, @match.Venue.Province</p>
+        <VenueChips Features="match.Venue.Features" />
+        <div class="place-actions">
+            <a class="button secondary" data-directions target="_blank" rel="noopener noreferrer"
+               href="@VenueText.DirectionsUrl(match.Venue.Latitude, match.Venue.Longitude)"><Icon Name="route" />Yol tarifi</a>
+        </div>
+    </section>
+    @if (match.PricePerPlayer is { } price)
+    {
+        <p class="price"><b>@MatchText.Price(price)</b> <span class="muted">· sahada ödenir</span></p>
+    }
+    <section class="viewer">
+        <p class="viewer-text">@Invitation</p>
+        <a class="button primary wide" data-join href="@($"/register?returnUrl={Uri.EscapeDataString(Here)}")">Kayıt ol</a>
+        <a class="button secondary wide" data-sign-in href="@LoginAddress.For(Here)">Hesabım var, giriş yap</a>
+        <p class="hint">Kadroyu ve organizatörü giriş yapınca görürsün.</p>
+    </section>
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private PublicMatch? match;
+    private bool notFound;
+    private string? problem;
+
+    [Parameter, EditorRequired]
+    public Guid MatchId { get; set; }
+
+    private string Here => $"/matches/{MatchId}";
+
+    private string Invitation => match!.State switch
+    {
+        MatchState.Open => "Bu maça katılmak ister misin?",
+        MatchState.Full => "Maç dolu. Kayıt olup başvurursan yer açılınca organizatör seni alabilir.",
+        _ => "Bu maça artık başvurulmuyor, ama yakınında başka maçlar olabilir.",
+    };
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        problem = null;
+        var result = await Matches.GetPublicAsync(MatchId, disposed.Token);
+        match = result.Value;
+        notFound = result.Error?.Code == "match.not_found";
+        problem = match is null && !notFound ? MatchText.Problem(result) : null;
+    }
+}

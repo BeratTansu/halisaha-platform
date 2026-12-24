@@ -32,6 +32,24 @@ public sealed class AppLayoutTests : PageTestContext
         Assert.Equal(["Maçlarım"], layout.FindAll(".tabs a.active").Select(a => a.TextContent));
     }
 
+    [Theory] // Dilim 37: girişsiz açılan tek oyuncu sayfası maçın kendisi; altındakiler giriş ister
+    [InlineData("/matches/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f", true)]
+    [InlineData("/matches/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f?x=1", true)]
+    [InlineData("/matches/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f/manage", false)]
+    [InlineData("/matches/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f/chat", false)]
+    [InlineData("/matches/new", false)]
+    [InlineData("/me", false)]
+    public void SignedOut_OnlyASharedMatchOpens(string url, bool opens)
+    {
+        Navigation.NavigateTo(url);
+
+        var layout = Render<AppLayout>(p => p.Add(x => x.Body, Page));
+
+        Assert.Equal(opens ? 1 : 0, layout.FindAll("#page").Count);
+        Assert.Empty(layout.FindAll(".tabs"));
+        Assert.Equal(!opens, CurrentPath.StartsWith("/login?returnUrl=", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void OnTheProfile_OnlyProfileIsActive()
     {

@@ -9,7 +9,7 @@ namespace Halisaha.Web.Api;
 /// </summary>
 public sealed record Me(
     Guid UserId, string Email, string FirstName, string LastName, string? PhoneNumber, bool ShowPhoneOnRoster, MeProfile? Profile,
-    bool IsAdmin = false);
+    bool IsAdmin = false, bool HasPassword = true);
 
 /// <summary>
 /// <c>Side</c>, <c>SecondaryPosition</c>, <c>AssessmentPending</c> ("Profilini tamamla") ve <c>Attributes</c> Dilim 22'den.
@@ -28,7 +28,8 @@ public sealed record MeProfile(
     MatchRecord? MatchRecord = null,
     bool ShowProfileToFriends = true,
     Jersey? Jersey = null,
-    bool ReadReceipts = true);
+    bool ReadReceipts = true,
+    bool NeedsPosition = false);
 
 /// <summary>Dilim 22: "geldi" olduğun tamamlanmış maçlar, MVP sayısı ve kadroda gösterme tercihi.</summary>
 public sealed record MatchRecord(bool ShowOnRoster, int Matches, int Mvps);
@@ -140,6 +141,10 @@ public sealed class MeClient(HttpClient http)
         ApiCall.SendAsync(
             ct => http.PutAsJsonAsync("api/me/jersey", new { color = jersey?.Color, number = jersey?.Number }, ApiJson.Options, ct), cancellationToken);
 
+    /// <summary>Dilim 37: kısa kayıtta sorulmayan pozisyon.</summary>
+    public Task<ApiResult> ChoosePositionAsync(Position position, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PutAsJsonAsync("api/me/position", new { position }, ApiJson.Options, ct), cancellationToken);
+
     /// <summary>
     /// <c>POST /api/auth/password</c> (Dilim 17). Adres /api/auth: tarayıcı bu cihazın oturum çerezini gönderir, sunucu bu
     /// oturumu açık bırakıp diğerlerini kapatır.
@@ -151,8 +156,9 @@ public sealed class MeClient(HttpClient http)
         ApiCall.ReadAsync<DeletionPreview>(ct => http.GetAsync("api/me/deletion-preview", ct), cancellationToken);
 
     /// <summary><c>POST /api/me/deletion</c> (Dilim 17): parolayla hesap silme. Başarıda sunucu oturum çerezini siler.</summary>
-    public Task<ApiResult> DeleteAccountAsync(string password, CancellationToken cancellationToken = default) =>
-        ApiCall.SendAsync(ct => http.PostAsJsonAsync("api/me/deletion", new { password }, ApiJson.Options, ct), cancellationToken);
+    /// <param name="email">Parolası olmayan (Google) hesapta parola yerine.</param>
+    public Task<ApiResult> DeleteAccountAsync(string? password, string? email = null, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PostAsJsonAsync("api/me/deletion", password is null ? new { email } : (object)new { password }, ApiJson.Options, ct), cancellationToken);
 
     public Task<ApiResult<List<Teammate>>> TeammatesAsync(CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<List<Teammate>>(ct => http.GetAsync("api/me/teammates", ct), cancellationToken);

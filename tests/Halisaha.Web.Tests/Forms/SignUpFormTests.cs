@@ -16,12 +16,14 @@ public sealed class SignUpFormTests
         Password = "futbol12",
         FirstName = "Ahmet",
         LastName = "Kaya",
+        DistrictId = 439,
+        IsAdult = true,
     };
 
     [Fact]
     public void AValidAccount_HasNoErrors()
     {
-        Assert.Empty(ValidAccount().ValidateAccount());
+        Assert.Empty(ValidAccount().Validate());
     }
 
     [Theory]
@@ -37,7 +39,7 @@ public sealed class SignUpFormTests
         var form = ValidAccount();
         form.Email = email;
 
-        Assert.Equal([nameof(SignUpForm.Email)], form.ValidateAccount().Keys);
+        Assert.Equal([nameof(SignUpForm.Email)], form.Validate().Keys);
     }
 
     [Theory]
@@ -48,7 +50,7 @@ public sealed class SignUpFormTests
         var form = ValidAccount();
         form.Email = email;
 
-        Assert.Empty(form.ValidateAccount());
+        Assert.Empty(form.Validate());
     }
 
     [Fact]
@@ -57,7 +59,7 @@ public sealed class SignUpFormTests
         var form = ValidAccount();
         form.Email = new string('a', 245) + "@example.com"; // 257 karakter
 
-        Assert.Contains(nameof(SignUpForm.Email), form.ValidateAccount().Keys);
+        Assert.Contains(nameof(SignUpForm.Email), form.Validate().Keys);
     }
 
     [Theory]
@@ -71,7 +73,7 @@ public sealed class SignUpFormTests
         var form = ValidAccount();
         form.Password = password;
 
-        Assert.Equal(SignUpForm.PasswordRule, form.ValidateAccount()[nameof(SignUpForm.Password)]);
+        Assert.Equal(SignUpForm.PasswordRule, form.Validate()[nameof(SignUpForm.Password)]);
     }
 
     [Theory]
@@ -83,7 +85,7 @@ public sealed class SignUpFormTests
         var form = ValidAccount();
         form.Password = password;
 
-        Assert.Empty(form.ValidateAccount());
+        Assert.Empty(form.Validate());
     }
 
     [Fact]
@@ -93,7 +95,7 @@ public sealed class SignUpFormTests
         form.FirstName = "   ";
         form.LastName = new string('a', 51);
 
-        var errors = form.ValidateAccount();
+        var errors = form.Validate();
 
         Assert.Equal("Adını yaz.", errors[nameof(SignUpForm.FirstName)]);
         Assert.Equal("En fazla 50 karakter.", errors[nameof(SignUpForm.LastName)]);
@@ -105,17 +107,23 @@ public sealed class SignUpFormTests
         var form = ValidAccount();
         form.FirstName = new string('a', 50);
 
-        Assert.Empty(form.ValidateAccount());
+        Assert.Empty(form.Validate());
     }
 
     [Fact]
-    public void AnEmptyPlayerStep_ReportsEveryField()
+    public void AnEmptyForm_ReportsEveryField()
     {
-        var errors = new SignUpForm().ValidatePlayer();
-
         Assert.Equal(
-            [nameof(SignUpForm.DistrictId), nameof(SignUpForm.IsAdult), nameof(SignUpForm.Position), nameof(SignUpForm.ProvinceId)],
-            errors.Keys.Order(StringComparer.Ordinal));
+            [nameof(SignUpForm.DistrictId), nameof(SignUpForm.Email), nameof(SignUpForm.FirstName), nameof(SignUpForm.IsAdult), nameof(SignUpForm.LastName), nameof(SignUpForm.Password)],
+            new SignUpForm().Validate().Keys.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void WithGoogle_EmailAndPasswordAreNotAsked()
+    {
+        Assert.Equal(
+            [nameof(SignUpForm.DistrictId), nameof(SignUpForm.FirstName), nameof(SignUpForm.IsAdult), nameof(SignUpForm.LastName)],
+            new SignUpForm().ValidatePlayer().Keys.Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -124,16 +132,12 @@ public sealed class SignUpFormTests
         var form = ValidAccount();
         form.Email = "  ahmet@example.com ";
         form.FirstName = " Ahmet ";
-        form.Position = Position.Forward;
-        form.ProvinceId = 34;
-        form.DistrictId = 439;
-        form.IsAdult = true;
 
         var json = JsonSerializer.Serialize(form.ToRequest(), ApiJson.Options);
 
-        // İl gönderilmez (API ilçeden bilir); pozisyon metin olarak gider; telefon ve seviye (Dilim 22) kayıtta sorulmaz.
+        // Kısa kayıt (Dilim 37): pozisyon, telefon ve seviye sorulmaz, il gönderilmez.
         Assert.Equal(
-            """{"email":"ahmet@example.com","password":"futbol12","firstName":"Ahmet","lastName":"Kaya","preferredPosition":"Forward","preferredDistrictId":439,"isAdult":true}""",
+            """{"email":"ahmet@example.com","password":"futbol12","firstName":"Ahmet","lastName":"Kaya","preferredDistrictId":439,"isAdult":true}""",
             json);
     }
 }

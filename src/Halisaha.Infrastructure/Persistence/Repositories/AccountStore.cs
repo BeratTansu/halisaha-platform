@@ -98,6 +98,9 @@ internal sealed class AccountStore(HalisahaDbContext context) : IAccountStore
             .Where(r => r.UserId == userId)
             .ExecuteDeleteAsync(cancellationToken);
 
+        // Dilim 37: Google bağı da gider; yoksa aynı Google hesabı silinmiş hesaba yeniden girerdi.
+        await context.UserLogins.Where(l => l.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+
         // Dilim 36c: bekleyen önerisi gider (haber verilecek kimse yok); karar verilmişinden kimin önerdiği ve notu gider.
         await context.VenueSuggestions
             .Where(s => s.SuggestedById == userId && s.Status == Domain.Enums.VenueSuggestionStatus.Pending)

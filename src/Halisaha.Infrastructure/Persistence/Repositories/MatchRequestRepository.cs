@@ -38,6 +38,13 @@ internal sealed class MatchRequestRepository(HalisahaDbContext context) : IMatch
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Guid>> GetPendingPlayerIdsAsync(Guid matchId, CancellationToken cancellationToken) =>
+        await context.MatchRequests
+            .Where(r => r.MatchId == matchId && r.Status == RequestStatus.Pending)
+            .Select(r => r.PlayerId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
     public void Add(MatchRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);

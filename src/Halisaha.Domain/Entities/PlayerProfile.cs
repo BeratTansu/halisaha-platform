@@ -7,7 +7,14 @@ namespace Halisaha.Domain.Entities;
 public class PlayerProfile
 {
     public Guid UserId { get; private set; }
-    public Position PreferredPosition { get; private set; } 
+    public Position PreferredPosition { get; private set; }
+
+    /// <summary>
+    /// Pozisyonunu kendisi seçti mi (Dilim 37). Kısa kayıtta sorulmaz: ilk başvuruda, davet kabulünde ya da maç açarken sorulur. O ana
+    /// kadar <see cref="PreferredPosition"/> yer tutucudur (orta saha) ve kişi hiçbir kadroya giremez.
+    /// </summary>
+    public bool PositionChosen { get; private set; } = true;
+
     /// <summary>
     /// Seviye (1–5). Dilim 22'den beri oyuncu seçmez: profil sorularının cevaplarından hesaplanır ve yalnızca
     /// <see cref="Recalculate"/> yazar ("hesaplayan kapı yazmaz, yazan kapı tek olur"). Kolon olarak durur çünkü arama,
@@ -125,6 +132,17 @@ public class PlayerProfile
         SkillLevel = MatchRules.ProvisionalSkillLevel;
 
         Update(position, PlayingSide.Any, null, districtId);
+    }
+
+    /// <summary>Kısa kayıt (Dilim 37): pozisyonsuz. Seçilene kadar kadroya giremez.</summary>
+    public static PlayerProfile WithoutPosition(Guid userId, int districtId) =>
+        new(userId, Position.Midfielder, districtId) { PositionChosen = false };
+
+    /// <summary>İlk başvuruda sorulan pozisyon (Dilim 37). Daha önce seçilmişse yalnızca hattı değiştirir; taraf ve ikinci hat korunur.</summary>
+    public void ChoosePosition(Position position)
+    {
+        var second = SecondaryPosition == position ? null : SecondaryPosition;
+        Update(position, Side, second, PreferredDistrictId);
     }
 
     /// <summary>
@@ -266,6 +284,7 @@ public class PlayerProfile
     private void SetLines(Position primary, PlayingSide side, Position? secondary)
     {
         PreferredPosition = primary;
+        PositionChosen = true;
         Side = primary == Position.Goalkeeper ? PlayingSide.Any : side;
         SecondaryPosition = secondary;
     }

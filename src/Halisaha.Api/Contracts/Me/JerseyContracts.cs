@@ -15,3 +15,6 @@ public sealed record JerseyResponse(JerseyColor Color, int Number)
 {
     public static JerseyResponse? From(JerseySummary? jersey) => jersey is null ? null : new(jersey.Color, jersey.Number);
 }
+
+/// <summary><c>PUT /api/me/position</c> gövdesi (Dilim 37).</summary>
+public sealed record ChoosePositionRequest(Position Position);

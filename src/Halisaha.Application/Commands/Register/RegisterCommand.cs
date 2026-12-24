@@ -7,6 +7,7 @@ namespace Halisaha.Application.Commands.Register;
 /// Register use case'inin girdisi. Constructor parametreli record: command'a yeni bir alan eklenince API'deki
 /// mapping derleme hatası verir, alan sessizce kaybolmaz. Alan adları RegisterRequest (API) ile aynıdır;
 /// validator hatalarının alan adları buradan gelir ve istemcinin gönderdiği alanlarla eşleşmelidir.
+/// Dilim 37: pozisyon isteğe bağlı; yoksa ilk başvuruda sorulur.
 /// </summary>
 public sealed record RegisterCommand(
     string Email,
@@ -14,7 +15,7 @@ public sealed record RegisterCommand(
     string FirstName,
     string LastName,
     string? PhoneNumber,
-    Position PreferredPosition,
+    Position? PreferredPosition,
     int PreferredDistrictId,
     bool IsAdult)
 {

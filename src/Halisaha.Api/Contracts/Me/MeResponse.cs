@@ -51,8 +51,15 @@ public sealed record MeResponse(
             {
                 Jersey = JerseyResponse.From(profile.Jersey),
                 ReadReceipts = profile.ReadReceipts,
+                NeedsPosition = profile.NeedsPosition,
             }
-            : null);
+            : null)
+    {
+        HasPassword = result.HasPassword,
+    };
+
+    /// <summary>Dilim 37: <c>false</c> ise hesap yalnızca Google'la açılıyor.</summary>
+    public bool HasPassword { get; init; }
 
     // Kişisel veri ToString'de görünmez (LoginRequest ile aynı kalıp).
     private bool PrintMembers(System.Text.StringBuilder builder)
@@ -81,6 +88,9 @@ public sealed record MeProfileResponse(
     public JerseyResponse? Jersey { get; init; }
 
     /// <summary>Dilim 33: sohbette "görüldü" bilgisi; karşılıklı, varsayılan açık.</summary>
+    /// <summary>Dilim 37: pozisyon henüz seçilmedi (<c>preferredPosition</c> yer tutucu); ilk başvuruda sorulur.</summary>
+    public bool NeedsPosition { get; init; }
+
     public bool ReadReceipts { get; init; }
 }
 

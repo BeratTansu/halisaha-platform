@@ -100,6 +100,33 @@ public sealed class FakeIdentityService(CallLog log, FakeUnitOfWork unitOfWork) 
         return Task.FromResult(CurrentRoles);
     }
 
+    /// <summary>Dilim 37: bu Google kimliğinin bizdeki karşılığı; varsayılan: hiç yok.</summary>
+    public GoogleAccountMatch GoogleMatch { get; set; } = new(null, null, EmailOwnerConfirmed: false);
+
+    public List<(Guid UserId, string Subject)> GoogleLogins { get; } = [];
+
+    public (NewIdentityUser User, string Subject, bool EmailConfirmed)? GoogleUser { get; private set; }
+
+    public bool HasPassword { get; set; } = true;
+
+    public Task<GoogleAccountMatch> FindGoogleAccountAsync(string subject, string email) => Task.FromResult(GoogleMatch);
+
+    public Task AddGoogleLoginAsync(Guid userId, string subject)
+    {
+        log.Record(unitOfWork.InTransaction ? "identity.add_google (in transaction)" : "identity.add_google (OUTSIDE transaction)");
+        GoogleLogins.Add((userId, subject));
+        return Task.CompletedTask;
+    }
+
+    public Task<IdentityCreationResult> CreateGoogleUserAsync(NewIdentityUser user, string subject, bool emailConfirmed)
+    {
+        log.Record(unitOfWork.InTransaction ? "identity.create_google (in transaction)" : "identity.create_google (OUTSIDE transaction)");
+        GoogleUser = (user, subject, emailConfirmed);
+        return Task.FromResult(Result);
+    }
+
+    public Task<bool> HasPasswordAsync(Guid userId) => Task.FromResult(HasPassword);
+
     public Task EnsureRoleExistsAsync(string role)
     {
         log.Record(unitOfWork.InTransaction ? "identity.ensure_role (in transaction)" : "identity.ensure_role (OUTSIDE transaction)");

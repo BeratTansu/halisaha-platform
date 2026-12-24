@@ -10,11 +10,9 @@ public enum Position
 }
 
 /// <summary>
-/// İki adımlı kayıt (Dilim 12, karar 1B). Adım 1 hesap (e-posta, parola, ad, soyad), adım 2 oyuncu (pozisyon, il, ilçe).
-/// Seviye sorulmaz (Dilim 22): kayıttan sonra profil sorularından hesaplanır. Sunucu tek istekle kaydeder; adım 1 tarayıcıda denetlenir ki Ahmet yanlış e-postayla 2. adımı
-/// boşuna doldurmasın.
-/// Bu kurallar sunucudakilerin KOPYASI ve yalnızca kolaylık için: son sözü sunucu söyler. Parola politikası bir gün
-/// değişir de burası unutulursa sunucunun hatası yine adım 1'deki parola alanına düşer, yanlış hesap açılmaz.
+/// Kısa kayıt (Dilim 37; iki adımlı hâli Dilim 12'deydi): ad, soyad, e-posta, parola, ilçe ve 18 yaş onayı. Pozisyon ilk başvuruda,
+/// seviye soruları Profil'de. Google'la kayıt aynı formun ad, ilçe ve onay kısmını kullanır (<see cref="ValidatePlayer"/>).
+/// Bu kurallar sunucudakilerin KOPYASI ve yalnızca kolaylık için: son sözü sunucu söyler, reddi aynı alanın altına düşer.
 /// Telefon kayıtta sorulmaz (API'de isteğe bağlı); formu kısa tutar.
 /// </summary>
 public sealed class SignUpForm
@@ -32,19 +30,15 @@ public sealed class SignUpForm
 
     public string LastName { get; set; } = string.Empty;
 
-    public Position? Position { get; set; }
-
-    public int? ProvinceId { get; set; }
-
     public int? DistrictId { get; set; }
 
     /// <summary>"18 yaşından büyüğüm" (Dilim 25, Karar 30-4). İşaretlenmeden kayıt isteği gitmez.</summary>
     public bool IsAdult { get; set; }
 
-    /// <summary>Adım 1'in hataları, alan adı → Türkçe mesaj. Boşsa 2. adıma geçilir.</summary>
-    public Dictionary<string, string> ValidateAccount()
+    /// <summary>Bütün form: alan adı → Türkçe mesaj. Boşsa istek gönderilir.</summary>
+    public Dictionary<string, string> Validate()
     {
-        var errors = new Dictionary<string, string>();
+        var errors = ValidatePlayer();
         var email = Email.Trim();
 
         if (email.Length == 0)
@@ -61,28 +55,18 @@ public sealed class SignUpForm
             errors[nameof(Password)] = PasswordRule;
         }
 
-        AddNameError(errors, nameof(FirstName), FirstName, "Adını yaz.");
-        AddNameError(errors, nameof(LastName), LastName, "Soyadını yaz.");
         return errors;
     }
 
-    /// <summary>Adım 2'nin hataları. Boşsa kayıt isteği gönderilir.</summary>
+    /// <summary>E-posta ve parola dışındakiler; Google'la kayıtta yalnızca bunlar sorulur.</summary>
     public Dictionary<string, string> ValidatePlayer()
     {
         var errors = new Dictionary<string, string>();
-        if (Position is null)
-        {
-            errors[nameof(Position)] = "Pozisyonunu seç.";
-        }
-
-        if (ProvinceId is null)
-        {
-            errors[nameof(ProvinceId)] = "İlini seç.";
-        }
-
+        AddNameError(errors, nameof(FirstName), FirstName, "Adını yaz.");
+        AddNameError(errors, nameof(LastName), LastName, "Soyadını yaz.");
         if (DistrictId is null)
         {
-            errors[nameof(DistrictId)] = "İlçeni seç.";
+            errors[nameof(DistrictId)] = "İl ve ilçeni seç.";
         }
 
         if (!IsAdult)
@@ -97,6 +81,46 @@ public sealed class SignUpForm
 
     public const string PasswordRule = "Parola en az 8 karakter olmalı; en az bir rakam ve bir küçük harf içermeli.";
 
+    /// <summary>
+    /// Sunucunun reddi: alan ve Türkçe metin; alanı olmayan red <c>""</c> anahtarında. Kayıt, Google'la kayıt ve bağlama ortak. Sunucunun
+    /// İngilizce metni gösterilmez.
+    /// </summary>
+    public static Dictionary<string, string> ErrorsFrom(Api.ApiError? error, bool unreachable)
+    {
+        if (unreachable || error is null)
+        {
+            return new() { [""] = "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene." };
+        }
+
+        var fields = new (string Field, string Text)[]
+        {
+            (nameof(Email), "Geçerli bir e-posta adresi yaz."),
+            (nameof(Password), PasswordRule),
+            (nameof(FirstName), "Bu alanı kontrol et."),
+            (nameof(LastName), "Bu alanı kontrol et."),
+            (nameof(IsAdult), AdultRule),
+        };
+        var found = fields
+            .Where(f => error.HasFieldError(char.ToLowerInvariant(f.Field[0]) + f.Field[1..]))
+            .ToDictionary(f => f.Field, f => f.Text);
+        if (found.Count > 0)
+        {
+            return found;
+        }
+
+        return error.Code switch
+        {
+            "auth.email_taken" => new() { [nameof(Email)] = "Bu e-postayla açılmış bir hesap var." },
+            "profile.district_not_found" => new() { [nameof(DistrictId)] = "Bu ilçe artık listede yok. Yeniden seç." },
+            "auth.invalid_credentials" => new() { [""] = "Parola yanlış." },
+            "auth.locked_out" => new() { [""] = "Çok fazla hatalı deneme. Birkaç dakika sonra tekrar dene." },
+            "account.suspended" => new() { [""] = "Bu hesap askıya alınmış." },
+            "auth.google_admin" => new() { [""] = "Yönetici hesabı yalnızca parolayla açılır." },
+            _ when error.Status == System.Net.HttpStatusCode.TooManyRequests => new() { [""] = "Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene." },
+            _ => new() { [""] = "Kayıt yapılamadı. Biraz sonra tekrar dene." },
+        };
+    }
+
     /// <summary>API'ye giden gövde: RegisterRequest'in alanları.</summary>
     public object ToRequest() => new
     {
@@ -104,7 +128,6 @@ public sealed class SignUpForm
         password = Password,
         firstName = FirstName.Trim(),
         lastName = LastName.Trim(),
-        preferredPosition = Position ?? throw new InvalidOperationException("Position is required."),
         preferredDistrictId = DistrictId ?? throw new InvalidOperationException("District is required."),
         isAdult = IsAdult,
     };

@@ -38,6 +38,8 @@ public sealed class OpenApiTests
     [InlineData("/api/me", "get", true)]
     [InlineData("/api/auth/login", "post", false)]
     [InlineData("/api/auth/register", "post", false)]
+    [InlineData("/api/public/matches/{matchId}", "get", false)]
+    [InlineData("/api/matches/{matchId}", "put", true)]
     public async Task Document_MarksOnlyProtectedOperationsAsRequiringAToken(string path, string method, bool requiresToken)
     {
         using var factory = Create("Development");
@@ -70,7 +72,7 @@ public sealed class OpenApiTests
     [Fact]
     public async Task Document_ShowsPhoneNumberAsOptional_LikeTheApiTreatsIt()
     {
-        // Telefon isteğe bağlı (validator boşa izin verir); diğer alanlar gerçekten zorunlu.
+        // Telefon ve (Dilim 37) pozisyon isteğe bağlı (validator boşa izin verir); diğer alanlar gerçekten zorunlu.
         using var factory = Create("Development");
         using var client = factory.CreateClient();
 
@@ -80,7 +82,7 @@ public sealed class OpenApiTests
 
         Assert.DoesNotContain("phoneNumber", required);
         Assert.Equal(
-            ["email", "firstName", "lastName", "password", "preferredDistrictId", "preferredPosition"],
+            ["email", "firstName", "lastName", "password", "preferredDistrictId"],
             required.Order());
     }
 

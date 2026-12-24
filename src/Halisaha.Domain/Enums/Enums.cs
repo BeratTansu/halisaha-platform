@@ -71,6 +71,9 @@ public enum NotificationType
 
     // Dilim 36: önerdiğin saha eklendi. Maça bağlı değil, aktörü yok (yöneticinin adı söylenmez).
     VenueSuggestionApproved = 23,
+
+    // Dilim 38: organizatör saati, sahayı ya da ücreti değiştirdi.
+    MatchChanged = 24,
 }
 
 /// <summary>Sahanın üstü (Dilim 36c). <c>Both</c>: işletmede ikisi de var. Bilinmiyorsa boş. Sayı olarak saklanır: yalnızca sona eklenir.</summary>

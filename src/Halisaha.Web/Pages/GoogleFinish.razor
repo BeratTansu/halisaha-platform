@@ -1,0 +1,147 @@
+@page "/google"
+@using Halisaha.Web.Forms
+@inject AuthClient Auth
+@inject AccessTokenStore Tokens
+@inject NavigationManager Navigation
+
+<PageTitle>Google ile devam · @Brand.Name</PageTitle>
+
+@* Google'dan dönüş (Dilim 37). Hesap yoksa üç bilgiyle kayıt; aynı e-postalı hesap varsa parolası: aynı e-posta tek başına hesabı açmaz,
+   çünkü kayıtta e-posta doğrulanmıyor, hesabı başkası açmış olabilir. *@
+<section class="auth-card">
+    @if (expired)
+    {
+        <h1>Süre doldu</h1>
+        <p>Google'la giriş yarım kaldı. Baştan başla, birkaç saniye sürer.</p>
+        <a class="button primary wide" data-restart href="@LoginAddress.For(ReturnUrl)">Girişe dön</a>
+    }
+    else if (ticket is null)
+    {
+        <LoadingSkeleton Rows="2" />
+    }
+    else if (ticket.NeedsPassword)
+    {
+        <h1>Bu sen misin?</h1>
+        <p><strong>@ticket.Email</strong> adresiyle açılmış bir hesap var. Parolanı yaz, Google'ı ona bağlayalım; sonraki girişlerde parola sorulmaz.</p>
+        <form @onsubmit="LinkAsync" novalidate>
+            <label for="password">Parola</label>
+            <input id="password" type="password" autocomplete="current-password" @bind="password" />
+            @if (problem is not null)
+            {
+                <p class="form-error" role="alert">@problem</p>
+            }
+            <button type="submit" class="primary" disabled="@busy">@(busy ? "Bağlanıyor…" : "Bağla ve giriş yap")</button>
+        </form>
+        <p class="hint" data-not-mine>Parolanı bilmiyorsan ya da bu hesabı sen açmadıysan <a href="/forgot-password">yeni parola iste</a>: bağlantı bu e-postaya gelir, hesaptaki bütün oturumlar kapanır.</p>
+    }
+    else
+    {
+        <h1>Son adım</h1>
+        <p class="muted">@ticket.Email ile kayıt oluyorsun.</p>
+        <form @onsubmit="RegisterAsync" novalidate>
+            <div class="row">
+                <div class="col">
+                    <label for="firstName">Ad</label>
+                    <input id="firstName" autocomplete="given-name" maxlength="50" @bind="form.FirstName" />
+                    <FieldError Message="@ErrorFor(nameof(SignUpForm.FirstName))" Id="firstName-error" />
+                </div>
+                <div class="col">
+                    <label for="lastName">Soyad</label>
+                    <input id="lastName" autocomplete="family-name" maxlength="50" @bind="form.LastName" />
+                    <FieldError Message="@ErrorFor(nameof(SignUpForm.LastName))" Id="lastName-error" />
+                </div>
+            </div>
+            <DistrictPicker @bind-DistrictId="form.DistrictId" Error="@ErrorFor(nameof(SignUpForm.DistrictId))" />
+            <label class="check adult">
+                <input id="adult" type="checkbox" checked="@form.IsAdult" @onchange="e => form.IsAdult = e.Value is true" />
+                18 yaşından büyüğüm
+            </label>
+            <FieldError Message="@ErrorFor(nameof(SignUpForm.IsAdult))" Id="adult-error" />
+            <BeforeSigningUp />
+            @if (problem is not null)
+            {
+                <p class="form-error" role="alert">@problem</p>
+            }
+            <button type="submit" class="primary" disabled="@busy">@(busy ? "Kaydediliyor…" : "Kayıt ol")</button>
+        </form>
+    }
+</section>
+
+@code {
+    private readonly SignUpForm form = new();
+    private Dictionary<string, string> errors = [];
+    private GoogleTicket? ticket;
+    private string password = "";
+    private string? problem;
+    private bool expired;
+    private bool busy;
+
+    [SupplyParameterFromQuery]
+    public string? ReturnUrl { get; set; }
+
+    private string? ErrorFor(string field) => errors.GetValueOrDefault(field);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Tokens.IsSignedIn)
+        {
+            Leave();
+            return;
+        }
+
+        ticket = await Auth.GoogleTicketAsync();
+        expired = ticket is null;
+        (form.FirstName, form.LastName) = (ticket?.FirstName ?? "", ticket?.LastName ?? "");
+    }
+
+    private async Task RegisterAsync()
+    {
+        (errors, problem) = (form.ValidatePlayer(), null);
+        if (busy || errors.Count > 0)
+        {
+            return;
+        }
+
+        busy = true;
+        Finish(await Auth.RegisterWithGoogleAsync(form));
+    }
+
+    private async Task LinkAsync()
+    {
+        problem = null;
+        if (busy || password.Length == 0)
+        {
+            problem = busy ? null : "Parolanı yaz.";
+            return;
+        }
+
+        busy = true;
+        Finish(await Auth.LinkGoogleAsync(password));
+    }
+
+    private void Finish(ApiResult result)
+    {
+        busy = false;
+        password = "";
+        if (result.Succeeded)
+        {
+            Leave();
+            return;
+        }
+
+        if (result.Error?.Code == "auth.google_expired")
+        {
+            expired = true;
+            return;
+        }
+
+        errors = SignUpForm.ErrorsFrom(result.Error, result.Unreachable);
+        errors.Remove("", out problem);
+        if (errors.Remove(nameof(SignUpForm.Email), out var taken))
+        {
+            problem = taken;
+        }
+    }
+
+    private void Leave() => Navigation.NavigateTo(Session.ReturnUrl.Sanitize(ReturnUrl), replace: true);
+}

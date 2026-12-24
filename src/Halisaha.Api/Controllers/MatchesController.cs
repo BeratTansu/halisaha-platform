@@ -442,4 +442,24 @@ public sealed class MatchesController : ControllerBase
         var match = await handler.HandleAsync(new GetMatchQuery(matchId, User.GetActorId()), cancellationToken);
         return MatchResponse.From(match);
     }
+
+    /// <summary>
+    /// Maçı düzenle (Dilim 38): saha, saat, açıklama, ücret; tam güncelleme. 204. Saat, saha ya da ücret değiştiyse kadro ve cevap
+    /// bekleyenler bildirim alır. 400 <c>validation.failed</c>, <c>match.start_in_past</c>, <c>match.start_too_far</c>,
+    /// <c>match.invalid_price</c>, <c>match.venue_not_found</c>; 403 <c>match.not_organizer</c>; 404; 409 <c>match.not_open</c>,
+    /// <c>match.started</c>, <c>match.venue_inactive</c>.
+    /// </summary>
+    [HttpPut("{matchId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Edit(
+        Guid matchId, EditMatchRequest request, [FromServices] EditMatchHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(request.ToCommand(User.GetActorId(), matchId), cancellationToken);
+        return NoContent();
+    }
 }

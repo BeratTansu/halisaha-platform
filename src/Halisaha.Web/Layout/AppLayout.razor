@@ -38,7 +38,18 @@ else if (Tokens.IsSignedIn)
     </nav>
 }
 
+else if (IsPublic)
+{
+    @* Dilim 37: paylaşılan maç, sekmesiz. *@
+    <div class="app">
+        @Body
+    </div>
+}
+
 @code {
+    // Girişsiz açılan tek oyuncu sayfası: /matches/{id}. Altındaki sayfalar (sohbet, yönet, puan) giriş ister.
+    private bool IsPublic => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/').Split('/') is ["matches", var id] && Guid.TryParse(id, out _);
+
     // Dakikada bir (21-7 A): bildirim en geç bir dakika ya da bir sayfa değişimi sonra görünür. Mesajın sayısı canlı bağlantıyla hemen (Dilim 33).
     private static readonly TimeSpan PollEvery = TimeSpan.FromMinutes(1);
     private readonly CancellationTokenSource stopped = new();
@@ -195,6 +206,11 @@ else if (Tokens.IsSignedIn)
     {
         if (!Tokens.IsSignedIn)
         {
+            if (IsPublic)
+            {
+                return;
+            }
+
             Navigation.NavigateTo(LoginAddress.For("/" + Navigation.ToBaseRelativePath(Navigation.Uri)), replace: true);
             return;
         }

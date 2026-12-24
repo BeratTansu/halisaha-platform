@@ -37,6 +37,12 @@
 
     <h1>Giriş yap</h1>
 
+    @if (GoogleMessage is { } googleMessage)
+    {
+        <p class="form-error" role="alert" data-google-error>@googleMessage</p>
+    }
+    <GoogleButton ReturnUrl="@Destination" />
+
     <form @onsubmit="SubmitAsync" novalidate>
         <label for="email">E-posta</label>
         <input id="email" type="email" autocomplete="username" @bind="email" />
@@ -86,6 +92,19 @@
     /// <summary>Parola sıfırlama (Dilim 23a) buraya getirir: "Parolan değişti" kutusu.</summary>
     [SupplyParameterFromQuery]
     public bool Reset { get; set; }
+
+    /// <summary>Google'dan dönüş olmadıysa (Dilim 37) sunucu nedeniyle buraya getirir.</summary>
+    [SupplyParameterFromQuery]
+    public string? Google { get; set; }
+
+    private string? GoogleMessage => Google switch
+    {
+        null => null,
+        "suspended" => "Bu hesap askıya alınmış.",
+        "unverified" => "Google bu e-posta adresini doğrulamamış. E-posta ve parolayla devam et.",
+        "admin" => "Yönetici hesabı yalnızca parolayla açılır.",
+        _ => "Google'la giriş tamamlanmadı. Tekrar dene ya da e-postanla gir.",
+    };
 
     private string Destination => Session.ReturnUrl.Sanitize(ReturnUrl);
 

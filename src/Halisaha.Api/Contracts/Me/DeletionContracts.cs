@@ -3,14 +3,14 @@ using Halisaha.Application.Queries.Me;
 
 namespace Halisaha.Api.Contracts.Me;
 
-/// <summary><c>POST /api/me/deletion</c> gövdesi (Dilim 17): <c>{ password }</c>.</summary>
-public sealed record DeleteAccountRequest(string Password)
+/// <summary><c>POST /api/me/deletion</c> gövdesi (Dilim 17): <c>{ password }</c>; parolasız (Google) hesapta <c>{ email }</c> (Dilim 37).</summary>
+public sealed record DeleteAccountRequest(string? Password, string? Email = null)
 {
-    public DeleteAccountCommand ToCommand(Guid actorId) => new(actorId, Password);
+    public DeleteAccountCommand ToCommand(Guid actorId) => new(actorId, Password ?? string.Empty, Email);
 
     private bool PrintMembers(System.Text.StringBuilder builder)
     {
-        builder.Append("Password = ***");
+        builder.Append("Password = ***, Email = ***");
         return true;
     }
 }

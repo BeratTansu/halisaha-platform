@@ -1,0 +1,219 @@
+@page "/matches/{MatchId:guid}/edit"
+@layout AppLayout
+@using System.Globalization
+@using Halisaha.Web.Forms
+@implements IDisposable
+@inject MatchClient Matches
+@inject LocationClient Locations
+@inject TimeProvider Clock
+@inject NavigationManager Navigation
+
+<PageTitle>Maçı düzenle · @Brand.Name</PageTitle>
+
+@* Maçı düzenle (Dilim 38): saha, saat, açıklama, ücret. Kişi sayısı ve +1'ler Yönet'te; tür değişmez. Alanların kuralları Maç aç'takiyle
+   aynı form sınıfından. *@
+
+<BackLink Href="@($"/matches/{MatchId}/manage")" Text="Yönete dön" />
+<h1>Maçı düzenle</h1>
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (match is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else if (match.Viewer.Relation != ViewerRelation.Organizer || match.State is not (MatchState.Open or MatchState.Full))
+{
+    <EmptyState Title="@(match.Viewer.Relation != ViewerRelation.Organizer ? "Bu maçı yalnızca organizatörü düzenleyebilir." : "Bu maç artık düzenlenemez.")"
+                Text="Başlamış, bitmiş ya da iptal edilmiş maçın bilgileri değişmez." ActionText="Maça dön" ActionHref="@($"/matches/{MatchId}")" />
+}
+else
+{
+    <form @onsubmit="SaveAsync" novalidate>
+        @if (Error("") is { } formError)
+        {
+            <p class="form-error" role="alert">@formError</p>
+        }
+
+        <div class="row">
+            <div class="col">
+                <label for="date">Gün</label>
+                <input id="date" type="date" @bind="form.Date" aria-invalid="@Invalid(nameof(NewMatchForm.Date))" />
+                <FieldError Id="date-error" Message="@Error(nameof(NewMatchForm.Date))" />
+            </div>
+            <div class="col">
+                <label for="time">Saat</label>
+                <select id="time" @bind="TimeText" aria-invalid="@Invalid(nameof(NewMatchForm.Time))">
+                    @foreach (var time in times)
+                    {
+                        <option value="@Format(time)">@Format(time)</option>
+                    }
+                </select>
+                <FieldError Id="time-error" Message="@Error(nameof(NewMatchForm.Time))" />
+            </div>
+        </div>
+        @if (match.Weekly is { Repeats: true })
+        {
+            <p class="hint" data-weekly>Bu maç her hafta tekrarlanıyor: sonraki haftalar da yeni güne ve saate göre açılır.</p>
+        }
+
+        <div class="row">
+            <div class="col">
+                <label for="province">İl</label>
+                <select id="province" value="@form.ProvinceId" @onchange="ProvinceChangedAsync">
+                    @foreach (var province in provinces)
+                    {
+                        <option value="@province.Id">@province.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col">
+                <label for="district">İlçe</label>
+                <select id="district" value="@form.DistrictId" @onchange="DistrictChangedAsync" disabled="@(districts.Count == 0)">
+                    <option value="">İlçe seç</option>
+                    @foreach (var district in districts)
+                    {
+                        <option value="@district.Id">@district.Name</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <label for="venue">Saha</label>
+        <select id="venue" value="@form.VenueId" @onchange="@(e => form.VenueId = Number(e))" aria-invalid="@Invalid(nameof(NewMatchForm.VenueId))">
+            <option value="">Saha seç</option>
+            @foreach (var venue in venues)
+            {
+                <option value="@venue.Id">@venue.Name</option>
+            }
+        </select>
+        <FieldError Id="venue-error" Message="@Error(nameof(NewMatchForm.VenueId))" />
+
+        <label for="price">Kişi başı ücret, TL (isteğe bağlı)</label>
+        <input id="price" type="text" inputmode="numeric" autocomplete="off" maxlength="6" @bind="form.Price" aria-invalid="@Invalid(nameof(NewMatchForm.Price))" />
+        <FieldError Id="price-error" Message="@Error(nameof(NewMatchForm.Price))" />
+
+        <label for="description">Açıklama (isteğe bağlı)</label>
+        <textarea id="description" rows="3" maxlength="@NewMatchForm.MaxDescriptionLength" @bind="form.Description"></textarea>
+        <FieldError Id="description-error" Message="@Error(nameof(NewMatchForm.Description))" />
+
+        <p class="hint">Gün, saat, saha ya da ücret değişirse kadrodakilere ve cevabını beklediklerine bildirim gider.</p>
+        <button type="submit" class="primary wide" data-save disabled="@saving">@(saving ? "Kaydediliyor…" : "Kaydet")</button>
+    </form>
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private readonly NewMatchForm form = new();
+    private Dictionary<string, string> errors = [];
+    private IReadOnlyList<TimeOnly> times = NewMatchForm.Times;
+    private IReadOnlyList<LocationOption> provinces = [];
+    private IReadOnlyList<LocationOption> districts = [];
+    private IReadOnlyList<VenueOption> venues = [];
+    private MatchDetail? match;
+    private string? problem;
+    private bool saving;
+
+    [Parameter]
+    public Guid MatchId { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private string TimeText
+    {
+        get => form.Time is { } time ? Format(time) : "";
+        set => form.Time = TimeOnly.TryParseExact(value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? time : null;
+    }
+
+    private static string Format(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    private static int? Number(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+
+    private string? Error(string field) => errors.GetValueOrDefault(field);
+
+    private string? Invalid(string field) => errors.ContainsKey(field) ? "true" : null;
+
+    private async Task LoadAsync()
+    {
+        (problem, match) = (null, null);
+        var result = await Matches.GetAsync(MatchId, disposed.Token);
+        if (result.Value is not { } found)
+        {
+            problem = MatchText.Problem(result);
+            return;
+        }
+
+        form.Fill(found, Clock.LocalTimeZone);
+
+        // Yarım saatlik adımlara uymayan saat (ör. API'den açılmış 20:15) listede görünsün, sessizce değişmesin.
+        times = [.. NewMatchForm.Times.Append(form.Time!.Value).Distinct().Order()];
+        var provincesTask = Locations.ProvincesAsync(disposed.Token);
+        districts = await Locations.DistrictsAsync(found.Venue.Province.Id, disposed.Token) ?? [];
+        provinces = await provincesTask ?? [];
+        venues = await VenuesAsync(found.Venue.District.Id);
+        if (venues.All(v => v.Id != found.Venue.Id))
+        {
+            // Sahası sonradan kapanmış maç: yerinde kalabilir, listede olmadığı için burada eklenir.
+            venues = [new VenueOption(found.Venue.Id, found.Venue.Name, found.Venue.Address), .. venues];
+        }
+
+        match = found;
+    }
+
+    private async Task<IReadOnlyList<VenueOption>> VenuesAsync(int districtId) => (await Matches.VenuesAsync(districtId, disposed.Token)).Value ?? [];
+
+    private async Task ProvinceChangedAsync(ChangeEventArgs e)
+    {
+        (form.ProvinceId, form.DistrictId, form.VenueId, districts, venues) = (Number(e), null, null, [], []);
+        if (form.ProvinceId is { } province)
+        {
+            districts = await Locations.DistrictsAsync(province, disposed.Token) ?? [];
+        }
+    }
+
+    private async Task DistrictChangedAsync(ChangeEventArgs e)
+    {
+        (form.DistrictId, form.VenueId, venues) = (Number(e), null, []);
+        if (form.DistrictId is { } district)
+        {
+            var found = await VenuesAsync(district);
+            if (form.DistrictId == district)
+            {
+                venues = found;
+            }
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        errors = form.Validate(Clock);
+        if (saving || errors.Count > 0)
+        {
+            return;
+        }
+
+        saving = true;
+        var result = await Matches.EditAsync(MatchId, form.ToEditRequest(Clock.LocalTimeZone), disposed.Token);
+        saving = false;
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo($"/matches/{MatchId}");
+            return;
+        }
+
+        errors = result.Unreachable
+            ? new Dictionary<string, string> { [""] = MatchText.Problem(result) }
+            : NewMatchForm.ErrorsFrom(result.Error!);
+        if (errors.ContainsKey("") && result.Error is not null)
+        {
+            errors[""] = MatchText.ManageProblem(result);
+        }
+    }
+}

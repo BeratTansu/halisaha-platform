@@ -253,6 +253,7 @@ else
 
         <section class="card settings manage-section" tabindex="-1" @ref="settingsSection">
             <h2 class="section-title">Maç ayarları</h2>
+            <a class="button secondary wide" data-edit href="@($"/matches/{MatchId}/edit")">Saati, sahayı ya da ücreti değiştir</a>
             @if (editingCapacity)
             {
                 <form @onsubmit="SaveCapacityAsync" @onsubmit:preventDefault novalidate>

@@ -9,7 +9,9 @@ Burdur Mehmet Akif Ersoy Üniversitesi, Yazılım Mühendisliği bitirme projesi
 
 ## Neler var
 
-- Maç açma, başvuru, davet, kadro, +1 misafir
+- Maç açma ve düzenleme (saha, saat, ücret; kadro haber alır), başvuru, davet, kadro, +1 misafir
+- E-posta ya da Google ile kısa kayıt; pozisyon ilk başvuruda sorulur. Paylaşılan maç girişsiz açılır (saat, saha, eksik sayısı; kişi
+  bilgisi yok)
 - Konuma, ilçeye, güne ve oyuncuya uygun maç araması (gün başına maç sayısı, az maç varsa yakın ilçeler); müsaitlik havuzu
 - **Haftalık maç:** "Her hafta" denince haftaya yenisi kendiliğinden açılır, eski kadroya "Bu hafta var mısın?" sorulur; cevap bekleyenlerin
   yeri maça iki gün kalana dek tutulur. Maçtan bir gün önce kadroya hatırlatma
@@ -24,7 +26,7 @@ Burdur Mehmet Akif Ersoy Üniversitesi, Yazılım Mühendisliği bitirme projesi
 - Puanlama, maçın oyuncusu, arkadaşlar, hazır avatar (forma ve numara), bildirimler, şikâyet ve askı
 - **Yönetici paneli** (`/admin`): yapılacaklar ve haftalık gidiş, sahalar ve oyuncuların saha önerileri, üyeler, maçlar (salt
   okunur), şikâyetler, askılar, işlem kaydı. Üyenin telefonu, e-postası ve sohbetleri panele hiç gelmez
-- Saha sayfasında Google Haritalar'da yol tarifi, işletmenin telefonu ve özellikler (kapalı/açık, kaça kaç, duş, otopark)
+- Maç sayfasında Google Haritalar'da yol tarifi, işletmenin telefonu ve özellikler (kapalı/açık, kaça kaç, duş, otopark)
 
 ## Çalıştırma
 
@@ -43,6 +45,14 @@ Uygulama: <https://localhost:7219>, API belgesi: <https://localhost:7219/scalar>
 
 ```powershell
 $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+```
+
+**Google ile giriş** isteğe bağlıdır; ayar yokken düğme görünmez. Denemek için Google Cloud'daki istemcinin yönlendirme adreslerine
+`https://localhost:7219/api/auth/google/callback` eklenir, sonra:
+
+```powershell
+dotnet user-secrets set "Google:ClientId" "<istemci kimliği>" --project src/Halisaha.Api
+dotnet user-secrets set "Google:ClientSecret" "<gizli anahtar>" --project src/Halisaha.Api
 ```
 
 **Demo verisi:** `dotnet run --project src/Halisaha.Api -- seed-demo` on sekiz hesapla hazır bir sahne kurar: beş haftada oynanmış

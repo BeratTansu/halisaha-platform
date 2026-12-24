@@ -67,6 +67,21 @@ public sealed class DeleteAccountPageTests : PageTestContext
     }
 
     [Fact]
+    public void WithoutAPassword_TheEmailIsTyped() // Dilim 37: yalnızca Google'la giren
+    {
+        Api.On("GET api/me", HttpStatusCode.OK, """{"userId":"3a5c7e9b-2d4f-4b6a-8c1e-5f7a9b0c2d4e","email":"ayse@gmail.com","firstName":"Ayşe","lastName":"Kaya","phoneNumber":null,"profile":null,"hasPassword":false}""");
+        Api.On("GET api/me/deletion-preview", HttpStatusCode.OK, PreviewJson);
+        Api.On("POST api/me/deletion", () => FakeApi.Problem(HttpStatusCode.BadRequest, "auth.wrong_email"));
+        var page = Render<DeleteAccount>();
+        page.WaitForElement("#email").Change("baska@gmail.com");
+        page.Find("form").Submit();
+
+        page.WaitForAssertion(() => Assert.Contains("Bu, hesabının e-postası değil.", page.Markup));
+        Assert.Empty(page.FindAll("#password"));
+        Assert.Equal("""{"email":"baska@gmail.com"}""", Api.Requests.Single(r => r.Route == "POST api/me/deletion").Body);
+    }
+
+    [Fact]
     public void EmptyPassword_IsCaughtHere()
     {
         var page = OpenPage();
