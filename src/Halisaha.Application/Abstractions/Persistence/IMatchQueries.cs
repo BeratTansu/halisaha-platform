@@ -47,6 +47,18 @@ public interface IMatchQueries
     Task<IReadOnlyList<MatchSearchRow>> SearchAsync(MatchSearchCriteria criteria, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Dilim 34 (gün çipleri): aynı "katılınabilir" tanımıyla, bölgedeki maçlar başlama anına göre sayılmış. Güne çevirmek
+    /// uygulamanın işi (saat dilimi SQL'e girmez); satır sayısı farklı başlama anı kadar. Tek SQL komutu.
+    /// </summary>
+    Task<IReadOnlyList<MatchStartCount>> CountStartsAsync(
+        SearchArea area, DateTimeOffset now, DateTimeOffset until, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Dilim 34 (yakın ilçeler): ilçenin aktif sahalarının ortalaması; ilçelerin kendi koordinatı yok. Aktif sahası yoksa <c>null</c>.
+    /// </summary>
+    Task<DistrictCentre?> GetDistrictCentreAsync(int districtId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Dilim 26 Parti 2 (kadro kartı): <paramref name="participationId"/> bu maçın bir katılımıysa VE <paramref name="actorId"/> da bu
     /// maçın kadrosundaysa katılımın oyuncusu ("Ad S." ile); değilse <c>null</c>. Kadrodaki kişi kimseye Id'siyle verilmez: istemci
     /// katılımı söyler, kimin olduğunu sunucu bulur. Tek SQL komutu.

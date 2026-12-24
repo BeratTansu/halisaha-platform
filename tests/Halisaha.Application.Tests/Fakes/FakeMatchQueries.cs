@@ -64,7 +64,29 @@ public sealed class FakeMatchQueries : IMatchQueries
 
     public Task<IReadOnlyList<MatchSearchRow>> SearchAsync(MatchSearchCriteria criteria, CancellationToken cancellationToken)
     {
+        // Dilim 34: çevre araması ayrı tutulur; ReceivedCriteria hep asıl arama.
+        if (criteria.Area is AroundDistrict or RestOfProvince)
+        {
+            NearbyCriteria = criteria;
+            return Task.FromResult<IReadOnlyList<MatchSearchRow>>(NearbyRows.Take(criteria.Take).ToList());
+        }
+
         ReceivedCriteria = criteria;
         return Task.FromResult<IReadOnlyList<MatchSearchRow>>(SearchRows.Take(criteria.Take).ToList());
     }
+
+    public List<MatchSearchRow> NearbyRows { get; } = [];
+    public MatchSearchCriteria? NearbyCriteria { get; private set; }
+    public DistrictCentre? Centre { get; set; }
+    public List<MatchStartCount> Starts { get; } = [];
+    public (SearchArea Area, DateTimeOffset Now, DateTimeOffset Until)? ReceivedCount { get; private set; }
+
+    public Task<IReadOnlyList<MatchStartCount>> CountStartsAsync(
+        SearchArea area, DateTimeOffset now, DateTimeOffset until, CancellationToken cancellationToken)
+    {
+        ReceivedCount = (area, now, until);
+        return Task.FromResult<IReadOnlyList<MatchStartCount>>(Starts);
+    }
+
+    public Task<DistrictCentre?> GetDistrictCentreAsync(int districtId, CancellationToken cancellationToken) => Task.FromResult(Centre);
 }

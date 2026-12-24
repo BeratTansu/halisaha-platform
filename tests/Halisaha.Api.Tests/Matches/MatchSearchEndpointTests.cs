@@ -50,7 +50,7 @@ public sealed class MatchSearchEndpointTests(ApiFixture fixture) : IAsyncLifetim
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = json.RootElement;
-        Assert.Equal(["hasMore", "items", "page", "pageSize"], Names(root));
+        Assert.Equal(["days", "hasMore", "items", "nearby", "page", "pageSize"], Names(root));
         Assert.Equal((1, 20, false), (root.GetProperty("page").GetInt32(), root.GetProperty("pageSize").GetInt32(), root.GetProperty("hasMore").GetBoolean()));
         var item = root.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == matchId);
         Assert.Equal(["capacity", "distanceKm", "friends", "id", "missingPlayers", "myStatus", "pricePerPlayer", "startsAt", "teamSize", "type", "venue"], Names(item));
@@ -126,6 +126,51 @@ public sealed class MatchSearchEndpointTests(ApiFixture fixture) : IAsyncLifetim
         Assert.Equal(JsonValueKind.Null, item.GetProperty("distanceKm").ValueKind);
     }
 
+    /// <summary>Dilim 34: gün çipleri ve yakın ilçeler; ilçede maç yok, 5 km ötedeki komşusunda var.</summary>
+    [Fact]
+    public async Task AQuietDistrict_BringsItsNeighbours_AndTheDayFiltersThemToo()
+    {
+        var (quiet, neighbour) = (await AddDistrictAsync(), await AddDistrictAsync());
+        await AddVenueAsync(-52, 20, quiet);
+        var venueId = await AddVenueAsync(-52.045, 20, neighbour);
+        // Türkiye'de 3 gün sonra 20:00 (UTC 17:00).
+        var startsAt = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(3).AddHours(17), TimeSpan.Zero);
+        var matchId = await CreateMatchAsync(_playerToken, venueId, startsAt);
+        var day = DateOnly.FromDateTime(startsAt.UtcDateTime);
+
+        using var all = await SearchAsync(new { districtId = quiet });
+        using var thatDay = await SearchAsync(new { districtId = quiet, day = day.ToString("yyyy-MM-dd") });
+        using var nextDay = await SearchAsync(new { districtId = quiet, day = day.AddDays(1).ToString("yyyy-MM-dd") });
+        using var there = await SearchAsync(new { districtId = neighbour, day = day.AddDays(1).ToString("yyyy-MM-dd") });
+
+        Assert.Empty(all.RootElement.GetProperty("items").EnumerateArray());
+        Assert.Empty(all.RootElement.GetProperty("days").EnumerateArray()); // çipler ilçenin sayıları, çevrenin değil
+        var nearby = all.RootElement.GetProperty("nearby");
+        Assert.Equal(["items", "scope"], Names(nearby));
+        Assert.Equal("Near", nearby.GetProperty("scope").GetString());
+        var item = Assert.Single(nearby.GetProperty("items").EnumerateArray());
+        Assert.Equal((matchId, "Organizer"), (item.GetProperty("id").GetGuid(), item.GetProperty("myStatus").GetString()));
+        Assert.Equal(JsonValueKind.Null, item.GetProperty("distanceKm").ValueKind);
+
+        Assert.Single(thatDay.RootElement.GetProperty("nearby").GetProperty("items").EnumerateArray());
+        Assert.Equal(JsonValueKind.Null, nextDay.RootElement.GetProperty("nearby").ValueKind);
+
+        // Maçın ilçesinde, ertesi gün seçili: liste boş, çip yine o günü söyler.
+        Assert.Empty(there.RootElement.GetProperty("items").EnumerateArray());
+        var chip = Assert.Single(there.RootElement.GetProperty("days").EnumerateArray());
+        Assert.Equal(["date", "matches", "missingPlayers"], Names(chip));
+        Assert.Equal((day.ToString("yyyy-MM-dd"), 1, 11), (chip.GetProperty("date").GetString(), chip.GetProperty("matches").GetInt32(), chip.GetProperty("missingPlayers").GetInt32()));
+    }
+
+    [Fact]
+    public async Task ADayInThePast_Is400_OnTheDay()
+    {
+        using var json = await AssertProblemAsync(
+            await PostAsync(_client, _playerToken, new { day = "2020-01-01" }), HttpStatusCode.BadRequest, "validation.failed");
+
+        Assert.Equal(["day"], Names(json.RootElement.GetProperty("errors")));
+    }
+
     [Fact]
     public async Task UserWithoutProfile_AndNoArea_Is400()
     {
@@ -177,9 +222,25 @@ public sealed class MatchSearchEndpointTests(ApiFixture fixture) : IAsyncLifetim
 
     // ---- yardımcılar ----
 
-    private Task<int> AddVenueAsync(double latitude, double longitude) => fixture.QueryAsync(async context =>
+    private async Task<JsonDocument> SearchAsync(object body)
     {
-        var venue = new Venue($"Arama {Guid.NewGuid():N}", "Adres", latitude, longitude, fixture.SeededDistrictId);
+        var response = await PostAsync(_client, _playerToken, body);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+    }
+
+    private Task<int> AddDistrictAsync() => fixture.QueryAsync(async context =>
+    {
+        var id = await context.Districts.MaxAsync(d => d.Id) + 1;
+        var province = await context.Provinces.Select(p => p.Id).FirstAsync();
+        context.Districts.Add(new District(id, province, $"İlçe {id}"));
+        await context.SaveChangesAsync();
+        return id;
+    });
+
+    private Task<int> AddVenueAsync(double latitude, double longitude, int? districtId = null) => fixture.QueryAsync(async context =>
+    {
+        var venue = new Venue($"Arama {Guid.NewGuid():N}", "Adres", latitude, longitude, districtId ?? fixture.SeededDistrictId);
         context.Venues.Add(venue);
         await context.SaveChangesAsync();
         return venue.Id;

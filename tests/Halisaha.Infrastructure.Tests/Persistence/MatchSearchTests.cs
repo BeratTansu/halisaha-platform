@@ -148,7 +148,127 @@ public sealed class MatchSearchTests(PostgresFixture fixture) : IAsyncLifetime
         Assert.DoesNotContain("60.654321", command);
     }
 
+    // ---- gün ve sayılar (Dilim 34) ----
+
+    [Fact]
+    public async Task ADay_TakesItsFirstInstant_AndLeavesTheNextDays()
+    {
+        var venueId = await AddVenueAsync(41, 29);
+        await AddMatchAsync(venueId, startsIn: TimeSpan.FromHours(47));
+        var first = await AddMatchAsync(venueId, startsIn: TimeSpan.FromHours(48));
+        var last = await AddMatchAsync(venueId, startsIn: TimeSpan.FromHours(71));
+        await AddMatchAsync(venueId, startsIn: TimeSpan.FromHours(72));
+
+        var rows = await SearchAsync(
+            new InDistrict(_districtId), from: TestClock.Now.AddHours(48), until: TestClock.Now.AddHours(72));
+
+        Assert.Equal([first, last], rows.Select(r => r.Id));
+    }
+
+    [Fact]
+    public async Task Counts_FollowTheListsDefinition_InOneCommand()
+    {
+        var venueId = await AddVenueAsync(41, 29);
+        await AddMatchAsync(venueId, capacity: 10, external: 2, startsIn: TimeSpan.FromHours(5));       // 7 eksik
+        await AddMatchAsync(venueId, capacity: 14, external: 0, startsIn: TimeSpan.FromHours(5));       // 13 eksik
+        await AddMatchAsync(venueId, capacity: 10, external: 8, startsIn: TimeSpan.FromHours(30));      // 1 eksik
+        await AddMatchAsync(venueId, capacity: 10, external: 9, startsIn: TimeSpan.FromHours(30));      // dolu
+        await CancelAsync(await AddMatchAsync(venueId, startsIn: TimeSpan.FromHours(30)));
+        await AddMatchAsync(await AddVenueAsync(41, 29, active: false), startsIn: TimeSpan.FromHours(30));
+        await AddMatchAsync(venueId, startsIn: TimeSpan.FromHours(100));                                // sınırın kendisi: hariç
+        _commands.Clear();
+
+        var counts = await CountAsync(new InDistrict(_districtId), TestClock.Now.AddHours(100));
+
+        Assert.Equal(
+            [new MatchStartCount(TestClock.Now.AddHours(5), 2, 20), new MatchStartCount(TestClock.Now.AddHours(30), 1, 1)],
+            counts.OrderBy(c => c.StartsAt));
+        Assert.Contains("GROUP BY", Assert.Single(_commands.Commands));
+    }
+
+    [Fact]
+    public async Task Counts_NearALocation_StayInsideTheRadius()
+    {
+        var (lat, lon) = (-35.0, 60.0);
+        await AddMatchAtAsync(lat + 5 / KmPerDegreeOfLatitude, lon);
+        await AddMatchAtAsync(lat + 22 / KmPerDegreeOfLatitude, lon);
+
+        var counts = await CountAsync(new NearPoint(lat, lon, 10), TestClock.Now.AddDays(30));
+
+        Assert.Equal(1, Assert.Single(counts).Matches);
+    }
+
+    // ---- yakın ilçeler (Dilim 34) ----
+
+    [Fact]
+    public async Task TheCentre_IsTheAverageOfTheActiveVenues_AndNullWithoutOne()
+    {
+        Assert.Null(await CentreAsync());
+        await AddVenueAsync(10, 20, active: false);
+        Assert.Null(await CentreAsync());
+        await AddVenueAsync(41, 29);
+        await AddVenueAsync(42, 30);
+
+        var centre = await CentreAsync();
+
+        Assert.Equal((41.5, 29.5), (Math.Round(centre!.Latitude, 6), Math.Round(centre.Longitude, 6)));
+    }
+
+    [Fact]
+    public async Task AroundADistrict_NearestFirst_AcrossProvinces_WithoutTheDistrictItself()
+    {
+        var (lat, lon) = (-30.0, 70.0);
+        await AddMatchAtAsync(lat, lon); // ilçenin kendi maçı
+        var neighbour = await _graph.CreateDistrictAsync(); // kendi ilinde: il sınırı engel değil
+        var far = await AddMatchAsync(await AddVenueAsync(lat + 20 / KmPerDegreeOfLatitude, lon, districtId: neighbour));
+        var close = await AddMatchAsync(await AddVenueAsync(lat + 6 / KmPerDegreeOfLatitude, lon, districtId: neighbour));
+        await AddMatchAsync(await AddVenueAsync(lat + 26 / KmPerDegreeOfLatitude, lon, districtId: neighbour));
+
+        var rows = await SearchAsync(new AroundDistrict(_districtId, new DistrictCentre(lat, lon), 25));
+
+        Assert.Equal([close, far], rows.Select(r => r.Id));
+    }
+
+    [Fact]
+    public async Task TheRestOfTheProvince_EarliestFirst_WithoutTheDistrictItself()
+    {
+        var sibling = await AddSiblingDistrictAsync();
+        await AddMatchAsync(await AddVenueAsync(41, 29));                                                   // ilçenin kendisi
+        await AddMatchAsync(await AddVenueAsync(41, 29, districtId: await _graph.CreateDistrictAsync()));   // başka il
+        var venueId = await AddVenueAsync(41, 29, districtId: sibling);
+        var later = await AddMatchAsync(venueId, startsIn: TimeSpan.FromDays(3));
+        var earlier = await AddMatchAsync(venueId, startsIn: TimeSpan.FromDays(1));
+
+        var rows = await SearchAsync(new RestOfProvince(_districtId));
+
+        Assert.Equal([earlier, later], rows.Select(r => r.Id));
+        Assert.Empty(await SearchAsync(new RestOfProvince(int.MaxValue))); // olmayan ilçe
+    }
+
     // ---- yardımcılar ----
+
+    private async Task<int> AddSiblingDistrictAsync()
+    {
+        await using var context = fixture.CreateContext();
+        var province = await context.Districts.Where(d => d.Id == _districtId).Select(d => d.ProvinceId).SingleAsync();
+        var district = new District(fixture.NextLocationId(), province, "Komşu");
+        context.Districts.Add(district);
+        await context.SaveChangesAsync();
+        return district.Id;
+    }
+
+    private async Task<IReadOnlyList<MatchStartCount>> CountAsync(SearchArea area, DateTimeOffset until)
+    {
+        using var scope = _services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<IMatchQueries>()
+            .CountStartsAsync(area, TestClock.Now, until, CancellationToken.None);
+    }
+
+    private async Task<DistrictCentre?> CentreAsync()
+    {
+        using var scope = _services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<IMatchQueries>().GetDistrictCentreAsync(_districtId, CancellationToken.None);
+    }
 
     /// <summary>Aynı enlemde, verilen km kadar doğudaki noktanın boylam farkı (Haversine'in tersi).</summary>
     private static double LongitudeDegreesFor(double km, double latitude) =>
@@ -157,9 +277,9 @@ public sealed class MatchSearchTests(PostgresFixture fixture) : IAsyncLifetime
     private async Task<Guid> AddMatchAtAsync(double latitude, double longitude) =>
         await AddMatchAsync(await AddVenueAsync(latitude, longitude));
 
-    private async Task<int> AddVenueAsync(double latitude, double longitude, bool active = true)
+    private async Task<int> AddVenueAsync(double latitude, double longitude, bool active = true, int? districtId = null)
     {
-        var venue = new Venue("Arama Saha", "Adres", latitude, longitude, _districtId);
+        var venue = new Venue("Arama Saha", "Adres", latitude, longitude, districtId ?? _districtId);
         if (!active)
         {
             venue.Deactivate();
@@ -191,10 +311,11 @@ public sealed class MatchSearchTests(PostgresFixture fixture) : IAsyncLifetime
     }
 
     private async Task<IReadOnlyList<MatchSearchRow>> SearchAsync(
-        SearchArea area, DateTimeOffset? now = null, int skip = 0, int take = 50, Guid? viewerId = null)
+        SearchArea area, DateTimeOffset? now = null, int skip = 0, int take = 50, Guid? viewerId = null,
+        DateTimeOffset? from = null, DateTimeOffset? until = null)
     {
         using var scope = _services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IMatchQueries>()
-            .SearchAsync(new MatchSearchCriteria(area, now ?? TestClock.Now, skip, take, viewerId ?? Guid.NewGuid()), CancellationToken.None);
+            .SearchAsync(new MatchSearchCriteria(area, now ?? TestClock.Now, skip, take, viewerId ?? Guid.NewGuid(), from, until), CancellationToken.None);
     }
 }

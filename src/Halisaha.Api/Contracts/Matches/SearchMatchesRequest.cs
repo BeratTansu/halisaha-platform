@@ -9,7 +9,8 @@ namespace Halisaha.Api.Contracts.Matches;
 /// <summary>
 /// <c>POST /api/matches/search</c> gövdesi. Hepsi isteğe bağlı: konum (<c>latitude</c> + <c>longitude</c>, isteğe
 /// bağlı <c>radiusKm</c>) ya da <c>districtId</c>; hiçbiri yoksa profil ilçesi. Konum URL'de değil gövdede taşınır:
-/// URL'ler erişim loglarına, tarayıcı geçmişine ve proxy'lere yazılır, gövde yazılmaz.
+/// URL'ler erişim loglarına, tarayıcı geçmişine ve proxy'lere yazılır, gövde yazılmaz. <c>day</c> (Dilim 34): yalnızca o gün
+/// başlayanlar ("2026-12-25", Türkiye saatiyle; bugünden en çok 30 gün sonrası).
 /// </summary>
 public sealed record SearchMatchesRequest(
     double? Latitude = null,
@@ -17,29 +18,49 @@ public sealed record SearchMatchesRequest(
     double? RadiusKm = null,
     int? DistrictId = null,
     int? Page = null,
-    int? PageSize = null)
+    int? PageSize = null,
+    DateOnly? Day = null)
 {
     public SearchMatchesQuery ToQuery(Guid actorId) =>
-        new(actorId, Latitude, Longitude, RadiusKm, DistrictId, Page, PageSize);
+        new(actorId, Latitude, Longitude, RadiusKm, DistrictId, Page, PageSize, Day);
 
     // Konum kişisel veri: ToString'de görünmez.
     private bool PrintMembers(StringBuilder builder)
     {
         builder.Append($"Latitude = ***, Longitude = ***, RadiusKm = {RadiusKm}, DistrictId = {DistrictId}, ");
-        builder.Append($"Page = {Page}, PageSize = {PageSize}");
+        builder.Append($"Page = {Page}, PageSize = {PageSize}, Day = {Day:yyyy-MM-dd}");
         return true;
     }
 }
 
 /// <summary>
 /// Arama cevabı: <c>{ items, page, pageSize, hasMore }</c>. Toplam sayı yok: <c>hasMore</c> "bir sonraki sayfa var mı"
-/// sorusunu ek bir COUNT sorgusu olmadan cevaplar.
+/// sorusunu ek bir COUNT sorgusu olmadan cevaplar. Dilim 34, yalnızca ilk sayfada: <c>days</c> önümüzdeki yedi günün sayıları
+/// (yalnızca maçı olan günler, seçili günden bağımsız); <c>nearby</c> ilçe aramasında liste kısaysa çevredeki maçlar, yoksa <c>null</c>.
 /// </summary>
-public sealed record MatchSearchResponse(IReadOnlyList<MatchSummaryResponse> Items, int Page, int PageSize, bool HasMore)
+public sealed record MatchSearchResponse(
+    IReadOnlyList<MatchSummaryResponse> Items,
+    int Page,
+    int PageSize,
+    bool HasMore,
+    IReadOnlyList<MatchDayCountResponse>? Days,
+    NearbyMatchesResponse? Nearby)
 {
     public static MatchSearchResponse From(MatchSearchResult result) => new(
-        [.. result.Items.Select(MatchSummaryResponse.From)], result.Page, result.PageSize, result.HasMore);
+        [.. result.Items.Select(MatchSummaryResponse.From)],
+        result.Page,
+        result.PageSize,
+        result.HasMore,
+        result.Days is null ? null : [.. result.Days.Select(d => new MatchDayCountResponse(d.Date, d.Matches, d.MissingPlayers))],
+        result.Nearby is { } nearby
+            ? new NearbyMatchesResponse(nearby.Scope, [.. nearby.Items.Select(MatchSummaryResponse.From)])
+            : null);
 }
+
+public sealed record MatchDayCountResponse(DateOnly Date, int Matches, int MissingPlayers);
+
+/// <summary><c>scope</c>: <c>Near</c> (25 km içindeki öteki ilçeler) ya da <c>Province</c> (ilçede saha yok, ilin öteki ilçeleri).</summary>
+public sealed record NearbyMatchesResponse(NearbyScope Scope, IReadOnlyList<MatchSummaryResponse> Items);
 
 /// <summary>
 /// Listedeki bir maç: detaydan ince. Durum yok (listede yalnızca katılınabilir maçlar var), organizatör yok (detayda).

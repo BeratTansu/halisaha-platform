@@ -1,6 +1,8 @@
 using System.Text;
 using FluentValidation;
+using FluentValidation.Results;
 using Halisaha.Application.Abstractions.Persistence;
+using Halisaha.Application.Commands.Availability;
 using Halisaha.Domain.Common;
 using Halisaha.Domain.Entities;
 using Halisaha.Domain.Enums;
@@ -22,6 +24,14 @@ public static class MatchSearchLimits
     /// 100 sayfa × 50 maç = 5000 maçtan sonrasına kimse bakmaz.
     /// </summary>
     public const int MaxPage = 100;
+
+    /// <summary>Gün çipleri (Dilim 34): bugünden başlayarak kaç gün sayılır.</summary>
+    public const int DayChips = 7;
+
+    /// <summary>"Yakın ilçelerden" (Dilim 34): ilçenin listesi bundan kısaysa eklenir; en çok bu kadar maç.</summary>
+    public const int FewMatches = 5;
+    public const int NearbyMatches = 5;
+    public const double NearbyRadiusKm = 25;
 }
 
 /// <summary>Nerede aranacağı: ya bir nokta + yarıçap ya da bir ilçe. İkisi aynı anda olamaz (tip bunu garanti eder).</summary>
@@ -39,10 +49,23 @@ public sealed record NearPoint(double Latitude, double Longitude, double RadiusK
 
 public sealed record InDistrict(int DistrictId) : SearchArea;
 
+/// <summary>Dilim 34: ilçenin çevresi, ilçenin kendisi hariç. İl sınırına bakmaz: Tuzla'nın komşusu Gebze.</summary>
+public sealed record AroundDistrict(int DistrictId, DistrictCentre Centre, double RadiusKm) : SearchArea;
+
+/// <summary>Dilim 34: ilin öteki ilçeleri. İlçede hiç saha yoksa merkezi de yoktur; uzaklık yerine ile bakılır.</summary>
+public sealed record RestOfProvince(int DistrictId) : SearchArea;
+
+public sealed record DistrictCentre(double Latitude, double Longitude);
+
+/// <summary>Aynı anda başlayan maçların sayısı ve toplam boş yeri.</summary>
+public sealed record MatchStartCount(DateTimeOffset StartsAt, int Matches, int MissingPlayers);
+
 /// <param name="Now">"Başlamamış" bu ana göre; handler TimeProvider'dan verir, SQL'in kendi saati kullanılmaz.</param>
 /// <param name="Take">Bir sayfa + 1: fazladan gelen satır "sonraki sayfa var" demek (ayrı COUNT sorgusu yok).</param>
 /// <param name="ViewerId">Arayan: her satırda onun o maçla ilgili gerçekleri gelir (Dilim 13, rozet).</param>
-public sealed record MatchSearchCriteria(SearchArea Area, DateTimeOffset Now, int Skip, int Take, Guid ViewerId);
+/// <param name="From">Dilim 34, seçilen gün: bu andan (dahil) <paramref name="Until"/>'e (hariç) başlayanlar.</param>
+public sealed record MatchSearchCriteria(
+    SearchArea Area, DateTimeOffset Now, int Skip, int Take, Guid ViewerId, DateTimeOffset? From = null, DateTimeOffset? Until = null);
 
 /// <summary>Bir arama satırı, saklanan hâliyle. Eksik oyuncu handler'da domain formülüyle hesaplanır.</summary>
 /// <param name="DistanceKm">Yalnızca konumla aramada; ilçe aramasında <c>null</c>.</param>
@@ -91,7 +114,31 @@ public sealed record MatchSummaryResult(
 /// </summary>
 public sealed record FriendsInMatchResult(string FirstName, int Count);
 
-public sealed record MatchSearchResult(IReadOnlyList<MatchSummaryResult> Items, int Page, int PageSize, bool HasMore);
+public sealed record MatchSearchResult(IReadOnlyList<MatchSummaryResult> Items, int Page, int PageSize, bool HasMore)
+{
+    /// <summary>
+    /// Dilim 34: önümüzdeki yedi günün maç sayıları, yalnızca maçı olan günler; seçili günden bağımsız. İlk sayfada dolu.
+    /// </summary>
+    public IReadOnlyList<MatchDayCount>? Days { get; init; }
+
+    /// <summary>Dilim 34: ilçede az maç varsa çevredekiler; gerek yoksa ya da çevrede de yoksa <c>null</c>.</summary>
+    public NearbyMatchesResult? Nearby { get; init; }
+}
+
+/// <param name="Date">Türkiye saatiyle gün.</param>
+public sealed record MatchDayCount(DateOnly Date, int Matches, int MissingPlayers);
+
+/// <param name="Scope">Başlığı seçer: gerçekten yakın mı, yoksa yalnızca aynı ilde mi.</param>
+public sealed record NearbyMatchesResult(NearbyScope Scope, IReadOnlyList<MatchSummaryResult> Items);
+
+public enum NearbyScope
+{
+    /// <summary>İlçenin sahalarının ortasından 25 km içinde, yakından uzağa.</summary>
+    Near = 1,
+
+    /// <summary>İlçede saha yok: aynı ilin öteki ilçeleri, en erkenden.</summary>
+    Province = 2,
+}
 
 /// <summary>
 /// Maç arama. <see cref="ActorId"/> yalnızca bölge verilmediğinde profil ilçesini bulmak için (token'dan gelir).
@@ -104,13 +151,14 @@ public sealed record SearchMatchesQuery(
     double? RadiusKm,
     int? DistrictId,
     int? Page,
-    int? PageSize)
+    int? PageSize,
+    DateOnly? Day = null)
 {
     // Konum kişisel veri (envanter: "arama konumu saklanmaz, loglanmaz"). ToString'de görünmez.
     private bool PrintMembers(StringBuilder builder)
     {
         builder.Append($"ActorId = {ActorId}, Latitude = ***, Longitude = ***, RadiusKm = {RadiusKm}, ");
-        builder.Append($"DistrictId = {DistrictId}, Page = {Page}, PageSize = {PageSize}");
+        builder.Append($"DistrictId = {DistrictId}, Page = {Page}, PageSize = {PageSize}, Day = {Day:yyyy-MM-dd}");
         return true;
     }
 }
@@ -164,37 +212,101 @@ public sealed class SearchMatchesHandler(
         // Bölge: konum > ilçe > profil ilçesi
         var area = await ResolveAreaAsync(query, cancellationToken);
 
+        var now = timeProvider.GetUtcNow();
+        var today = AvailabilityClock.Today(now);
+        if (query.Day is { } day && (day < today || day > today.AddDays(MatchRules.MaxScheduleAhead.Days)))
+        {
+            throw new ValidationException([new ValidationFailure("day", "Day must be today or within the next 30 days.")]);
+        }
+
         var page = query.Page ?? 1;
         var pageSize = query.PageSize ?? MatchSearchLimits.DefaultPageSize;
         var criteria = new MatchSearchCriteria(
-            area, timeProvider.GetUtcNow(), Skip: (page - 1) * pageSize, Take: pageSize + 1, ViewerId: query.ActorId);
+            area,
+            now,
+            Skip: (page - 1) * pageSize,
+            Take: pageSize + 1,
+            ViewerId: query.ActorId,
+            From: query.Day is { } first ? StartOf(first) : null,
+            Until: query.Day is { } last ? StartOf(last.AddDays(1)) : null);
 
         var rows = await matches.SearchAsync(criteria, cancellationToken);
+        var hasMore = rows.Count > pageSize;
+        var items = rows.Take(pageSize).Select(Summary).ToList();
 
-        var items = rows.Take(pageSize).Select(row => new MatchSummaryResult(
-            row.Id,
-            row.Type,
-            row.StartsAt,
-            row.Capacity,
-            Match.CountMissing(row.Capacity, row.ExternalPlayerCount, row.RosterCount),
-            row.VenueId,
-            row.VenueName,
-            row.DistrictName,
-            // 100 m hassasiyet yeter; virgülden sonraki 12 basamak bir şey anlatmaz.
-            row.DistanceKm is { } km ? Math.Round(km, 1) : null,
-            MyStatus(row.Viewer))
-        {
-            PricePerPlayer = row.PricePerPlayer,
-        }).ToList();
+        // Çipler ve yakın ilçeler yalnızca ilk sayfada (Dilim 34): "daha fazla" onları yeniden istemez.
+        var days = page == 1 ? await DaysAsync(area, now, today, cancellationToken) : null;
+        var nearby = page == 1 && !hasMore && items.Count < MatchSearchLimits.FewMatches && area is InDistrict district
+            ? await NearbyAsync(district.DistrictId, criteria, cancellationToken)
+            : null;
 
-        if (items.Count > 0)
+        var ids = items.Concat(nearby?.Items ?? []).Select(i => i.Id).ToList();
+        if (ids.Count > 0)
         {
-            var inMatch = await friends.FriendsInMatchesAsync(query.ActorId, [.. items.Select(i => i.Id)], cancellationToken);
-            items = [.. items.Select(i => i with { Friends = inMatch.GetValueOrDefault(i.Id) })];
+            var inMatch = await friends.FriendsInMatchesAsync(query.ActorId, ids, cancellationToken);
+            MatchSummaryResult WithFriends(MatchSummaryResult item) => item with { Friends = inMatch.GetValueOrDefault(item.Id) };
+            items = [.. items.Select(WithFriends)];
+            nearby = nearby is null ? null : nearby with { Items = [.. nearby.Items.Select(WithFriends)] };
         }
 
-        return new MatchSearchResult(items, page, pageSize, HasMore: rows.Count > pageSize);
+        return new MatchSearchResult(items, page, pageSize, hasMore) { Days = days, Nearby = nearby };
     }
+
+    /// <summary>Seçili günden bağımsız: "Yarın 5" yazan çip, bugün seçiliyken de 5 der.</summary>
+    private async Task<IReadOnlyList<MatchDayCount>> DaysAsync(
+        SearchArea area, DateTimeOffset now, DateOnly today, CancellationToken cancellationToken)
+    {
+        var starts = await matches.CountStartsAsync(area, now, StartOf(today.AddDays(MatchSearchLimits.DayChips)), cancellationToken);
+
+        return [.. starts
+            .GroupBy(s => AvailabilityClock.Today(s.StartsAt))
+            .OrderBy(g => g.Key)
+            .Select(g => new MatchDayCount(g.Key, g.Sum(s => s.Matches), g.Sum(s => s.MissingPlayers)))];
+    }
+
+    /// <summary>
+    /// İlçenin merkezi, aktif sahalarının ortalaması. Sahası olmayan ilçede ile bakılır. Uzaklık karta yazılmaz: kullanıcıya değil,
+    /// ilçenin ortasına göre; "3,2 km" yazsa kendisine uzaklık sanılırdı.
+    /// </summary>
+    private async Task<NearbyMatchesResult?> NearbyAsync(int districtId, MatchSearchCriteria criteria, CancellationToken cancellationToken)
+    {
+        var centre = await matches.GetDistrictCentreAsync(districtId, cancellationToken);
+        SearchArea around = centre is null
+            ? new RestOfProvince(districtId)
+            : new AroundDistrict(districtId, centre, MatchSearchLimits.NearbyRadiusKm);
+
+        var rows = await matches.SearchAsync(
+            criteria with { Area = around, Skip = 0, Take = MatchSearchLimits.NearbyMatches }, cancellationToken);
+
+        return rows.Count == 0
+            ? null
+            : new NearbyMatchesResult(
+                centre is null ? NearbyScope.Province : NearbyScope.Near,
+                [.. rows.Select(r => Summary(r) with { DistanceKm = null })]);
+    }
+
+    /// <summary>Günün Türkiye'deki başlangıcı, UTC (PostgreSQL'e yalnızca UTC gider).</summary>
+    private static DateTimeOffset StartOf(DateOnly day)
+    {
+        var local = day.ToDateTime(TimeOnly.MinValue);
+        return new DateTimeOffset(local, AvailabilityClock.Zone.GetUtcOffset(local)).ToUniversalTime();
+    }
+
+    private static MatchSummaryResult Summary(MatchSearchRow row) => new(
+        row.Id,
+        row.Type,
+        row.StartsAt,
+        row.Capacity,
+        Match.CountMissing(row.Capacity, row.ExternalPlayerCount, row.RosterCount),
+        row.VenueId,
+        row.VenueName,
+        row.DistrictName,
+        // 100 m hassasiyet yeter; virgülden sonraki 12 basamak bir şey anlatmaz.
+        row.DistanceKm is { } km ? Math.Round(km, 1) : null,
+        MyStatus(row.Viewer))
+    {
+        PricePerPlayer = row.PricePerPlayer,
+    };
 
     /// <summary>Sıralama kuralı domain'de tek yerde; burada yalnızca rozetsiz ilişkiler <c>null</c>'a çevrilir.</summary>
     private static ViewerRelation? MyStatus(MatchViewerRow viewer) => ViewerActions.RelationOf(viewer.ToFacts()) switch
