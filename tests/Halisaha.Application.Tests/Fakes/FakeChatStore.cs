@@ -21,9 +21,12 @@ internal sealed class FakeChatStore : IChatStore
     public Task<IReadOnlyList<ChatMessageRow>> ListDirectAsync(Guid viewerId, Guid friendId, DateTimeOffset? before, int take, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
-    public Task MarkMatchReadAsync(Guid matchId, Guid userId, DateTimeOffset upTo, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public Task<IReadOnlyList<Guid>> ListMatchAudienceAsync(Guid matchId, Guid actorId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
 
-    public Task MarkDirectReadAsync(Guid userId, Guid friendId, DateTimeOffset upTo, DateTimeOffset now, CancellationToken cancellationToken) =>
+    public Task<IReadOnlyList<Guid>> MarkMatchReadAsync(Guid matchId, Guid userId, DateTimeOffset upTo, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    public Task<bool> MarkDirectReadAsync(Guid userId, Guid friendId, DateTimeOffset upTo, DateTimeOffset now, CancellationToken cancellationToken) =>
         throw new NotSupportedException();
 
     public Task<IReadOnlyList<ConversationRow>> ListConversationsAsync(Guid userId, DateTimeOffset matchesAfter, CancellationToken cancellationToken) =>

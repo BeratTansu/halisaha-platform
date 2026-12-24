@@ -210,6 +210,7 @@ public class DependencyInjectionTests
         services.AddScoped<IPlayerStatsQueries, FakePlayerStatsQueries>();
         services.AddScoped<IStatsQueries, FakeStatsQueries>();
         services.AddScoped<IChatStore, FakeChatStore>();
+        services.AddSingleton<Halisaha.Application.Abstractions.Chat.IChatSignals, FakeChatSignals>();
         services.AddScoped<IBalanceProfileQueries, FakeBalanceProfileQueries>();
         services.AddScoped<ITeammateQueries, FakeTeammateQueries>();
         services.AddScoped<ISuggestionQueries, FakeSuggestionQueries>();

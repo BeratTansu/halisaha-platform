@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Queries.Chat;
 using Halisaha.Application.Queries.Me;
@@ -41,19 +42,54 @@ internal sealed class ChatStore(HalisahaDbContext context) : IChatStore
             .Take(take)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Guid>> ListMatchAudienceAsync(Guid matchId, Guid actorId, CancellationToken cancellationToken) =>
+        await context.Set<MatchParticipation>()
+            .Where(p => p.MatchId == matchId
+                && context.ActivePlayerProfiles.Any(x => x.UserId == p.PlayerId)
+                && !context.UserBlocks.Any(b => (b.BlockerId == actorId && b.BlockedId == p.PlayerId) || (b.BlockedId == actorId && b.BlockerId == p.PlayerId)))
+            .Select(p => p.PlayerId)
+            .ToListAsync(cancellationToken);
+
     // Tek komutta upsert: iki sekme aynı anda okusa da satır bir kez oluşur, an geri gitmez.
-    public Task MarkMatchReadAsync(Guid matchId, Guid userId, DateTimeOffset upTo, CancellationToken cancellationToken) =>
-        context.Database.ExecuteSqlAsync(
+    public async Task<IReadOnlyList<Guid>> MarkMatchReadAsync(Guid matchId, Guid userId, DateTimeOffset upTo, CancellationToken cancellationToken)
+    {
+        // Yazmadan önce sorulur: yeni görülen, önceki okuma anından sonraki mesajlardır. "Görüldü" kuralı Rows'takiyle aynı.
+        var seen = await InMyMatches(userId)
+            .Where(m => m.MatchId == matchId && m.SenderId != userId && m.DeletedAt == null && m.SentAt <= upTo
+                && !context.MatchChatReads.Any(r => r.MatchId == matchId && r.UserId == userId && r.ReadUpTo >= m.SentAt)
+                && context.Set<MatchParticipation>().Any(p => p.MatchId == matchId && p.PlayerId == m.SenderId))
+            .Where(BothReceiptsOn(userId))
+            .Select(m => m.SenderId)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        await context.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO "MatchChatReads" ("MatchId", "UserId", "ReadUpTo") VALUES ({matchId}, {userId}, {upTo})
             ON CONFLICT ("MatchId", "UserId") DO UPDATE SET "ReadUpTo" = GREATEST("MatchChatReads"."ReadUpTo", EXCLUDED."ReadUpTo")
             """,
             cancellationToken);
+        return seen;
+    }
 
-    public Task MarkDirectReadAsync(Guid userId, Guid friendId, DateTimeOffset upTo, DateTimeOffset now, CancellationToken cancellationToken) =>
-        context.ChatMessages
+    public async Task<bool> MarkDirectReadAsync(Guid userId, Guid friendId, DateTimeOffset upTo, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var seen = await WithFriends(userId)
+            .Where(m => m.RecipientId == userId && m.SenderId == friendId && m.ReadAt == null && m.DeletedAt == null && m.SentAt <= upTo)
+            .Where(BothReceiptsOn(userId))
+            .AnyAsync(cancellationToken);
+        await context.ChatMessages
             .Where(m => m.RecipientId == userId && m.SenderId == friendId && m.ReadAt == null && m.SentAt <= upTo)
             .ExecuteUpdateAsync(setters => setters.SetProperty(m => m.ReadAt, now), cancellationToken);
+        return seen;
+    }
+
+    /// <summary>
+    /// Mesaj gönderildiğinde yazanın da okuyanın da "görüldü"sü açık mıydı (Dilim 33). Kapalıysa yazana sinyal de gitmez: ekranda
+    /// görünmeyen bilgi, bağlantıyı izleyene de sızmasın.
+    /// </summary>
+    private Expression<Func<ChatMessage, bool>> BothReceiptsOn(Guid readerId) => m =>
+        context.PlayerProfiles.Count(p => (p.UserId == readerId || p.UserId == m.SenderId)
+            && p.ReadReceipts && (p.ReadReceiptsSince == null || p.ReadReceiptsSince <= m.SentAt)) == 2;
 
     public async Task<IReadOnlyList<ConversationRow>> ListConversationsAsync(
         Guid userId, DateTimeOffset matchesAfter, CancellationToken cancellationToken)
