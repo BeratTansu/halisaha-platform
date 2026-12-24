@@ -12,10 +12,14 @@ public sealed class SharedPartsTests : BunitContext
     public void BackLink_WithAnAddress_IsALink_WithoutOne_GoesBackInHistory()
     {
         var link = Render<BackLink>(p => p.Add(x => x.Href, "/matches/1").Add(x => x.Text, "Maça dön"));
+        JSInterop.SetupVoid("history.back").SetVoidResult();
         var history = Render<BackLink>();
 
         Assert.Equal(("/matches/1", "Maça dön"), (link.Find("a.back").GetAttribute("href"), link.Find("a.back").TextContent));
-        Assert.Equal(("history.back()", "Geri"), (history.Find("button.back").GetAttribute("onclick"), history.Find("button.back").TextContent));
+        Assert.Equal("Geri", history.Find("button.back").TextContent);
+        Assert.Null(history.Find("button.back").GetAttribute("onclick")); // satır içi: yayındaki CSP engeller
+        history.Find("button.back").Click();
+        JSInterop.VerifyInvoke("history.back");
     }
 
     [Fact]
