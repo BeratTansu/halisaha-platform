@@ -11,6 +11,8 @@ Burdur Mehmet Akif Ersoy Üniversitesi, Yazılım Mühendisliği bitirme projesi
 
 - Maç açma, başvuru, davet, kadro, +1 misafir
 - Konuma, ilçeye, güne ve oyuncuya uygun maç araması (gün başına maç sayısı, az maç varsa yakın ilçeler); müsaitlik havuzu
+- **Haftalık maç:** "Her hafta" denince haftaya yenisi kendiliğinden açılır, eski kadroya "Bu hafta var mısın?" sorulur; cevap bekleyenlerin
+  yeri maça iki gün kalana dek tutulur. Maçtan bir gün önce kadroya hatırlatma
 - Kişi başı ücret bilgisi (isteğe bağlı; ödeme uygulamadan geçmez)
 - **Takım dengeleme:** genetik algoritma; güç, pozisyon uyumu, hat eşleşmesi, özellik dengesi ve çeşitliliği birlikte iyileştirir.
   Deneyler ve başka yöntemlerle karşılaştırma: [`experiments/`](experiments/README.md)
@@ -41,7 +43,7 @@ $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create
 ```
 
 **Demo verisi:** `dotnet run --project src/Halisaha.Api -- seed-demo` on sekiz hesapla hazır bir sahne kurar: beş haftada oynanmış
-maçlar (skor, gol, asist, puan, maçın oyuncusu), onay bekleyen bir maç, eksik oyuncu arayan maçlar, arkadaşlar, mesajlar ve dengelenmemiş,
+maçlar (skor, gol, asist, puan, maçın oyuncusu), onay bekleyen bir maç, haftalık maçlar, eksik oyuncu arayan maçlar, arkadaşlar, mesajlar ve dengelenmemiş,
 dolu bir karma maç. Giriş bilgilerini yazar; yalnızca geliştirmede çalışır. Sayılar uydurma demo verisidir.
 
 **Testler:** `dotnet test Halisaha.slnx`. Docker açık olmalı; veritabanı testleri gerçek PostgreSQL'de koşar. API'nin uçtan uca

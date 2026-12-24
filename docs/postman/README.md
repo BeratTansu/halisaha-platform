@@ -324,6 +324,13 @@
 | 313 | Mesaj sil (giriş yok) | 401 `auth.unauthenticated` |
 | 314 | Sohbet maçını iptal et (Ahmet) | 204 |
 | 315 | Sağlık kontrolü (anonim) | 200 `Healthy` (düz metin; veritabanı kapalı ya da il listesi boşsa 503 `Unhealthy`) |
+| 319 | Haftalık maç aç (Ahmet, 6 gün sonra 21:00) | 201 `{ id }` (Dilim 35) |
+| 320 | Maç detayı | 200, `weekly` `{ repeats: true, nextOpened: false, heldSpots: 0, askedMe: false }` |
+| 321 | Tekrarı kapat, alan yok | 400 `validation.failed` |
+| 322 | Tekrarı kapat (Mert, organizatör değil) | 403 `match.not_organizer` |
+| 323 | Tekrarı kapat (Ahmet) | 204 |
+| 324 | Başvuru, `source=Weekly` | 400 `request.source_reserved` |
+| 325 | Haftalık maçı iptal et (Ahmet) | 204 |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -424,3 +431,5 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
   Mert'ten 1 mesaj harcar. Mesajlar maçtan 30 gün sonra silinir. Arkadaşa mesaj, engel ve bildirmenin başarılı yolu Api testlerinde.
   Canlı bağlantı (`/api/live`, WebSocket) burada denenmez: `LiveConnectionTests`.
 - Dilim 34: 316–318 gün süzgeci ve ücret sınırı; kayıt bırakmaz. 17. istekteki maç 350 TL ile açılır.
+- Dilim 35: 319–325 haftalık maç anahtarı; açtığı maçın tekrarını kapatır ve iptal eder, geriye yeni hafta bırakmaz. Yeni haftanın
+  açılması saat ister: `WeeklyMatchEndpointTests`.

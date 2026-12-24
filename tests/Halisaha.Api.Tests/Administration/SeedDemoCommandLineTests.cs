@@ -90,7 +90,8 @@ public sealed class SeedDemoCommandLineTests(ApiFixture fixture)
 
         Assert.Equal(SeedDemoCommandLine.Success, await RunAsync(factory));
 
-        Assert.Equal((18, 3, 2, 6, 5), (
+        // Açık yedi maç: beşi eksik oyuncu arıyor, ikisi haftalık maçların yenisi (Dilim 35).
+        Assert.Equal((18, 3, 2, 6, 7), (
             await QueryAsync(factory, c => c.PlayerProfiles.CountAsync()),
             await QueryAsync(factory, c => c.Venues.CountAsync()),
             await QueryAsync(factory, c => c.Matches.CountAsync(m => m.Description == "Demo maçı")),
@@ -162,7 +163,8 @@ public sealed class SeedDemoCommandLineTests(ApiFixture fixture)
         await RunAsync(factory);
 
         var ahmet = await QueryAsync(factory, c => c.Users.Where(u => u.Email == SeedDemoCommandLine.Players[0].Email).Select(u => u.Id).SingleAsync());
-        Assert.Equal((6, 1, 2, 1, 3), (
+        // İki davet: Kerem'in davet ettiği maç ve haftalık maçının sorusu.
+        Assert.Equal((6, 1, 2, 2, 3), (
             await QueryAsync(factory, c => c.Friendships.CountAsync(f => f.UserAId == ahmet || f.UserBId == ahmet)),
             await QueryAsync(factory, c => c.FriendRequests.CountAsync(r => r.RecipientId == ahmet && r.Status == FriendRequestStatus.Pending)),
             await QueryAsync(factory, c => c.MatchRequests.CountAsync(r => r.Type == RequestType.Application && r.Status == RequestStatus.Pending)),
@@ -172,8 +174,29 @@ public sealed class SeedDemoCommandLineTests(ApiFixture fixture)
         // Zilde yalnızca cevap bekleyenler: kadroların kurulurkenki başvuruları okunmuş.
         Assert.Equal(
             [NotificationType.ApplicationReceived, NotificationType.ApplicationReceived, NotificationType.InvitationReceived,
-                NotificationType.FriendRequestReceived, NotificationType.StatsAwaitingApproval],
+                NotificationType.FriendRequestReceived, NotificationType.StatsAwaitingApproval,
+                NotificationType.WeeklyCall, NotificationType.WeeklyOpened, NotificationType.WeeklyDeclined],
             await QueryAsync(factory, c => c.Notifications.Where(n => n.RecipientUserId == ahmet && n.ReadAt == null).Select(n => n.Type).OrderBy(t => t).ToListAsync()));
+    }
+
+    /// <summary>
+    /// Dilim 35: Ahmet'in haftalık maçında beş kişi "varım" demiş, biri gelemiyor, altısının cevabı bekleniyor; Kerem'inkinde herkes yeni soruldu.
+    /// </summary>
+    [Fact]
+    public async Task TheWeeklyMatches_AreHalfAnswered()
+    {
+        await using var factory = await CreateFactoryAsync();
+        await RunAsync(factory);
+
+        var weekly = await QueryAsync(factory, c => c.Matches.Where(m => m.PreviousMatchId != null).OrderBy(m => m.StartsAt)
+            .Select(m => new
+            {
+                Roster = m.Participations.Count(),
+                Waiting = c.MatchRequests.Count(r => r.MatchId == m.Id && r.Source == RequestSource.Weekly && r.Status == RequestStatus.Pending),
+            })
+            .ToListAsync());
+
+        Assert.Equal([(6, 6), (1, 13)], weekly.Select(w => (w.Roster, w.Waiting)));
     }
 
     /// <summary>Dilim 34: Ara ekranı gün çipleri, ücretler ve komşu ilçedeki maçla açılır.</summary>
@@ -191,8 +214,9 @@ public sealed class SeedDemoCommandLineTests(ApiFixture fixture)
         Assert.Equal(4, json.RootElement.GetProperty("items").GetArrayLength());
         Assert.Contains(json.RootElement.GetProperty("items").EnumerateArray(), i => i.GetProperty("pricePerPlayer").ValueKind == JsonValueKind.Number);
         Assert.True(json.RootElement.GetProperty("days").GetArrayLength() >= 3);
-        var neighbour = Assert.Single(json.RootElement.GetProperty("nearby").GetProperty("items").EnumerateArray());
-        Assert.Equal(SeedDemoCommandLine.NeighbourVenueName, neighbour.GetProperty("venue").GetProperty("name").GetString());
+        var neighbours = json.RootElement.GetProperty("nearby").GetProperty("items").EnumerateArray().ToList();
+        Assert.Equal(2, neighbours.Count);
+        Assert.All(neighbours, n => Assert.Equal(SeedDemoCommandLine.NeighbourVenueName, n.GetProperty("venue").GetProperty("name").GetString()));
     }
 
     [Fact]
