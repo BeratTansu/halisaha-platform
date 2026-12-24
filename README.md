@@ -16,6 +16,7 @@ Burdur Mehmet Akif Ersoy Üniversitesi, Yazılım Mühendisliği bitirme projesi
 - **İlan çözümleme:** "Yarın 21:00 Kartal, 7'ye 7, 3 kişi eksik" metninden formu bir dil modeli doldurur (Groq). Anahtar yoksa özellik
   kapalıdır. Kimlik bilgileri gitmeden gizlenir. Şu anki modelin doğruluğu henüz ölçülmedi: [`docs/ai/`](docs/ai/README.md)
 - Skor, gol ve asist (oyuncu yazar, organizatör onaylar), istatistikler, arkadaşlar arasında sıralama
+- Kadro sohbeti ve arkadaşlar arası mesaj (yalnızca metin; süresi dolunca silinir)
 - Puanlama, maçın oyuncusu, arkadaşlar, hazır avatar (forma ve numara), bildirimler, şikâyet ve askı
 
 ## Çalıştırma
@@ -38,8 +39,8 @@ $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create
 ```
 
 **Demo verisi:** `dotnet run --project src/Halisaha.Api -- seed-demo` on sekiz hesapla hazır bir sahne kurar: beş haftada oynanmış
-maçlar (skor, gol, asist, puan, maçın oyuncusu), onay bekleyen bir maç, eksik oyuncu arayan maçlar, arkadaşlar ve dengelenmemiş, dolu
-bir karma maç. Giriş bilgilerini yazar; yalnızca geliştirmede çalışır. Sayılar uydurma demo verisidir.
+maçlar (skor, gol, asist, puan, maçın oyuncusu), onay bekleyen bir maç, eksik oyuncu arayan maçlar, arkadaşlar, mesajlar ve dengelenmemiş,
+dolu bir karma maç. Giriş bilgilerini yazar; yalnızca geliştirmede çalışır. Sayılar uydurma demo verisidir.
 
 **Testler:** `dotnet test Halisaha.slnx`. Docker açık olmalı; veritabanı testleri gerçek PostgreSQL'de koşar. API'nin uçtan uca
 koleksiyonu: [`docs/postman/`](docs/postman/README.md).

@@ -1,0 +1,150 @@
+using Halisaha.Application.Abstractions.Persistence;
+using Halisaha.Application.Queries.Chat;
+using Halisaha.Application.Queries.Me;
+using Halisaha.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Halisaha.Infrastructure.Persistence.Repositories;
+
+/// <inheritdoc cref="IChatStore"/>
+internal sealed class ChatStore(HalisahaDbContext context) : IChatStore
+{
+    public Task<MatchChatFacts?> GetMatchAsync(Guid matchId, Guid userId, CancellationToken cancellationToken) =>
+        context.Matches
+            .Where(m => m.Id == matchId)
+            .Select(m => new MatchChatFacts(m.StartsAt, m.Venue!.Name, m.Participations.Any(p => p.PlayerId == userId)))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public Task<ChatFriend?> GetFriendAsync(Guid userId, Guid friendId, CancellationToken cancellationToken) =>
+        (from profile in ActiveFriends(userId)
+         join user in context.Users on profile.UserId equals user.Id
+         where profile.UserId == friendId
+         select new ChatFriend(
+             user.ShortName,
+             profile.JerseyColor != null && profile.JerseyNumber != null
+                 ? new JerseySummary(profile.JerseyColor.Value, profile.JerseyNumber.Value)
+                 : null))
+        .SingleOrDefaultAsync(cancellationToken);
+
+    public void Add(ChatMessage message) => context.ChatMessages.Add(message);
+
+    public Task<int> CountSentSinceAsync(Guid senderId, DateTimeOffset since, CancellationToken cancellationToken) =>
+        context.ChatMessages.CountAsync(m => m.SenderId == senderId && m.SentAt > since, cancellationToken);
+
+    public async Task<IReadOnlyList<ChatMessageRow>> ListMatchAsync(
+        Guid matchId, Guid viewerId, DateTimeOffset? before, int take, CancellationToken cancellationToken) =>
+        await Rows(InMyMatches(viewerId).Where(m => m.MatchId == matchId), viewerId, before).Take(take).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ChatMessageRow>> ListDirectAsync(
+        Guid viewerId, Guid friendId, DateTimeOffset? before, int take, CancellationToken cancellationToken) =>
+        await Rows(WithFriends(viewerId).Where(m => m.SenderId == friendId || m.RecipientId == friendId), viewerId, before)
+            .Take(take)
+            .ToListAsync(cancellationToken);
+
+    // Tek komutta upsert: iki sekme aynı anda okusa da satır bir kez oluşur, an geri gitmez.
+    public Task MarkMatchReadAsync(Guid matchId, Guid userId, DateTimeOffset upTo, CancellationToken cancellationToken) =>
+        context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO "MatchChatReads" ("MatchId", "UserId", "ReadUpTo") VALUES ({matchId}, {userId}, {upTo})
+            ON CONFLICT ("MatchId", "UserId") DO UPDATE SET "ReadUpTo" = GREATEST("MatchChatReads"."ReadUpTo", EXCLUDED."ReadUpTo")
+            """,
+            cancellationToken);
+
+    public Task MarkDirectReadAsync(Guid userId, Guid friendId, DateTimeOffset upTo, DateTimeOffset now, CancellationToken cancellationToken) =>
+        context.ChatMessages
+            .Where(m => m.RecipientId == userId && m.SenderId == friendId && m.ReadAt == null && m.SentAt <= upTo)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(m => m.ReadAt, now), cancellationToken);
+
+    public async Task<IReadOnlyList<ConversationRow>> ListConversationsAsync(
+        Guid userId, DateTimeOffset matchesAfter, CancellationToken cancellationToken)
+    {
+        var visible = InMyMatches(userId);
+        var matches = await (from match in context.Matches
+                             where match.StartsAt > matchesAfter && match.Participations.Any(p => p.PlayerId == userId)
+                             let last = visible.Where(m => m.MatchId == match.Id).OrderByDescending(m => m.SentAt).ThenBy(m => m.Id).FirstOrDefault()
+                             where last != null
+                             join sender in context.Users on last.SenderId equals sender.Id
+                             select new ConversationRow(
+                                 match.Id, null, match.Venue!.Name, match.StartsAt, last.Text, sender.ShortName, last.SenderId == userId, last.SentAt,
+                                 UnreadInMatches(userId, matchesAfter).Count(m => m.MatchId == match.Id)))
+            .ToListAsync(cancellationToken);
+
+        var direct = WithFriends(userId);
+        var friends = await (from profile in ActiveFriends(userId)
+                             join friend in context.Users on profile.UserId equals friend.Id
+                             let last = direct.Where(m => m.SenderId == profile.UserId || m.RecipientId == profile.UserId)
+                                 .OrderByDescending(m => m.SentAt).ThenBy(m => m.Id).FirstOrDefault()
+                             where last != null
+                             select new ConversationRow(
+                                 null, profile.UserId, friend.ShortName, null, last.Text, friend.ShortName, last.SenderId == userId, last.SentAt,
+                                 direct.Count(m => m.SenderId == profile.UserId && m.ReadAt == null))
+                             {
+                                 Jersey = profile.JerseyColor != null && profile.JerseyNumber != null
+                                     ? new JerseySummary(profile.JerseyColor.Value, profile.JerseyNumber.Value)
+                                     : null,
+                             })
+            .ToListAsync(cancellationToken);
+
+        return [.. matches.Concat(friends).OrderByDescending(c => c.LastAt)];
+    }
+
+    public async Task<int> CountUnreadAsync(Guid userId, DateTimeOffset matchesAfter, CancellationToken cancellationToken) =>
+        await UnreadInMatches(userId, matchesAfter).CountAsync(cancellationToken)
+        + await WithFriends(userId).CountAsync(m => m.RecipientId == userId && m.ReadAt == null, cancellationToken);
+
+    public Task<VisibleMessage?> FindVisibleAsync(Guid messageId, Guid viewerId, CancellationToken cancellationToken) =>
+        InMyMatches(viewerId).Union(WithFriends(viewerId))
+            .Where(m => m.Id == messageId && m.SenderId != viewerId)
+            .Select(m => new VisibleMessage(m.SenderId, m.Text))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public async Task<int> DeleteExpiredAsync(DateTimeOffset matchStartedBefore, DateTimeOffset directSentBefore, CancellationToken cancellationToken)
+    {
+        var deleted = await context.ChatMessages
+            .Where(m => (m.RecipientId != null && m.SentAt < directSentBefore)
+                || (m.MatchId != null && context.Matches.Any(x => x.Id == m.MatchId && x.StartsAt < matchStartedBefore)))
+            .ExecuteDeleteAsync(cancellationToken);
+        await context.MatchChatReads
+            .Where(r => context.Matches.Any(x => x.Id == r.MatchId && x.StartsAt < matchStartedBefore))
+            .ExecuteDeleteAsync(cancellationToken);
+        return deleted;
+    }
+
+    // ---- Kim neyi görür: her okuma bu iki kaynaktan birinden geçer. ----
+
+    /// <summary>Şu an kadrosunda olduğum maçların mesajları; aramızda engel olanın yazdıkları (iki yönde) yok.</summary>
+    private IQueryable<ChatMessage> InMyMatches(Guid userId) =>
+        context.ChatMessages.AsNoTracking().Where(m => m.MatchId != null
+            && context.Set<MatchParticipation>().Any(p => p.MatchId == m.MatchId && p.PlayerId == userId)
+            && !context.UserBlocks.Any(b => (b.BlockerId == userId && b.BlockedId == m.SenderId) || (b.BlockedId == userId && b.BlockerId == m.SenderId)));
+
+    /// <summary>Şu an arkadaşım olan etkin kişilerle mesajlar; arkadaşlık bitince (engel de bitirir) ikimizde de görünmez.</summary>
+    private IQueryable<ChatMessage> WithFriends(Guid userId) =>
+        context.ChatMessages.AsNoTracking().Where(m =>
+            (m.RecipientId == userId && ActiveFriends(userId).Any(p => p.UserId == m.SenderId))
+            || (m.SenderId == userId && m.RecipientId != null && ActiveFriends(userId).Any(p => p.UserId == m.RecipientId)));
+
+    private IQueryable<PlayerProfile> ActiveFriends(Guid userId) =>
+        context.ActivePlayerProfiles.Where(p => context.Friendships.Any(f =>
+            (f.UserAId == userId && f.UserBId == p.UserId) || (f.UserBId == userId && f.UserAId == p.UserId)));
+
+    /// <summary>Başkasının yazdığı, okuduğum andan sonraki mesajlar; hiç açmadıysam kadroya girdiğimden sonrakiler.</summary>
+    private IQueryable<ChatMessage> UnreadInMatches(Guid userId, DateTimeOffset matchesAfter) =>
+        InMyMatches(userId).Where(m => m.SenderId != userId
+            && context.Matches.Any(x => x.Id == m.MatchId && x.StartsAt > matchesAfter)
+            && !context.MatchChatReads.Any(r => r.MatchId == m.MatchId && r.UserId == userId && r.ReadUpTo >= m.SentAt)
+            && context.Set<MatchParticipation>().Any(p => p.MatchId == m.MatchId && p.PlayerId == userId && p.JoinedAt <= m.SentAt));
+
+    private IQueryable<ChatMessageRow> Rows(IQueryable<ChatMessage> messages, Guid viewerId, DateTimeOffset? before) =>
+        from message in messages
+        where before == null || message.SentAt < before
+        join sender in context.Users on message.SenderId equals sender.Id
+        join profile in context.PlayerProfiles on message.SenderId equals profile.UserId
+        orderby message.SentAt descending, message.Id
+        select new ChatMessageRow(message.Id, sender.ShortName, message.SenderId == viewerId, message.Text, message.SentAt)
+        {
+            Jersey = profile.JerseyColor != null && profile.JerseyNumber != null
+                ? new JerseySummary(profile.JerseyColor.Value, profile.JerseyNumber.Value)
+                : null,
+        };
+}

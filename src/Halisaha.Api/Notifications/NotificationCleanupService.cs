@@ -52,6 +52,13 @@ public sealed class NotificationCleanupService(IServiceScopeFactory scopes, ILog
             {
                 logger.LogInformation("Deleted {Count} expired availabilities.", availability);
             }
+
+            // Dilim 32: saklama süresi dolan mesajlar. Log'a yalnızca sayı.
+            var messages = await scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Chat.CleanUpChatHandler>().HandleAsync(cancellationToken);
+            if (messages > 0)
+            {
+                logger.LogInformation("Deleted {Count} chat messages past their retention.", messages);
+            }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

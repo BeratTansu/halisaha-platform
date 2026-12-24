@@ -90,6 +90,12 @@ else
             <p class="hint" data-rate-hint>Puan verebilmek için organizatörün seni “geldi” işaretlemesi gerekir. Puanlar maç tamamlandıktan sonra 7 gün verilebilir.</p>
         }
 
+        @if (match.Viewer.Relation is ViewerRelation.Organizer or ViewerRelation.Participant)
+        {
+            @* Dilim 32: yalnızca kadroya; sunucu da kadrodan olmayana 403 der. *@
+            <a class="button secondary wide" data-chat href="@($"/matches/{MatchId}/chat")">Kadro sohbeti</a>
+        }
+
         @foreach (var action in match.Viewer.Actions.Where(IsCommand))
         {
             <button type="button" class="@ButtonClass(action) wide" data-action="@action" disabled="@busy"

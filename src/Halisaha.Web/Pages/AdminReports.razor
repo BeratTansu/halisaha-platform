@@ -52,6 +52,10 @@ else
                 }
             </p>
             <p class="muted">@FriendText.Reason(report.Reason) · Bildiren: @(report.ReporterName ?? "silinmiş hesap") · @NotificationText.Age(report.CreatedAt, Clock)</p>
+            @if (report.MessageText is { } message)
+            {
+                <p class="report-message" data-report-message><span class="muted">Bildirilen mesaj:</span> “@message”</p>
+            }
             @if (report.Note is { } note)
             {
                 <p class="report-note">“@note”</p>

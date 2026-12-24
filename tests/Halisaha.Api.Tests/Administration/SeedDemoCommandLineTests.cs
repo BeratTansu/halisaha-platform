@@ -177,6 +177,22 @@ public sealed class SeedDemoCommandLineTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task ThereAreMessagesToRead()
+    {
+        await using var factory = await CreateFactoryAsync();
+        await RunAsync(factory);
+
+        var client = factory.CreateClient();
+        var request = new HttpRequestMessage(HttpMethod.Get, "/api/me/conversations");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client));
+        using var chats = JsonDocument.Parse(await (await client.SendAsync(request)).Content.ReadAsStringAsync());
+
+        Assert.Equal(
+            [("Mert K.", 1), ("Kerem A.", 1), (SeedDemoCommandLine.VenueName, 2)],
+            chats.RootElement.EnumerateArray().Select(c => (c.GetProperty("title").GetString(), c.GetProperty("unread").GetInt32())));
+    }
+
+    [Fact]
     public async Task TheRunningServer_NeverUsesTheDemoClock()
     {
         await using var factory = TestApp.Create(TestApp.UnusedConnectionString);

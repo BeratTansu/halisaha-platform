@@ -21,7 +21,7 @@ public static class ReportPolicy
 
     public static Report Create(
         Guid reporterId, Guid reportedId, ReportReason reason, string? note, bool acquainted, bool hasOpenReport, int reportsLastDay,
-        DateTimeOffset now)
+        DateTimeOffset now, string? messageText = null)
     {
         if (reporterId == reportedId)
         {
@@ -55,7 +55,7 @@ public static class ReportPolicy
             throw DomainException.TooManyRequests("report.too_many", "Too many reports today. Try again tomorrow.");
         }
 
-        return new Report(reporterId, reportedId, reason, cleaned, now);
+        return new Report(reporterId, reportedId, reason, cleaned, messageText, now);
     }
 
     /// <summary>Not: kontrol karakterleri boşluğa, baştaki/sondaki boşluk atılır; boşsa <c>null</c>.</summary>

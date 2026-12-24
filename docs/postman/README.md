@@ -1,6 +1,6 @@
 # Postman collection
 
-`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları → maç sonrası: oynanan kadro, özellik puanı, maçın oyuncusu → arkadaşlar, engelle ve bildir → kadro kartı ve askıya alma → müsaitlik ve havuz → forma → skor, gol ve asist → sağlık kontrolü) ve hata durumlarını sırayla dener:
+`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları → maç sonrası: oynanan kadro, özellik puanı, maçın oyuncusu → arkadaşlar, engelle ve bildir → kadro kartı ve askıya alma → müsaitlik ve havuz → forma → skor, gol ve asist → sohbet → sağlık kontrolü) ve hata durumlarını sırayla dener:
 
 | # | İstek | Beklenen |
 |---|---|---|
@@ -165,7 +165,7 @@
 | 158 | Davet önerisi (Mert, organizatör değil) | 403 `match.not_organizer` |
 | 159 | Davet önerisi (olmayan maç) | 404 `match.not_found` |
 | 160 | Bildirimlerim (Ahmet) | 200, en yeni üstte; Mert'in başvurusu `ApplicationReceived`, aktör "Mert K." (Dilim 21). `actorId` yalnızca arkadaşlık bildirimlerinde dolu, maç bildirimlerinde null (Dilim 26) |
-| 161 | Okunmamış sayısı (Ahmet) | 200 `{ count, friendRequests }`, `count` en az 1; `friendRequests` 0 (Dilim 26: Arkadaşlar sekmesinin rozeti) |
+| 161 | Okunmamış sayısı (Ahmet) | 200 `{ count, friendRequests, messages }`, `count` en az 1; `friendRequests` 0 (Dilim 26: Arkadaşlar sekmesinin rozeti) |
 | 162 | Okundu, `upTo` tarih değil | 400 `validation.failed` |
 | 163 | Okundu işaretle (Ahmet, listedeki en yeniye kadar) | 204 |
 | 164 | Okunmamış sayısı (Ahmet) | 0 |
@@ -301,7 +301,23 @@
 | 290 | İstatistiklerim (admin) | 403 `profile.required` |
 | 291 | Arkadaş sıralaması (Ahmet) | 200, ben de listedeyim |
 | 292 | Maç sonucu (giriş yok) | 401 `auth.unauthenticated` |
-| 293 | Sağlık kontrolü (anonim) | 200 `Healthy` (düz metin; veritabanı kapalı ya da il listesi boşsa 503 `Unhealthy`) |
+| 293 | Sohbet için maç aç (Ahmet, 6 gün sonra 19:00) | 201 |
+| 294 | Kadroya yaz (Ahmet) | 201 |
+| 295 | Boş mesaj (Ahmet) | 400 `chat.empty` |
+| 296 | Kadroda olmayan yazamaz (Mert) | 403 `chat.not_on_roster` |
+| 297 | Kadroda olmayan okuyamaz (Mert) | 403 `chat.not_on_roster` |
+| 298 | Mert başvurur (sohbet maçı) | 201 |
+| 299 | Ahmet kabul eder (sohbet maçı) | 204 |
+| 300 | Mert yazar | 201 |
+| 301 | Kadro sohbeti (Ahmet) | 200, eskiden yeniye; gönderenin Id'si yok |
+| 302 | Okunmamış sayısı (Ahmet) | 200, `messages: 1` |
+| 303 | Okudum (Ahmet) | 204 |
+| 304 | Sohbetlerim (Ahmet) | 200, okunmamış 0 |
+| 305 | Kendine mesaj: arkadaşın değil (Ahmet) | 404 `friend.not_found` |
+| 306 | Olmayan mesajı bildir (Ahmet) | 404 `chat.message_not_found` |
+| 307 | Kadro sohbeti (giriş yok) | 401 `auth.unauthenticated` |
+| 308 | Sohbet maçını iptal et (Ahmet) | 204 |
+| 309 | Sağlık kontrolü (anonim) | 200 `Healthy` (düz metin; veritabanı kapalı ya da il listesi boşsa 503 `Unhealthy`) |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -398,3 +414,5 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
   kota); bir çalıştırma 15 istek harcar. Her çalıştırma iki havuz maçı açar (257, 265) ve sonunda iptal eder (273–274); 259'dan
   sonra Ahmet'in Mert'e engeli kalkar (235'teki bildirim engelle birlikteydi). Mert'in müsaitliği sonunda kapatılır (270);
   bırakılsa bile seçtiği günün ertesi gece yarısı biter ve temizlik işi siler.
+- Dilim 32: sohbet (293–308) kendi maçını açar ve iptal eder. Mesaj sınırı kişi başına dakikada 20; bir çalıştırma Ahmet'ten 1,
+  Mert'ten 1 mesaj harcar. Mesajlar maçtan 30 gün sonra silinir. Arkadaşa mesaj, engel ve bildirmenin başarılı yolu Api testlerinde.

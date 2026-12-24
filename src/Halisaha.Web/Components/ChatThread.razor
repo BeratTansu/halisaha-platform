@@ -1,0 +1,257 @@
+@implements IDisposable
+@inject ChatClient ChatApi
+@inject NotificationBadge Badge
+@inject IJSRuntime Js
+@inject TimeProvider Clock
+
+@* Bir sohbet (Dilim 32): mesajlar, altta yazma alanı. Açıkken 8 saniyede bir yenilenir (gerçek zamanlı bağlantı yok). Görünen mesajlar
+   okundu sayılır. Metin düz yazılır, Blazor kaçışlar. *@
+@if (problem is not null && page is null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (page is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else
+{
+    @if (page.HasOlder || hasOlder)
+    {
+        <button type="button" class="secondary wide" data-older disabled="@busy" @onclick="OlderAsync">Daha eski mesajlar</button>
+    }
+
+    @if (messages.Count == 0)
+    {
+        <p class="muted chat-empty" data-chat-empty>@EmptyHint</p>
+    }
+
+    <ol class="chat" aria-label="Mesajlar">
+        @foreach (var (message, index) in messages.Select((m, i) => (m, i)))
+        {
+            var day = DayOf(message);
+            @if (index == 0 || DayOf(messages[index - 1]) != day)
+            {
+                <li class="chat-day">@ChatText.Day(day, Today)</li>
+            }
+
+            <li @key="message.Id" class="@(message.IsMine ? "bubble-row mine" : "bubble-row")" data-message="@message.Id">
+                @if (!message.IsMine)
+                {
+                    <Avatar Name="@message.SenderName" Jersey="message.Jersey" Size="small" />
+                }
+                <div class="bubble">
+                    @if (!message.IsMine && ShowNames)
+                    {
+                        <span class="bubble-name">@message.SenderName</span>
+                    }
+                    <span class="bubble-text">@message.Text</span>
+                    <time class="bubble-time" datetime="@message.SentAt.ToString("O")">@TimeZoneInfo.ConvertTime(message.SentAt, Clock.LocalTimeZone).ToString("HH:mm")</time>
+                </div>
+                @if (!message.IsMine)
+                {
+                    <button type="button" class="bubble-more" data-more aria-label="@($"{message.SenderName}: engelle ya da bildir")" @onclick="() => acting = message">⋯</button>
+                }
+            </li>
+        }
+    </ol>
+
+    <div class="chat-compose">
+        @if (problem is not null)
+        {
+            <p class="form-error" role="alert">@problem</p>
+        }
+        @if (done is not null)
+        {
+            <p class="notice" role="status">@done</p>
+        }
+        @if (page.CanWrite)
+        {
+            <form class="chat-form" @onsubmit="SendAsync" @onsubmit:preventDefault>
+                <label class="visually-hidden" for="chat-text">Mesaj</label>
+                <input id="chat-text" type="text" maxlength="@ChatText.MaxLength" autocomplete="off" enterkeyhint="send" placeholder="Mesaj yaz"
+                       @bind="text" @bind:event="oninput" />
+                <button type="submit" class="primary" data-send disabled="@(busy || string.IsNullOrWhiteSpace(text))">Gönder</button>
+            </form>
+            @if (text.Length > ChatText.MaxLength - 100)
+            {
+                <p class="hint" data-left>@text.Length / @ChatText.MaxLength</p>
+            }
+        }
+        else
+        {
+            <p class="hint" data-closed>Bu sohbet kapandı; yalnızca okunur.</p>
+        }
+    </div>
+}
+
+@if (acting is { } target)
+{
+    <BlockOrReportSheet MessageId="target.Id" PlayerName="@target.SenderName" OnClose="() => acting = null" OnDone="BlockedAsync" />
+}
+
+@code {
+    private static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(8);
+
+    /// <summary><see cref="ChatClient.OfMatch"/> ya da <see cref="ChatClient.OfFriend"/>.</summary>
+    [Parameter, EditorRequired]
+    public string Thread { get; set; } = "";
+
+    /// <summary>Kadro sohbetinde kimin yazdığı balonda; birebirde zaten belli.</summary>
+    [Parameter]
+    public bool ShowNames { get; set; }
+
+    [Parameter]
+    public string EmptyHint { get; set; } = "Henüz mesaj yok.";
+
+    /// <summary>İlk okumadan sonra: sayfanın başlığı.</summary>
+    [Parameter]
+    public EventCallback<ChatThreadPage> OnLoaded { get; set; }
+
+    private readonly CancellationTokenSource disposed = new();
+    private readonly List<ChatMessage> messages = [];
+    private ChatThreadPage? page;
+    private ChatMessage? acting;
+    private string text = "";
+    private string? problem;
+    private string? done;
+    private bool hasOlder;
+    private bool busy;
+    private bool scrollToEnd;
+    private bool forceEnd;
+
+    private DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Clock.GetUtcNow(), Clock.LocalTimeZone).DateTime);
+
+    private DateOnly DayOf(ChatMessage message) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(message.SentAt, Clock.LocalTimeZone).DateTime);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        _ = PollAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (scrollToEnd)
+        {
+            scrollToEnd = false;
+            await Js.InvokeVoidAsync("halisahaChat.toEnd", forceEnd);
+        }
+    }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    private async Task PollAsync()
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(PollEvery);
+            while (await timer.WaitForNextTickAsync(disposed.Token))
+            {
+                await InvokeAsync(RefreshAsync);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Sayfa kapandı.
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        problem = null;
+        await RefreshAsync();
+    }
+
+    /// <summary>Son sayfayı okur, yenileri ekler. Yenileme hatası sessiz: eski mesajlar ekranda, sonraki tur yeniden dener.</summary>
+    private async Task RefreshAsync()
+    {
+        var result = await ChatApi.ReadAsync(Thread, cancellationToken: disposed.Token);
+        if (result.Value is not { } value)
+        {
+            // Artık göremiyorsam (kadrodan çıktım, arkadaşlık bitti) eski mesajlar da ekranda kalmaz.
+            if (page is null || result.Error is { Status: System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.NotFound })
+            {
+                (page, problem) = (null, ChatText.Problem(result.Unreachable, result.Error));
+                messages.Clear();
+                StateHasChanged();
+            }
+
+            return;
+        }
+
+        var first = page is null;
+        if (first)
+        {
+            hasOlder = value.HasOlder;
+        }
+
+        page = value with { HasOlder = false };
+        var known = messages.Select(m => m.Id).ToHashSet();
+        var fresh = value.Messages.Where(m => !known.Contains(m.Id)).ToList();
+        if (fresh.Count > 0)
+        {
+            messages.AddRange(fresh);
+            (scrollToEnd, forceEnd) = (true, first || fresh.Any(m => m.IsMine));
+            if (fresh.Any(m => !m.IsMine))
+            {
+                await ChatApi.MarkReadAsync(Thread, messages[^1].SentAt, disposed.Token);
+                await Badge.RefreshAsync(disposed.Token);
+            }
+        }
+
+        if (first)
+        {
+            await OnLoaded.InvokeAsync(value);
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task OlderAsync()
+    {
+        busy = true;
+        var result = await ChatApi.ReadAsync(Thread, messages[0].SentAt, disposed.Token);
+        busy = false;
+        if (result.Value is not { } older)
+        {
+            problem = ChatText.Problem(result.Unreachable, result.Error);
+            return;
+        }
+
+        messages.InsertRange(0, older.Messages);
+        hasOlder = older.HasOlder;
+    }
+
+    private async Task SendAsync()
+    {
+        if (busy || string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        (busy, problem, done) = (true, null, null);
+        var result = await ChatApi.SendAsync(Thread, text.Trim(), disposed.Token);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            problem = ChatText.Problem(result.Unreachable, result.Error); // yazdığı kaybolmaz
+            return;
+        }
+
+        text = "";
+        await RefreshAsync();
+    }
+
+    private async Task BlockedAsync(string sentence)
+    {
+        (acting, done) = (null, sentence);
+        messages.Clear(); // engellenenin yazdıkları artık gelmez: baştan oku
+        page = null;
+        await LoadAsync();
+    }
+}

@@ -1,0 +1,24 @@
+@page "/matches/{MatchId:guid}/chat"
+@layout AppLayout
+@inject TimeProvider Clock
+
+<PageTitle>Kadro sohbeti · @Brand.Name</PageTitle>
+
+@* Kadronun sohbeti (Dilim 32): yalnızca kadrodakiler. *@
+<BackLink Href="@($"/matches/{MatchId}")" Text="Maça dön" />
+<h1>Kadro sohbeti</h1>
+@if (loaded?.MatchStartsAt is { } startsAt)
+{
+    <p class="muted chat-about">@MatchText.When(startsAt, Clock) · @loaded.Title</p>
+}
+
+<ChatThread @key="MatchId" Thread="@ChatClient.OfMatch(MatchId)" ShowNames="true" OnLoaded="p => loaded = p"
+            EmptyHint="Henüz mesaj yok. Buluşma yeri, forma rengi, geç kalma: buraya yaz, bütün kadro görsün." />
+<p class="hint">Yalnızca kadrodakiler görür. Maçtan @Legal.LegalText.MatchChatDays gün sonra silinir.</p>
+
+@code {
+    [Parameter]
+    public Guid MatchId { get; set; }
+
+    private ChatThreadPage? loaded;
+}

@@ -31,6 +31,9 @@ public class HalisahaDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     public DbSet<Suspension> Suspensions => Set<Suspension>();
     public DbSet<PlayerAvailability> PlayerAvailabilities => Set<PlayerAvailability>();
 
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<MatchChatRead> MatchChatReads => Set<MatchChatRead>();
+
     /// <summary>
     /// "Etkin profil" (Dilim 26 Parti 2): silinmemiş ve askıda değil (<see cref="PlayerProfile.IsActive"/>'in SQL'i). Profil gerektiren
     /// her soru, listeler ve arama bunu kullanır; tanım tek yerde, yeni bir durum eklenirse tek satır değişir. Sorgunun içinde

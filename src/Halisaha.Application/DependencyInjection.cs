@@ -94,6 +94,19 @@ public static class DependencyInjection
         services.AddScoped<RecordAttendanceHandler>();
         services.AddScoped<GetAttendanceHandler>();
 
+        // Sohbet (Dilim 32).
+        services.AddScoped<Commands.Chat.SendMatchMessageHandler>();
+        services.AddScoped<Commands.Chat.SendDirectMessageHandler>();
+        services.AddScoped<Commands.Chat.MarkMatchChatReadHandler>();
+        services.AddScoped<Commands.Chat.MarkDirectChatReadHandler>();
+        services.AddScoped<Commands.Chat.ReportMessageHandler>();
+        services.AddScoped<Commands.Chat.BlockMessageSenderHandler>();
+        services.AddScoped<Commands.Chat.CleanUpChatHandler>();
+        services.AddScoped<Queries.Chat.GetMatchChatHandler>();
+        services.AddScoped<Queries.Chat.GetDirectChatHandler>();
+        services.AddScoped<Queries.Chat.ListConversationsHandler>();
+        services.AddScoped<Queries.Chat.CountUnreadMessagesHandler>();
+
         // Skor, gol, asist (Dilim 30).
         services.AddScoped<Commands.Stats.EnterScoreHandler>();
         services.AddScoped<Commands.Stats.DeclareStatsHandler>();

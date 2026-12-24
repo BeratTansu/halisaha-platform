@@ -1,0 +1,24 @@
+@page "/friends/{FriendId:guid}/messages"
+@layout AppLayout
+
+<PageTitle>Mesajlar · @Brand.Name</PageTitle>
+
+@* Arkadaşla birebir mesaj (Dilim 32). Arkadaşlık bitince iki tarafta da kapanır. *@
+<BackLink Href="@($"/friends/{FriendId}")" Text="Profil" />
+<div class="friend-head">
+    @if (loaded is not null)
+    {
+        <Avatar Name="@loaded.Title" Jersey="loaded.Jersey" />
+    }
+    <h1>@(loaded?.Title ?? "Mesajlar")</h1>
+</div>
+
+<ChatThread @key="FriendId" Thread="@ChatClient.OfFriend(FriendId)" OnLoaded="p => loaded = p" EmptyHint="Henüz mesaj yok. İlk mesajı sen yaz." />
+<p class="hint">Mesajlar @Legal.LegalText.DirectMessageDays gün sonra silinir.</p>
+
+@code {
+    [Parameter]
+    public Guid FriendId { get; set; }
+
+    private ChatThreadPage? loaded;
+}

@@ -108,10 +108,10 @@ public sealed record ReportPlayerRequest(Guid UserId, ReportReason Reason, strin
 /// </summary>
 public sealed record AdminReportResponse(
     Guid Id, string? ReporterName, Guid ReportedId, string ReportedName, ReportReason Reason, string? Note,
-    DateTimeOffset CreatedAt, DateTimeOffset? ReviewedAt, int ReportedOpenReports, bool ReportedSuspended)
+    DateTimeOffset CreatedAt, DateTimeOffset? ReviewedAt, int ReportedOpenReports, bool ReportedSuspended, string? MessageText)
 {
     public static AdminReportResponse From(AdminReportResult r) =>
-        new(r.Id, r.ReporterName, r.ReportedId, r.ReportedName, r.Reason, r.Note, r.CreatedAt, r.ReviewedAt, r.ReportedOpenReports, r.ReportedSuspended);
+        new(r.Id, r.ReporterName, r.ReportedId, r.ReportedName, r.Reason, r.Note, r.CreatedAt, r.ReviewedAt, r.ReportedOpenReports, r.ReportedSuspended, r.MessageText);
 }
 
 /// <summary><c>{ reason, note }</c>: kadro kartından bildir (Parti 2).</summary>

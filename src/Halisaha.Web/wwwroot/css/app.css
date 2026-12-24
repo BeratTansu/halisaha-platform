@@ -2241,6 +2241,7 @@ form > .button.wide {
 
 .count-dot {
     display: inline-block;
+    box-sizing: border-box;
     min-width: 18px;
     margin-left: var(--space-1);
     padding: 0 5px;
@@ -2250,6 +2251,7 @@ form > .button.wide {
     font-size: 0.7rem;
     font-weight: 800;
     line-height: 18px;
+    text-align: center;
 }
 
 .friend-tabs,
@@ -3523,4 +3525,155 @@ main:has(.landing) {
     padding: 0 6px;
     font-size: 0.9rem;
     white-space: nowrap;
+}
+
+/* ---------- Dilim 32: sohbet ---------- */
+.inbox-tabs {
+    margin-bottom: var(--space-3);
+}
+
+.inbox-tabs .segment {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    text-decoration: none;
+}
+
+.inbox-tabs .segment[aria-current="page"] {
+    border-color: var(--amber);
+    background: var(--amber);
+    color: var(--amber-ink);
+}
+
+.chat {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: var(--space-3) 0;
+    padding: 0;
+    list-style: none;
+}
+
+.chat-about {
+    margin: 0;
+}
+
+.chat-empty {
+    margin: var(--space-6) auto;
+    max-width: 30ch;
+    text-align: center;
+}
+
+.chat-day {
+    margin: var(--space-3) 0 var(--space-1);
+    color: var(--muted);
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-align: center;
+}
+
+.bubble-row {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+}
+
+.bubble-row.mine {
+    justify-content: flex-end;
+}
+
+.bubble {
+    display: flex;
+    flex-direction: column;
+    max-width: 74%;
+    padding: 8px 12px 6px;
+    border: 1px solid var(--line);
+    border-radius: 14px 14px 14px 4px;
+    background: var(--surface);
+}
+
+.mine .bubble {
+    border-color: transparent;
+    border-radius: 14px 14px 4px 14px;
+    background: var(--turf-soft);
+}
+
+.bubble-name {
+    color: var(--info);
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.bubble-text {
+    overflow-wrap: anywhere;
+}
+
+.bubble-time {
+    align-self: flex-end;
+    color: var(--muted);
+    font-size: 0.72rem;
+}
+
+.bubble-more {
+    flex: none;
+    width: var(--touch);
+    min-height: var(--touch);
+    padding: 0;
+    color: var(--muted);
+}
+
+/* Yazma alanı alt sekmelerin hemen üstünde durur. */
+.chat-compose {
+    position: sticky;
+    bottom: calc(56px + env(safe-area-inset-bottom));
+    margin: 0 -20px;
+    padding: var(--space-2) 20px;
+    background: var(--ground);
+}
+
+.chat-form {
+    flex-direction: row;
+    gap: var(--space-2);
+}
+
+.chat-form input {
+    flex: 1;
+    min-width: 0;
+}
+
+.chat-form button {
+    margin: 0;
+}
+
+.conversation .col {
+    min-width: 0;
+}
+
+.conversation-last {
+    overflow: hidden;
+    font-size: 0.9rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.conversation.unread .conversation-last {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.conversation-end {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-1);
+    font-size: 0.8rem;
+}
+
+.report-message {
+    padding: var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--surface-sunk);
+    overflow-wrap: anywhere;
 }

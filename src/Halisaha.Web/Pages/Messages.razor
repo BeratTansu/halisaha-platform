@@ -1,0 +1,79 @@
+@page "/messages"
+@layout AppLayout
+@implements IDisposable
+@inject ChatClient ChatApi
+@inject TimeProvider Clock
+
+<PageTitle>Mesajlar · @Brand.Name</PageTitle>
+
+@* Mesajlar (Dilim 32): zil sekmesinin ikinci yarısı. Maç sohbetleri ve arkadaşlar tek listede, yenisi üstte. *@
+<div class="page-head">
+    <h1>Mesajlar</h1>
+</div>
+<InboxTabs />
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (conversations is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else if (conversations.Count == 0)
+{
+    <EmptyState Title="Henüz mesajın yok." Text="Kadrosunda olduğun maçın sayfasından kadroya, arkadaşının profilinden ona yazabilirsin." />
+}
+else
+{
+    <ul class="friend-list">
+        @foreach (var chat in conversations)
+        {
+            <li>
+                <a class="friend-row conversation@(chat.Unread > 0 ? " unread" : "")" data-conversation="@(chat.MatchId ?? chat.FriendId)"
+                   href="@(chat.MatchId is { } match ? $"/matches/{match}/chat" : $"/friends/{chat.FriendId}/messages")">
+                    @if (chat.MatchId is not null)
+                    {
+                        <span class="avatar" aria-hidden="true"><Icon Name="users" /></span>
+                    }
+                    else
+                    {
+                        <Avatar Name="@chat.Title" Jersey="chat.Jersey" />
+                    }
+                    <span class="col">
+                        <span class="name">@(chat.MatchStartsAt is { } startsAt ? $"{MatchText.When(startsAt, Clock)} · {chat.Title}" : chat.Title)</span>
+                        <span class="muted conversation-last">@(chat.LastIsMine ? "Sen: " : chat.MatchId is not null ? $"{chat.LastSenderName}: " : "")@chat.LastText</span>
+                    </span>
+                    <span class="conversation-end">
+                        <span class="muted">@NotificationText.Age(chat.LastAt, Clock)</span>
+                        @if (chat.Unread > 0)
+                        {
+                            <span class="count-dot" aria-label="@($"{chat.Unread} yeni mesaj")">@NotificationText.Count(chat.Unread)</span>
+                        }
+                    </span>
+                </a>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private List<Conversation>? conversations;
+    private string? problem;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    private async Task LoadAsync()
+    {
+        problem = null;
+        var result = await ChatApi.ConversationsAsync(disposed.Token);
+        (conversations, problem) = (result.Value, result.Value is null ? MatchText.Problem(result) : null);
+    }
+}

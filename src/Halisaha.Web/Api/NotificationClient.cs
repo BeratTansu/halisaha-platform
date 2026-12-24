@@ -51,5 +51,5 @@ public sealed class NotificationClient(HttpClient http)
     public Task<ApiResult> MarkReadAsync(DateTimeOffset upTo, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PostAsJsonAsync("api/me/notifications/read", new { upTo }, ApiJson.Options, ct), cancellationToken);
 
-    public sealed record UnreadCount(int Count, int FriendRequests = 0);
+    public sealed record UnreadCount(int Count, int FriendRequests = 0, int Messages = 0);
 }

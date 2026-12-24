@@ -21,19 +21,26 @@ public class Report
     /// <summary>İsteğe bağlı kısa not (en fazla <see cref="ReportPolicy.MaxNoteLength"/>); boşsa <c>null</c>.</summary>
     public string? Note { get; private set; }
 
+    /// <summary>
+    /// Bir mesajdan bildirildiyse o mesajın metni (Dilim 32): mesaj silinse de yönetici neyin bildirildiğini görsün. Bildirimle birlikte
+    /// saklanır ve silinir. Sohbetin geri kalanını yönetici göremez.
+    /// </summary>
+    public string? MessageText { get; private set; }
+
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset? ReviewedAt { get; private set; }
     public Guid? ReviewedById { get; private set; }
 
     private Report() { } // EF Core
 
-    internal Report(Guid reporterId, Guid reportedId, ReportReason reason, string? note, DateTimeOffset now)
+    internal Report(Guid reporterId, Guid reportedId, ReportReason reason, string? note, string? messageText, DateTimeOffset now)
     {
         Id = Guid.NewGuid();
         ReporterId = reporterId;
         ReportedId = reportedId;
         Reason = reason;
         Note = note;
+        MessageText = messageText;
         CreatedAt = now;
     }
 
