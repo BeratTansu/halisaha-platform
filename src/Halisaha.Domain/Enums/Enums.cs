@@ -68,6 +68,29 @@ public enum NotificationType
     MatchReminder = 20,
     WeeklyCallReminder = 21,
     WeeklyDeclined = 22,
+
+    // Dilim 36: önerdiğin saha eklendi. Maça bağlı değil, aktörü yok (yöneticinin adı söylenmez).
+    VenueSuggestionApproved = 23,
+}
+
+/// <summary>Sahanın üstü (Dilim 36c). <c>Both</c>: işletmede ikisi de var. Bilinmiyorsa boş. Sayı olarak saklanır: yalnızca sona eklenir.</summary>
+public enum VenueCover { Open = 1, Covered = 2, Both = 3 }
+
+/// <summary>Saha önerisinin durumu (Dilim 36c). Sayı olarak saklanır: yalnızca sona eklenir.</summary>
+public enum VenueSuggestionStatus { Pending = 1, Approved = 2, AlreadyListed = 3, NotVerified = 4 }
+
+/// <summary>Yöneticinin yaptığı iş (Dilim 36b, işlem kaydı). Sayı olarak saklanır: yeniden numaralanmaz, yalnızca sona eklenir.</summary>
+public enum AdminActionType
+{
+    VenueCreated = 1,
+    VenueUpdated = 2,
+    VenueClosed = 3,
+    VenueReopened = 4,
+    MemberSuspended = 5,
+    SuspensionLifted = 6,
+    ReportReviewed = 7,
+    SuggestionApproved = 8,
+    SuggestionDeclined = 9,
 }
 
 /// <summary>Bir arkadaşlığın nasıl kurulduğu (Dilim 26): kodla gönderilen istek kabul edildi ya da davet bağlantısı. Sayı olarak saklanır.</summary>
