@@ -1,8 +1,11 @@
+@inject IJSRuntime Js
+
 @* Geri bağlantısı (Dilim 15): her sayfada aynı yükseklik ve görünüm. Href verilirse o sayfaya (Yönet, Puan ver: "Maça dön"),
-   verilmezse tarayıcı geçmişinde bir adım (maç sayfası: Ara'dan da Maçlarım'dan da gelinir). *@
+   verilmezse tarayıcı geçmişinde bir adım (maç sayfası: Ara'dan da Maçlarım'dan da gelinir).
+   Satır içi onclick="…" yazılmaz: yayındaki CSP (deploy/caddy/Caddyfile) onu engeller, düğme sessizce ölür. *@
 @if (Href is null)
 {
-    <button type="button" class="back" onclick="history.back()"><Icon Name="back" />@Text</button>
+    <button type="button" class="back" @onclick="GoBack"><Icon Name="back" />@Text</button>
 }
 else
 {
@@ -10,6 +13,8 @@ else
 }
 
 @code {
+    private async Task GoBack() => await Js.InvokeVoidAsync("history.back");
+
     [Parameter]
     public string? Href { get; set; }
 

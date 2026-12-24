@@ -90,7 +90,7 @@ public sealed class SeedDemoCommandLineTests(ApiFixture fixture)
 
         Assert.Equal(SeedDemoCommandLine.Success, await RunAsync(factory));
 
-        Assert.Equal((18, 2, 2, 6, 4), (
+        Assert.Equal((18, 3, 2, 6, 5), (
             await QueryAsync(factory, c => c.PlayerProfiles.CountAsync()),
             await QueryAsync(factory, c => c.Venues.CountAsync()),
             await QueryAsync(factory, c => c.Matches.CountAsync(m => m.Description == "Demo maçı")),
@@ -174,6 +174,25 @@ public sealed class SeedDemoCommandLineTests(ApiFixture fixture)
             [NotificationType.ApplicationReceived, NotificationType.ApplicationReceived, NotificationType.InvitationReceived,
                 NotificationType.FriendRequestReceived, NotificationType.StatsAwaitingApproval],
             await QueryAsync(factory, c => c.Notifications.Where(n => n.RecipientUserId == ahmet && n.ReadAt == null).Select(n => n.Type).OrderBy(t => t).ToListAsync()));
+    }
+
+    /// <summary>Dilim 34: Ara ekranı gün çipleri, ücretler ve komşu ilçedeki maçla açılır.</summary>
+    [Fact]
+    public async Task TheSearchPage_HasDaysPricesAndANeighbouringDistrict()
+    {
+        await using var factory = await CreateFactoryAsync();
+        await RunAsync(factory);
+
+        var client = factory.CreateClient();
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/matches/search") { Content = JsonContent.Create(new { }) };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await LoginAsync(client));
+        using var json = JsonDocument.Parse(await (await client.SendAsync(request)).Content.ReadAsStringAsync());
+
+        Assert.Equal(4, json.RootElement.GetProperty("items").GetArrayLength());
+        Assert.Contains(json.RootElement.GetProperty("items").EnumerateArray(), i => i.GetProperty("pricePerPlayer").ValueKind == JsonValueKind.Number);
+        Assert.True(json.RootElement.GetProperty("days").GetArrayLength() >= 3);
+        var neighbour = Assert.Single(json.RootElement.GetProperty("nearby").GetProperty("items").EnumerateArray());
+        Assert.Equal(SeedDemoCommandLine.NeighbourVenueName, neighbour.GetProperty("venue").GetProperty("name").GetString());
     }
 
     [Fact]

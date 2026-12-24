@@ -111,12 +111,16 @@ internal sealed class SuggestionQueries(HalisahaDbContext context) : ISuggestion
                 m.Venue.DistrictId,
                 DistrictName = m.Venue.District!.Name,
                 m.Venue.District.ProvinceId,
+                m.PricePerPlayer,
             })
             .ToListAsync(cancellationToken);
 
         return [.. rows.Select(r => new SuggestionMatchRow(
             r.Id, r.Type, r.StartsAt, r.Capacity, r.Guests, r.RosterIds, r.FormationA, r.FormationB,
             [.. r.MemberLines.Concat(r.GuestLines).OfType<Position>()],
-            r.VenueId, r.VenueName, r.DistrictId, r.DistrictName, r.ProvinceId))];
+            r.VenueId, r.VenueName, r.DistrictId, r.DistrictName, r.ProvinceId)
+        {
+            PricePerPlayer = r.PricePerPlayer,
+        })];
     }
 }

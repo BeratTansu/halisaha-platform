@@ -36,7 +36,10 @@ public sealed record SuggestionMatchRow(
     string VenueName,
     int DistrictId,
     string DistrictName,
-    int ProvinceId);
+    int ProvinceId)
+{
+    public int? PricePerPlayer { get; init; }
+}
 
 /// <summary>Öneri sorguları (Dilim 20). Entity yüklemez, projeksiyon yapar; her metot tek SQL komutu.</summary>
 public interface ISuggestionQueries

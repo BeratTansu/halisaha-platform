@@ -853,7 +853,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"teamSize\": 7,\n  \"externalPlayerCount\": 2,\n  \"description\": \"Kramponsuz gelmeyin.\"\n}",
+              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"teamSize\": 7,\n  \"externalPlayerCount\": 2,\n  \"description\": \"Kramponsuz gelmeyin.\",\n  \"pricePerPlayer\": 350\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1013,6 +1013,7 @@
                   "    pm.response.to.have.status(200);",
                   "    const json = pm.response.json();",
                   "    pm.expect(json.state).to.eql('Open');",
+                  "    pm.expect(json.pricePerPlayer).to.eql(350); // Dilim 34",
                   "    pm.expect(json.missingPlayers).to.eql(11); // 14 - (2 dışarıdan + organizatör)",
                   "    pm.expect(json.venue.id).to.eql(Number(pm.collectionVariables.get('matchVenueId')));",
                   "});",
@@ -1085,10 +1086,12 @@
                   "pm.test('200 + yeni maç mesafesiyle listede', () => {",
                   "    pm.response.to.have.status(200);",
                   "    const json = pm.response.json();",
-                  "    pm.expect(Object.keys(json).sort()).to.eql(['hasMore', 'items', 'page', 'pageSize']);",
+                  "    pm.expect(Object.keys(json).sort()).to.eql(['days', 'hasMore', 'items', 'nearby', 'page', 'pageSize']);",
                   "    const match = json.items.find(m => m.id === pm.collectionVariables.get('matchId'));",
                   "    pm.expect(match, 'yeni maç listede').to.exist;",
                   "    pm.expect(match.distanceKm).to.be.a('number').and.to.be.below(1);",
+                  "    pm.expect(match.pricePerPlayer).to.eql(350);",
+                  "    pm.expect(json.nearby).to.eql(null); // konumla aramada çevre zaten listede",
                   "});"
                 ]
               }
@@ -14589,6 +14592,158 @@
           }
         }
       ]
+    },
+    {
+      "name": "Search extras",
+      "item": [
+        {
+          "name": "316. Maç ara, yarın → 200, yalnızca yarın başlayanlar",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Türkiye saatiyle yarın.",
+                  "pm.collectionVariables.set('tomorrow', new Date(Date.now() + 27 * 3600 * 1000).toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Liste yalnızca o günden, çipler yedi günden', () => {",
+                  "    pm.response.to.have.status(200);",
+                  "    const json = pm.response.json();",
+                  "    const turkishDay = at => new Date(Date.parse(at) + 3 * 3600 * 1000).toISOString().slice(0, 10);",
+                  "    pm.expect(json.items.every(m => turkishDay(m.startsAt) === pm.collectionVariables.get('tomorrow'))).to.eql(true);",
+                  "    pm.expect(json.days).to.be.an('array');",
+                  "    pm.expect(json.days.every(d => d.matches > 0 && d.missingPlayers > 0)).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "search"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"day\": \"{{tomorrow}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "317. Maç ara, geçmiş gün → 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 validation.failed, day', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().code).to.eql('validation.failed');",
+                  "    pm.expect(Object.keys(pm.response.json().errors)).to.eql(['day']);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches",
+                "search"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"day\": \"2020-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "318. Maç aç, ücret 0 → 400 match.invalid_price",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 match.invalid_price', () => {",
+                  "    pm.response.to.have.status(400);",
+                  "    pm.expect(pm.response.json().code).to.eql('match.invalid_price');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/matches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "matches"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"venueId\": {{matchVenueId}},\n  \"type\": \"Mixed\",\n  \"startsAt\": \"{{startsAt}}\",\n  \"teamSize\": 7,\n  \"externalPlayerCount\": 2,\n  \"description\": \"Kramponsuz gelmeyin.\",\n  \"pricePerPlayer\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      }
     }
   ],
   "variable": [

@@ -142,6 +142,13 @@ else
         <GuestRows Rows="form.Guests" Max="form.MaxGuests" />
         <FieldError Id="external-error" Message="@(Error(nameof(NewMatchForm.ExternalPlayerCount)) ?? Error(nameof(NewMatchForm.Guests)))" />
 
+        @* Dilim 34: yalnızca bilgi; para uygulamadan geçmez. İlan çözümü doldurmaz. *@
+        <label for="price">Kişi başı ücret, TL (isteğe bağlı)</label>
+        <input id="price" type="text" inputmode="numeric" autocomplete="off" maxlength="6" @bind="form.Price"
+               aria-invalid="@Invalid(nameof(NewMatchForm.Price))" aria-describedby="price-hint price-error" />
+        <p id="price-hint" class="hint">Kartta görünür. Ödeme uygulamadan geçmez, sahada toplanır. Maç açıldıktan sonra değişmez.</p>
+        <FieldError Id="price-error" Message="@Error(nameof(NewMatchForm.Price))" />
+
         <label for="description">Açıklama (isteğe bağlı)</label>
         <textarea id="description" rows="3" maxlength="@NewMatchForm.MaxDescriptionLength" @bind="form.Description" @bind:event="oninput"
                   aria-invalid="@Invalid(nameof(NewMatchForm.Description))"></textarea>

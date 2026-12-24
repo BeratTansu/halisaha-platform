@@ -10,7 +10,8 @@ Burdur Mehmet Akif Ersoy Üniversitesi, Yazılım Mühendisliği bitirme projesi
 ## Neler var
 
 - Maç açma, başvuru, davet, kadro, +1 misafir
-- Konuma, ilçeye ve oyuncuya uygun maç araması; müsaitlik havuzu
+- Konuma, ilçeye, güne ve oyuncuya uygun maç araması (gün başına maç sayısı, az maç varsa yakın ilçeler); müsaitlik havuzu
+- Kişi başı ücret bilgisi (isteğe bağlı; ödeme uygulamadan geçmez)
 - **Takım dengeleme:** genetik algoritma; güç, pozisyon uyumu, hat eşleşmesi, özellik dengesi ve çeşitliliği birlikte iyileştirir.
   Deneyler ve başka yöntemlerle karşılaştırma: [`experiments/`](experiments/README.md)
 - **İlan çözümleme:** "Yarın 21:00 Kartal, 7'ye 7, 3 kişi eksik" metninden formu bir dil modeli doldurur (Groq). Anahtar yoksa özellik

@@ -20,6 +20,11 @@
             <span class="badge @RelationClass">@relation</span>
         }
         <span class="muted">@MatchText.Type(Type) · @MatchText.Size(TeamSize)</span>
+        @* Dilim 34: yazılmadıysa hiçbir şey yazmaz ("ücretsiz" demek değil). *@
+        @if (PricePerPlayer is { } price)
+        {
+            <span class="muted" data-price>@MatchText.Price(price)</span>
+        }
     </span>
     @* Dilim 26 (V5 A): kadrodaki arkadaşın; yüz + cümle. Kadro zaten herkese açık. *@
     @if (Friends is { } friends)
@@ -61,6 +66,9 @@
 
     [Parameter]
     public ViewerRelation? MyStatus { get; set; }
+
+    [Parameter]
+    public int? PricePerPlayer { get; set; }
 
     /// <summary>Dilim 26: bu maçtaki arkadaşların ("Mert bu maçta"); yoksa çizilmez.</summary>
     [Parameter]

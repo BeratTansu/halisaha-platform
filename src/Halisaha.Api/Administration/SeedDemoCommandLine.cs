@@ -38,6 +38,9 @@ internal static class SeedDemoCommandLine
     public const string Password = "halisaha-demo-1";
     public const string VenueName = "Demo Halı Saha";
     public const string SecondVenueName = "Demo Arena";
+
+    /// <summary>Komşu ilçedeki saha (Dilim 34): "Yakın ilçelerden" bölümü dolu görünsün.</summary>
+    public const string NeighbourVenueName = "Demo Sahil Saha";
     public const string FullMatchDescription = "Demo maçı";
 
     private const int TeamSize = 7;
@@ -47,6 +50,7 @@ internal static class SeedDemoCommandLine
     private const int MemberSinceDays = 42;
     private const string Province = "İstanbul";
     private const string District = "Kadıköy";
+    private const string NeighbourDistrict = "Üsküdar";
 
     /// <param name="Attributes">Hız, şut, pas, teknik, savunma: profil sorusunun cevabı, 1–4.</param>
     /// <param name="Goalkeeping">Yalnızca birinci ya da ikinci hattı kale olana sorulur.</param>
@@ -112,7 +116,8 @@ internal static class SeedDemoCommandLine
                 ?? throw new InvalidOperationException($"{Verb} needs the {nameof(DemoClock)}.");
             clock.Reset();
             var now = clock.GetUtcNow();
-            var districtId = await FindDistrictAsync(services);
+            var districtId = await FindDistrictAsync(services, District);
+            var neighbourId = await FindDistrictAsync(services, NeighbourDistrict);
 
             clock.Set(now.AddDays(-MemberSinceDays));
             var ids = new Dictionary<string, Guid>();
@@ -124,7 +129,8 @@ internal static class SeedDemoCommandLine
             clock.Reset();
             var venueId = await EnsureVenueAsync(services, districtId, VenueName, "Demo Sokak 1", 40.9819, 29.0576);
             var secondVenueId = await EnsureVenueAsync(services, districtId, SecondVenueName, "Demo Caddesi 7", 40.9903, 29.0290);
-            var story = new DemoStory(services, clock, ids, districtId, venueId, secondVenueId);
+            var neighbourVenueId = await EnsureVenueAsync(services, neighbourId, NeighbourVenueName, "Demo Sahil Yolu 3", 41.0255, 29.0160);
+            var story = new DemoStory(services, clock, ids, districtId, venueId, secondVenueId, neighbourVenueId);
             var startsAt = DemoStory.AtHour(now, 1, StartHour);
             var matchId = await story.TellAsync(now, startsAt);
 
@@ -147,12 +153,12 @@ internal static class SeedDemoCommandLine
         }
     }
 
-    private static Task<int> FindDistrictAsync(IServiceProvider services) =>
+    private static Task<int> FindDistrictAsync(IServiceProvider services, string name) =>
         InScopeAsync<ILocationQueries, int>(services, async locations =>
         {
             var province = (await locations.ListProvincesAsync(CancellationToken.None)).SingleOrDefault(p => p.Name == Province);
             var districts = province is null ? null : await locations.ListDistrictsAsync(province.Id, CancellationToken.None);
-            return districts?.SingleOrDefault(d => d.Name == District)?.Id
+            return districts?.SingleOrDefault(d => d.Name == name)?.Id
                 ?? throw DomainException.NotFound("demo.no_locations", "Provinces are not loaded. Run 'dotnet ef database update' first.");
         });
 

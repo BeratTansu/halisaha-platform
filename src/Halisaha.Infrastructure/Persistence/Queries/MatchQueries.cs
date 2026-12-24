@@ -59,6 +59,7 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
          {
              // Dilim 22: açıklanmış MVP'ler; üyenin adı kullanıcı tablosundan (silinmişse anonim), +1'inki maçtan.
              MvpRevealedAt = match.MvpRevealedAt,
+             PricePerPlayer = match.PricePerPlayer,
              MvpWinners = match.Mvps
                  .Select(x => new MvpWinnerResult(
                      x.PlayerId != null
@@ -223,96 +224,137 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
 
     public async Task<IReadOnlyList<MatchSearchRow>> SearchAsync(MatchSearchCriteria criteria, CancellationToken cancellationToken)
     {
-        var now = criteria.Now;
         var viewerId = criteria.ViewerId;
+        var located = Locate(Joinable(criteria.Now, criteria.From, criteria.Until), criteria.Area);
 
-        // Katılınabilir maç = MatchStates.Of'un "Open" dediği maç: statü açık, başlamamış (now < StartsAt), boş yer var.
-        // C# fonksiyonu SQL'e çevrilemez; boş yer formülü (Match.CountMissing > 0) burada SQL olarak tekrar yazılıyor.
-        // İkisinin aynı kalması sınır testleriyle bağlı (MatchSearchTests: tam dolu gelmez, 1 boş yer gelir).
-        // Sahası pasif maç da gelmez: kapanmış sahadaki maça kimseyi yönlendirmeyiz.
+        // Uzaklığı olan arama yakından uzağa, ötekiler en erkenden.
+        var ordered = criteria.Area is NearPoint or AroundDistrict
+            ? located.OrderBy(x => x.Km).ThenBy(x => x.Match.StartsAt).ThenBy(x => x.Match.Id)
+            : located.OrderBy(x => x.Match.StartsAt).ThenBy(x => x.Match.Id);
+
+        // Projeksiyon satır içinde yazılır: bir yardımcı metoda (Row(m)) verilseydi EF onu SQL'e çeviremez, maçı
+        // belleğe çekip metodu C#'ta çalıştırırdı; yüklenmemiş kadronun Count()'u sessizce 0 olurdu.
+        // Sayfalama da SQL'de (OFFSET/LIMIT): yalnızca bu sayfanın satırları belleğe gelir.
+        return await ordered
+            .Skip(criteria.Skip)
+            .Take(criteria.Take)
+            .Select(x => new MatchSearchRow(
+                x.Match.Id, x.Match.Type, x.Match.StartsAt, x.Match.Capacity, x.Match.Guests.Count(), x.Match.Participations.Count(),
+                x.Match.Venue!.Id, x.Match.Venue.Name, x.Match.Venue.District!.Name, x.Km,
+                // Arayanın gerçekleri (rozet, Dilim 13).
+                new MatchViewerRow(
+                    x.Match.OrganizerUserId == viewerId,
+                    x.Match.Participations.Any(p => p.PlayerId == viewerId),
+                    context.MatchRequests
+                        .Where(r => r.MatchId == x.Match.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Pending)
+                        .Select(r => (Guid?)r.Id).FirstOrDefault(),
+                    context.MatchRequests
+                        .Where(r => r.MatchId == x.Match.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Pending)
+                        .Select(r => (RequestType?)r.Type).FirstOrDefault(),
+                    context.MatchRequests.Any(r => r.MatchId == x.Match.Id && r.PlayerId == viewerId
+                        && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected),
+                    false, // IsPresent: arama yalnızca ilişkiye bakar
+                    context.MatchRequests.Any(r => r.MatchId == x.Match.Id && r.PlayerId == viewerId
+                        && r.Status == RequestStatus.Removed)))
+            {
+                PricePerPlayer = x.Match.PricePerPlayer,
+            })
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<MatchStartCount>> CountStartsAsync(
+        SearchArea area, DateTimeOffset now, DateTimeOffset until, CancellationToken cancellationToken) =>
+        await Locate(Joinable(now, from: null, until), area)
+            .Select(x => new
+            {
+                x.Match.StartsAt,
+                Missing = x.Match.Capacity - x.Match.Guests.Count() - x.Match.Participations.Count(),
+            })
+            .GroupBy(x => x.StartsAt)
+            .Select(g => new MatchStartCount(g.Key, g.Count(), g.Sum(x => x.Missing)))
+            .ToListAsync(cancellationToken);
+
+    public async Task<DistrictCentre?> GetDistrictCentreAsync(int districtId, CancellationToken cancellationToken) =>
+        await context.Venues
+            .Where(v => v.DistrictId == districtId && v.IsActive)
+            .GroupBy(v => v.DistrictId)
+            .Select(g => new DistrictCentre(g.Average(v => v.Latitude), g.Average(v => v.Longitude)))
+            .SingleOrDefaultAsync(cancellationToken);
+
+    /// <summary>
+    /// Katılınabilir maç = MatchStates.Of'un "Open" dediği maç: statü açık, başlamamış (now &lt; StartsAt), boş yer var. C# fonksiyonu
+    /// SQL'e çevrilemez; boş yer formülü (Match.CountMissing > 0) burada SQL olarak tekrar yazılıyor. İkisinin aynı kalması sınır
+    /// testleriyle bağlı (MatchSearchTests: tam dolu gelmez, 1 boş yer gelir). Sahası pasif maç da gelmez: kapanmış sahadaki maça
+    /// kimseyi yönlendirmeyiz. Liste ve gün sayıları (Dilim 34) aynı tanımı kullanır: çipteki sayı listedekiyle aynı.
+    /// </summary>
+    private IQueryable<Match> Joinable(DateTimeOffset now, DateTimeOffset? from, DateTimeOffset? until)
+    {
         var joinable = context.Matches.Where(m =>
             m.Status == MatchStatus.Open
             && m.StartsAt > now
             && m.Capacity > m.Guests.Count() + m.Participations.Count()
             && m.Venue!.IsActive);
 
-        var rows = criteria.Area switch
+        if (from is { } start)
         {
-            InDistrict district => joinable
-                .Where(m => m.Venue!.DistrictId == district.DistrictId)
-                .OrderBy(m => m.StartsAt).ThenBy(m => m.Id)
-                .Select(m => new MatchSearchRow(
-                    m.Id, m.Type, m.StartsAt, m.Capacity, m.Guests.Count(), m.Participations.Count(),
-                    m.Venue!.Id, m.Venue.Name, m.Venue.District!.Name, null,
-                    // Arayanın gerçekleri (rozet, Dilim 13). Projeksiyon satır içinde kalmalı (aşağıdaki Nearby notu);
-                    // konum aramasında aynısı bir kez daha yazılı, iki arama da testli.
-                    new MatchViewerRow(
-                        m.OrganizerUserId == viewerId,
-                        m.Participations.Any(p => p.PlayerId == viewerId),
-                        context.MatchRequests
-                            .Where(r => r.MatchId == m.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Pending)
-                            .Select(r => (Guid?)r.Id).FirstOrDefault(),
-                        context.MatchRequests
-                            .Where(r => r.MatchId == m.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Pending)
-                            .Select(r => (RequestType?)r.Type).FirstOrDefault(),
-                        context.MatchRequests.Any(r => r.MatchId == m.Id && r.PlayerId == viewerId
-                            && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected),
-                        false, // IsPresent: arama yalnızca ilişkiye bakar
-                        context.MatchRequests.Any(r => r.MatchId == m.Id && r.PlayerId == viewerId
-                            && r.Status == RequestStatus.Removed)))),
-            NearPoint near => Nearby(joinable, near, viewerId),
-            _ => throw new ArgumentOutOfRangeException(nameof(criteria), criteria.Area, "Unknown search area."),
-        };
+            joinable = joinable.Where(m => m.StartsAt >= start);
+        }
 
-        // Sayfalama da SQL'de (OFFSET/LIMIT): yalnızca bu sayfanın satırları belleğe gelir.
-        return await rows.Skip(criteria.Skip).Take(criteria.Take).ToListAsync(cancellationToken);
+        return until is { } end ? joinable.Where(m => m.StartsAt < end) : joinable;
     }
 
-    private IQueryable<MatchSearchRow> Nearby(IQueryable<Match> matches, NearPoint near, Guid viewerId)
+    private IQueryable<LocatedMatch> Locate(IQueryable<Match> matches, SearchArea area) => area switch
+    {
+        InDistrict district => matches
+            .Where(m => m.Venue!.DistrictId == district.DistrictId)
+            .Select(m => new LocatedMatch { Match = m, Km = null }),
+        NearPoint near => Within(matches, near.Latitude, near.Longitude, near.RadiusKm),
+        AroundDistrict around => Within(
+            matches.Where(m => m.Venue!.DistrictId != around.DistrictId), around.Centre.Latitude, around.Centre.Longitude, around.RadiusKm),
+        RestOfProvince rest => matches
+            .Where(m => m.Venue!.DistrictId != rest.DistrictId
+                        && m.Venue.District!.ProvinceId == context.Districts
+                            .Where(d => d.Id == rest.DistrictId).Select(d => (int?)d.ProvinceId).FirstOrDefault())
+            .Select(m => new LocatedMatch { Match = m, Km = null }),
+        _ => throw new ArgumentOutOfRangeException(nameof(area), area, "Unknown search area."),
+    };
+
+    private static IQueryable<LocatedMatch> Within(IQueryable<Match> matches, double latitude, double longitude, double radiusKm)
     {
         // 1) Kutu: enlem/boylam aralığı. Ucuz bir ön eleme; Haversine yalnızca kutunun içindeki sahalar için çalışır.
         //    Kutu çemberi tam içine alır (boylam payı asin ile; r/(R·cos φ) yaklaşımı çemberin kenarını kaçırabilirdi).
-        var angularRadius = near.RadiusKm / EarthRadiusKm;
+        var angularRadius = radiusKm / EarthRadiusKm;
         var latitudeDelta = angularRadius / DegreesToRadians;
-        var sinRatio = Math.Sin(angularRadius) / Math.Cos(near.Latitude * DegreesToRadians);
+        var sinRatio = Math.Sin(angularRadius) / Math.Cos(latitude * DegreesToRadians);
         var longitudeDelta = sinRatio >= 1 ? 180 : Math.Asin(sinRatio) / DegreesToRadians;
-        var (minLatitude, maxLatitude) = (near.Latitude - latitudeDelta, near.Latitude + latitudeDelta);
-        var (minLongitude, maxLongitude) = (near.Longitude - longitudeDelta, near.Longitude + longitudeDelta);
+        var (minLatitude, maxLatitude) = (latitude - latitudeDelta, latitude + latitudeDelta);
+        var (minLongitude, maxLongitude) = (longitude - longitudeDelta, longitude + longitudeDelta);
 
-        var latitudeRadians = near.Latitude * DegreesToRadians;
-        var longitudeRadians = near.Longitude * DegreesToRadians;
+        var latitudeRadians = latitude * DegreesToRadians;
+        var longitudeRadians = longitude * DegreesToRadians;
         var cosLatitude = Math.Cos(latitudeRadians);
 
         // 2) Haversine: iki nokta arasındaki büyük çember mesafesi. Npgsql Math.Sin/Cos/Asin/Sqrt/Pow'u SQL'e çevirir;
         //    mesafe veritabanında hesaplanır, WHERE ve ORDER BY de orada çalışır.
-        return
-            from m in matches
-            where m.Venue!.Latitude >= minLatitude && m.Venue.Latitude <= maxLatitude
-               && m.Venue.Longitude >= minLongitude && m.Venue.Longitude <= maxLongitude
-            let distanceKm = 2 * EarthRadiusKm * Math.Asin(Math.Sqrt(
-                Math.Pow(Math.Sin((m.Venue!.Latitude * DegreesToRadians - latitudeRadians) / 2), 2)
-                + cosLatitude * Math.Cos(m.Venue.Latitude * DegreesToRadians)
-                  * Math.Pow(Math.Sin((m.Venue.Longitude * DegreesToRadians - longitudeRadians) / 2), 2)))
-            where distanceKm <= near.RadiusKm
-            orderby distanceKm, m.StartsAt, m.Id
-            // Projeksiyon satır içinde yazılır: bir yardımcı metoda (Row(m)) verilseydi EF onu SQL'e çeviremez, maçı
-            // belleğe çekip metodu C#'ta çalıştırırdı; yüklenmemiş kadronun Count()'u sessizce 0 olurdu.
-            select new MatchSearchRow(
-                m.Id, m.Type, m.StartsAt, m.Capacity, m.Guests.Count(), m.Participations.Count(),
-                m.Venue!.Id, m.Venue.Name, m.Venue.District!.Name, distanceKm,
-                new MatchViewerRow(
-                    m.OrganizerUserId == viewerId,
-                    m.Participations.Any(p => p.PlayerId == viewerId),
-                    context.MatchRequests
-                        .Where(r => r.MatchId == m.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Pending)
-                        .Select(r => (Guid?)r.Id).FirstOrDefault(),
-                    context.MatchRequests
-                        .Where(r => r.MatchId == m.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Pending)
-                        .Select(r => (RequestType?)r.Type).FirstOrDefault(),
-                    context.MatchRequests.Any(r => r.MatchId == m.Id && r.PlayerId == viewerId
-                        && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected),
-                    false, // IsPresent: arama yalnızca ilişkiye bakar
-                    context.MatchRequests.Any(r => r.MatchId == m.Id && r.PlayerId == viewerId
-                        && r.Status == RequestStatus.Removed)));
+        return matches
+            .Where(m => m.Venue!.Latitude >= minLatitude && m.Venue.Latitude <= maxLatitude
+                        && m.Venue.Longitude >= minLongitude && m.Venue.Longitude <= maxLongitude)
+            .Select(m => new LocatedMatch
+            {
+                Match = m,
+                Km = 2 * EarthRadiusKm * Math.Asin(Math.Sqrt(
+                    Math.Pow(Math.Sin((m.Venue!.Latitude * DegreesToRadians - latitudeRadians) / 2), 2)
+                    + cosLatitude * Math.Cos(m.Venue.Latitude * DegreesToRadians)
+                      * Math.Pow(Math.Sin((m.Venue.Longitude * DegreesToRadians - longitudeRadians) / 2), 2))),
+            })
+            .Where(x => x.Km <= radiusKm);
+    }
+
+    /// <summary>Maç ve (konumla aranıyorsa) uzaklığı: sıralama ve projeksiyon bölgeden bağımsız, bir kez yazılsın.</summary>
+    private sealed class LocatedMatch
+    {
+        public required Match Match { get; init; }
+
+        public required double? Km { get; init; }
     }
 }

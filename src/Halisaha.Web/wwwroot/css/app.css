@@ -465,6 +465,10 @@ legend {
     color: var(--ink);
 }
 
+.price {
+    margin: var(--space-3) 0;
+}
+
 .description {
     padding: var(--space-3) 14px;
     border-radius: var(--radius-control);
@@ -667,6 +671,60 @@ form.code-row input {
     border-color: var(--amber);
     color: var(--amber-ink);
     font-weight: 700;
+}
+
+/* ---------- Gün çipleri ve "bugün N maça" kartı (Dilim 34, Ara) ---------- */
+.today-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: var(--touch);
+    margin: var(--space-4) 0 0;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid rgba(255, 176, 32, 0.45);
+    border-radius: var(--radius-card);
+    background: var(--amber-soft);
+    color: var(--ink);
+    font-weight: 500;
+    text-align: left;
+}
+
+/* position: relative: içindeki gizli metin sayfayı yana kaydırmasın (.suggestion-strip notu). */
+.day-chips {
+    position: relative;
+    display: flex;
+    gap: var(--space-2);
+    margin: var(--space-4) 0 var(--space-2);
+    padding-bottom: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.day-chip {
+    flex: none;
+    min-height: var(--touch);
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-pill);
+    color: var(--ink);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.day-chip b {
+    margin-left: 4px;
+    color: var(--muted);
+}
+
+.day-chip[aria-pressed="true"] {
+    background: var(--amber);
+    border-color: var(--amber);
+    color: var(--amber-ink);
+}
+
+.day-chip[aria-pressed="true"] b {
+    color: inherit;
 }
 
 .chooser {

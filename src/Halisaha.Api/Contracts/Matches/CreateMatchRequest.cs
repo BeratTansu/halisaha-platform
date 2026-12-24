@@ -10,7 +10,7 @@ namespace Halisaha.Api.Contracts.Matches;
 /// <c>teamSize</c> "kaça kaç" (7 = 7'ye 7); kapasiteyi sunucu hesaplar (Dilim 16).
 /// <c>externalPlayerCount</c> isteğe bağlı: "senin dışında kaç kişi getiriyorsun", varsayılan 0.
 /// <c>guests</c> (Dilim 17) isteğe bağlı: <c>[{ name, position }]</c>; geldiyse +1'ler bunlar (ad sunucuda "Eren E." olur),
-/// sayı da geldiyse ikisi aynı olmalı.
+/// sayı da geldiyse ikisi aynı olmalı. <c>pricePerPlayer</c> (Dilim 34) isteğe bağlı: kişi başı ücret, tam TL (1–5000).
 /// </summary>
 public sealed record CreateMatchRequest(
     int VenueId,
@@ -19,10 +19,11 @@ public sealed record CreateMatchRequest(
     int? TeamSize,
     int ExternalPlayerCount = 0,
     string? Description = null,
-    IReadOnlyList<GuestInput?>? Guests = null)
+    IReadOnlyList<GuestInput?>? Guests = null,
+    int? PricePerPlayer = null)
 {
     public CreateMatchCommand ToCommand(Guid actorId) =>
-        new(actorId, VenueId, Type, StartsAt, TeamSize, ExternalPlayerCount, Description, Guests);
+        new(actorId, VenueId, Type, StartsAt, TeamSize, ExternalPlayerCount, Description, Guests, PricePerPlayer);
 
     // Açıklama serbest metin (kişisel veri içerebilir): MVC Trace log'unda görünmesin (LoginRequest kalıbı).
     private bool PrintMembers(System.Text.StringBuilder builder)

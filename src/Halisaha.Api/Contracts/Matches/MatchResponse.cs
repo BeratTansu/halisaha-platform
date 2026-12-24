@@ -12,6 +12,7 @@ namespace Halisaha.Api.Contracts.Matches;
 /// saklanmaz, istek anında hesaplanır: Open, Full, Started, WithoutResult, Completed, Cancelled.
 /// Dilim 22: <c>mvp: { winners: [{ displayName, isGuest }] }</c> maçın oyuncusu açıklandıysa (boş liste: oy yetmedi; adsız +1'de
 /// <c>displayName</c> null), açıklanmadıysa <c>null</c>. Oy sayısı yok.
+/// Dilim 34: <c>pricePerPlayer</c> kişi başı ücret (TL), yazılmadıysa <c>null</c>.
 /// </summary>
 public sealed record MatchResponse(
     Guid Id,
@@ -25,7 +26,8 @@ public sealed record MatchResponse(
     OrganizerResponse Organizer,
     VenueResponse Venue,
     ViewerResponse Viewer,
-    MvpResponse? Mvp)
+    MvpResponse? Mvp,
+    int? PricePerPlayer)
 {
     public static MatchResponse From(MatchDetailResult match) => new(
         match.Id,
@@ -39,7 +41,8 @@ public sealed record MatchResponse(
         new OrganizerResponse(match.OrganizerDisplayName),
         VenueResponse.From(match.Venue),
         new ViewerResponse(match.Viewer.Relation, match.Viewer.RequestId, match.Viewer.Actions),
-        match.Mvp is { } mvp ? new MvpResponse([.. mvp.Winners.Select(w => new MvpWinnerResponse(w.DisplayName, w.IsGuest))]) : null);
+        match.Mvp is { } mvp ? new MvpResponse([.. mvp.Winners.Select(w => new MvpWinnerResponse(w.DisplayName, w.IsGuest))]) : null,
+        match.PricePerPlayer);
 }
 
 public sealed record MvpResponse(IReadOnlyList<MvpWinnerResponse> Winners);

@@ -40,7 +40,7 @@ public sealed class NewMatchFormTests
         using var json = JsonDocument.Parse(JsonSerializer.Serialize(Valid().ToRequest(FixedClock.Istanbul), ApiJson.Options));
 
         Assert.Equal(
-            ["description", "externalPlayerCount", "guests", "startsAt", "teamSize", "type", "venueId"],
+            ["description", "externalPlayerCount", "guests", "pricePerPlayer", "startsAt", "teamSize", "type", "venueId"],
             json.RootElement.EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal("2026-12-04T20:00:00+03:00", json.RootElement.GetProperty("startsAt").GetString());
         Assert.Equal("Mixed", json.RootElement.GetProperty("type").GetString());
@@ -66,6 +66,26 @@ public sealed class NewMatchFormTests
         (form.Date, form.Time) = (new DateOnly(2026, 12, day), new TimeOnly(hour, minute));
 
         Assert.Equal(text, form.Validate(Clock)[field]);
+    }
+
+    /// <summary>Dilim 34: boş serbest; kuruş, harf, eksi ve sınır dışı alanın altında söylenir, sessizce atılmaz.</summary>
+    [Theory]
+    [InlineData("", null, false)]
+    [InlineData(" 350 ", 350, false)]
+    [InlineData("5000", 5000, false)]
+    [InlineData("5001", 5001, true)]
+    [InlineData("0", 0, true)]
+    [InlineData("-350", null, true)]
+    [InlineData("350,50", null, true)]
+    [InlineData("1.250", null, true)]
+    [InlineData("bedava", null, true)]
+    public void ThePrice(string text, int? lira, bool rejected)
+    {
+        var form = Valid();
+        form.Price = text;
+
+        Assert.Equal(lira, form.PricePerPlayer);
+        Assert.Equal(rejected, form.Validate(Clock).ContainsKey("Price"));
     }
 
     [Fact]
@@ -145,6 +165,7 @@ public sealed class NewMatchFormTests
     [InlineData("match.mixed_capacity_odd", "TeamSize")]
     [InlineData("match.capacity_exceeded", "ExternalPlayerCount")]
     [InlineData("match.description_too_long", "Description")]
+    [InlineData("match.invalid_price", "Price")]
     [InlineData("match.player_profile_required", "")]
     [InlineData("something.new", "")]
     public void TheServersRejection_LandsUnderTheRightField(string code, string field) =>

@@ -232,6 +232,9 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<int?>("PlayedLineupSource")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("PricePerPlayer")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("ScoreA")
                         .HasColumnType("integer");
 
@@ -258,6 +261,8 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Matches", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Matches_PricePerPlayer", "\"PricePerPlayer\" > 0");
+
                             t.HasCheckConstraint("CK_Matches_Score", "(\"ScoreA\" IS NULL) = (\"ScoreB\" IS NULL)");
                         });
                 });

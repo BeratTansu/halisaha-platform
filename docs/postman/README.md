@@ -423,3 +423,4 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Dilim 32–33: sohbet (293–314) kendi maçını açar ve iptal eder. Mesaj sınırı kişi başına dakikada 20; bir çalıştırma Ahmet'ten 1,
   Mert'ten 1 mesaj harcar. Mesajlar maçtan 30 gün sonra silinir. Arkadaşa mesaj, engel ve bildirmenin başarılı yolu Api testlerinde.
   Canlı bağlantı (`/api/live`, WebSocket) burada denenmez: `LiveConnectionTests`.
+- Dilim 34: 316–318 gün süzgeci ve ücret sınırı; kayıt bırakmaz. 17. istekteki maç 350 TL ile açılır.

@@ -85,7 +85,7 @@ public class MatchCreationTests
     {
         Assert.Equal("Kramponsuz gelmeyin.", Create(description: "  Kramponsuz gelmeyin. ").Description);
         Assert.Null(Create(description: "   ").Description);
-        Assert.Null(Create(description: null).Description);
+        Assert.Null(Create((string?)null).Description);
     }
 
     [Fact]
@@ -96,6 +96,24 @@ public class MatchCreationTests
         var ex = Assert.Throws<DomainException>(() => Create(description: new string('a', MatchRules.MaxDescriptionLength + 1)));
         Assert.Equal("match.description_too_long", ex.Code);
     }
+
+    // Dilim 34: optional; "not written" is not the same as free.
+    [Theory]
+    [InlineData(null)]
+    [InlineData(MatchRules.MinPricePerPlayer)]
+    [InlineData(MatchRules.MaxPricePerPlayer)]
+    public void Create_KeepsThePricePerPlayer(int? price) =>
+        Assert.Equal(price, Create(price).PricePerPlayer);
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-350)]
+    [InlineData(MatchRules.MaxPricePerPlayer + 1)]
+    public void Create_WithAPriceOutOfRange_Throws(int price) =>
+        Assert.Equal("match.invalid_price", Assert.Throws<DomainException>(() => Create(price)).Code);
+
+    private static Match Create(int? price) =>
+        Match.Create(TestData.Organizer, 1, MatchType.Mixed, TestData.StartsAt, 14, 0, null, TestData.Now, price);
 
     private static Match Create(string? description) =>
         Match.Create(TestData.Organizer, 1, MatchType.Mixed, TestData.StartsAt, 14, 0, description, TestData.Now);

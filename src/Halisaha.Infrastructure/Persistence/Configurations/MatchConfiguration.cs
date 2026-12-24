@@ -19,8 +19,11 @@ public class MatchConfiguration : IEntityTypeConfiguration<Match>
 
     public void Configure(EntityTypeBuilder<Match> builder)
     {
-        builder.ToTable("Matches", table => table.HasCheckConstraint(
-            "CK_Matches_Score", "(\"ScoreA\" IS NULL) = (\"ScoreB\" IS NULL)"));
+        builder.ToTable("Matches", table =>
+        {
+            table.HasCheckConstraint("CK_Matches_Score", "(\"ScoreA\" IS NULL) = (\"ScoreB\" IS NULL)");
+            table.HasCheckConstraint("CK_Matches_PricePerPlayer", "\"PricePerPlayer\" > 0");
+        });
 
         builder.Property(m => m.Id).ValueGeneratedNever();
 

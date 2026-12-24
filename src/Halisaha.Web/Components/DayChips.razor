@@ -1,0 +1,45 @@
+@using Halisaha.Web.Matches
+@inject TimeProvider Clock
+
+@* Gün çipleri (Dilim 34): önümüzdeki yedi günün maçı olan günleri, sayısıyla; dokununca liste o güne iner, aynı çipe yine
+   dokununca hepsi. Üstündeki kart yalnızca bugün maç varken ve gün seçilmemişken. Sayıları sunucu verir. *@
+@if (Selected is null && Days.FirstOrDefault(d => d.Date == Today) is { } tonight)
+{
+    <button type="button" class="today-card" @onclick="() => OnSelect.InvokeAsync(Today)">
+        <span>Bugün @tonight.Matches maça <b>@tonight.MissingPlayers kişi</b> lazım</span>
+        <span aria-hidden="true">›</span>
+    </button>
+}
+@if (Days.Count > 0 || Selected is not null)
+{
+    <div class="day-chips" role="group" aria-label="Gün seç">
+        <button type="button" class="day-chip" aria-pressed="@Pressed(null)" @onclick="() => OnSelect.InvokeAsync(null)">Hepsi</button>
+        @foreach (var day in Shown)
+        {
+            <button type="button" class="day-chip" aria-pressed="@Pressed(day.Date)" @key="day.Date"
+                    @onclick="() => OnSelect.InvokeAsync(day.Date == Selected ? null : day.Date)">
+                @AvailabilityText.DayChip(day.Date, Today) <b>@day.Matches</b><span class="visually-hidden"> maç</span>
+            </button>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MatchDayCount> Days { get; set; } = [];
+
+    [Parameter]
+    public DateOnly? Selected { get; set; }
+
+    [Parameter]
+    public EventCallback<DateOnly?> OnSelect { get; set; }
+
+    private DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Clock.GetUtcNow(), Clock.LocalTimeZone).DateTime);
+
+    // Seçili günün maçı kalmadıysa çipi yine durur (0): neyin seçili olduğu görünsün.
+    private IEnumerable<MatchDayCount> Shown => Selected is { } day && Days.All(d => d.Date != day)
+        ? Days.Append(new MatchDayCount(day, 0, 0)).OrderBy(d => d.Date)
+        : Days;
+
+    private string Pressed(DateOnly? day) => day == Selected ? "true" : "false";
+}

@@ -34,6 +34,8 @@ public sealed record MatchSnapshot(
     public DateTimeOffset? MvpRevealedAt { get; init; }
 
     public IReadOnlyList<MvpWinnerResult> MvpWinners { get; init; } = [];
+
+    public int? PricePerPlayer { get; init; }
 }
 
 /// <summary>
@@ -60,6 +62,9 @@ public sealed record MatchDetailResult(
 {
     /// <summary>Dilim 22: açıklanmış MVP sonucu; açıklanmadıysa <c>null</c>.</summary>
     public MvpResult? Mvp { get; init; }
+
+    /// <summary>Dilim 34: kişi başı ücret, TL; yazılmadıysa <c>null</c>.</summary>
+    public int? PricePerPlayer { get; init; }
 }
 
 /// <summary>
@@ -101,6 +106,7 @@ public sealed class GetMatchHandler(IMatchQueries matches, TimeProvider timeProv
             ViewerActions.For(state, match.Viewer.ToFacts(), match.ViewerHasProfile, PostMatchWindows.Of(match.Status, match.CompletedAt, now)))
         {
             Mvp = match.MvpRevealedAt is null ? null : new MvpResult(match.MvpWinners),
+            PricePerPlayer = match.PricePerPlayer,
         };
     }
 }

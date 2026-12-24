@@ -89,6 +89,8 @@ public sealed class NewMatchPageTests : PageTestContext
     {
         var page = Fill();
 
+        page.Find("#price").Change("350");
+
         page.Find("form").Submit();
 
         page.WaitForAssertion(() => Assert.Equal($"/matches/{CreatedId}", CurrentPath));
@@ -97,6 +99,7 @@ public sealed class NewMatchPageTests : PageTestContext
         Assert.Equal("2026-12-05T20:00:00+03:00", body.RootElement.GetProperty("startsAt").GetString());
         Assert.Equal("WithOpponent", body.RootElement.GetProperty("type").GetString());
         Assert.Equal((5, 3), (body.RootElement.GetProperty("teamSize").GetInt32(), body.RootElement.GetProperty("externalPlayerCount").GetInt32()));
+        Assert.Equal(350, body.RootElement.GetProperty("pricePerPlayer").GetInt32()); // Dilim 34
         Assert.Equal("Kramponsuz gelmeyin.", body.RootElement.GetProperty("description").GetString());
     }
 

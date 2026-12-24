@@ -6,7 +6,7 @@ namespace Halisaha.Web.Forms;
 /// <summary>
 /// Maç aç formu (Dilim 13, karar 4A: önce ilçe, sonra o ilçenin sahaları). Buradaki kurallar sunucunun KOPYASI ve
 /// yalnızca kolaylık için (Dilim 12 kalıbı): son sözü sunucu söyler, onun reddi de aynı alanın altına düşer.
-/// Sunucudaki karşılıkları: MatchRules (2'ye 2 – 11'e 11, 30 gün, 500 karakter), MatchSizes (kaça kaç → kapasite),
+/// Sunucudaki karşılıkları: MatchRules (2'ye 2 – 11'e 11, 30 gün, 500 karakter, 5000 TL), MatchSizes (kaça kaç → kapasite),
 /// Match.Create (dışarıdan gelen organizatörün yerini almaz).
 /// </summary>
 public sealed class NewMatchForm
@@ -14,6 +14,7 @@ public sealed class NewMatchForm
     public const int MinTeamSize = 2;
     public const int MaxTeamSize = 11;
     public const int MaxDescriptionLength = 500;
+    public const int MaxPricePerPlayer = 5000;
     public static readonly TimeSpan MaxScheduleAhead = TimeSpan.FromDays(30);
 
     /// <summary>Saat listesi: yarım saatlik adımlar (halısaha saatleri böyle kiralanır).</summary>
@@ -69,6 +70,16 @@ public sealed class NewMatchForm
     public int MaxGuests => Math.Max(Capacity - 1, 0);
 
     public string Description { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Kişi başı ücret, yazıldığı gibi (Dilim 34); boşsa ücret yazılmaz. Metin tutulur: sayı olmayan bir giriş sessizce silinmesin,
+    /// altına mesaj düşsün.
+    /// </summary>
+    public string Price { get; set; } = string.Empty;
+
+    /// <summary>Yazılan ücret tam sayıysa TL; boş ya da geçersizse <c>null</c>.</summary>
+    public int? PricePerPlayer =>
+        int.TryParse(Price.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var lira) ? lira : null;
 
     /// <summary>Seçilen gün ve saat, kullanıcının saat diliminde; o günün saat farkıyla (20:00+03:00).</summary>
     public DateTimeOffset? StartsAt(TimeZoneInfo zone)
@@ -136,6 +147,11 @@ public sealed class NewMatchForm
             errors[nameof(Guests)] = "Getirdiğin kişilerden birinin adını kontrol et.";
         }
 
+        if (!string.IsNullOrWhiteSpace(Price) && PricePerPlayer is not (>= 1 and <= MaxPricePerPlayer))
+        {
+            errors[nameof(Price)] = PriceRange;
+        }
+
         if (Description.Trim().Length > MaxDescriptionLength)
         {
             errors[nameof(Description)] = $"Açıklama en fazla {MaxDescriptionLength} karakter olabilir.";
@@ -160,6 +176,7 @@ public sealed class NewMatchForm
             "match.invalid_external_count" or "match.capacity_exceeded" => (nameof(ExternalPlayerCount), "Seninle birlikte kişi sayısını aşıyor."),
             "guest.invalid_name" => (nameof(Guests), "Getirdiğin kişilerden birinin adını kontrol et."),
             "match.description_too_long" => (nameof(Description), $"Açıklama en fazla {MaxDescriptionLength} karakter olabilir."),
+            "match.invalid_price" => (nameof(Price), PriceRange),
             "match.player_profile_required" => ("", "Maç açmak için oyuncu profilin olmalı."),
             "validation.failed" => FirstFieldError(error),
             _ => ("", "Maç açılamadı. Tekrar dene."),
@@ -178,7 +195,10 @@ public sealed class NewMatchForm
         externalPlayerCount = ExternalPlayerCount,
         guests = Guests.Select(g => g.ToRequest()).ToList(),
         description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
+        pricePerPlayer = PricePerPlayer,
     };
+
+    private static string PriceRange => $"1 ile {MaxPricePerPlayer} arasında tam sayı yaz (TL) ya da boş bırak.";
 
     private static string SizeRange => $"Takım {MinTeamSize} ile {MaxTeamSize} kişi arasında olmalı.";
 
@@ -192,6 +212,7 @@ public sealed class NewMatchForm
             ["teamSize"] = nameof(TeamSize),
             ["externalPlayerCount"] = nameof(ExternalPlayerCount),
             ["description"] = nameof(Description),
+            ["pricePerPlayer"] = nameof(Price),
         };
 
         foreach (var key in error.Errors.Keys)
