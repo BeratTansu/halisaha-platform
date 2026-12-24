@@ -1,0 +1,295 @@
+@page "/admin/venues"
+@layout AdminLayout
+@implements IDisposable
+@inject AdminClient AdminApi
+@inject LocationClient Locations
+@inject AdminState State
+@inject NavigationManager Navigation
+
+<PageTitle>Sahalar (yönetici) · @Brand.Name</PageTitle>
+
+@* Saha tablosu (Dilim 36a). Süzgeç, sıralama ve sayfa adreste durur: düzenleyip geri dönünce, yenileyince aynı yer açılır. Dar ekranda
+   aynı tablo kart kart dizilir (yalnızca CSS). *@
+
+<div class="admin-head">
+    <h1>Sahalar</h1>
+    <a class="button primary" href="/admin/venues/new" data-add>Saha ekle</a>
+</div>
+
+@if (notice is not null)
+{
+    <p class="notice" role="status" data-done>@notice</p>
+}
+
+<div class="admin-tools" role="search">
+    <input type="search" id="venue-search" aria-label="Ad, adres ya da ilçede ara" placeholder="Ad, adres ya da ilçe" maxlength="100"
+           value="@typed" @oninput="SearchTyped" />
+    <select id="venue-province" aria-label="İl" value="@ProvinceId" @onchange="@(e => Go(("provinceId", Number(e)), ("districtId", null)))">
+        <option value="">Bütün iller</option>
+        @foreach (var province in provinces)
+        {
+            <option value="@province.Id">@province.Name</option>
+        }
+    </select>
+    <select id="venue-district" aria-label="İlçe" value="@DistrictId" disabled="@(ProvinceId is null)" @onchange="@(e => Go(("districtId", Number(e))))">
+        <option value="">Bütün ilçeler</option>
+        @foreach (var district in districts)
+        {
+            <option value="@district.Id">@district.Name</option>
+        }
+    </select>
+</div>
+
+<div class="segments admin-filter" role="group" aria-label="Durum">
+    @foreach (var (value, label, count) in Statuses)
+    {
+        <button type="button" class="segment" aria-pressed="@(Status == value ? "true" : "false")" data-status="@(value ?? "all")"
+                @onclick="@(() => Go(("status", value)))">@label@(count is { } n ? $" ({AdminText.Number(n)})" : "")</button>
+    }
+</div>
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (list is null)
+{
+    <LoadingSkeleton Rows="4" />
+}
+else if (list.Items.Count == 0)
+{
+    @if (IsFiltered || list.Page > 1)
+    {
+        <div class="empty-state">
+            <p class="empty-title">Bu süzgeçle saha bulunamadı.</p>
+            <button type="button" class="secondary" data-clear @onclick="@(() => Navigation.NavigateTo("/admin/venues"))">Süzgeci temizle</button>
+        </div>
+    }
+    else
+    {
+        <EmptyState Title="Henüz saha yok." Text="Saha eklenmeden kimse maç açamaz." ActionText="İlk sahayı ekle" ActionHref="/admin/venues/new" />
+    }
+}
+else
+{
+    <table class="admin-table" aria-busy="@(loading ? "true" : "false")">
+        <thead>
+            <tr>
+                <th scope="col" aria-sort="@(Sort is null ? "ascending" : "none")"><button type="button" data-sort="name" @onclick="@(() => Go(("sort", null)))">Saha</button></th>
+                <th scope="col">İlçe</th>
+                <th scope="col">Durum</th>
+                <th scope="col" class="num" aria-sort="@(Sort is null ? "none" : "descending")"><button type="button" data-sort="upcoming" @onclick="@(() => Go(("sort", "UpcomingMatches")))">Yaklaşan maç</button></th>
+                <th scope="col" class="num">Toplam maç</th>
+                <th scope="col"><span class="visually-hidden">İşlem</span></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var venue in list.Items)
+            {
+                <tr @key="venue.Id" data-venue="@venue.Id">
+                    <th scope="row"><a href="/admin/venues/@venue.Id">@venue.Name</a><span class="cell-note">@venue.Address</span></th>
+                    <td class="cell-district">@venue.District.Name<span class="cell-note">@venue.Province.Name</span></td>
+                    <td class="cell-status"><span class="badge @(venue.IsActive ? "badge-green" : "badge-gray")">@(venue.IsActive ? "Açık" : "Kapalı")</span></td>
+                    <td class="num" data-label="Yaklaşan">@AdminText.Number(venue.UpcomingMatches)@if (venue.WeeklySeries > 0) {<span class="cell-note">@venue.WeeklySeries haftalık</span>}</td>
+                    <td class="num" data-label="Toplam">@AdminText.Number(venue.TotalMatches)</td>
+                    <td class="cell-actions">
+                        <a class="button secondary" href="/admin/venues/@venue.Id" aria-label="@venue.Name: düzenle">Düzenle</a>
+                        @if (venue.IsActive)
+                        {
+                            <button type="button" class="danger-outline" data-close disabled="@busy" aria-label="@venue.Name: kapat" @onclick="() => closing = venue">Kapat</button>
+                        }
+                        else
+                        {
+                            <button type="button" class="secondary" data-open disabled="@busy" aria-label="@venue.Name: aç" @onclick="() => OpenAsync(venue)">Aç</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <div class="pager">
+        <span data-range>@Range(list)</span>
+        @if (list.Total > list.PageSize)
+        {
+            <button type="button" class="secondary" data-prev disabled="@(list.Page <= 1)" @onclick="() => GoToPage(list.Page - 1)">Önceki</button>
+            <button type="button" class="secondary" data-next disabled="@(list.Page * list.PageSize >= list.Total)" @onclick="() => GoToPage(list.Page + 1)">Sonraki</button>
+        }
+    </div>
+}
+
+@if (closing is { } chosen)
+{
+    <CloseVenueSheet VenueId="chosen.Id" Name="@chosen.Name" OnClose="() => closing = null" OnDone="ClosedAsync" />
+}
+
+@code {
+    private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(300);
+    private readonly CancellationTokenSource disposed = new();
+    private CancellationTokenSource? typing;
+    private string typed = "";
+    private IReadOnlyList<LocationOption> provinces = [];
+    private IReadOnlyList<LocationOption> districts = [];
+    private int? districtsOf;
+    private AdminVenueList? list;
+    private AdminVenue? closing;
+    private string? loadedQuery;
+    private string? problem;
+    private string? notice;
+    private bool loading;
+    private bool busy;
+
+    [SupplyParameterFromQuery(Name = "search")]
+    private string? Search { get; set; }
+
+    [SupplyParameterFromQuery(Name = "provinceId")]
+    private int? ProvinceId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "districtId")]
+    private int? DistrictId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "status")]
+    private string? Status { get; set; }
+
+    [SupplyParameterFromQuery(Name = "sort")]
+    private string? Sort { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    private int? Page { get; set; }
+
+    private bool IsFiltered => !string.IsNullOrEmpty(Search) || ProvinceId is not null || DistrictId is not null || Status is not null;
+
+    private (string? Value, string Label, int? Count)[] Statuses =>
+    [
+        (null, "Tümü", list is null ? null : list.ActiveCount + list.ClosedCount),
+        ("Active", "Açık", list?.ActiveCount),
+        ("Closed", "Kapalı", list?.ClosedCount),
+    ];
+
+    public void Dispose()
+    {
+        typing?.Cancel();
+        typing?.Dispose();
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override void OnInitialized() => notice = State.TakeNotice();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Kutudaki yazı adresten yalnızca gerçekten farklıysa alınır: "moda " yazarken sondaki boşluk silinmesin.
+        if (typed.Trim() != (Search ?? ""))
+        {
+            typed = Search ?? "";
+        }
+
+        if (Navigation.ToAbsoluteUri(Navigation.Uri).Query is var query && query != loadedQuery)
+        {
+            loadedQuery = query;
+            await Task.WhenAll(LoadAsync(), LoadProvincesAsync(), LoadDistrictsAsync());
+        }
+    }
+
+    private async Task LoadProvincesAsync()
+    {
+        if (provinces.Count == 0)
+        {
+            provinces = await Locations.ProvincesAsync(disposed.Token) ?? [];
+        }
+    }
+
+    private async Task LoadDistrictsAsync()
+    {
+        if (districtsOf == ProvinceId)
+        {
+            return;
+        }
+
+        var wanted = districtsOf = ProvinceId;
+        districts = [];
+        if (wanted is { } provinceId)
+        {
+            var found = await Locations.DistrictsAsync(provinceId, disposed.Token) ?? [];
+            if (districtsOf == wanted)
+            {
+                districts = found;
+            }
+        }
+    }
+
+    // Eski satırlar yenisi gelene kadar durur: süzgeçte tablo titremez.
+    private async Task LoadAsync()
+    {
+        var query = loadedQuery;
+        (problem, loading) = (null, true);
+        var result = await AdminApi.VenuesAsync(query ?? "", disposed.Token);
+        if (query != loadedQuery)
+        {
+            return; // bu arada süzgeç değişti; geç gelen eski cevap yenisini ezmesin
+        }
+
+        loading = false;
+        list = result.Value;
+        problem = list is null ? AdminText.Of(result.Error, result.Unreachable) : null;
+    }
+
+    private async Task SearchTyped(ChangeEventArgs e)
+    {
+        typed = e.Value?.ToString() ?? "";
+        typing?.Cancel();
+        typing?.Dispose();
+        typing = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(TypingPause, typing.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return; // yazmaya devam ediyor ya da sayfa kapandı
+        }
+
+        Go(("search", string.IsNullOrWhiteSpace(typed) ? null : typed.Trim()));
+    }
+
+    // Süzgeç değişince ilk sayfaya dönülür. replace: her harf tarayıcının geçmişine girmesin.
+    private void Go(params (string Name, object? Value)[] changes)
+    {
+        notice = null;
+        var query = changes.ToDictionary(c => c.Name, c => c.Value);
+        query["page"] = null;
+        Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(query), replace: true);
+    }
+
+    private void GoToPage(int page) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("page", page == 1 ? null : (int?)page));
+
+    private static object? Number(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+
+    private static string Range(AdminVenueList list)
+    {
+        var first = (list.Page - 1) * list.PageSize + 1;
+        return list.Total <= list.PageSize ? $"{AdminText.Number(list.Total)} saha" : $"{first}–{first + list.Items.Count - 1} / {AdminText.Number(list.Total)}";
+    }
+
+    private async Task ClosedAsync()
+    {
+        notice = $"{closing!.Name} kapatıldı.";
+        closing = null;
+        await LoadAsync();
+    }
+
+    private async Task OpenAsync(AdminVenue venue)
+    {
+        (busy, notice) = (true, null);
+        var result = await AdminApi.SetVenueActiveAsync(venue.Id, active: true, disposed.Token);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            problem = AdminText.Of(result.Error, result.Unreachable);
+            return;
+        }
+
+        notice = $"{venue.Name} açıldı.";
+        await LoadAsync();
+    }
+}

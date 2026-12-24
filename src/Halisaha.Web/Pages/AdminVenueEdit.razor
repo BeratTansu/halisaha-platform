@@ -1,0 +1,250 @@
+@page "/admin/venues/new"
+@page "/admin/venues/{VenueId:int}"
+@layout AdminLayout
+@using System.Globalization
+@using Halisaha.Web.Forms
+@implements IDisposable
+@inject AdminClient AdminApi
+@inject LocationClient Locations
+@inject AdminState State
+@inject NavigationManager Navigation
+
+<PageTitle>@Heading (yönetici) · @Brand.Name</PageTitle>
+
+@* Saha ekle ve düzenle (Dilim 36a), aynı form. "Kaydet ve yenisini ekle" ilçeyi tutar: bir ilçenin sahaları art arda girilir. *@
+
+<BackLink />
+<h1>@Heading</h1>
+
+@if (saved is not null)
+{
+    <p class="notice" role="status" data-done>@saved</p>
+}
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (form is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else
+{
+    <form class="admin-form" @onsubmit="() => SaveAsync(another: false)" novalidate>
+        @if (Error("") is { } formError)
+        {
+            <p class="form-error" role="alert">@formError</p>
+        }
+
+        <label for="name">Saha adı</label>
+        <input id="name" type="text" maxlength="@VenueForm.MaxNameLength" autocomplete="off" @bind="form.Name" aria-invalid="@Invalid(nameof(VenueForm.Name))" aria-describedby="name-error" />
+        <FieldError Id="name-error" Message="@Error(nameof(VenueForm.Name))" />
+
+        <div class="row">
+            <div class="col">
+                <label for="province">İl</label>
+                <select id="province" value="@form.ProvinceId" @onchange="ProvinceChangedAsync" aria-invalid="@Invalid(nameof(VenueForm.DistrictId))">
+                    <option value="">İl seç</option>
+                    @foreach (var province in provinces)
+                    {
+                        <option value="@province.Id">@province.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col">
+                <label for="district">İlçe</label>
+                <select id="district" value="@form.DistrictId" @onchange="DistrictChanged" disabled="@(districts.Count == 0)" aria-invalid="@Invalid(nameof(VenueForm.DistrictId))" aria-describedby="district-error">
+                    <option value="">İlçe seç</option>
+                    @foreach (var district in districts)
+                    {
+                        <option value="@district.Id">@district.Name</option>
+                    }
+                </select>
+            </div>
+        </div>
+        <FieldError Id="district-error" Message="@Error(nameof(VenueForm.DistrictId))" />
+
+        <label for="address">Adres</label>
+        <textarea id="address" rows="2" maxlength="@VenueForm.MaxAddressLength" @bind="form.Address" aria-invalid="@Invalid(nameof(VenueForm.Address))" aria-describedby="address-error"></textarea>
+        <FieldError Id="address-error" Message="@Error(nameof(VenueForm.Address))" />
+
+        <label for="location">Konum</label>
+        <input id="location" type="text" autocomplete="off" placeholder="40.98123, 29.02345" @bind="form.Location" @bind:event="oninput" aria-invalid="@Invalid(nameof(VenueForm.Location))" aria-describedby="location-hint location-error" />
+        <FieldError Id="location-error" Message="@Error(nameof(VenueForm.Location))" />
+        @if (form.Point is { } point)
+        {
+            <p id="location-hint" class="hint" data-point>Enlem @Text(point.Latitude), boylam @Text(point.Longitude). <a href="@MapUrl(point)" target="_blank" rel="noopener noreferrer">Haritada kontrol et</a></p>
+        }
+        else
+        {
+            <p id="location-hint" class="hint">Google Haritalar'da sahaya sağ tıkla, en üstteki koordinata tıklayınca kopyalanır. Haritanın adres çubuğundaki uzun bağlantı da olur.</p>
+        }
+
+        @if (twin is not null)
+        {
+            <p class="notice info" role="alert" data-twin>Bu ilçede aynı adla bir saha var: <a href="/admin/venues/@twin.Id">@twin.Name</a>, @twin.Address@(twin.IsActive ? "" : " (kapalı)"). Başka bir sahaysa yeniden kaydet.</p>
+        }
+
+        <div class="actions">
+            <button type="submit" class="primary" data-save disabled="@busy">@(busy ? "Kaydediliyor…" : "Kaydet")</button>
+            @if (VenueId is null)
+            {
+                <button type="button" class="secondary" data-save-another disabled="@busy" @onclick="() => SaveAsync(another: true)">Kaydet ve yenisini ekle</button>
+            }
+        </div>
+    </form>
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private IReadOnlyList<LocationOption> provinces = [];
+    private IReadOnlyList<LocationOption> districts = [];
+    private Dictionary<string, string> errors = [];
+    private VenueForm? form;
+    private AdminVenue? twin;
+    private (string Name, int? DistrictId)? twinAccepted;
+    private string? problem;
+    private string? saved;
+    private bool busy;
+
+    [Parameter]
+    public int? VenueId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "provinceId")]
+    private int? StartProvinceId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "districtId")]
+    private int? StartDistrictId { get; set; }
+
+    private string Heading => VenueId is null ? "Saha ekle" : "Sahayı düzenle";
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        (problem, form, twin, errors) = (null, null, null, []);
+        if (VenueId is { } id)
+        {
+            var result = await AdminApi.VenueAsync(id, disposed.Token);
+            if (result.Value is not { } venue)
+            {
+                problem = AdminText.Of(result.Error, result.Unreachable);
+                return;
+            }
+
+            form = VenueForm.From(venue);
+        }
+        else
+        {
+            form = new VenueForm { ProvinceId = StartProvinceId, DistrictId = StartProvinceId is null ? null : StartDistrictId };
+        }
+
+        if (provinces.Count == 0)
+        {
+            provinces = await Locations.ProvincesAsync(disposed.Token) ?? [];
+        }
+
+        await LoadDistrictsAsync();
+    }
+
+    private async Task LoadDistrictsAsync()
+    {
+        var provinceId = form?.ProvinceId;
+        var found = provinceId is { } id ? await Locations.DistrictsAsync(id, disposed.Token) ?? [] : [];
+        if (form?.ProvinceId == provinceId)
+        {
+            districts = found;
+        }
+    }
+
+    private Task ProvinceChangedAsync(ChangeEventArgs e)
+    {
+        (form!.ProvinceId, form.DistrictId, districts) = (int.TryParse(e.Value?.ToString(), out var id) ? id : null, null, []);
+        return LoadDistrictsAsync();
+    }
+
+    private void DistrictChanged(ChangeEventArgs e) => form!.DistrictId = int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+
+    private async Task SaveAsync(bool another)
+    {
+        if (busy || form is null)
+        {
+            return;
+        }
+
+        saved = null;
+        errors = form.Validate();
+        if (errors.Count > 0)
+        {
+            return;
+        }
+
+        busy = true;
+        if (VenueId is null && await HasUnseenTwinAsync(form))
+        {
+            busy = false;
+            return;
+        }
+
+        var name = form.Name.Trim();
+        if (VenueId is { } id)
+        {
+            var result = await AdminApi.UpdateVenueAsync(id, form.ToRequest(), disposed.Token);
+            errors = result.Succeeded ? [] : VenueForm.ErrorsFrom(result.Error, result.Unreachable);
+        }
+        else
+        {
+            var result = await AdminApi.CreateVenueAsync(form.ToRequest(), disposed.Token);
+            errors = result.Value is not null ? [] : VenueForm.ErrorsFrom(result.Error, result.Unreachable);
+        }
+
+        busy = false;
+        if (errors.Count > 0)
+        {
+            return;
+        }
+
+        var sentence = VenueId is null ? $"{name} eklendi." : $"{name} güncellendi.";
+        if (another)
+        {
+            (saved, twin) = (sentence, null);
+            form = new VenueForm { ProvinceId = form.ProvinceId, DistrictId = form.DistrictId };
+            return;
+        }
+
+        State.LeaveNotice(sentence);
+        Navigation.NavigateTo("/admin/venues");
+    }
+
+    // Aynı saha iki kez girilmesin: uyarır, engellemez (aynı adlı iki saha gerçekten olabilir). İkinci "Kaydet" geçer.
+    private async Task<bool> HasUnseenTwinAsync(VenueForm venue)
+    {
+        var key = (venue.Name.Trim(), venue.DistrictId);
+        if (twinAccepted == key)
+        {
+            return false;
+        }
+
+        var query = $"?districtId={venue.DistrictId}&search={Uri.EscapeDataString(venue.Name.Trim())}&pageSize=100";
+        var found = (await AdminApi.VenuesAsync(query, disposed.Token)).Value?.Items ?? [];
+        twin = found.FirstOrDefault(v => VenueForm.IsSameName(v.Name, venue.Name)); // arama "Arena" için "Arena Plus"ı da getirir
+        twinAccepted = twin is null ? null : key;
+        return twin is not null;
+    }
+
+    private string? Error(string field) => errors.GetValueOrDefault(field);
+
+    private string? Invalid(string field) => errors.ContainsKey(field) ? "true" : null;
+
+    private static string Text(double value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private static string MapUrl((double Latitude, double Longitude) point) =>
+        $"https://www.google.com/maps/search/?api=1&query={Text(point.Latitude)}%2C{Text(point.Longitude)}";
+}

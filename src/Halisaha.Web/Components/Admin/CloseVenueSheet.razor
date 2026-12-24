@@ -1,0 +1,77 @@
+@inject AdminClient AdminApi
+
+@* Sahayı kapat (Dilim 36a). Önce sonucu söyler; sayılar açıldığı andan, tablodaki eski satırdan değil. *@
+<div class="sheet-backdrop">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="close-title">
+        <h2 id="close-title">@Name kapatılsın mı?</h2>
+        @if (venue is null && problem is null)
+        {
+            <LoadingSkeleton Rows="1" />
+        }
+        else if (venue is not null)
+        {
+            <ul class="consequences" data-consequences>
+                <li>Yeni maç açarken seçilemez.</li>
+                @if (venue.UpcomingMatches > 0)
+                {
+                    <li data-upcoming>Yaklaşan <strong>@venue.UpcomingMatches</strong> maç iptal olmaz, listede kalır.</li>
+                }
+                @if (venue.WeeklySeries > 0)
+                {
+                    <li data-weekly>Her hafta tekrarlanan <strong>@venue.WeeklySeries</strong> maçın yeni haftası açılmaz, organizatöre haber gider.</li>
+                }
+                <li>Geçmiş maçlar ve istatistikler durur. İstediğin zaman yeniden açarsın.</li>
+            </ul>
+        }
+        @if (problem is not null)
+        {
+            <p class="form-error" role="alert">@problem</p>
+        }
+        <div class="actions">
+            <button type="button" class="secondary" @onclick="OnClose">Vazgeç</button>
+            @if (venue is not null)
+            {
+                <button type="button" class="danger" data-confirm-close disabled="@busy" @onclick="CloseAsync">@(busy ? "Kapatılıyor…" : "Sahayı kapat")</button>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public int VenueId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = "";
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback OnDone { get; set; }
+
+    private AdminVenue? venue;
+    private string? problem;
+    private bool busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await AdminApi.VenueAsync(VenueId);
+        venue = result.Value;
+        problem = venue is null ? AdminText.Of(result.Error, result.Unreachable) : null;
+    }
+
+    private async Task CloseAsync()
+    {
+        (busy, problem) = (true, null);
+        var result = await AdminApi.SetVenueActiveAsync(VenueId, active: false);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            problem = AdminText.Of(result.Error, result.Unreachable);
+            return;
+        }
+
+        await OnDone.InvokeAsync();
+    }
+}

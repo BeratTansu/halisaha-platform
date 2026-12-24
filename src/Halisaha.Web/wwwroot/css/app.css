@@ -2711,18 +2711,6 @@ form > .button.wide {
 }
 
 /* ---------- Dilim 26 Parti 2: yönetici alanı, askı, kadro kartı ---------- */
-.admin-bar {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    margin-bottom: var(--space-2);
-    font-size: 0.9rem;
-}
-
-.admin-bar .muted {
-    margin-right: auto;
-}
-
 .report-head {
     display: flex;
     flex-wrap: wrap;
@@ -3754,4 +3742,725 @@ main:has(.landing) {
     border-radius: var(--radius-control);
     background: var(--surface-sunk);
     overflow-wrap: anywhere;
+}
+
+/* ---------- Dilim 36a: yönetici paneli ----------
+   Oyuncu ekranlarının renkleri, daha sakin: küçük başlık, 40 px denetimler, düz tablolar. Dar ekranda menü altta, tablo kart kart;
+   900 px'ten geniş ekranda menü solda. */
+main:has(.admin-shell) {
+    max-width: none;
+    padding: 0;
+}
+
+.admin-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    background: #08111D;
+    border-bottom: 1px solid var(--line);
+}
+
+.admin-brand {
+    margin: 0;
+    color: var(--amber);
+    font-family: var(--font-display);
+    font-size: 1.35rem;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.admin-brand span {
+    display: block;
+    margin-top: 3px;
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.admin-account {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    font-size: 0.9rem;
+}
+
+.admin-account a, .admin-account .link-button {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch);
+    color: var(--neutral-text);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.admin-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 5;
+    display: flex;
+    background: #08111D;
+    border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+.admin-nav a {
+    position: relative;
+    flex: 1;
+    min-height: 56px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.admin-nav a.active {
+    color: var(--amber);
+}
+
+.nav-count {
+    position: absolute;
+    top: 5px;
+    left: calc(50% + 6px);
+    box-sizing: border-box;
+    min-width: 18px;
+    padding: 0 5px;
+    border-radius: var(--radius-pill);
+    background: #E5484D;
+    color: #FFFFFF;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+}
+
+.admin-body {
+    padding: var(--space-4) var(--space-4) 96px;
+}
+
+.admin-body h1 {
+    margin: var(--space-1) 0 var(--space-4);
+    font-size: 2rem;
+}
+
+.admin-body .notice {
+    margin: 0 0 var(--space-4);
+}
+
+.admin-body .actions > * {
+    flex: 0 1 auto;
+}
+
+.admin-body .primary {
+    font-size: 1.15rem;
+}
+
+.admin-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+}
+
+.admin-head h1 {
+    margin: 0;
+}
+
+/* Özet: yapılacaklar */
+.attention {
+    margin-bottom: var(--space-5);
+}
+
+.attention-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-bottom: var(--space-2);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.attention-row.urgent {
+    border-color: var(--danger-line);
+    background: var(--danger-soft);
+}
+
+.attention-row.urgent .icon {
+    color: var(--danger);
+}
+
+.attention-row > span:not(.attention-go) {
+    flex: 1;
+    color: var(--neutral-text);
+    font-size: 0.9rem;
+}
+
+.attention-row strong {
+    display: block;
+    color: var(--ink);
+    font-size: 1rem;
+}
+
+.attention-go {
+    color: var(--amber);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.attention-clear {
+    margin: 0;
+    color: var(--muted);
+}
+
+/* Özet: sayılar */
+.admin-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0;
+    margin: 0 0 var(--space-5);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+}
+
+.admin-tile {
+    padding: var(--space-3) var(--space-4);
+}
+
+.admin-tile:nth-child(even) {
+    border-left: 1px solid var(--line);
+}
+
+.admin-tile:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+}
+
+.admin-tile dt {
+    color: var(--neutral-text);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.admin-tile dd {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 2.5rem;
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+.admin-tile .tile-note {
+    color: var(--muted);
+    font-family: var(--font-body);
+    font-size: 0.85rem;
+    font-weight: 400;
+    line-height: 1.4;
+}
+
+.admin-columns {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.panel {
+    min-width: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+}
+
+.panel h2 {
+    margin: 0;
+    font-size: 1.35rem;
+}
+
+.panel > .muted {
+    margin: 2px 0 var(--space-4);
+    font-size: 0.85rem;
+}
+
+.panel-empty {
+    margin: 0;
+    color: var(--neutral-text);
+}
+
+.panel-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.panel-list li {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    padding: 10px 0;
+    border-top: 1px solid var(--line);
+}
+
+.panel-list li:first-child {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.panel-list li:last-child {
+    padding-bottom: 0;
+}
+
+.panel-list a {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration-color: var(--muted);
+    text-underline-offset: 3px;
+}
+
+.panel-list .muted {
+    font-size: 0.85rem;
+}
+
+.panel-list strong {
+    margin-left: auto;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Haftalık çubuklar */
+.bars {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+}
+
+.bar-slot {
+    display: grid;
+    grid-template-rows: 146px auto;
+    justify-items: center;
+    align-items: end;
+    position: relative;
+}
+
+.bar {
+    grid-row: 1;
+    grid-column: 1;
+    width: min(60%, 24px);
+    border-radius: 4px 4px 0 0;
+    background: var(--turf);
+}
+
+.bar-slot::after {
+    content: "";
+    grid-row: 1;
+    grid-column: 1;
+    width: 100%;
+    height: 1px;
+    background: var(--line);
+}
+
+.bar-value {
+    grid-row: 1;
+    grid-column: 1;
+    align-self: start;
+    color: var(--ink);
+    font-size: 0.85rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    opacity: 0;
+}
+
+.bar-slot.now .bar-value, .bar-slot:hover .bar-value {
+    opacity: 1;
+}
+
+.bar-slot:hover .bar {
+    background: var(--turf-text);
+}
+
+.bar-day {
+    grid-row: 2;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 0.72rem;
+    white-space: nowrap;
+}
+
+/* Sekiz etiket dar ekrana sığmaz: birer atlayarak, son hafta hep. */
+.bar-slot:nth-child(even):not(.now) .bar-day, .bar-slot:nth-child(7) .bar-day {
+    visibility: hidden;
+}
+
+/* Tablo araçları */
+.admin-tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+}
+
+.admin-tools input {
+    grid-column: 1 / -1;
+}
+
+.admin-tools input, .admin-tools select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: var(--touch);
+}
+
+.admin-tools select:disabled {
+    opacity: 0.55;
+}
+
+.admin-filter {
+    max-width: 440px;
+    margin-bottom: var(--space-4);
+}
+
+.admin-filter .segment {
+    padding: 0 var(--space-2);
+}
+
+/* Tablo: önce kart kart (dar ekran) */
+.admin-table, .admin-table tbody, .admin-table tr, .admin-table th, .admin-table td {
+    display: block;
+}
+
+.admin-table {
+    width: 100%;
+}
+
+.admin-table[aria-busy="true"] {
+    opacity: 0.6;
+}
+
+.admin-table thead {
+    display: none;
+}
+
+.admin-table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--line);
+}
+
+.admin-table tbody th {
+    grid-column: 1 / 3;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.admin-table tbody th a {
+    color: var(--ink);
+    text-decoration-color: var(--muted);
+    text-underline-offset: 3px;
+}
+
+.cell-note {
+    display: block;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 400;
+}
+
+.cell-status {
+    grid-column: 3;
+    grid-row: 1;
+}
+
+.cell-district {
+    grid-column: 1 / -1;
+}
+
+.cell-district .cell-note {
+    display: inline;
+    margin-left: 6px;
+}
+
+.admin-table .num {
+    font-variant-numeric: tabular-nums;
+}
+
+.admin-table td[data-label]::before {
+    content: attr(data-label) ": ";
+    color: var(--muted);
+}
+
+.cell-actions {
+    grid-column: 1 / -1;
+}
+
+.admin-table .cell-actions {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.cell-actions > * {
+    flex: 1;
+    min-height: var(--touch);
+}
+
+.pager {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+}
+
+.pager span {
+    margin-right: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.pager button {
+    min-height: var(--touch);
+}
+
+.admin-form {
+    max-width: 640px;
+}
+
+.admin-body .admin-form .notice {
+    margin: var(--space-4) 0 0;
+}
+
+.admin-form .actions {
+    flex-wrap: wrap;
+}
+
+@media (min-width: 900px) {
+    .admin-shell {
+        display: grid;
+        grid-template-columns: 224px minmax(0, 1fr);
+        grid-template-rows: auto 1fr;
+        min-height: 100vh;
+    }
+
+    .admin-top, .admin-nav {
+        border: 0;
+    }
+
+    .admin-shell::before {
+        content: "";
+        grid-column: 1;
+        grid-row: 1 / 3;
+        background: #08111D;
+        border-right: 1px solid var(--line);
+    }
+
+    .admin-top {
+        display: contents;
+    }
+
+    .admin-brand {
+        position: fixed;
+        top: 24px;
+        left: 24px;
+        font-size: 1.6rem;
+    }
+
+    .admin-account {
+        position: fixed;
+        bottom: 16px;
+        left: 24px;
+        z-index: 1;
+    }
+
+    .admin-nav {
+        inset: 92px auto auto 12px;
+        width: 200px;
+        flex-direction: column;
+        gap: var(--space-1);
+        background: none;
+    }
+
+    .admin-nav a {
+        flex: none;
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: var(--space-3);
+        min-height: var(--touch);
+        padding: 0 var(--space-3);
+        border-radius: var(--radius-control);
+        font-size: 0.95rem;
+    }
+
+    .admin-nav a:hover {
+        color: var(--ink);
+    }
+
+    .admin-nav a.active {
+        background: var(--surface);
+        color: var(--amber);
+    }
+
+    .nav-count {
+        position: static;
+        margin-left: auto;
+    }
+
+    .admin-body {
+        grid-column: 2;
+        grid-row: 1 / 3;
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 1200px;
+        padding: var(--space-5) var(--space-6) var(--space-6);
+    }
+
+    .admin-tiles {
+        grid-template-columns: repeat(4, 1fr);
+    }
+
+    .admin-tile:nth-child(n + 3) {
+        border-top: 0;
+    }
+
+    .admin-tile:nth-child(n + 2) {
+        border-left: 1px solid var(--line);
+    }
+
+    .admin-columns, .admin-cards {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-4);
+        align-items: start;
+    }
+
+    .admin-columns {
+        align-items: stretch;
+    }
+
+    .admin-cards .card {
+        margin: 0;
+    }
+
+    .bar-slot .bar-day, .bar-slot:nth-child(even):not(.now) .bar-day, .bar-slot:nth-child(7) .bar-day {
+        visibility: visible;
+    }
+
+    .admin-tools {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    .admin-tools input {
+        grid-column: auto;
+    }
+
+    .admin-table { display: table; border-collapse: collapse; }
+    .admin-table thead { display: table-header-group; }
+    .admin-table tbody { display: table-row-group; }
+    .admin-table tr, .admin-table tbody tr { display: table-row; }
+    .admin-table th, .admin-table td { display: table-cell; }
+
+    .admin-table th, .admin-table td {
+        padding: 10px var(--space-3);
+        text-align: left;
+        vertical-align: middle;
+        border-top: 1px solid var(--line);
+        font-size: 0.95rem;
+    }
+
+    .admin-table thead th {
+        padding: var(--space-1) var(--space-3);
+        border-top: 0;
+        color: var(--muted);
+        font-size: 0.85rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .admin-table th:first-child {
+        padding-left: 0;
+    }
+
+    .admin-table td:last-child {
+        padding-right: 0;
+    }
+
+    .admin-table thead button {
+        min-height: var(--touch);
+        padding: 0;
+        border: 0;
+        color: inherit;
+        font-size: inherit;
+    }
+
+    .admin-table thead button:hover, .admin-table thead [aria-sort$="ending"] button {
+        color: var(--ink);
+    }
+
+    .admin-table thead [aria-sort="ascending"] button::after {
+        content: "↑";
+    }
+
+    .admin-table thead [aria-sort="descending"] button::after {
+        content: "↓";
+    }
+
+    .admin-table tbody tr:hover {
+        background: var(--surface);
+    }
+
+    .admin-table .num {
+        text-align: right;
+    }
+
+    .admin-table td[data-label]::before {
+        content: none;
+    }
+
+    .admin-table .cell-note {
+        display: block;
+        margin-left: 0;
+    }
+
+    .admin-table .cell-actions {
+        display: table-cell;
+        width: 1%;
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    .cell-actions > * {
+        min-width: 84px;
+        vertical-align: middle;
+        min-height: 40px;
+        padding: 0 var(--space-3);
+        font-size: 0.9rem;
+    }
+
+    .cell-actions > * + * {
+        margin-left: var(--space-2);
+    }
+
+    .admin-shell .sheet-backdrop {
+        align-items: center;
+    }
+
+    .admin-shell .sheet {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+    }
 }

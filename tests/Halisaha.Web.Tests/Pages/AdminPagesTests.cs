@@ -8,8 +8,8 @@ using Microsoft.AspNetCore.Components;
 namespace Halisaha.Web.Tests.Pages;
 
 /// <summary>
-/// Dilim 26 Parti 2: yönetici alanı (A). Yönetici iki sekme görür (Bildirimler, Askıdakiler), oyuncu sayfasına girerse /admin'e gider;
-/// bildirim kartından askıya alır (V1 A), Askıdakiler'den kaldırır.
+/// Yönetici alanı (Dilim 26 Parti 2, 36a): dört bölümlü menü; oyuncu sayfasına girerse /admin'e gider; şikâyet kartından askıya alır,
+/// Askılar'dan kaldırır.
 /// </summary>
 public sealed class AdminPagesTests : PageTestContext
 {
@@ -20,16 +20,22 @@ public sealed class AdminPagesTests : PageTestContext
         $$"""[{"id":"{{id}}","reporterName":"Emre Yılmaz","reportedId":"{{Mert}}","reportedName":"Mert Kaya","reason":"Harassment","note":"küfür","createdAt":"2026-12-04T10:00:00+00:00","reviewedAt":null,"reportedOpenReports":{{open}},"reportedSuspended":{{(suspended ? "true" : "false")}}}]""";
 
     [Fact]
-    public void AdminLayout_HasTwoTabs_AndNoPlayerTabs()
+    public void AdminLayout_HasItsOwnMenu_WithTheOpenReportCount()
     {
         SignInAsAdmin();
+        Api.On("GET api/admin/reports/open-count", HttpStatusCode.OK, """{"count":12}""");
         Navigation.NavigateTo("/admin");
 
         var layout = Render<AdminLayout>(p => p.Add(x => x.Body, Page));
 
         Assert.NotNull(layout.Find("#page"));
-        Assert.Equal(["Bildirimler", "Askıdakiler"], layout.FindAll(".tabs a").Select(a => a.TextContent));
-        Assert.Equal(["/admin", "/admin/suspensions"], layout.FindAll(".tabs a").Select(a => a.GetAttribute("href")));
+        layout.WaitForAssertion(() => Assert.Equal("9+", layout.Find(".nav-count").TextContent));
+        // Metin birebir: Razor'da "Şikâyetler@if" bitişik yazılırsa kod ekrana düz yazı olarak çıkar.
+        Assert.Equal(["Özet", "Sahalar", "Şikâyetler9+", "Askılar"],
+            layout.FindAll(".admin-nav a").Select(a => string.Join(' ', a.TextContent.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))));
+        Assert.Equal(["/admin", "/admin/venues", "/admin/reports", "/admin/suspensions"], layout.FindAll(".admin-nav a").Select(a => a.GetAttribute("href")));
+        Assert.Equal("Şikâyetler, 12 açık", layout.Find(".admin-nav a[href='/admin/reports']").GetAttribute("aria-label"));
+        Assert.Empty(layout.FindAll(".tabs")); // oyuncu sekmeleri yok
         Assert.Equal("/admin", CurrentPath);
     }
 
@@ -81,10 +87,10 @@ public sealed class AdminPagesTests : PageTestContext
         Api.On($"GET api/admin/users/{Mert}/suspension-preview", HttpStatusCode.OK,
             $$"""{"userId":"{{Mert}}","fullName":"Mert Kaya","openReports":3,"matchesToCancel":1,"matchesToLeave":2}""");
         Api.On($"POST api/admin/users/{Mert}/suspension", HttpStatusCode.OK, """{"cancelledMatches":1,"leftMatches":2,"reviewedReports":3}""");
-        var page = Open<AdminReports>("/admin");
+        var page = Open<AdminReports>("/admin/reports");
 
         page.WaitForElement($"[data-report='{reportId}'] [data-open-count]");
-        Assert.Equal("3 açık bildirim", page.Find("[data-open-count]").TextContent);
+        Assert.Equal("3 açık şikâyet", page.Find("[data-open-count]").TextContent);
         page.Find("[data-suspend]").Click();
 
         page.WaitForElement("[data-consequences]");
@@ -107,7 +113,7 @@ public sealed class AdminPagesTests : PageTestContext
         SignInAsAdmin();
         var reportId = Guid.NewGuid();
         Api.On("GET api/admin/reports", HttpStatusCode.OK, ReportJson(reportId, open: 0, suspended: true));
-        var page = Open<AdminReports>("/admin");
+        var page = Open<AdminReports>("/admin/reports");
 
         page.WaitForElement("[data-suspended]");
         Assert.Equal("Askıda", page.Find("[data-suspended]").TextContent);
@@ -121,7 +127,7 @@ public sealed class AdminPagesTests : PageTestContext
         var reportId = Guid.NewGuid();
         Api.On("GET api/admin/reports", HttpStatusCode.OK, ReportJson(reportId));
         Api.On($"GET api/admin/users/{Mert}/suspension-preview", () => FakeApi.Problem(HttpStatusCode.Conflict, "suspension.already_active"));
-        var page = Open<AdminReports>("/admin");
+        var page = Open<AdminReports>("/admin/reports");
 
         page.WaitForElement("[data-suspend]").Click();
 
@@ -139,7 +145,7 @@ public sealed class AdminPagesTests : PageTestContext
         var page = Open<AdminSuspensions>("/admin/suspensions");
 
         page.WaitForElement($"[data-suspension='{Mert}']");
-        Assert.Contains("Askıya alan: Ada Admin · 3 bildirim", page.Markup, StringComparison.Ordinal);
+        Assert.Contains("Askıya alan: Ada Admin · 3 şikâyet", page.Markup, StringComparison.Ordinal);
         page.Find("[data-lift]").Click();
         Assert.DoesNotContain($"DELETE api/admin/users/{Mert}/suspension", Api.Routes); // önce onay
 

@@ -1,0 +1,126 @@
+@page "/admin"
+@layout AdminLayout
+@implements IDisposable
+@inject AdminClient AdminApi
+@inject TimeProvider Clock
+
+<PageTitle>Özet (yönetici) · @Brand.Name</PageTitle>
+
+@* Yöneticinin ilk sayfası (Dilim 36a). Sıra bilerek: önce yapılacak iş, sonra durum, sonra gidiş. Yalnızca toplamlar; kişi adı yok. *@
+
+<h1>Özet</h1>
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (overview is null)
+{
+    <LoadingSkeleton Rows="4" />
+}
+else
+{
+    <section class="attention" aria-label="İlgilenmen gerekenler">
+        @if (overview.Venues.Active == 0)
+        {
+            <a class="attention-row urgent" href="/admin/venues/new" data-attention="no-venue">
+                <Icon Name="pitch" />
+                <span><strong>Açık saha yok</strong> Saha eklenmeden kimse maç açamaz.</span>
+                <span class="attention-go">Saha ekle</span>
+            </a>
+        }
+        @if (overview.Attention.OpenReports > 0)
+        {
+            <a class="attention-row urgent" href="/admin/reports" data-attention="reports">
+                <Icon Name="flag" />
+                <span><strong>@AdminText.Number(overview.Attention.OpenReports) açık şikâyet</strong> @Oldest(overview.Attention)</span>
+                <span class="attention-go">İncele</span>
+            </a>
+        }
+        @if (overview.Attention.MatchesAtClosedVenues > 0)
+        {
+            <a class="attention-row" href="/admin/venues?status=Closed&sort=UpcomingMatches" data-attention="closed-venues">
+                <Icon Name="ban" />
+                <span><strong>Kapalı sahada @overview.Attention.MatchesAtClosedVenues yaklaşan maç</strong> Saha oynatmayacaksa organizatörün haberi olmalı.</span>
+                <span class="attention-go">Gör</span>
+            </a>
+        }
+        @if (overview.Venues.Active > 0 && overview.Attention is { OpenReports: 0, MatchesAtClosedVenues: 0 })
+        {
+            <p class="attention-clear" data-attention="none">Bekleyen iş yok.</p>
+        }
+    </section>
+
+    <dl class="admin-tiles">
+        <div class="admin-tile" data-tile="members"><dt>Üye</dt><dd>@AdminText.Number(overview.Members.Active)</dd><dd class="tile-note">Son 7 günde @AdminText.Number(overview.Members.NewLast7Days) yeni</dd></div>
+        <div class="admin-tile" data-tile="matches"><dt>Yaklaşan maç</dt><dd>@AdminText.Number(overview.Matches.Upcoming)</dd><dd class="tile-note">@AdminText.Number(overview.Matches.OpenSpots) boş yer</dd></div>
+        <div class="admin-tile" data-tile="venues"><dt>Açık saha</dt><dd>@AdminText.Number(overview.Venues.Active)</dd><dd class="tile-note">@AdminText.Number(overview.Venues.Closed) kapalı</dd></div>
+        <div class="admin-tile" data-tile="suspended"><dt>Askıdaki üye</dt><dd>@AdminText.Number(overview.Members.Suspended)</dd><dd class="tile-note">Üye sayısına dahil değil</dd></div>
+    </dl>
+
+    <div class="admin-columns">
+        <WeekBars Id="matches" Title="Maçlar" Subtitle="Başladığı haftaya göre, iptaller hariç" Values="@([.. overview.Weeks.Select(w => (w.StartsOn, w.Matches))])" />
+        <WeekBars Id="members" Title="Yeni üyeler" Subtitle="Kayıt haftasına göre, silinen hesaplar hariç" Values="@([.. overview.Weeks.Select(w => (w.StartsOn, w.NewMembers))])" />
+
+        <section class="panel" data-busy>
+            <h2>En çok maç olan sahalar</h2>
+            <p class="muted">Son 30 gün</p>
+            @if (overview.BusyVenues.Count == 0)
+            {
+                <p class="panel-empty">Son 30 günde maç olmadı.</p>
+            }
+            else
+            {
+                <ul class="panel-list">
+                    @foreach (var venue in overview.BusyVenues)
+                    {
+                        <li><a href="/admin/venues/@venue.VenueId">@venue.Name</a><span class="muted">@venue.DistrictName</span><strong>@AdminText.Number(venue.Matches) maç</strong></li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="panel" data-missing>
+            <h2>Sahası olmayan ilçeler</h2>
+            <p class="muted">Üyesi var, açık sahası yok</p>
+            @if (overview.DistrictsWithoutVenue.Count == 0)
+            {
+                <p class="panel-empty">Üyesi olan her ilçede açık saha var.</p>
+            }
+            else
+            {
+                <ul class="panel-list">
+                    @foreach (var district in overview.DistrictsWithoutVenue)
+                    {
+                        <li><a href="/admin/venues/new?provinceId=@district.ProvinceId&districtId=@district.DistrictId" aria-label="@district.DistrictName ilçesine saha ekle">@district.DistrictName</a><span class="muted">@district.ProvinceName</span><strong>@AdminText.Number(district.Members) üye</strong></li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private Api.AdminOverview? overview;
+    private string? problem;
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        (problem, overview) = (null, null);
+        var result = await AdminApi.OverviewAsync(disposed.Token);
+        overview = result.Value;
+        problem = result.Value is null ? AdminText.Of(result.Error, result.Unreachable) : null;
+    }
+
+    private string Oldest(AdminAttention attention) =>
+        attention.OldestOpenReportAt is { } at ? $"En eskisi: {NotificationText.Age(at, Clock)}" : "";
+}

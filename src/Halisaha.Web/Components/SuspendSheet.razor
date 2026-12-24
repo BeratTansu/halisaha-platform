@@ -25,13 +25,13 @@
                 }
                 @if (p.OpenReports > 0)
                 {
-                    <li data-reports>Hakkındaki <strong>@p.OpenReports</strong> açık bildirim incelendi sayılır.</li>
+                    <li data-reports>Hakkındaki <strong>@p.OpenReports</strong> açık şikâyet incelendi sayılır.</li>
                 }
                 <li>E-postayla haber verilir; sebep ve not gösterilmez.</li>
             </ul>
 
             <label for="suspend-note">İç not (zorunlu, yalnızca yöneticiler görür)</label>
-            <textarea id="suspend-note" rows="2" maxlength="280" placeholder="Neden? Ör. 3 ayrı kişiden taciz bildirimi"
+            <textarea id="suspend-note" rows="2" maxlength="280" placeholder="Neden? Ör. 3 ayrı kişiden taciz şikâyeti"
                       @bind="note" @bind:event="oninput"></textarea>
             <p class="hint">@(note?.Length ?? 0) / 280</p>
         }

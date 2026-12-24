@@ -13,6 +13,9 @@ public static class MatchText
     private static readonly string[] Days = ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"];
     private static readonly string[] Months = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
 
+    /// <summary>"21 Ara".</summary>
+    public static string ShortDate(DateOnly day) => $"{day.Day} {Months[day.Month - 1]}";
+
     /// <summary>
     /// <see cref="When"/>'ın parçaları (Dilim 15, skor tabelası saati): ("Bugün", " ", "20:00"), ("Pzt 7 Ara", " · ", "20:00").
     /// Birleşince <see cref="When"/> ile aynı metin.
