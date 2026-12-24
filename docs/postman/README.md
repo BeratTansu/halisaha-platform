@@ -316,8 +316,14 @@
 | 305 | Kendine mesaj: arkadaşın değil (Ahmet) | 404 `friend.not_found` |
 | 306 | Olmayan mesajı bildir (Ahmet) | 404 `chat.message_not_found` |
 | 307 | Kadro sohbeti (giriş yok) | 401 `auth.unauthenticated` |
-| 308 | Sohbet maçını iptal et (Ahmet) | 204 |
-| 309 | Sağlık kontrolü (anonim) | 200 `Healthy` (düz metin; veritabanı kapalı ya da il listesi boşsa 503 `Unhealthy`) |
+| 308 | Uygulaması mesajları aldı: iki gri tik (Mert) | 204 |
+| 309 | Okudum (Mert) | 204 |
+| 310 | Başkasının mesajını silemez (Ahmet) | 404 `chat.message_not_found` |
+| 311 | Kendi mesajını siler (Mert) | 204 |
+| 312 | Kadro sohbeti: görülen ve silinen (Ahmet) | 200, `isDelivered`, `seenBy: 1`; silinende `isDeleted`, metin boş |
+| 313 | Mesaj sil (giriş yok) | 401 `auth.unauthenticated` |
+| 314 | Sohbet maçını iptal et (Ahmet) | 204 |
+| 315 | Sağlık kontrolü (anonim) | 200 `Healthy` (düz metin; veritabanı kapalı ya da il listesi boşsa 503 `Unhealthy`) |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -414,5 +420,6 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
   kota); bir çalıştırma 15 istek harcar. Her çalıştırma iki havuz maçı açar (257, 265) ve sonunda iptal eder (273–274); 259'dan
   sonra Ahmet'in Mert'e engeli kalkar (235'teki bildirim engelle birlikteydi). Mert'in müsaitliği sonunda kapatılır (270);
   bırakılsa bile seçtiği günün ertesi gece yarısı biter ve temizlik işi siler.
-- Dilim 32: sohbet (293–308) kendi maçını açar ve iptal eder. Mesaj sınırı kişi başına dakikada 20; bir çalıştırma Ahmet'ten 1,
+- Dilim 32–33: sohbet (293–314) kendi maçını açar ve iptal eder. Mesaj sınırı kişi başına dakikada 20; bir çalıştırma Ahmet'ten 1,
   Mert'ten 1 mesaj harcar. Mesajlar maçtan 30 gün sonra silinir. Arkadaşa mesaj, engel ve bildirmenin başarılı yolu Api testlerinde.
+  Canlı bağlantı (`/api/live`, WebSocket) burada denenmez: `LiveConnectionTests`.

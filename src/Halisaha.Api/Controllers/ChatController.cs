@@ -86,7 +86,7 @@ public sealed class ChatController : ControllerBase
         StatusCode(StatusCodes.Status201Created, new MessageSentResponse(
             await handler.HandleAsync(new SendDirectMessageCommand(User.GetActorId(), friendId, request.Text), cancellationToken)));
 
-    /// <summary>Bana gelenleri buraya kadar okudum. 204. Gönderene "okundu" bilgisi verilmez.</summary>
+    /// <summary>Bana gelenleri buraya kadar okudum. 204. İkinizin de ayarı açıksa gönderen "görüldü" bilgisini alır.</summary>
     [HttpPost("me/friends/{friendId:guid}/messages/read")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
@@ -98,8 +98,33 @@ public sealed class ChatController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Uygulamam bana şu ana kadar gönderilen mesajları aldı: yazanlarda iki gri tik. 204. "Görüldü" değildir.</summary>
+    [HttpPost("me/messages/delivered")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Delivered([FromServices] MarkMessagesDeliveredHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new MarkMessagesDeliveredCommand(User.GetActorId()), cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>
-    /// Mesajı bildir: metni bildirime eklenir, gönderen engellenir. 204. 404 <c>chat.message_not_found</c> (göremediğin ya da kendi mesajın);
+    /// Kendi mesajımı sil: metin gider, yerinde "silindi" kalır. 204; tekrar silmek de 204. 404 <c>chat.message_not_found</c>: başkasının ya
+    /// da artık göremediğin mesaj.
+    /// </summary>
+    [HttpDelete("messages/{messageId:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Delete(
+        Guid messageId, [FromServices] DeleteMessageHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new DeleteMessageCommand(User.GetActorId(), messageId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Mesajı bildir: metni bildirime eklenir, gönderen engellenir. 204. 404 <c>chat.message_not_found</c> (göremediğin, silinmiş ya da kendi mesajın);
     /// gerisi oyuncu bildirmekle aynı (400, 403 <c>report.not_allowed</c>, 409 <c>report.already_open</c>, 429).
     /// </summary>
     [HttpPost("messages/{messageId:guid}/report")]

@@ -73,7 +73,7 @@ public sealed class EditProfilePageTests : PageTestContext
 
         page.WaitForAssertion(() => Assert.Equal("/me?saved=profile", CurrentPath));
         Assert.Equal(
-            """{"firstName":"Ahmet Can","lastName":"Kaya","preferredPosition":"Forward","side":"Right","secondaryPosition":null,"preferredDistrictId":440,"showMatchRecord":false,"showProfileToFriends":true}""",
+            """{"firstName":"Ahmet Can","lastName":"Kaya","preferredPosition":"Forward","side":"Right","secondaryPosition":null,"preferredDistrictId":440,"showMatchRecord":false,"showProfileToFriends":true,"readReceipts":true}""",
             Api.Requests.Single(r => r.Route == "PUT api/me/profile").Body);
     }
 

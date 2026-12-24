@@ -22,10 +22,26 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Halisaha.Domain.Entities.ChatDelivery", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpTo")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("ChatDeliveries", (string)null);
+                });
+
             modelBuilder.Entity("Halisaha.Domain.Entities.ChatMessage", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("MatchId")
                         .HasColumnType("uuid");
@@ -57,6 +73,8 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ChatMessages", null, t =>
                         {
+                            t.HasCheckConstraint("CK_ChatMessages_DeletedHasNoText", "\"DeletedAt\" IS NULL OR \"Text\" = ''");
+
                             t.HasCheckConstraint("CK_ChatMessages_OneTarget", "(\"MatchId\" IS NULL) <> (\"RecipientId\" IS NULL)");
                         });
                 });
@@ -561,6 +579,12 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("PreferredPosition")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("ReadReceipts")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("ReadReceiptsSince")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int?>("SecondaryPosition")
                         .HasColumnType("integer");
@@ -1067,6 +1091,15 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.ChatDelivery", b =>
+                {
+                    b.HasOne("Halisaha.Infrastructure.Identity.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("Halisaha.Domain.Entities.ChatDelivery", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.ChatMessage", b =>

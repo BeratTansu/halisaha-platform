@@ -3,6 +3,7 @@ using Halisaha.Api.Administration;
 using Halisaha.Api.Authentication;
 using Halisaha.Api.Errors;
 using Halisaha.Api.Hosting;
+using Halisaha.Api.Live;
 using Halisaha.Api.OpenApi;
 using Halisaha.Api.RateLimiting;
 using Halisaha.Application;
@@ -123,6 +124,9 @@ builder.Services.AddPasswordResetRateLimiting();
 // Npgsql'in 15 saniyelik bağlantı süresi beklenmez.
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", timeout: TimeSpan.FromSeconds(5));
 
+// Canlı bağlantı (Dilim 33): "bu sohbette bir şey değişti" sinyali.
+builder.AddLiveConnection();
+
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
@@ -201,6 +205,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapLiveConnection();
 
 // Anonim: izleme servisi giriş yapamaz. Cevap tek kelime (Healthy / Unhealthy, 200 / 503); nedeni yalnızca log'da.
 app.MapHealthChecks("/health").AllowAnonymous();

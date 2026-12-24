@@ -2,6 +2,7 @@
 @layout AppLayout
 @implements IDisposable
 @inject ChatClient ChatApi
+@inject ILiveConnection Live
 @inject TimeProvider Clock
 
 <PageTitle>Mesajlar · @Brand.Name</PageTitle>
@@ -42,7 +43,7 @@ else
                     }
                     <span class="col">
                         <span class="name">@(chat.MatchStartsAt is { } startsAt ? $"{MatchText.When(startsAt, Clock)} · {chat.Title}" : chat.Title)</span>
-                        <span class="muted conversation-last">@(chat.LastIsMine ? "Sen: " : chat.MatchId is not null ? $"{chat.LastSenderName}: " : "")@chat.LastText</span>
+                        <span class="muted conversation-last">@(chat.LastIsMine ? "Sen: " : chat.MatchId is not null ? $"{chat.LastSenderName}: " : "")@(chat.LastIsDeleted ? ChatText.Deleted : chat.LastText)</span>
                     </span>
                     <span class="conversation-end">
                         <span class="muted">@NotificationText.Age(chat.LastAt, Clock)</span>
@@ -62,13 +63,45 @@ else
     private List<Conversation>? conversations;
     private string? problem;
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnInitializedAsync()
+    {
+        Live.ChatChanged += OnChatChanged;
+        Live.Opened += Refresh;
+        return LoadAsync();
+    }
 
     public void Dispose()
     {
+        Live.ChatChanged -= OnChatChanged;
+        Live.Opened -= Refresh;
         disposed.Cancel();
         disposed.Dispose();
     }
+
+    private void OnChatChanged(ChatSignal signal)
+    {
+        if (signal.Change is ChatChange.Message or ChatChange.Deleted)
+        {
+            Refresh();
+        }
+    }
+
+    // Dilim 33: açıkken gelen mesaj listeye düşer. Hata sessiz: eldeki liste kalır.
+    private void Refresh() => _ = InvokeAsync(async () =>
+    {
+        try
+        {
+            if (!disposed.IsCancellationRequested && (await ChatApi.ConversationsAsync(disposed.Token)).Value is { } fresh)
+            {
+                (conversations, problem) = (fresh, null);
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Sayfa kapandı.
+        }
+    });
 
     private async Task LoadAsync()
     {

@@ -11,8 +11,12 @@ public class ChatMessageConfiguration : IEntityTypeConfiguration<ChatMessage>
 {
     public void Configure(EntityTypeBuilder<ChatMessage> builder)
     {
-        builder.ToTable("ChatMessages", table => table.HasCheckConstraint(
-            "CK_ChatMessages_OneTarget", "(\"MatchId\" IS NULL) <> (\"RecipientId\" IS NULL)"));
+        builder.ToTable("ChatMessages", table =>
+        {
+            table.HasCheckConstraint("CK_ChatMessages_OneTarget", "(\"MatchId\" IS NULL) <> (\"RecipientId\" IS NULL)");
+            // Dilim 33: "sildim" dediği metin gerçekten yok; kural değişse bile yarım silinmiş satır yazılamaz.
+            table.HasCheckConstraint("CK_ChatMessages_DeletedHasNoText", "\"DeletedAt\" IS NULL OR \"Text\" = ''");
+        });
         builder.Property(m => m.Id).ValueGeneratedNever();
         builder.Property(m => m.Text).HasMaxLength(ChatPolicy.MaxLength);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(m => m.SenderId).OnDelete(DeleteBehavior.Cascade);
@@ -24,6 +28,17 @@ public class ChatMessageConfiguration : IEntityTypeConfiguration<ChatMessage>
         // Gönderenin hızı ve konuşmanın bir yönü; öbür yönü ve okunmamışı alıcıdan.
         builder.HasIndex(m => new { m.SenderId, m.SentAt }, "IX_ChatMessages_SenderId_SentAt");
         builder.HasIndex(m => new { m.RecipientId, m.SentAt }, "IX_ChatMessages_RecipientId_SentAt");
+    }
+}
+
+/// <summary>Kişi başına tek satır. Yazan tek yer ChatStore (upsert).</summary>
+public class ChatDeliveryConfiguration : IEntityTypeConfiguration<ChatDelivery>
+{
+    public void Configure(EntityTypeBuilder<ChatDelivery> builder)
+    {
+        builder.ToTable("ChatDeliveries");
+        builder.HasKey(d => d.UserId);
+        builder.HasOne<ApplicationUser>().WithOne().HasForeignKey<ChatDelivery>(d => d.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 

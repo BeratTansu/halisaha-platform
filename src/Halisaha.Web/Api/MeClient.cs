@@ -27,7 +27,8 @@ public sealed record MeProfile(
     IReadOnlyList<AttributeScore>? Attributes = null,
     MatchRecord? MatchRecord = null,
     bool ShowProfileToFriends = true,
-    Jersey? Jersey = null);
+    Jersey? Jersey = null,
+    bool ReadReceipts = true);
 
 /// <summary>Dilim 22: "geldi" olduğun tamamlanmış maçlar, MVP sayısı ve kadroda gösterme tercihi.</summary>
 public sealed record MatchRecord(bool ShowOnRoster, int Matches, int Mvps);

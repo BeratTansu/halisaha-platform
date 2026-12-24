@@ -20,6 +20,7 @@
     --turf-soft: #173A31;
     --info: #A9CEFF;
     --info-soft: #1B2F4D;
+    --seen: #4DB8FF;
     --neutral-soft: #26374F;
     --neutral-text: #C9D3DF;
     --danger: #FF8F7D;
@@ -3609,7 +3610,26 @@ main:has(.landing) {
     overflow-wrap: anywhere;
 }
 
-.bubble-time {
+.bubble-deleted {
+    color: var(--muted);
+    font-style: italic;
+}
+
+/* Saat ve tikler (Dilim 33): gri gönderildi / ulaştı, mavi görüldü. */
+.ticks {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.ticks.seen {
+    color: var(--seen);
+}
+
+.bubble-foot {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     align-self: flex-end;
     color: var(--muted);
     font-size: 0.72rem;

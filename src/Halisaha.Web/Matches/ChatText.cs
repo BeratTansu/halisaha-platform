@@ -21,6 +21,16 @@ public static class ChatText
         _ => MatchText.Problem(unreachable, error),
     };
 
+    public const string Deleted = "Bu mesaj silindi";
+
+    /// <summary>Tiklerin yazısı (Dilim 33).</summary>
+    public static string State(ChatMessage message, bool isRoster) => message switch
+    {
+        { SeenBy: > 0 } => isRoster ? $"{message.SeenBy} kişi gördü" : "Görüldü",
+        { IsDelivered: true } => "Ulaştı",
+        _ => "Gönderildi",
+    };
+
     /// <summary>Gün ayracı: "Bugün", "Dün", "20 Aralık".</summary>
     public static string Day(DateOnly day, DateOnly today) => (today.DayNumber - day.DayNumber) switch
     {

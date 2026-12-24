@@ -36,6 +36,17 @@ public class PlayerProfile
     public bool ShowProfileToFriends { get; private set; } = true;
 
     /// <summary>
+    /// "Görüldü" bilgisi (Dilim 33). Varsayılan açık ve karşılıklı: kapatan kimseye gördüğünü söylemez, kimseninkini de görmez.
+    /// </summary>
+    public bool ReadReceipts { get; private set; } = true;
+
+    /// <summary>
+    /// Yeniden açıldığı an: ondan önce gönderilen mesajlarda "görüldü" hiç çıkmaz. Yoksa kapalıyken okuduğu, ayarı açınca geriye dönük
+    /// belli olurdu. Hiç kapatmayanda boş.
+    /// </summary>
+    public DateTimeOffset? ReadReceiptsSince { get; private set; }
+
+    /// <summary>
     /// Avatarın forma rengi ve numarası (Dilim 29); ikisi birlikte dolu ya da boş (<see cref="Jersey"/>). Boşsa adının baş harfleri
     /// görünür. Ayrı kolonlar: okuma sorguları onları doğrudan projekte eder.
     /// </summary>
@@ -170,6 +181,18 @@ public class PlayerProfile
     {
         EnsureActive();
         ShowProfileToFriends = showToFriends;
+    }
+
+    /// <summary>"Görüldü" bilgisini aç / kapat (Dilim 33). Zaten açıkken yeniden açmak başlangıcı ileri almaz.</summary>
+    public void SetReadReceipts(bool on, DateTimeOffset now)
+    {
+        EnsureActive();
+        if (on && !ReadReceipts)
+        {
+            ReadReceiptsSince = now;
+        }
+
+        ReadReceipts = on;
     }
 
     /// <summary>Formanı seç ya da kaldır (Dilim 29); <c>null</c> = baş harflere dön.</summary>

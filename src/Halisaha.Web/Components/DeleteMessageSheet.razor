@@ -1,0 +1,45 @@
+@inject ChatClient ChatApi
+
+@* Kendi mesajını sil (Dilim 33). Geri alınamadığı için bir kez sorulur. *@
+<div class="sheet-backdrop">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="delete-message-title">
+        <h2 id="delete-message-title">Mesajını sil?</h2>
+        <p>Metni herkesten silinir, geri alınamaz. Yerinde “Bu mesaj silindi” yazar.</p>
+        @if (problem is not null)
+        {
+            <p class="form-error" role="alert">@problem</p>
+        }
+        <div class="actions">
+            <button type="button" class="secondary" @onclick="OnClose">Vazgeç</button>
+            <button type="button" class="danger" data-delete-message disabled="@busy" @onclick="DeleteAsync">Sil</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid MessageId { get; set; }
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback OnDone { get; set; }
+
+    private string? problem;
+    private bool busy;
+
+    private async Task DeleteAsync()
+    {
+        (busy, problem) = (true, null);
+        var result = await ChatApi.DeleteAsync(MessageId);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            problem = ChatText.Problem(result.Unreachable, result.Error);
+            return;
+        }
+
+        await OnDone.InvokeAsync();
+    }
+}

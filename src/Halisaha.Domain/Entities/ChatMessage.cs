@@ -4,8 +4,8 @@ namespace Halisaha.Domain.Entities;
 
 /// <summary>
 /// Bir sohbet mesajı (Dilim 32): ya bir maçın kadrosuna (<see cref="MatchId"/>) ya da bir arkadaşa (<see cref="RecipientId"/>), tam biri
-/// (veritabanında CHECK). Yalnızca metin. Değişmez; saklama süresi dolunca ya da gönderen hesabını silince satır gider. Metin kişisel
-/// veridir: log'a yazılmaz.
+/// (veritabanında CHECK). Yalnızca metin. Düzenlenmez; gönderen silebilir (Dilim 33): metin gider, satır "Bu mesaj silindi" diye kalır.
+/// Saklama süresi dolunca ya da gönderen hesabını silince satır da gider. Metin kişisel veridir: log'a yazılmaz.
 /// </summary>
 public class ChatMessage
 {
@@ -24,6 +24,9 @@ public class ChatMessage
     /// <summary>Arkadaş mesajında alıcının okuduğu an; maç sohbetinde boş (kişi başına <see cref="MatchChatRead"/>).</summary>
     public DateTimeOffset? ReadAt { get; private set; }
 
+    /// <summary>Gönderenin sildiği an (Dilim 33); doluysa <see cref="Text"/> boştur (veritabanında CHECK). Yazan tek yer ChatStore.</summary>
+    public DateTimeOffset? DeletedAt { get; private set; }
+
     private ChatMessage() { } // EF Core
 
     internal ChatMessage(Guid senderId, Guid? matchId, Guid? recipientId, string text, DateTimeOffset now)
@@ -38,7 +41,7 @@ public class ChatMessage
     }
 }
 
-/// <summary>Bir oyuncunun bir maç sohbetinde okuduğu son an (Dilim 32). Satır yoksa kadroya girdiği andan beri okumadı sayılır.</summary>
+/// <summary>Bir oyuncunun bir maç sohbetinde okuduğu son mesajın anı (Dilim 32); "5 kişi gördü" de buradan sayılır (Dilim 33). Satır yoksa kadroya girdiği andan beri okumadı sayılır.</summary>
 public class MatchChatRead
 {
     public Guid MatchId { get; private set; }

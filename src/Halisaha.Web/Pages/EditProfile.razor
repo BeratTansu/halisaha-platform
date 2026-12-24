@@ -123,6 +123,13 @@ else
         </label>
         <p class="hint">Arkadaşların pozisyonunu, maç, MVP, gol ve asist sayını, 3 puandan sonra seviyeni (tam sayı) görür; sıralamada yan yana olursunuz. Kapalıysa yalnızca adını ve formanı.</p>
 
+        @* Dilim 33: varsayılan açık, karşılıklı. *@
+        <label class="check">
+            <input id="read-receipts" type="checkbox" checked="@form.ReadReceipts" @onchange="e => form.ReadReceipts = e.Value is true" />
+            Sohbette “Görüldü” bilgisi (mavi tik) açık olsun
+        </label>
+        <p class="hint">Kapatırsan mesajları gördüğün kimseye söylenmez, sen de başkalarının gördüğünü bilmezsin; tikler gri kalır. Mesajın ulaştığı (iki gri tik) yine görünür. Kadro sohbetindeki sayıya kapatanlar girmez. Yeniden açınca yalnızca o andan sonraki mesajlarda çalışır.</p>
+
         <p class="hint">E-posta değişikliği e-posta doğrulamayla birlikte gelecek.</p>
 
         @if (formError is not null)

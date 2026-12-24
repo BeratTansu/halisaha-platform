@@ -33,6 +33,9 @@ public sealed class MatchScenario : IAsyncDisposable
 
     public HttpClient Client { get; }
 
+    /// <summary>Dilim 33: WebSocket denemeleri ve elle üretilen token'lar için host'un kendisi.</summary>
+    public WebApplicationFactory<Program> Factory => _factory;
+
     public async Task<(Guid UserId, string Token)> RegisterAsync(string firstName, string lastName)
     {
         var response = await Client.PostAsJsonAsync("/api/auth/register", new

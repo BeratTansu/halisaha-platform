@@ -95,10 +95,13 @@ public static class DependencyInjection
         services.AddScoped<GetAttendanceHandler>();
 
         // Sohbet (Dilim 32).
+        services.AddScoped<Commands.Chat.ChatAnnouncer>();
         services.AddScoped<Commands.Chat.SendMatchMessageHandler>();
         services.AddScoped<Commands.Chat.SendDirectMessageHandler>();
         services.AddScoped<Commands.Chat.MarkMatchChatReadHandler>();
         services.AddScoped<Commands.Chat.MarkDirectChatReadHandler>();
+        services.AddScoped<Commands.Chat.MarkMessagesDeliveredHandler>();
+        services.AddScoped<Commands.Chat.DeleteMessageHandler>();
         services.AddScoped<Commands.Chat.ReportMessageHandler>();
         services.AddScoped<Commands.Chat.BlockMessageSenderHandler>();
         services.AddScoped<Commands.Chat.CleanUpChatHandler>();
