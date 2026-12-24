@@ -20,6 +20,27 @@ public sealed class AuthClient(HttpClient http, AccessTokenStore tokens)
         return SendAsync("api/auth/register", form.ToRequest(), cancellationToken);
     }
 
+    /// <summary>Google düğmesi gösterilsin mi (Dilim 37); okunamazsa gösterilmez, e-postayla giriş yine çalışır.</summary>
+    public async Task<bool> IsGoogleEnabledAsync(CancellationToken cancellationToken = default) =>
+        (await ApiCall.ReadAsync<SignInOptions>(ct => http.GetAsync("api/auth/options", ct), cancellationToken)).Value?.Google ?? false;
+
+    /// <summary>Google'dan dönen kişi; 15 dakika geçtiyse <c>null</c>.</summary>
+    public async Task<GoogleTicket?> GoogleTicketAsync(CancellationToken cancellationToken = default) =>
+        (await ApiCall.ReadAsync<GoogleTicket>(ct => http.GetAsync("api/auth/google/ticket", ct), cancellationToken)).Value;
+
+    /// <summary>E-posta gönderilmez: sunucu onu Google'dan aldığı şifreli çerezden okur.</summary>
+    public Task<ApiResult> RegisterWithGoogleAsync(SignUpForm form, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+        return SendAsync(
+            "api/auth/google/register",
+            new { firstName = form.FirstName.Trim(), lastName = form.LastName.Trim(), preferredDistrictId = form.DistrictId, isAdult = form.IsAdult },
+            cancellationToken);
+    }
+
+    public Task<ApiResult> LinkGoogleAsync(string password, CancellationToken cancellationToken = default) =>
+        SendAsync("api/auth/google/link", new { password }, cancellationToken);
+
     /// <summary>
     /// Parolamı unuttum (Dilim 23a): sunucu her zaman 202 der; hesap var mı söylemez. Token'a dokunmaz. Adresi sayfa kırpar.
     /// </summary>
@@ -115,3 +136,8 @@ public sealed class AuthClient(HttpClient http, AccessTokenStore tokens)
         }
     }
 }
+
+internal sealed record SignInOptions(bool Google);
+
+/// <summary>Google'dan dönen kişi (Dilim 37). <see cref="NeedsPassword"/>: aynı e-postalı bir hesap var, parolası sorulur.</summary>
+public sealed record GoogleTicket(string Email, string? FirstName, string? LastName, bool NeedsPassword);

@@ -1,0 +1,77 @@
+@implements IDisposable
+@inject LocationClient Locations
+
+@* İl ve ilçe (Dilim 37): kayıt ve Google'la kayıt aynı bileşeni kullanır. İl değişince ilçe sıfırlanır. *@
+<div class="row">
+    <div class="col">
+        <label for="province">İl</label>
+        <select id="province" value="@province" @onchange="ProvinceChangedAsync" aria-invalid="@(Error is null ? null : "true")">
+            <option value="">Seç</option>
+            @foreach (var item in provinces)
+            {
+                <option value="@item.Id">@item.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col">
+        <label for="district">İlçe</label>
+        <select id="district" value="@DistrictId" @onchange="DistrictChangedAsync" disabled="@(districts.Count == 0)" aria-invalid="@(Error is null ? null : "true")" aria-describedby="district-error">
+            <option value="">Seç</option>
+            @foreach (var item in districts)
+            {
+                <option value="@item.Id">@item.Name</option>
+            }
+        </select>
+    </div>
+</div>
+<FieldError Message="@(Error ?? problem)" Id="district-error" />
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private IReadOnlyList<LocationOption> provinces = [];
+    private IReadOnlyList<LocationOption> districts = [];
+    private int? province;
+    private string? problem;
+
+    [Parameter]
+    public int? DistrictId { get; set; }
+
+    [Parameter]
+    public EventCallback<int?> DistrictIdChanged { get; set; }
+
+    [Parameter]
+    public string? Error { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        provinces = await Locations.ProvincesAsync(disposed.Token) ?? [];
+        problem = provinces.Count == 0 ? "İller yüklenemedi. Bağlantını kontrol edip sayfayı yenile." : null;
+    }
+
+    private async Task ProvinceChangedAsync(ChangeEventArgs e)
+    {
+        (province, districts, problem) = (Number(e), [], null);
+        await DistrictIdChanged.InvokeAsync(null);
+        if (province is not { } chosen)
+        {
+            return;
+        }
+
+        var found = await Locations.DistrictsAsync(chosen, disposed.Token) ?? [];
+        if (province == chosen)
+        {
+            districts = found;
+            problem = found.Count == 0 ? "İlçeler yüklenemedi. Bağlantını kontrol edip ili yeniden seç." : null;
+        }
+    }
+
+    private Task DistrictChangedAsync(ChangeEventArgs e) => DistrictIdChanged.InvokeAsync(Number(e));
+
+    private static int? Number(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+}

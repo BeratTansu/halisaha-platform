@@ -64,8 +64,17 @@ else
     </section>
 
     <form @onsubmit="DeleteAsync" @onsubmit:preventDefault novalidate>
-        <label for="password">Onaylamak için parolan</label>
-        <input id="password" type="password" autocomplete="current-password" @bind="password" aria-invalid="@(passwordError is null ? null : "true")" />
+        @if (hasPassword)
+        {
+            <label for="password">Onaylamak için parolan</label>
+            <input id="password" type="password" autocomplete="current-password" @bind="password" aria-invalid="@(passwordError is null ? null : "true")" />
+        }
+        else
+        {
+            @* Dilim 37: yalnızca Google'la girenin parolası yok. *@
+            <label for="email">Onaylamak için hesabının e-postası</label>
+            <input id="email" type="email" autocomplete="off" @bind="email" aria-invalid="@(passwordError is null ? null : "true")" />
+        }
         <FieldError Message="@passwordError" Id="password-error" />
 
         @if (formError is not null)
@@ -82,6 +91,8 @@ else
     private DeletionPreview? preview;
     private string? loadProblem;
     private string password = "";
+    private string email = "";
+    private bool hasPassword = true;
     private string? passwordError;
     private string? formError;
     private bool busy;
@@ -115,6 +126,7 @@ else
     private async Task LoadAsync()
     {
         loadProblem = null;
+        hasPassword = (await MeApi.GetAsync())?.HasPassword ?? true;
         var result = await MeApi.DeletionPreviewAsync();
         if (result.Value is { } value)
         {
@@ -137,14 +149,14 @@ else
         }
 
         (passwordError, formError) = (null, null);
-        if (password.Length == 0)
+        if ((hasPassword ? password : email).Trim().Length == 0)
         {
-            passwordError = "Parolanı yaz.";
+            passwordError = hasPassword ? "Parolanı yaz." : "E-postanı yaz.";
             return;
         }
 
         busy = true;
-        var result = await MeApi.DeleteAccountAsync(password);
+        var result = await (hasPassword ? MeApi.DeleteAccountAsync(password) : MeApi.DeleteAccountAsync(password: null, email.Trim()));
         busy = false;
 
         if (result.Succeeded)
@@ -165,6 +177,9 @@ else
         {
             case "auth.wrong_password":
                 passwordError = "Parola yanlış.";
+                return;
+            case "auth.wrong_email":
+                passwordError = "Bu, hesabının e-postası değil.";
                 return;
             case "auth.locked_out":
                 formError = "Çok fazla yanlış deneme yapıldı. Hesabın birkaç dakika kilitli; sonra tekrar dene.";

@@ -155,7 +155,7 @@ else
         <label for="price">Kişi başı ücret, TL (isteğe bağlı)</label>
         <input id="price" type="text" inputmode="numeric" autocomplete="off" maxlength="6" @bind="form.Price"
                aria-invalid="@Invalid(nameof(NewMatchForm.Price))" aria-describedby="price-hint price-error" />
-        <p id="price-hint" class="hint">Kartta görünür. Ödeme uygulamadan geçmez, sahada toplanır. Maç açıldıktan sonra değişmez.</p>
+        <p id="price-hint" class="hint">Kartta görünür. Ödeme uygulamadan geçmez, sahada toplanır.</p>
         <FieldError Id="price-error" Message="@Error(nameof(NewMatchForm.Price))" />
 
         <label for="description">Açıklama (isteğe bağlı)</label>
@@ -166,6 +166,11 @@ else
 
         <button type="submit" class="primary" disabled="@submitting">@(submitting ? "Açılıyor…" : "Maçı aç")</button>
     </form>
+}
+
+@if (askingPosition)
+{
+    <PositionSheet OnClose="() => askingPosition = false" OnChosen="PositionChosenAsync" />
 }
 
 @code {
@@ -187,6 +192,13 @@ else
     private bool venuesLoading;
     private string? venuesProblem;
     private bool submitting;
+    private bool askingPosition;
+
+    private Task PositionChosenAsync()
+    {
+        askingPosition = false;
+        return SubmitAsync();
+    }
 
     public void Dispose()
     {
@@ -342,6 +354,12 @@ else
         if (result.Value is { } created)
         {
             Navigation.NavigateTo($"/matches/{created.Id}");
+            return;
+        }
+
+        if (result.Error?.Code == "profile.position_required")
+        {
+            askingPosition = true;
             return;
         }
 

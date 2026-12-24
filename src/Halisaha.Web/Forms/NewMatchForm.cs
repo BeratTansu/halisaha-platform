@@ -202,6 +202,27 @@ public sealed class NewMatchForm
         repeatsWeekly = RepeatsWeekly,
     };
 
+    /// <summary>Düzenleme (Dilim 38): var olan maçın bilgileri, kullanıcının saat diliminde.</summary>
+    public void Fill(MatchDetail match, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(match);
+        var local = TimeZoneInfo.ConvertTime(match.StartsAt, zone).DateTime;
+        (Date, Time) = (DateOnly.FromDateTime(local), TimeOnly.FromDateTime(local));
+        (ProvinceId, DistrictId, VenueId) = (match.Venue.Province.Id, match.Venue.District.Id, match.Venue.Id);
+        (Type, TeamSize) = (match.Type, match.TeamSize);
+        Description = match.Description ?? "";
+        Price = match.PricePerPlayer?.ToString(CultureInfo.InvariantCulture) ?? "";
+    }
+
+    /// <summary><c>PUT /api/matches/{id}</c> gövdesi: yalnızca düzenlenebilen alanlar.</summary>
+    public object ToEditRequest(TimeZoneInfo zone) => new
+    {
+        venueId = VenueId,
+        startsAt = StartsAt(zone)?.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture),
+        description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
+        pricePerPlayer = PricePerPlayer,
+    };
+
     private static string PriceRange => $"1 ile {MaxPricePerPlayer} arasında tam sayı yaz (TL) ya da boş bırak.";
 
     private static string SizeRange => $"Takım {MinTeamSize} ile {MaxTeamSize} kişi arasında olmalı.";

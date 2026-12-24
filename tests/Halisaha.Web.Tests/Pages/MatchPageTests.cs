@@ -43,6 +43,44 @@ public sealed class MatchPageTests : PageTestContext
     }
 
     [Fact]
+    public void SignedOut_ShowsThePublicPage_AndAsksNothingElse() // Dilim 37
+    {
+        Tokens.Clear();
+        Api.On($"GET api/public/matches/{MatchId}", HttpStatusCode.OK, """
+            {"type":"Mixed","state":"Open","startsAt":"2026-12-04T17:00:00+00:00","capacity":14,"teamSize":7,"missingPlayers":3,"pricePerPlayer":200,
+             "venue":{"name":"Arena Halısaha","address":"Moda Cd. No: 1","district":"Kadıköy","province":"İstanbul","latitude":40.98,"longitude":29.03,
+                      "features":{"cover":"Covered","teamSizes":[],"hasShower":null,"hasParking":null}}}
+            """);
+
+        var page = OpenMatch();
+
+        page.WaitForElement("[data-public-match]");
+        Assert.Equal("Bugün 20:00", page.Find(".match-title").TextContent);
+        Assert.Equal($"/register?returnUrl=%2Fmatches%2F{MatchId}", page.Find("[data-join]").GetAttribute("href"));
+        Assert.Equal($"/login?returnUrl=%2Fmatches%2F{MatchId}", page.Find("[data-sign-in]").GetAttribute("href"));
+        Assert.Equal([$"GET api/public/matches/{MatchId}"], Api.Routes);
+    }
+
+    [Fact]
+    public void Applying_WithoutAPosition_AsksIt_ThenAppliesByItself() // Dilim 37
+    {
+        var apply = $"POST api/matches/{MatchId}/applications";
+        Api.On(Detail, HttpStatusCode.OK, DetailJson("None", null, "Apply"));
+        Api.On(apply, () => Api.Routes.Contains("PUT api/me/position")
+            ? new HttpResponseMessage(HttpStatusCode.Created)
+            : FakeApi.Problem(HttpStatusCode.Conflict, "profile.position_required"));
+        Api.On("PUT api/me/position", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = OpenMatch();
+
+        page.WaitForElement("button[data-action='Apply']").Click();
+        page.WaitForElement("[data-position='Goalkeeper']").Click();
+
+        page.WaitForAssertion(() => Assert.Equal(2, Api.Routes.Count(r => r == apply)));
+        Assert.Equal("""{"position":"Goalkeeper"}""", Api.Requests.Single(r => r.Route == "PUT api/me/position").Body);
+        Assert.Empty(page.FindAll("[data-position]"));
+    }
+
+    [Fact]
     public void Venue_LeadsToDirections_AndIsCalledOnlyWhenItHasANumber() // Dilim 36
     {
         var json = DetailJson("None", null, "Apply");

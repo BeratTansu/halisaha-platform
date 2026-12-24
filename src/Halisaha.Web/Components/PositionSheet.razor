@@ -1,0 +1,48 @@
+@using Halisaha.Web.Forms
+@inject MeClient MeApi
+
+@* Kısa kayıtta sorulmayan pozisyon (Dilim 37): ilk başvuruda, davet kabulünde ya da maç açarken. Seçilince kaldığı iş devam eder. *@
+<div class="sheet-backdrop">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="position-title">
+        <h2 id="position-title">Hangi pozisyonda oynarsın?</h2>
+        <p class="muted">Kadroda böyle görünürsün. Profilinden istediğin zaman değiştirirsin.</p>
+        <div class="segments wrap" role="group" aria-label="Pozisyon">
+            @foreach (var (value, name) in PositionNames.All)
+            {
+                <button type="button" class="segment" data-position="@value" disabled="@busy" @onclick="() => ChooseAsync(value)">@name</button>
+            }
+        </div>
+        @if (problem is not null)
+        {
+            <p class="form-error" role="alert">@problem</p>
+        }
+        <div class="actions">
+            <button type="button" class="secondary" @onclick="OnClose">Vazgeç</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    private bool busy;
+    private string? problem;
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback OnChosen { get; set; }
+
+    private async Task ChooseAsync(Position position)
+    {
+        (busy, problem) = (true, null);
+        var result = await MeApi.ChoosePositionAsync(position);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            problem = MatchText.Problem(result);
+            return;
+        }
+
+        await OnChosen.InvokeAsync();
+    }
+}

@@ -6,11 +6,18 @@
 @inject StatsClient StatsApi
 @inject IJSRuntime Js
 @inject NavigationManager Navigation
+@inject AccessTokenStore Tokens
 
 <PageTitle>Maç · @Brand.Name</PageTitle>
 
 @* Maç detayı (Dilim 13). Düğmeleri sunucu seçer (viewer.actions); sayfa yalnızca çizer ve her işten sonra maçı yeniden
-   okur: doğru olan sunucudaki durum. Paylaşılan link girişsiz açılırsa AppLayout girişe, girişten sonra buraya getirir. *@
+   okur: doğru olan sunucudaki durum. Paylaşılan link girişsiz açılırsa kişi bilgisi olmayan hâli (Dilim 37). *@
+
+@if (!Tokens.IsSignedIn)
+{
+    <PublicMatchView MatchId="MatchId" />
+    return;
+}
 
 <BackLink />
 
@@ -262,6 +269,11 @@ else
     }
 }
 
+@if (positionFor is not null)
+{
+    <PositionSheet OnClose="() => positionFor = null" OnChosen="PositionChosenAsync" />
+}
+
 @if (confirmingLeave)
 {
     <div class="sheet-backdrop">
@@ -314,6 +326,7 @@ else
     private string? shareText;
     private bool busy;
     private bool confirmingLeave;
+    private ViewerAction? positionFor;
     private bool showPitch = true;
     private RosterPlayer? card;
     private (Guid Spot, string Name)? blocking;
@@ -350,6 +363,11 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        if (!Tokens.IsSignedIn)
+        {
+            return;
+        }
+
         (match, roster, stats, notFound, problem, rosterProblem, actionProblem, done, shareText) = (null, null, null, false, null, null, null, null, null);
         await Task.WhenAll(LoadAsync(), LoadRosterAsync());
     }
@@ -466,6 +484,13 @@ else
         await PerformAsync(action);
     }
 
+    private Task PositionChosenAsync()
+    {
+        var action = positionFor!.Value;
+        positionFor = null;
+        return PerformAsync(action);
+    }
+
     private async Task ConfirmLeaveAsync()
     {
         confirmingLeave = false;
@@ -482,6 +507,12 @@ else
         busy = true;
         (actionProblem, done) = (null, null);
         var result = await Matches.PerformAsync(MatchId, action, match.Viewer.RequestId, disposed.Token, Source);
+        if (result.Error?.Code == "profile.position_required")
+        {
+            (busy, positionFor) = (false, action); // Dilim 37: önce pozisyon, sonra aynı iş
+            return;
+        }
+
         if (result.Succeeded)
         {
             done = DoneText(action);

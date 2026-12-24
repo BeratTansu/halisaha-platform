@@ -87,7 +87,7 @@ else
             </div>
             <dl>
                 <dt>Pozisyon</dt>
-                <dd>@AssessmentQuestions.LineText(profile.PreferredPosition, profile.Side)</dd>
+                <dd>@(profile.NeedsPosition ? "Henüz seçmedin" : AssessmentQuestions.LineText(profile.PreferredPosition, profile.Side))</dd>
                 @if (profile.SecondaryPosition is { } second)
                 {
                     <dt>İkinci mevki</dt>
@@ -158,7 +158,7 @@ else
     <section class="card account">
         <h2>Hesap</h2>
         <nav class="account-links" aria-label="Hesap">
-            <a class="change-password" href="/me/password">Parolayı değiştir<span aria-hidden="true">›</span></a>
+            <a class="change-password" href="@(me.HasPassword ? "/me/password" : "/forgot-password")">@(me.HasPassword ? "Parolayı değiştir" : "Parola belirle (e-postana bağlantı gelir)")<span aria-hidden="true">›</span></a>
             @if (me.Profile is not null)
             {
                 <a class="delete-account danger-link" href="/me/delete">Hesabı sil<span aria-hidden="true">›</span></a>

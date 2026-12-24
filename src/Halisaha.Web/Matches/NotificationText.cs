@@ -41,6 +41,7 @@ public static class NotificationText
             NotificationType.WeeklyOpened => "Haftalık maçın açıldı, kadrona soruldu",
             NotificationType.WeeklyStopped => "Haftalık maçın durdu: saha artık listede yok",
             NotificationType.MatchReminder => "Maçın yaklaşıyor",
+            NotificationType.MatchChanged => $"{actor} maçın bilgilerini değiştirdi",
             NotificationType.VenueSuggestionApproved => "Önerdiğin saha eklendi, artık orada maç açabilirsin",
             _ => "Maçında bir gelişme var",
         };
@@ -54,7 +55,7 @@ public static class NotificationText
         NotificationType.ApplicationReceived or NotificationType.InvitationReceived or NotificationType.FriendRequestReceived
             or NotificationType.StatsRequested or NotificationType.StatsAwaitingApproval
             or NotificationType.WeeklyCall or NotificationType.WeeklyOpened or NotificationType.MatchReminder => "info",
-        NotificationType.PlayerLeft or NotificationType.StatsCorrected
+        NotificationType.PlayerLeft or NotificationType.StatsCorrected or NotificationType.MatchChanged
             or NotificationType.WeeklyCallReminder or NotificationType.WeeklyStopped or NotificationType.WeeklyDeclined => "warn",
         _ => "bad",
     };

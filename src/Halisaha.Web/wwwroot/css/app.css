@@ -912,6 +912,32 @@ form.code-row input {
     font-size: 0.9rem;
 }
 
+/* Dilim 37: Google ile giriş */
+.auth-card .google {
+    margin-top: var(--space-3);
+}
+
+.or {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: var(--space-4) 0 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.or::before, .or::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+}
+
+.wordmark a {
+    color: inherit;
+    text-decoration: none;
+}
+
 /* Dilim 36: sahanın özellikleri, yol tarifi, sahayı ara */
 .place-actions {
     display: flex;
