@@ -233,6 +233,8 @@ public static class MatchText
         (_, "match.invalid_team_size") => "Takım 2 ile 11 kişi arasında olmalı.",
         (_, "match.mixed_capacity_odd") => "Karma maçta kişi sayısı çift olmalı.",
         (_, "match.invalid_external_count") => "Dışarıdan gelen sayısı geçersiz.",
+        (_, "match.next_week_opened") => "Haftayanın maçı açıldı; tekrarı artık o maçtan açıp kapatabilirsin.",
+        (_, "match.weekly_window_closed") => "Bu maç çok eski. Haftalık maç için yenisini aç.",
         (_, "match.not_started") => "Maç henüz başlamadı.",
         (_, "match.completion_window_closed") => "Tamamlama süresi (başlangıçtan 7 gün) geçti.",
         (_, "attendance.window_closed") => "Yoklama süresi (tamamlandıktan sonra 48 saat) geçti.",

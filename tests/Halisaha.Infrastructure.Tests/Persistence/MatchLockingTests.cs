@@ -65,6 +65,29 @@ public sealed class MatchLockingTests(PostgresFixture fixture) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TwoUnitsOfWorkInOneScope_EachStartsClean_EvenAfterARollback()
+    {
+        // Arka plan işleri (MVP açıklama, haftalık maç, hatırlatma) maçları tek scope'ta sırayla işler. Önceki işin izledikleri kalsaydı
+        // ikinci kilit "ilk okuma olmalı" hatası alır, geri alınan iptal de ikinci işin SaveChanges'ıyla yazılırdı.
+        var (failed, next) = (await _graph.CreateOpenMatchWithOutsiderAsync(), await _graph.CreateOpenMatchWithOutsiderAsync());
+        using var scope = _services.CreateScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var matches = scope.ServiceProvider.GetRequiredService<IMatchRepository>();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            (await matches.GetForUpdateAsync(failed.MatchId, ct))!.Cancel(failed.OrganizerId, TestClock.Now);
+            throw new InvalidOperationException("boom");
+        }, CancellationToken.None));
+        await unitOfWork.ExecuteInTransactionAsync(async ct =>
+            (await matches.GetForUpdateAsync(next.MatchId, ct))!.Cancel(next.OrganizerId, TestClock.Now), CancellationToken.None);
+
+        await using var context = fixture.CreateContext();
+        Assert.Equal(MatchStatus.Open, (await context.Matches.SingleAsync(m => m.Id == failed.MatchId)).Status);
+        Assert.Equal(MatchStatus.Cancelled, (await context.Matches.SingleAsync(m => m.Id == next.MatchId)).Status);
+    }
+
+    [Fact]
     public async Task LockedMatch_IsTracked_SoItsChangesAreSavedOnCommit()
     {
         var scenario = await _graph.CreateOpenMatchWithOutsiderAsync();

@@ -17,7 +17,7 @@ public class MatchRequest
     public RequestStatus Status { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
 
-    /// <summary>Where it was sent from (Dilim 20); <c>null</c> when unknown. Measurement only: no rule reads it.</summary>
+    /// <summary>Where it was sent from (Dilim 20); <c>null</c> when unknown. Measurement, except for Pool and Weekly: see <see cref="RequestSource"/>.</summary>
     public RequestSource? Source { get; private set; }
 
     /// <summary>

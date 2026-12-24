@@ -49,7 +49,7 @@ internal static class MatchFitInputs
             match.DistrictId,
             match.ProvinceId,
             SlotOf(match.StartsAt),
-            Domain.Entities.Match.CountMissing(match.Capacity, match.ExternalPlayerCount, match.RosterIds.Count),
+            Domain.Entities.Match.CountMissing(match.Capacity, match.ExternalPlayerCount, match.RosterIds.Count) - match.HeldSpots,
             LineGaps.Of(match.Type, match.Capacity, match.FormationA, match.FormationB, match.RosterLines),
             strengths.Count == 0 ? null : strengths.Average(),
             knownPlayers);

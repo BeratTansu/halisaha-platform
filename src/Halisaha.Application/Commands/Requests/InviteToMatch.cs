@@ -24,7 +24,8 @@ public sealed class InviteToMatchCommandValidator : AbstractValidator<InviteToMa
 
         RuleFor(c => c.PlayerId).NotEqual(Guid.Empty).When(c => c.PlayerId.HasValue);
 
-        RuleFor(c => c.Source).IsInEnum().When(c => c.Source.HasValue);
+        // Dilim 35: Weekly'yi yalnızca uygulama yazar; istemciden gelseydi davet yer tutar ve kabulü bildirilmezdi.
+        RuleFor(c => c.Source).IsInEnum().NotEqual(Halisaha.Domain.Enums.RequestSource.Weekly).When(c => c.Source.HasValue);
 
         // Dilim 28 (B6): havuz daveti Id iledir. Kod zaten daveti açar; "havuzdan" demek yalnızca kaynağın ölçümünü bozardı.
         RuleFor(c => c.Source)

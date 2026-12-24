@@ -37,6 +37,10 @@ else
             {
                 <span class="badge @(match.MissingPlayers > 0 ? "badge-green" : "badge-gray")">@MatchText.Missing(match.MissingPlayers)</span>
             }
+            @if (match.Weekly is { Repeats: true })
+            {
+                <span class="badge badge-blue" data-weekly>Her hafta</span>
+            }
         </div>
         <h1 class="match-title"><When StartsAt="match.StartsAt" /></h1>
         <p class="muted">@MatchText.Type(match.Type) maç · @MatchText.Size(match.TeamSize)@(ExternalText)</p>
@@ -46,6 +50,11 @@ else
                 <span><b>@(match.Capacity - match.MissingPlayers)</b>kadroda</span>
                 <span class="missing"><b>@match.MissingPlayers</b>eksik</span>
             </div>
+            @if (match.Weekly is { HeldSpots: > 0 } weekly)
+            {
+                @* Dilim 35: Ara daha az eksik söyler; farkın nedeni burada yazar. *@
+                <p class="muted" data-held>@weekly.HeldSpots yer geçen haftanın kadrosu için tutuluyor.</p>
+            }
         }
     </section>
 
@@ -380,12 +389,16 @@ else
         ViewerRelation.Organizer => "Senin maçın.",
         ViewerRelation.Participant => "Kadrodasın.",
         ViewerRelation.Applicant => "Başvurun organizatörde bekliyor.",
+        ViewerRelation.Invited when AskedWeekly => $"{match.Organizer.DisplayName} soruyor: bu hafta var mısın?",
         ViewerRelation.Invited => $"{match.Organizer.DisplayName} seni bu maça çağırdı.",
         ViewerRelation.Rejected => "Bu maça başvurun kabul edilmedi.",
         // Dilim 16 (karar D1): neden yazılmaz; yeniden başvuru kapalı, organizatör davet edebilir.
         ViewerRelation.Removed => "Organizatör seni bu maçın kadrosundan çıkardı.",
         _ => null,
     };
+
+    /// <summary>Dilim 35: haftalık soru, sıradan davetten başka kelimelerle; kural ve uçlar aynı.</summary>
+    private bool AskedWeekly => match?.Weekly?.AskedMe == true;
 
     /// <summary>Düğmenin altındaki açıklama: basınca ne olacak.</summary>
     private string? ActionHint => match switch
@@ -395,14 +408,17 @@ else
         { Viewer.Actions: var a } when a.Contains(ViewerAction.Apply) => "Başvurun organizatörün listesine düşer.",
         { Viewer.Relation: ViewerRelation.Invited, Viewer.Actions: var a } when !a.Contains(ViewerAction.AcceptInvitation) && a.Count > 0 =>
             "Maç doldu. Yer açılırsa daveti kabul edebilirsin.",
+        { Weekly.AskedMe: true, Viewer.Actions.Count: > 0 } => "Gelemezsen \"Bu hafta yokum\" de: yerin başkasına açılır.",
         _ => null,
     };
 
     // Manage ve Rate başka sayfaya götürür: komut düğmesi değil, bağlantı (yukarıda).
     private static bool IsCommand(ViewerAction action) => action is not (ViewerAction.Manage or ViewerAction.Rate);
 
-    private static string ButtonText(ViewerAction action) => action switch
+    private string ButtonText(ViewerAction action) => action switch
     {
+        ViewerAction.AcceptInvitation when AskedWeekly => "Varım",
+        ViewerAction.DeclineInvitation when AskedWeekly => "Bu hafta yokum",
         ViewerAction.Apply => "Başvur",
         ViewerAction.Withdraw => "Başvuruyu geri çek",
         ViewerAction.Leave => "Maçtan ayrıl",
@@ -418,8 +434,9 @@ else
         _ => "secondary",
     };
 
-    private static string DoneText(ViewerAction action) => action switch
+    private string DoneText(ViewerAction action) => action switch
     {
+        ViewerAction.DeclineInvitation when AskedWeekly => "Tamam, bu hafta yoksun. Fikrin değişirse başvurabilirsin.",
         ViewerAction.Apply => "Başvurun gönderildi.",
         ViewerAction.Withdraw => "Başvurun geri çekildi.",
         ViewerAction.Leave => "Maçtan ayrıldın.",

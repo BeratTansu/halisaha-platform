@@ -24,6 +24,7 @@ public static class RequestPolicy
     {
         // Shape
         EnsurePlayerGiven(playerId);
+        EnsureClientSource(source);
 
         // Who: the applicant is the signed-in user, so there is nothing to check.
         return Send(match, playerId, RequestType.Application, pairHistory, now, source);
@@ -43,6 +44,7 @@ public static class RequestPolicy
     {
         // Shape
         EnsurePlayerGiven(playerId);
+        EnsureClientSource(source);
         ArgumentOutOfRangeException.ThrowIfNegative(pendingInvitations);
 
         // Who
@@ -57,6 +59,27 @@ public static class RequestPolicy
         }
 
         return invitation;
+    }
+
+    /// <summary>
+    /// "Bu hafta var mısın?" (Dilim 35): asks the regulars of a weekly match that was just opened. Each question is an ordinary invitation
+    /// (same answer endpoints, same capacity rule), so no more are sent than there are free spots; the first in the list go first.
+    /// The match is new, so no pair has a history.
+    /// </summary>
+    public static IReadOnlyList<MatchRequest> CallRegulars(Match match, IReadOnlyList<Guid> players, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(match);
+        ArgumentNullException.ThrowIfNull(players);
+        match.EnsureOpenAndNotStarted(now);
+
+        var calls = new List<MatchRequest>();
+        foreach (var playerId in players.Where(id => !match.IsParticipant(id)).Take(match.MissingPlayers))
+        {
+            calls.Add(new MatchRequest(match.Id, playerId, RequestType.Invitation, now, RequestSource.Weekly));
+            match.Notify(NotificationType.WeeklyCall, playerId, match.OrganizerUserId, now);
+        }
+
+        return calls;
     }
 
     /// <summary>
@@ -84,6 +107,12 @@ public static class RequestPolicy
         match.AddParticipant(request.PlayerId, now);
         request.MarkAccepted(now);
 
+        // Dilim 35: haftalık soruya "varım" beklenen cevap, on üç bildirim olmasın; organizatör kadroda görür. "Yokum" bildirilir (yer açıldı).
+        if (request.Source == RequestSource.Weekly)
+        {
+            return;
+        }
+
         // Dilim 21: cevabı isteği gönderen taraf öğrenir.
         match.Notify(
             request.Type == RequestType.Application ? NotificationType.ApplicationAccepted : NotificationType.InvitationAccepted,
@@ -110,7 +139,13 @@ public static class RequestPolicy
         request.MarkRejected(now);
 
         match.Notify(
-            request.Type == RequestType.Application ? NotificationType.ApplicationRejected : NotificationType.InvitationRejected,
+            request switch
+            {
+                { Type: RequestType.Application } => NotificationType.ApplicationRejected,
+                // Dilim 35: "bu hafta yokum" daveti reddetmek değildir; organizatör yerin açıldığını öğrenir.
+                { Source: RequestSource.Weekly } => NotificationType.WeeklyDeclined,
+                _ => NotificationType.InvitationRejected,
+            },
             CreatorOf(match, request), actorId, now);
     }
 
@@ -245,6 +280,15 @@ public static class RequestPolicy
         if (playerId == Guid.Empty)
         {
             throw MatchErrors.PlayerRequired();
+        }
+    }
+
+    /// <summary>Dilim 35: a Weekly request holds a spot and its acceptance is silent, so only <see cref="CallRegulars"/> may create one.</summary>
+    private static void EnsureClientSource(RequestSource? source)
+    {
+        if (source == RequestSource.Weekly)
+        {
+            throw RequestErrors.WeeklySourceReserved();
         }
     }
 

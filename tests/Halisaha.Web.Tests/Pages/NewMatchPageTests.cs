@@ -90,6 +90,7 @@ public sealed class NewMatchPageTests : PageTestContext
         var page = Fill();
 
         page.Find("#price").Change("350");
+        page.Find("#weekly").Change(true);
 
         page.Find("form").Submit();
 
@@ -100,6 +101,7 @@ public sealed class NewMatchPageTests : PageTestContext
         Assert.Equal("WithOpponent", body.RootElement.GetProperty("type").GetString());
         Assert.Equal((5, 3), (body.RootElement.GetProperty("teamSize").GetInt32(), body.RootElement.GetProperty("externalPlayerCount").GetInt32()));
         Assert.Equal(350, body.RootElement.GetProperty("pricePerPlayer").GetInt32()); // Dilim 34
+        Assert.True(body.RootElement.GetProperty("repeatsWeekly").GetBoolean()); // Dilim 35
         Assert.Equal("Kramponsuz gelmeyin.", body.RootElement.GetProperty("description").GetString());
     }
 

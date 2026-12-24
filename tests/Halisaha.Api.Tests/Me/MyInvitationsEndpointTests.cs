@@ -45,7 +45,7 @@ public sealed class MyInvitationsEndpointTests(ApiFixture fixture) : IAsyncLifet
         {
             var items = inbox.RootElement.EnumerateArray().ToList();
             Assert.Equal([toFirst, toSecond], items.Select(i => i.GetProperty("invitationId").GetGuid())); // en erken maç üstte
-            Assert.Equal(["invitationId", "invitedAt", "match"], items[0].EnumerateObject().Select(p => p.Name).Order());
+            Assert.Equal(["invitationId", "invitedAt", "isWeekly", "match"], items[0].EnumerateObject().Select(p => p.Name).Order());
             var match = items[0].GetProperty("match");
             Assert.Equal(["districtName", "id", "missingPlayers", "organizer", "startsAt", "state", "venueName"], match.EnumerateObject().Select(p => p.Name).Order());
             Assert.Equal((first, "Ahmet Y.", "Open", 13), (match.GetProperty("id").GetGuid(), match.GetProperty("organizer").GetString(), match.GetProperty("state").GetString(), match.GetProperty("missingPlayers").GetInt32()));

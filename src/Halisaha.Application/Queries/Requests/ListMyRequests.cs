@@ -17,7 +17,8 @@ public sealed record MyRequestRow(
     string VenueName,
     string DistrictName,
     string OrganizerDisplayName,
-    DateTimeOffset SentAt);
+    DateTimeOffset SentAt,
+    bool IsWeekly = false);
 
 /// <summary>Bekleyen bir isteğim: hangi maç, ne zaman, nerede, organizatör kim, şu an ne durumda, kaç kişi eksik.</summary>
 public sealed record MyRequestResult(
@@ -29,7 +30,8 @@ public sealed record MyRequestResult(
     string OrganizerDisplayName,
     MatchState State,
     int MissingPlayers,
-    DateTimeOffset SentAt);
+    DateTimeOffset SentAt,
+    bool IsWeekly = false);
 
 public sealed record ListMyInvitationsQuery(Guid ActorId);
 
@@ -83,7 +85,7 @@ internal static class MyRequests
             var missing = Math.Max(0, Match.CountMissing(row.Capacity, row.ExternalPlayerCount, row.RosterCount));
             return new MyRequestResult(
                 row.RequestId, row.MatchId, row.StartsAt, row.VenueName, row.DistrictName, row.OrganizerDisplayName,
-                MatchStates.Of(row.Status, row.StartsAt, missing, now), missing, row.SentAt);
+                MatchStates.Of(row.Status, row.StartsAt, missing, now), missing, row.SentAt, row.IsWeekly);
         })];
     }
 }

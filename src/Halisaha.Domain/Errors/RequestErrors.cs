@@ -20,6 +20,10 @@ public static class RequestErrors
     public static DomainException PendingExists() =>
         DomainException.Conflict("request.pending_exists", "There is already an open request between this player and this match.");
 
+    /// <summary>Dilim 35: haftalık soruyu yalnızca uygulama gönderir.</summary>
+    public static DomainException WeeklySourceReserved() =>
+        DomainException.Validation("request.source_reserved", "The Weekly source is written only by the app.");
+
     public static DomainException InvitationLimitReached() =>
         DomainException.Conflict("invitation.limit_reached", "There are as many pending invitations as free spots; withdraw one first.");
 

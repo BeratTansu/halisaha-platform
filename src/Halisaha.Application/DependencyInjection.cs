@@ -90,6 +90,10 @@ public static class DependencyInjection
         services.AddScoped<CancelMatchHandler>();
         services.AddScoped<UpdateMatchCapacityHandler>();
         services.AddScoped<CompleteMatchHandler>();
+        // Haftalık maç ve hatırlatma (Dilim 35); son ikisini arka plan işi çağırır.
+        services.AddScoped<SetWeeklyHandler>();
+        services.AddScoped<OpenWeeklyMatchesHandler>();
+        services.AddScoped<SendMatchRemindersHandler>();
         services.AddScoped<IValidator<RecordAttendanceCommand>, RecordAttendanceCommandValidator>();
         services.AddScoped<RecordAttendanceHandler>();
         services.AddScoped<GetAttendanceHandler>();

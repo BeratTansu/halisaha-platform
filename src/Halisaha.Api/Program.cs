@@ -85,6 +85,12 @@ if (builder.Configuration.GetValue(Halisaha.Api.Notifications.MvpRevealService.E
     builder.Services.AddHostedService<Halisaha.Api.Notifications.MvpRevealService>();
 }
 
+// Dilim 35: haftalık maçların yenisi ve hatırlatmalar, 10 dakikada bir.
+if (builder.Configuration.GetValue(Halisaha.Api.Notifications.MatchScheduleService.EnabledSetting, defaultValue: true))
+{
+    builder.Services.AddHostedService<Halisaha.Api.Notifications.MatchScheduleService>();
+}
+
 // Kimlik doğrulama: JWT bearer (Karar 11). Doğrulama parametreleri token'ı üreten tarafla aynı JwtOptions'tan,
 // aynı yerden (JwtTokenValidation) kurulur; iki taraf ayrı ayar okuyamaz. MapInboundClaims kapalı: claim'ler
 // token'daki adıyla gelir ("sub" ClaimTypes.NameIdentifier'a dönüşmez; 6 Kasım'da ölçüldü, varsayılan açıktı).

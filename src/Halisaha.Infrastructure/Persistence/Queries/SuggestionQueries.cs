@@ -53,10 +53,14 @@ internal sealed class SuggestionQueries(HalisahaDbContext context) : ISuggestion
     {
         // Katılınabilir: aramadaki tanımın aynısı (MatchQueries.SearchAsync). İlişki yok: organizatör değil, kadroda değil, bu
         // maçta herhangi bir isteği yok. Geri çektiği ya da reddedildiği maçı yeniden önermeyiz: o maçı zaten biliyor.
+        var heldAfter = now + Domain.Rules.WeeklyMatches.SpotsHeldUntil;
         var matches = context.Matches
             .Where(m => m.Status == MatchStatus.Open
                         && m.StartsAt > now
                         && m.Capacity > m.Guests.Count() + m.Participations.Count()
+                            + (m.StartsAt > heldAfter
+                                ? context.MatchRequests.Count(r => r.MatchId == m.Id && r.Source == RequestSource.Weekly && r.Status == RequestStatus.Pending)
+                                : 0)
                         && m.Venue!.IsActive
                         && m.Venue.District!.ProvinceId == provinceId
                         && m.OrganizerUserId != playerId
@@ -65,7 +69,7 @@ internal sealed class SuggestionQueries(HalisahaDbContext context) : ISuggestion
             .OrderBy(m => m.StartsAt).ThenBy(m => m.Id)
             .Take(take);
 
-        return await ProjectAsync(matches, cancellationToken);
+        return await ProjectAsync(matches, cancellationToken, heldAfter);
     }
 
     public async Task<SuggestionMatchRow?> GetMatchAsync(Guid matchId, CancellationToken cancellationToken) =>
@@ -87,7 +91,9 @@ internal sealed class SuggestionQueries(HalisahaDbContext context) : ISuggestion
     /// <summary>
     /// Maç satırından öneri bilgisine tek projeksiyon: aday listesi, tek maç ve (Dilim 27) havuzun maçları aynı tanımı kullanır.
     /// </summary>
-    internal async Task<IReadOnlyList<SuggestionMatchRow>> ProjectAsync(IQueryable<Match> matches, CancellationToken cancellationToken)
+    /// <param name="heldAfter">Dilim 35: bundan sonra başlayan maçta haftalık kadronun yeri tutulur. Boşsa sayılmaz (organizatörün gözü).</param>
+    internal async Task<IReadOnlyList<SuggestionMatchRow>> ProjectAsync(
+        IQueryable<Match> matches, CancellationToken cancellationToken, DateTimeOffset? heldAfter = null)
     {
         var rows = await matches
             .Select(m => new
@@ -112,6 +118,9 @@ internal sealed class SuggestionQueries(HalisahaDbContext context) : ISuggestion
                 DistrictName = m.Venue.District!.Name,
                 m.Venue.District.ProvinceId,
                 m.PricePerPlayer,
+                HeldSpots = heldAfter != null && m.StartsAt > heldAfter
+                    ? context.MatchRequests.Count(r => r.MatchId == m.Id && r.Source == RequestSource.Weekly && r.Status == RequestStatus.Pending)
+                    : 0,
             })
             .ToListAsync(cancellationToken);
 
@@ -121,6 +130,7 @@ internal sealed class SuggestionQueries(HalisahaDbContext context) : ISuggestion
             r.VenueId, r.VenueName, r.DistrictId, r.DistrictName, r.ProvinceId)
         {
             PricePerPlayer = r.PricePerPlayer,
+            HeldSpots = r.HeldSpots,
         })];
     }
 }

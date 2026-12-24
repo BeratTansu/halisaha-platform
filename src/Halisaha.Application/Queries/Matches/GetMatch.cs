@@ -36,7 +36,23 @@ public sealed record MatchSnapshot(
     public IReadOnlyList<MvpWinnerResult> MvpWinners { get; init; } = [];
 
     public int? PricePerPlayer { get; init; }
+
+    public bool RepeatsWeekly { get; init; }
+
+    public bool NextWeekOpened { get; init; }
+
+    /// <summary>Haftalık soruya cevap bekleyenlerin sayısı; yerlerinin tutulup tutulmadığını handler hesaplar.</summary>
+    public int UnansweredCalls { get; init; }
+
+    public bool ViewerIsCalled { get; init; }
 }
+
+/// <summary>
+/// Haftalık maç (Dilim 35). <paramref name="Repeats"/>: haftaya kendiliğinden açılacak. <paramref name="NextOpened"/>: açıldı, tekrar artık
+/// yeni maçta. <paramref name="HeldSpots"/>: geçen haftaların kadrosu cevap verene dek tutulan yer. <paramref name="AskedMe"/>: isteyene
+/// "bu hafta var mısın?" soruldu, cevabı bekleniyor.
+/// </summary>
+public sealed record WeeklyResult(bool Repeats, bool NextOpened, int HeldSpots, bool AskedMe);
 
 /// <summary>
 /// Maçın oyuncusu (Dilim 22): üyenin "Ad S."i (silinmişse anonim ad) ya da +1'in kısa adı; adsız +1'de <c>null</c> (istemci
@@ -65,6 +81,8 @@ public sealed record MatchDetailResult(
 
     /// <summary>Dilim 34: kişi başı ücret, TL; yazılmadıysa <c>null</c>.</summary>
     public int? PricePerPlayer { get; init; }
+
+    public WeeklyResult Weekly { get; init; } = new(false, false, 0, false);
 }
 
 /// <summary>
@@ -107,6 +125,11 @@ public sealed class GetMatchHandler(IMatchQueries matches, TimeProvider timeProv
         {
             Mvp = match.MvpRevealedAt is null ? null : new MvpResult(match.MvpWinners),
             PricePerPlayer = match.PricePerPlayer,
+            Weekly = new WeeklyResult(
+                match.RepeatsWeekly,
+                match.NextWeekOpened,
+                state == MatchState.Open && WeeklyMatches.AreSpotsHeld(match.StartsAt, now) ? Math.Min(match.UnansweredCalls, missingPlayers) : 0,
+                match.ViewerIsCalled),
         };
     }
 }

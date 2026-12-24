@@ -4,13 +4,14 @@ using Halisaha.Domain.Enums;
 namespace Halisaha.Api.Contracts.Me;
 
 /// <summary>
-/// <c>{ invitationId, match: { id, startsAt, venueName, districtName, organizer, state, missingPlayers }, invitedAt }</c>.
+/// <c>{ invitationId, match: { id, startsAt, venueName, districtName, organizer, state, missingPlayers }, invitedAt, isWeekly }</c>.
+/// <c>isWeekly</c> (Dilim 35): haftalık maçın "bu hafta var mısın?" sorusu.
 /// <c>match</c> nesne: maç detayının alanları sonradan yanına eklenebilir.
 /// </summary>
-public sealed record MyInvitationResponse(Guid InvitationId, MyRequestMatchResponse Match, DateTimeOffset InvitedAt)
+public sealed record MyInvitationResponse(Guid InvitationId, MyRequestMatchResponse Match, DateTimeOffset InvitedAt, bool IsWeekly)
 {
     public static MyInvitationResponse From(MyRequestResult invitation) =>
-        new(invitation.RequestId, MyRequestMatchResponse.From(invitation), invitation.SentAt);
+        new(invitation.RequestId, MyRequestMatchResponse.From(invitation), invitation.SentAt, invitation.IsWeekly);
 }
 
 /// <summary>

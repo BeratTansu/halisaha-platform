@@ -34,7 +34,8 @@ internal sealed class DemoStory(IServiceProvider services, DemoClock clock, IRea
     /// <param name="DaysAgo">Kaç gün önce, Türkiye saatiyle <paramref name="Hour"/>'da.</param>
     /// <param name="Players">Katılma sırası; ilki organizatör. 14'ten azsa kalanı +1.</param>
     /// <param name="Absent">Gelmeyen (varsa).</param>
-    private sealed record Played(int DaysAgo, int Hour, int ScoreA, int ScoreB, string[] Players, string? Absent = null, string[]? Guests = null);
+    /// <param name="Weekly">Her hafta tekrarlanıyor (Dilim 35): yenisi demo kurulurken açılır.</param>
+    private sealed record Played(int DaysAgo, int Hour, int ScoreA, int ScoreB, string[] Players, string? Absent = null, string[]? Guests = null, bool Weekly = false);
 
     // Her hafta başka bir sıra ve başka bir organizatör: takımlar da her maçta başka kurulur (dengelemenin "çeşitlilik" ölçütü bunu görür).
     private static readonly IReadOnlyList<Played> History =
@@ -42,13 +43,13 @@ internal sealed class DemoStory(IServiceProvider services, DemoClock clock, IRea
         new(35, 21, 5, 4, ["Ahmet", "Mert", "Emre", "Can", "Burak", "Kerem", "Serkan", "Deniz", "Onur", "Tolga", "Barış", "Hakan", "Volkan", "Yusuf"], "Volkan"),
         new(28, 20, 3, 6, ["Mert", "Barış", "Kerem", "Ahmet", "Yusuf", "Serkan", "Emre", "Tolga", "Can", "Hakan", "Deniz", "Burak", "Onur"], Guests: ["Eren Er"]),
         new(21, 21, 4, 4, ["Ahmet", "Burak", "Deniz", "Onur", "Emre", "Mert", "Hakan", "Can", "Barış", "Yusuf", "Kerem", "Tolga"], Guests: ["Okan Su", "Efe Taş"]),
-        new(14, 22, 7, 3, ["Kerem", "Emre", "Tolga", "Serkan", "Ahmet", "Can", "Volkan", "Mert", "Yusuf", "Barış", "Burak", "Onur", "Hakan", "Deniz"], "Yusuf"),
+        new(14, 22, 7, 3, ["Kerem", "Emre", "Tolga", "Serkan", "Ahmet", "Can", "Volkan", "Mert", "Yusuf", "Barış", "Burak", "Onur", "Hakan", "Deniz"], "Yusuf", Weekly: true),
         new(7, 21, 2, 3, ["Ahmet", "Serkan", "Barış", "Mert", "Hakan", "Burak", "Can", "Kerem", "Emre", "Deniz", "Tolga", "Volkan", "Onur", "Yusuf"]),
     ];
 
     /// <summary>Dün oynandı: skoru girildi, oyuncular yazdı, Ahmet henüz onaylamadı ("Hepsi doğru"yu göstermek için).</summary>
     private static readonly Played Yesterday =
-        new(1, 20, 5, 3, ["Ahmet", "Mert", "Barış", "Can", "Burak", "Serkan", "Emre", "Kerem", "Deniz", "Onur", "Tolga", "Hakan", "Volkan"], Guests: ["Eren Er"]);
+        new(1, 20, 5, 3, ["Ahmet", "Mert", "Barış", "Can", "Burak", "Serkan", "Emre", "Kerem", "Deniz", "Onur", "Tolga", "Hakan", "Volkan"], Guests: ["Eren Er"], Weekly: true);
 
     private static readonly (string, string)[] Friends =
     [
@@ -85,10 +86,32 @@ internal sealed class DemoStory(IServiceProvider services, DemoClock clock, IRea
         }
 
         await TellTodaysNewsAsync(needsPlayers, firstRun);
+        if (firstRun)
+        {
+            await OpenWeeklyAsync();
+        }
+
         await MakeAvailableAsync(now);
         await TalkAsync(now, fullMatch, firstRun);
         clock.Reset();
         return fullMatch;
+    }
+
+    /// <summary>
+    /// Haftalık maçların yenisi (Dilim 35): Ahmet'inkinde yarısı cevap vermiş, Kerem'inki Ahmet'e "bu hafta var mısın?" diye sormuş.
+    /// </summary>
+    private async Task OpenWeeklyAsync()
+    {
+        await RunAsync<OpenWeeklyMatchesHandler, int>(h => h.HandleAsync(default));
+        foreach (var player in new[] { "Mert", "Can", "Burak", "Serkan", "Kerem", "Deniz" })
+        {
+            var asked = (await RunAsync<ListMyInvitationsHandler, IReadOnlyList<MyRequestResult>>(h => h.HandleAsync(new ListMyInvitationsQuery(ids[player]), default)))
+                .Single(i => i.IsWeekly && i.OrganizerDisplayName == "Ahmet Y.");
+            var answer = new RespondToRequestCommand(ids[player], asked.MatchId, asked.RequestId);
+            await (player == "Deniz"
+                ? DoAsync<RejectRequestHandler>(h => h.HandleAsync(answer, default))
+                : DoAsync<AcceptRequestHandler>(h => h.HandleAsync(answer, default)));
+        }
     }
 
     // ---- Sohbet (Dilim 32) ----
@@ -146,7 +169,14 @@ internal sealed class DemoStory(IServiceProvider services, DemoClock clock, IRea
         var startsAt = AtHour(now, -played.DaysAgo, played.Hour);
         var organizer = ids[played.Players[0]];
         clock.Set(startsAt.AddDays(-3));
-        var matchId = await OpenAsync(played.Players, venueId, startsAt, MatchType.Mixed, TeamSize, played.Guests ?? [], description: null);
+        // Dünkü maç komşu ilçede: haftalık devamı "Yakın ilçelerden" bölümüne düşer, Kadıköy'ün kısa listesini doldurup bölümü kapatmaz.
+        var venue = finished ? venueId : neighbourVenueId;
+        var matchId = await OpenAsync(played.Players, venue, startsAt, MatchType.Mixed, TeamSize, played.Guests ?? [], description: null);
+
+        if (played.Weekly)
+        {
+            await DoAsync<SetWeeklyHandler>(h => h.HandleAsync(new SetWeeklyCommand(organizer, matchId, Enabled: true), default));
+        }
 
         clock.Set(startsAt.AddMinutes(75));
         await DoAsync<CompleteMatchHandler>(h => h.HandleAsync(

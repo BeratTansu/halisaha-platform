@@ -80,6 +80,16 @@ public sealed class MyMatchesPageTests : PageTestContext
     }
 
     [Fact]
+    public void TheWeeklyQuestion_IsAskedInItsOwnWords()
+    {
+        Api.On(Invitations, HttpStatusCode.OK, $"[{{\"invitationId\":\"{Guid.NewGuid()}\",\"match\":{Match("Arena Halısaha", "Open")},\"invitedAt\":\"2026-12-04T10:00:00+00:00\",\"isWeekly\":true}}]");
+
+        var page = OpenAt("/me/matches");
+
+        page.WaitForAssertion(() => Assert.Equal("Ahmet Y. soruyor: bu hafta var mısın? · Arena Halısaha|Cevap ver", Row(page.Find(".match-row"))));
+    }
+
+    [Fact]
     public void ACancelledMatch_InTheWaitingLists_SaysSo()
     {
         Api.On(Applications, HttpStatusCode.OK, $"[{{\"applicationId\":\"{Guid.NewGuid()}\",\"match\":{Match("Moda Spor Tesisi", "Cancelled")},\"appliedAt\":\"2026-12-04T10:00:00+00:00\"}}]");

@@ -829,6 +829,54 @@ public sealed class ManageMatchPageTests : PageTestContext
          "viewer":{"relation":"{{{relation}}}","requestId":null,"actions":[{{{actions}}}]}}
         """;
 
+    // ---- Haftalık maç (Dilim 35) ----
+
+    private static string WithWeekly(string state, bool repeats, bool nextOpened = false) =>
+        DetailJson("Organizer", state, missing: 2).TrimEnd()[..^1]
+        + $",\"weekly\":{{\"repeats\":{(repeats ? "true" : "false")},\"nextOpened\":{(nextOpened ? "true" : "false")},\"heldSpots\":0,\"askedMe\":false}}}}";
+
+    [Fact]
+    public void TheWeeklySwitch_SendsTheChoice_AndSaysWhenTheNextOpens()
+    {
+        var route = $"PUT api/matches/{MatchId}/weekly";
+        Api.On(Detail, HttpStatusCode.OK, WithWeekly("Open", repeats: false));
+        Api.On(route, () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        var page = OpenManage();
+        var box = page.WaitForElement("#weekly");
+        Assert.False(box.HasAttribute("checked"));
+
+        Api.On(Detail, HttpStatusCode.OK, WithWeekly("Open", repeats: true));
+        box.Change(true);
+
+        page.WaitForAssertion(() => Assert.Contains("Cum 11 Ara · 20:00", page.Find("[data-weekly] .hint").TextContent));
+        Assert.Equal("""{"enabled":true}""", Api.Requests.Single(r => r.Route == route).Body);
+        Assert.Contains("Maç her hafta tekrarlanacak.", page.Find(".notice").TextContent);
+    }
+
+    [Fact]
+    public void WhenTheNextMatchIsOpen_TheSwitchIsGone()
+    {
+        Api.On(Detail, HttpStatusCode.OK, WithWeekly("Started", repeats: false, nextOpened: true));
+
+        var page = OpenManage();
+
+        page.WaitForAssertion(() => Assert.Contains("Haftayanın maçı açıldı", page.Find("[data-weekly]").TextContent));
+        Assert.Empty(page.FindAll("#weekly"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CancellingAWeeklyMatch_SaysTheSeriesGoesOn(bool repeats)
+    {
+        Api.On(Detail, HttpStatusCode.OK, WithWeekly("Open", repeats));
+        var page = OpenManage();
+
+        page.WaitForElement("[data-cancel]").Click();
+
+        Assert.Equal(repeats ? 1 : 0, page.FindAll("[data-weekly-cancel]").Count);
+    }
+
     // ---- Oynanan kadro (Dilim 22, N22-V3 A) ----
 
     private static readonly string PlayedRoute = $"PUT api/matches/{MatchId}/played-lineup";

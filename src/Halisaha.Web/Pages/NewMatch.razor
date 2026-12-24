@@ -118,6 +118,13 @@ else
             </div>
         </div>
 
+        @* Dilim 35: gün ve saatin hemen altında, çünkü onları tekrarlar. *@
+        <label class="check">
+            <input id="weekly" type="checkbox" @bind="form.RepeatsWeekly" aria-describedby="weekly-hint" />
+            Her hafta tekrarla
+        </label>
+        <p id="weekly-hint" class="hint">Haftaya aynı gün ve saatte yeni maç kendiliğinden açılır, kadroya "Bu hafta var mısın?" sorulur. İstediğin zaman kapatırsın.</p>
+
         <fieldset class="types">
             <legend>Tür <FromListing Fill="fill" Field="@ListingFill.Type" /></legend>
             <label><input type="radio" name="type" checked="@(form.Type == MatchType.Mixed)" @onchange="() => form.Type = MatchType.Mixed" /> Karma (iki takım platformdan)</label>

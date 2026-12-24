@@ -1,0 +1,35 @@
+@* "Her hafta" anahtarı (Dilim 35). Yeni haftanın maçı açıldıysa anahtar onda: burada yalnızca haber. *@
+<section class="card weekly" data-weekly>
+    <h2 class="section-title">Her hafta</h2>
+    @if (Weekly.NextOpened)
+    {
+        <p>Haftayanın maçı açıldı, eski kadroya soruldu. <a href="/me/matches">Maçlarım'da gör</a></p>
+    }
+    else
+    {
+        <label class="check">
+            <input id="weekly" type="checkbox" checked="@Weekly.Repeats" disabled="@Busy" @onchange="e => OnSwitch.InvokeAsync(e.Value is true)" />
+            Her hafta tekrarla
+        </label>
+        <p class="hint">@(Weekly.Repeats
+            ? $"Bu maç başladıktan 2 saat sonra {MatchText.When(StartsAt.AddDays(7), Clock)} maçı açılır ve kadroya \"Bu hafta var mısın?\" sorulur."
+            : "Açarsan haftaya aynı gün ve saatte yeni maç kendiliğinden açılır, kadroya \"Bu hafta var mısın?\" sorulur.")</p>
+    }
+</section>
+
+@code {
+    [Inject]
+    private TimeProvider Clock { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public MatchWeekly Weekly { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public DateTimeOffset StartsAt { get; set; }
+
+    [Parameter]
+    public bool Busy { get; set; }
+
+    [Parameter]
+    public EventCallback<bool> OnSwitch { get; set; }
+}
