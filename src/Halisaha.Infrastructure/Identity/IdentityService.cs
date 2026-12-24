@@ -33,7 +33,61 @@ internal sealed class IdentityService(
         ArgumentNullException.ThrowIfNull(user);
         ArgumentNullException.ThrowIfNull(password);
 
-        var applicationUser = new ApplicationUser
+        var applicationUser = NewUser(user);
+
+        // Sıra (Identity 10.0.14 kaynağında doğrulandı): parola doğrulama + hash -> kullanıcı doğrulama
+        // (RequireUniqueEmail: FindByEmailAsync) -> store: Context.Add + SaveChangesAsync (commit yok).
+        var result = await userManager.CreateAsync(applicationUser, password);
+
+        return result.Succeeded ? IdentityCreationResult.Success : Map(user.UserId, result.Errors);
+    }
+
+    public const string GoogleProvider = "Google";
+
+    public async Task<GoogleAccountMatch> FindGoogleAccountAsync(string subject, string email)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(subject);
+        ArgumentNullException.ThrowIfNull(email);
+        if (await userManager.FindByLoginAsync(GoogleProvider, subject) is { } linked)
+        {
+            return new GoogleAccountMatch(linked.Id, null, false);
+        }
+
+        var owner = await userManager.FindByEmailAsync(email);
+        return new GoogleAccountMatch(null, owner?.Id, owner?.EmailConfirmed ?? false);
+    }
+
+    public async Task AddGoogleLoginAsync(Guid userId, string subject)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString())
+            ?? throw new InvalidOperationException($"User {userId} does not exist; a Google account cannot be linked.");
+        var result = await userManager.AddLoginAsync(user, new UserLoginInfo(GoogleProvider, subject, GoogleProvider));
+        if (!result.Succeeded)
+        {
+            throw new InvalidOperationException(
+                $"Identity could not link a Google account to user {userId}: {string.Join(", ", result.Errors.Select(e => e.Code))}.");
+        }
+    }
+
+    public async Task<IdentityCreationResult> CreateGoogleUserAsync(NewIdentityUser user, string subject, bool emailConfirmed)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        var applicationUser = NewUser(user);
+        applicationUser.EmailConfirmed = emailConfirmed;
+        var result = await userManager.CreateAsync(applicationUser);
+        if (!result.Succeeded)
+        {
+            return Map(user.UserId, result.Errors);
+        }
+
+        await AddGoogleLoginAsync(user.UserId, subject);
+        return IdentityCreationResult.Success;
+    }
+
+    public Task<bool> HasPasswordAsync(Guid userId) => context.Users.AnyAsync(u => u.Id == userId && u.PasswordHash != null);
+
+    private static ApplicationUser NewUser(NewIdentityUser user) =>
+        new()
         {
             Id = user.UserId,
             // UserName = Id (C2): hiç değişmez, e-posta değişse bile senkron tutulacak bir şey yok. Giriş e-postayla.
@@ -45,13 +99,6 @@ internal sealed class IdentityService(
             CreatedAt = user.CreatedAt,
             AdultConfirmedAt = user.AdultConfirmedAt,
         };
-
-        // Sıra (Identity 10.0.14 kaynağında doğrulandı): parola doğrulama + hash -> kullanıcı doğrulama
-        // (RequireUniqueEmail: FindByEmailAsync) -> store: Context.Add + SaveChangesAsync (commit yok).
-        var result = await userManager.CreateAsync(applicationUser, password);
-
-        return result.Succeeded ? IdentityCreationResult.Success : Map(user.UserId, result.Errors);
-    }
 
     public async Task<CredentialVerificationResult> VerifyCredentialsAsync(string email, string password)
     {
@@ -177,7 +224,7 @@ internal sealed class IdentityService(
         // NormalizedEmail üzerinden arar (büyük/küçük harf). Silinmiş hesabın adresi teslim edilemez bir adrese çevrilmiş ve
         // parolası yoktur (AccountStore.AnonymizeAsync): ona sıfırlama gönderilmez.
         var user = await userManager.FindByEmailAsync(email);
-        if (user is null || user.PasswordHash is null)
+        if (user is null || !await CanHavePasswordAsync(user))
         {
             return null;
         }
@@ -192,7 +239,7 @@ internal sealed class IdentityService(
         ArgumentNullException.ThrowIfNull(newPassword);
 
         var user = await userManager.FindByIdAsync(userId.ToString());
-        if (user is null || user.PasswordHash is null)
+        if (user is null || !await CanHavePasswordAsync(user))
         {
             return PasswordResetResult.InvalidToken; // hesap yok ya da silinmiş: bağlantı geçersiz, nedeni söylenmez
         }
@@ -225,8 +272,21 @@ internal sealed class IdentityService(
         }
 
         Ensure(await userManager.ResetAccessFailedCountAsync(user), userId);
+
+        // Dilim 37: maildeki bağlantıyı açabildi, adres onun. Bundan sonra aynı adresli Google hesabı parola sorulmadan bağlanabilir.
+        // Adresi önceden kapan biri varsa parolası az önce değişti, oturumları da kapanıyor.
+        if (!user.EmailConfirmed)
+        {
+            user.EmailConfirmed = true;
+            Ensure(await userManager.UpdateAsync(user), userId);
+        }
+
         return PasswordResetResult.Success;
     }
+
+    // Silinmiş hesabın ne parolası ne Google bağı var. Yalnızca Google'la açılmış hesap bu yolla kendine parola koyabilir (Dilim 37).
+    private async Task<bool> CanHavePasswordAsync(ApplicationUser user) =>
+        user.PasswordHash is not null || (await userManager.GetLoginsAsync(user)).Count > 0;
 
     private static void Ensure(IdentityResult result, Guid userId)
     {

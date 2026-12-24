@@ -37,6 +37,11 @@ public sealed class FakeMatchQueries : IMatchQueries
         return Task.FromResult(Single);
     }
 
+    /// <summary>Dilim 37: girişsiz sayfa.</summary>
+    public PublicMatchRow? PublicMatch { get; set; }
+
+    public Task<PublicMatchRow?> GetPublicAsync(Guid matchId, CancellationToken cancellationToken) => Task.FromResult(PublicMatch);
+
     public MatchRosterResult? Roster { get; set; }
 
     public DateTimeOffset? ReceivedNow { get; private set; }

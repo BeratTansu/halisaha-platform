@@ -8,7 +8,8 @@ using Halisaha.Domain.Rules;
 namespace Halisaha.Application.Commands.Me;
 
 /// <summary><c>POST /api/me/deletion</c> (Dilim 17, K6–K10): parolayla onaylanan hesap silme (anonimleştirme).</summary>
-public sealed record DeleteAccountCommand(Guid ActorId, string Password)
+/// <param name="Email">Dilim 37: parolası olmayan (yalnızca Google) hesapta onay, hesabın e-postasını yazmak.</param>
+public sealed record DeleteAccountCommand(Guid ActorId, string Password, string? Email = null)
 {
     private bool PrintMembers(StringBuilder builder)
     {
@@ -19,7 +20,7 @@ public sealed record DeleteAccountCommand(Guid ActorId, string Password)
 
 public sealed class DeleteAccountCommandValidator : AbstractValidator<DeleteAccountCommand>
 {
-    public DeleteAccountCommandValidator() => RuleFor(c => c.Password).NotEmpty();
+    public DeleteAccountCommandValidator() => RuleFor(c => c.Password).NotEmpty().When(c => string.IsNullOrWhiteSpace(c.Email));
 }
 
 /// <summary>
@@ -59,6 +60,24 @@ public sealed class DeleteAccountHandler(
             throw ProfileErrors.Required();
         }
 
+        if (await identity.HasPasswordAsync(normalized.ActorId))
+        {
+            await EnsurePasswordAsync(normalized);
+        }
+        else
+        {
+            var me = await users.GetMeAsync(normalized.ActorId, cancellationToken) ?? throw AuthErrors.Unauthenticated();
+            if (!string.Equals(me.Email, normalized.Email?.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                throw AuthErrors.WrongEmail();
+            }
+        }
+
+        await DeleteAsync(normalized, cancellationToken);
+    }
+
+    private async Task EnsurePasswordAsync(DeleteAccountCommand normalized)
+    {
         var check = await identity.VerifyPasswordAsync(normalized.ActorId, normalized.Password) ?? throw AuthErrors.Unauthenticated();
         switch (check.Status)
         {
@@ -71,7 +90,10 @@ public sealed class DeleteAccountHandler(
             default:
                 throw new InvalidOperationException($"Unknown verification status '{check.Status}'.");
         }
+    }
 
+    private async Task DeleteAsync(DeleteAccountCommand normalized, CancellationToken cancellationToken)
+    {
         var now = timeProvider.GetUtcNow();
         var plan = await deletions.GetPreviewAsync(normalized.ActorId, now, cancellationToken);
 

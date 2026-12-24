@@ -36,6 +36,11 @@ public sealed class FakeUserQueries : IUserQueries
         return Task.FromResult(HasPlayerProfile);
     }
 
+    /// <summary>Dilim 37: pozisyonunu henüz seçmemiş oyuncu.</summary>
+    public bool NeedsPosition { get; set; }
+
+    public Task<bool> NeedsPositionAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(NeedsPosition);
+
     /// <summary>Maç aramasının varsayılan bölgesi; <c>null</c> = profil yok.</summary>
     public int? PreferredDistrictId { get; set; }
 

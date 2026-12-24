@@ -37,6 +37,11 @@ public sealed class ApplyToMatchHandler(
             throw MatchCreationErrors.PlayerProfileRequired();
         }
 
+        if (await users.NeedsPositionAsync(command.ActorId, cancellationToken))
+        {
+            throw ProfileErrors.PositionRequired();
+        }
+
         var requestId = Guid.Empty;
 
         await unitOfWork.ExecuteInTransactionAsync(async ct =>

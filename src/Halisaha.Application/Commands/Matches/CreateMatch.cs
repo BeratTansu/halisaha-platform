@@ -87,6 +87,11 @@ public sealed class CreateMatchHandler(
             throw MatchCreationErrors.PlayerProfileRequired();
         }
 
+        if (await users.NeedsPositionAsync(command.ActorId, cancellationToken))
+        {
+            throw ProfileErrors.PositionRequired();
+        }
+
         // 3. Saha var mı, aktif mi. Transaction dışında okunur: kontrol ile kayıt arasında admin sahayı pasife
         //    alırsa maç yine açılır (kabul edilen risk: tek admin, nadir; eski maçlar da pasif sahada durabiliyor).
         var venue = await venues.GetAsync(command.VenueId, cancellationToken) ?? throw MatchCreationErrors.VenueNotFound();

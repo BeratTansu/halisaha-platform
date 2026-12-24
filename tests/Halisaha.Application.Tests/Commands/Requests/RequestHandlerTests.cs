@@ -261,6 +261,30 @@ public class RequestHandlerTests
         Assert.Equal("match.not_found", exception.Code);
     }
 
+    [Fact]
+    public async Task Apply_WithoutAChosenPosition_Is409_AndNothingIsWritten() // Dilim 37
+    {
+        _users.NeedsPosition = true;
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => Apply().HandleAsync(new ApplyToMatchCommand(Mert, _match.Id), CancellationToken.None));
+
+        Assert.Equal(("profile.position_required", DomainErrorKind.Conflict), (exception.Code, exception.Kind));
+        Assert.Empty(_requests.Added);
+    }
+
+    [Fact]
+    public async Task AcceptingAnInvitation_WithoutAChosenPosition_Is409_AndTheInvitationWaits() // Dilim 37
+    {
+        _users.NeedsPosition = true;
+        var invitation = RequestPolicy.Invite(_match, Ahmet, Mert, [], 0, Now);
+        _requests.Stored.Add(invitation);
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => Accept().HandleAsync(new RespondToRequestCommand(Mert, _match.Id, invitation.Id), CancellationToken.None));
+
+        Assert.Equal("profile.position_required", exception.Code);
+        Assert.Equal((RequestStatus.Pending, false), (invitation.Status, _match.IsParticipant(Mert)));
+    }
+
     private MatchRequest StorePendingApplication(Guid playerId)
     {
         var request = RequestPolicy.Apply(_match, playerId, [], Now);
@@ -270,7 +294,7 @@ public class RequestHandlerTests
 
     private ApplyToMatchHandler Apply() => new(_users, _matches, _requests, _unitOfWork, new FixedTimeProvider(Now));
 
-    private AcceptRequestHandler Accept() => new(_matches, _requests, _unitOfWork, new FixedTimeProvider(Now));
+    private AcceptRequestHandler Accept() => new(_matches, _requests, _unitOfWork, new FixedTimeProvider(Now), _users);
 
     private RejectRequestHandler Reject() => new(_matches, _requests, _unitOfWork, new FixedTimeProvider(Now));
 

@@ -43,7 +43,9 @@ public sealed class RegisterHandler(
         //      Profil, parola hash'lenmeden ve DB'ye yazılmadan önce oluşturulur: domain kuralları (pozisyon) bedava
         //      yerde reddedilir. Seviye sorulmaz (Dilim 22): profil soruları cevaplanana kadar geçici.
         var userId = Guid.NewGuid();
-        var profile = new PlayerProfile(userId, normalized.PreferredPosition, normalized.PreferredDistrictId);
+        var profile = normalized.PreferredPosition is { } position
+            ? new PlayerProfile(userId, position, normalized.PreferredDistrictId)
+            : PlayerProfile.WithoutPosition(userId, normalized.PreferredDistrictId);
 
         // Karar 30-4: onay anı saklanır (beyanın kanıtı); validator onaysız kaydı zaten reddetti.
         var now = timeProvider.GetUtcNow();

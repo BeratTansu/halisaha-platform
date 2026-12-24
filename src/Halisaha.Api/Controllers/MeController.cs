@@ -82,6 +82,19 @@ public sealed class MeController : ControllerBase
         [FromQuery] int? page, [FromServices] Application.Queries.Stats.GetMyStatsHandler handler, CancellationToken cancellationToken) =>
         MyStatsResponse.From(await handler.HandleAsync(new Application.Queries.Stats.GetMyStatsQuery(User.GetActorId(), page), cancellationToken));
 
+    /// <summary>Pozisyonunu seç (Dilim 37, ilk başvuruda): <c>{ position }</c>. 204. 400 bilinmeyen pozisyon; 403 <c>profile.required</c>.</summary>
+    [HttpPut("position")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> ChoosePosition(
+        ChoosePositionRequest request, [FromServices] ChoosePositionHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new ChoosePositionCommand(User.GetActorId(), request.Position), cancellationToken);
+        return NoContent();
+    }
+
     /// <summary>
     /// Formanı seç (Dilim 29): hazır avatarın rengi ve numarası (1–99); ikisi de <c>null</c> formayı kaldırır. 204. 400
     /// <c>validation.failed</c> (bilinmeyen renk adı), <c>profile.jersey_incomplete</c>, <c>profile.invalid_jersey_number</c>;

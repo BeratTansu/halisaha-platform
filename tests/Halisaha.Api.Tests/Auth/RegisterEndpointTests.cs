@@ -254,7 +254,7 @@ public sealed class RegisterEndpointTests(ApiFixture fixture)
     {
         // MVC action argümanlarını Trace seviyesinde ToString ile loglar (LoginEndpointTests'teki log testi).
         var request = new Contracts.Auth.RegisterRequest(
-            "ahmet@example.com", "cok-gizli-parola-42", "Ahmet", "Yılmaz", Position.Forward, 1, "+90 555 123 45 67");
+            "ahmet@example.com", "cok-gizli-parola-42", "Ahmet", "Yılmaz", 1, Position.Forward, "+90 555 123 45 67");
 
         var text = request.ToString();
 

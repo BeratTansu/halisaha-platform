@@ -20,11 +20,22 @@ public sealed class AcceptRequestHandler(
     IMatchRepository matches,
     IMatchRequestRepository requests,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IUserQueries users)
 {
-    public Task HandleAsync(RespondToRequestCommand command, CancellationToken cancellationToken) =>
-        RequestResponse.RunAsync(matches, requests, unitOfWork, command, cancellationToken,
+    public async Task HandleAsync(RespondToRequestCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        // Dilim 37: daveti kabul eden kadroya girer, pozisyonu belli olmalı. Başvuruyu kabul eden organizatörünki zaten belli.
+        if (await users.NeedsPositionAsync(command.ActorId, cancellationToken))
+        {
+            throw ProfileErrors.PositionRequired();
+        }
+
+        await RequestResponse.RunAsync(matches, requests, unitOfWork, command, cancellationToken,
             (match, request) => RequestPolicy.Accept(match, request, command.ActorId, timeProvider.GetUtcNow()));
+    }
 }
 
 /// <summary>Ret: istek Rejected olur; dolu maç reddi engellemez. Aynı yönde tekrar istek gönderilemez (Karar 9).</summary>

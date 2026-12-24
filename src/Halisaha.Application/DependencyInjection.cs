@@ -67,6 +67,16 @@ public static class DependencyInjection
         services.AddScoped<IValidator<Commands.Me.UpdatePhoneCommand>, Commands.Me.UpdatePhoneCommandValidator>();
         services.AddScoped<Commands.Me.UpdatePhoneHandler>();
         services.AddScoped<Commands.Me.ChooseJerseyHandler>();
+        // Dilim 37: Google'la giriş, kısa kayıtta sorulmayan pozisyon, girişsiz maç sayfası.
+        services.AddScoped<Commands.Google.GoogleSignInHandler>();
+        services.AddScoped<Commands.Google.LinkGoogleHandler>();
+        services.AddScoped<IValidator<Commands.Google.RegisterWithGoogleCommand>, Commands.Google.RegisterWithGoogleCommandValidator>();
+        services.AddScoped<Commands.Google.RegisterWithGoogleHandler>();
+        services.AddScoped<Commands.Me.ChoosePositionHandler>();
+        services.AddScoped<GetPublicMatchHandler>();
+        // Dilim 38: maçı düzenleme.
+        services.AddScoped<IValidator<EditMatchCommand>, EditMatchCommandValidator>();
+        services.AddScoped<EditMatchHandler>();
         // Profil ve hesap (Dilim 17).
         services.AddScoped<IValidator<Commands.Me.UpdateProfileCommand>, Commands.Me.UpdateProfileCommandValidator>();
         services.AddScoped<Commands.Me.UpdateProfileHandler>();

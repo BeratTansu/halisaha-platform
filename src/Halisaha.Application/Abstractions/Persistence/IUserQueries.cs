@@ -17,6 +17,9 @@ public interface IUserQueries
     /// </summary>
     Task<bool> HasPlayerProfileAsync(Guid userId, CancellationToken cancellationToken);
 
+    /// <summary>Dilim 37: oyuncu pozisyonunu henüz seçmedi mi (kısa kayıt). Kadroya sokan her komut sorar. Profil yoksa <c>false</c>.</summary>
+    Task<bool> NeedsPositionAsync(Guid userId, CancellationToken cancellationToken);
+
     /// <summary>
     /// Dilim 26 Parti 2: kullanıcının profili askıda mı. Giriş (parola doğruysa 403), yenileme (401) ve parola sıfırlama (mail yok)
     /// sorar. Profili olmayan (admin) askıda değildir.

@@ -36,9 +36,10 @@ public sealed class MeEndpointTests(ApiFixture fixture)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = json.RootElement;
-        Assert.Equal(["email", "firstName", "isAdmin", "lastName", "phoneNumber", "profile", "showPhoneOnRoster", "userId"], Names(root));
+        Assert.Equal(["email", "firstName", "hasPassword", "isAdmin", "lastName", "phoneNumber", "profile", "showPhoneOnRoster", "userId"], Names(root));
         Assert.False(root.GetProperty("showPhoneOnRoster").GetBoolean()); // G2: kayıtta numara verse de varsayılan kapalı
         Assert.False(root.GetProperty("isAdmin").GetBoolean());
+        Assert.True(root.GetProperty("hasPassword").GetBoolean()); // Dilim 37
         Assert.Equal(userId, root.GetProperty("userId").GetGuid());
         Assert.Equal(email, root.GetProperty("email").GetString());
         Assert.Equal("Ahmet", root.GetProperty("firstName").GetString());
@@ -47,7 +48,7 @@ public sealed class MeEndpointTests(ApiFixture fixture)
 
         var profile = root.GetProperty("profile");
         Assert.Equal(
-            ["assessmentPending", "attributes", "district", "jersey", "matchRecord", "playerCode", "preferredPosition", "province", "rating",
+            ["assessmentPending", "attributes", "district", "jersey", "matchRecord", "needsPosition", "playerCode", "preferredPosition", "province", "rating",
              "readReceipts", "reliability", "secondaryPosition", "showProfileToFriends", "side", "skillLevel"],
             Names(profile));
         // Dilim 26 (A6): profil arkadaşlara açık başlar.

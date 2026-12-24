@@ -24,6 +24,8 @@ internal static class PostgresErrorTranslator
         ["IX_Ratings_MatchId_RaterId_RateeId"] = RatingErrors.AlreadyRated,
         ["IX_MvpVotes_MatchId_VoterId"] = Halisaha.Domain.Rules.MvpPolicy.AlreadyVoted,
         ["EmailIndex"] = AuthErrors.EmailTaken,
+        // Dilim 37: aynı Google hesabıyla iki sekmede aynı anda kayıt ya da bağlama; yeniden denemesi doğru sonucu verir.
+        ["PK_AspNetUserLogins"] = SystemErrors.ConcurrencyConflict,
         // Dilim 26: çift kilidi varken tetiklenmesi beklenmez; kilitsiz bir yol (ya da hata) olursa yine doğru hata dönsün.
         ["PK_Friendships"] = FriendErrors.AlreadyFriends,
         ["IX_FriendRequests_SenderId_RecipientId_Pending"] = FriendErrors.RequestPending,

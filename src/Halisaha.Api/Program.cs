@@ -95,7 +95,8 @@ if (builder.Configuration.GetValue(Halisaha.Api.Notifications.MatchScheduleServi
 // aynı yerden (JwtTokenValidation) kurulur; iki taraf ayrı ayar okuyamaz. MapInboundClaims kapalı: claim'ler
 // token'daki adıyla gelir ("sub" ClaimTypes.NameIdentifier'a dönüşmez; 6 Kasım'da ölçüldü, varsayılan açıktı).
 // Olaylar: sub kontrolü, 401/403 gövdeleri (code + traceId) ve RFC 6750 başlığı (JwtBearerProblemEvents).
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+// Google'la giriş (Dilim 37): Google:ClientId ve Google:ClientSecret doluysa açılır; boşken düğme görünmez, uygulama eskisi gibi çalışır.
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer().AddGoogleSignIn(builder.Configuration);
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
     .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
     {

@@ -55,6 +55,9 @@ services:
       Email__Smtp__Password: ${SMTP_PASSWORD:?}
       # Boşsa ilan çözümleme kapalıdır (503), form elle doldurulur.
       Ai__ApiKey: ${AI_API_KEY:-}
+      # İkisi de boşsa Google düğmesi görünmez; yalnızca biri doluysa uygulama açılmaz.
+      Google__ClientId: ${GOOGLE_CLIENT_ID:-}
+      Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
       # 3 GB'lık sunucu veritabanıyla ortak: iki çekirdekte varsayılan olan sunucu GC'si bellek biriktirir.
       DOTNET_gcServer: "0"
     volumes:

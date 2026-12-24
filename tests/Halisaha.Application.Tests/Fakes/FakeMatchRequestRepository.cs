@@ -35,6 +35,10 @@ public sealed class FakeMatchRequestRepository(CallLog log, FakeUnitOfWork unitO
             r.PlayerId == playerId && matchIds.Contains(r.MatchId) && r.Status == Halisaha.Domain.Enums.RequestStatus.Pending)]);
     }
 
+    public Task<IReadOnlyList<Guid>> GetPendingPlayerIdsAsync(Guid matchId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Guid>>(
+            [.. Stored.Where(r => r.MatchId == matchId && r.Status == Halisaha.Domain.Enums.RequestStatus.Pending).Select(r => r.PlayerId)]);
+
     public void Add(MatchRequest request)
     {
         log.Record(Where("requests.add"));

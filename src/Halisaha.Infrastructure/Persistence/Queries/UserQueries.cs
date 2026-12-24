@@ -49,6 +49,7 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
                      profile.AssessmentAnswers.Select(a => new AssessmentAnswerRow(a.Question, a.Answer)).ToList(),
                      null)
                  {
+                     NeedsPosition = !profile.PositionChosen,
                      // Dilim 22: aynı komutta alt sorgular; kadrodaki sayım da aynı (MatchQueries.GetRosterAsync).
                      MatchRecord = new MatchRecordSummary(
                          profile.ShowMatchRecord,
@@ -60,7 +61,10 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
                      Jersey = profile.JerseyColor != null && profile.JerseyNumber != null
                          ? new JerseySummary(profile.JerseyColor.Value, profile.JerseyNumber.Value)
                          : null,
-                 }))
+                 })
+         {
+             HasPassword = user.PasswordHash != null,
+         })
         .SingleOrDefaultAsync(cancellationToken);
 
     // Dilim 22: silinmiş hesabın profili yok sayılır (cevapları da zaten silindi); Parti 2'den beri askıdakinin de.
@@ -99,6 +103,9 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
         .SingleOrDefaultAsync(cancellationToken);
 
     // AnyAsync entity yüklemez (SELECT EXISTS). Parti 2: "etkin profil" (silinmemiş ve askıda değil).
+    public Task<bool> NeedsPositionAsync(Guid userId, CancellationToken cancellationToken) =>
+        context.PlayerProfiles.AnyAsync(p => p.UserId == userId && !p.PositionChosen, cancellationToken);
+
     public Task<bool> HasPlayerProfileAsync(Guid userId, CancellationToken cancellationToken) =>
         context.ActivePlayerProfiles.AnyAsync(p => p.UserId == userId, cancellationToken);
 

@@ -39,6 +39,18 @@ public static class AuthErrors
     public static DomainException WrongPassword() =>
         DomainException.Validation("auth.wrong_password", "The current password is not correct.");
 
+    /// <summary>Dilim 37: parolası olmayan hesabı silerken onay için yazılan e-posta hesabınki değil.</summary>
+    public static DomainException WrongEmail() =>
+        DomainException.Validation("auth.wrong_email", "The email address does not match the account.");
+
+    /// <summary>Dilim 37: Google'dan döndükten sonra 15 dakika geçti ya da bu tarayıcıda başlamadı. İstemci "yeniden dene" der.</summary>
+    public static DomainException GoogleExpired() =>
+        DomainException.NotFound("auth.google_expired", "The Google sign-in has expired. Please start again.");
+
+    /// <summary>Dilim 37: yönetici hesabı yalnızca parolayla açılır; bir Google hesabı ele geçerse panel açılmasın.</summary>
+    public static DomainException GoogleNotForAdmins() =>
+        DomainException.Forbidden("auth.google_admin", "Admin accounts sign in with a password.");
+
     /// <summary>
     /// Dilim 23a: sıfırlama bağlantısı geçersiz (süresi dolmuş, kullanılmış, bozuk ya da başka bir hesabın). 400: istek
     /// bozuk; hangi nedenle olduğu söylenmez, istemci yeni bağlantı istemeyi önerir.

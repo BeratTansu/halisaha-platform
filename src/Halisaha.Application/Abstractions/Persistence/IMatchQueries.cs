@@ -12,6 +12,9 @@ public interface IMatchQueries
     /// </summary>
     Task<MatchSnapshot?> GetAsync(Guid matchId, Guid viewerId, CancellationToken cancellationToken);
 
+    /// <summary>Girişsiz sayfa (Dilim 37): kişi bilgisi seçilmez.</summary>
+    Task<PublicMatchRow?> GetPublicAsync(Guid matchId, CancellationToken cancellationToken);
+
     /// <summary>
     /// Maçın kadrosu; maç yoksa <c>null</c>. Organizatör başta, sonra katılma sırasına göre. Herkes "Ad S." (G1, 3 Aralık:
     /// kadroda da tam ad yok) ve pozisyonla; seviye ve e-posta yok. <c>IsMe</c> yalnızca <paramref name="viewerId"/>'nin

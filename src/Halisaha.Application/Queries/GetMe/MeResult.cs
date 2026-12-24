@@ -21,6 +21,9 @@ public sealed record MeResult(
     bool IsAdmin,
     PlayerProfileSummary? Profile)
 {
+    /// <summary>Dilim 37: yalnızca Google'la girenin parolası yok; parola değiştirme ve hesap silme ekranı buna bakar.</summary>
+    public bool HasPassword { get; init; } = true;
+
     // Kişisel veri ToString'de görünmez (log'a kişisel veri yazılmaz).
     private bool PrintMembers(StringBuilder builder)
     {
@@ -49,6 +52,9 @@ public sealed record PlayerProfileSummary(
 {
     /// <summary>Dilim 22: geldiği tamamlanmış maç sayısı, MVP sayısı ve kadroda gösterme tercihi.</summary>
     public MatchRecordSummary MatchRecord { get; init; } = new(false, 0, 0);
+
+    /// <summary>Dilim 37: pozisyon henüz seçilmedi; <see cref="PreferredPosition"/> yer tutucu.</summary>
+    public bool NeedsPosition { get; init; }
 
     /// <summary>Dilim 26: profilim arkadaşlarıma görünsün mü.</summary>
     public bool ShowProfileToFriends { get; init; } = true;

@@ -9,7 +9,7 @@ namespace Halisaha.Api.Contracts.Auth;
 /// istemcinin gönderdiği alanlarla eşleşmelidir.
 /// Metin alanları nullable: HTTP'den her şey eksik gelebilir. Bu, MVC'nin non-nullable alanlara örtük
 /// [Required] eklemesini de engeller; böylece isteğin şeklini tek bir yer (FluentValidation) doğrular.
-/// PhoneNumber isteğe bağlı olduğu için sonda ve varsayılan değerli: OpenAPI dokümanı varsayılanı olmayan her
+/// PhoneNumber ve (Dilim 37) PreferredPosition isteğe bağlı olduğu için sonda ve varsayılan değerli: OpenAPI dokümanı varsayılanı olmayan her
 /// parametreyi zorunlu gösterir (8 Kasım'da ölçüldü). JSON alanları adla eşlendiği için sıra istemciyi etkilemez.
 /// Seviye yok (Dilim 22): kayıttan sonra profil sorularından hesaplanır. Eski istemcinin gönderdiği <c>skillLevel</c>
 /// bilinmeyen alan olarak yok sayılır. <c>isAdult</c> (Dilim 25, Karar 30-4): "18 yaşından büyüğüm" onayı; gelmezse false ve
@@ -20,8 +20,8 @@ public sealed record RegisterRequest(
     string? Password,
     string? FirstName,
     string? LastName,
-    Position PreferredPosition,
     int PreferredDistrictId,
+    Position? PreferredPosition = null,
     string? PhoneNumber = null,
     bool IsAdult = false)
 {

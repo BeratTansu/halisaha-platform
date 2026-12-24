@@ -32,5 +32,8 @@ public interface IMatchRequestRepository
     /// </summary>
     Task<IReadOnlyList<MatchRequest>> GetPendingOfPlayerAsync(Guid playerId, IReadOnlyCollection<Guid> matchIds, CancellationToken cancellationToken);
 
+    /// <summary>Maça bekleyen başvurusu ya da daveti olan oyuncular (Dilim 38: maç değişince onlara da haber).</summary>
+    Task<IReadOnlyList<Guid>> GetPendingPlayerIdsAsync(Guid matchId, CancellationToken cancellationToken);
+
     void Add(MatchRequest request);
 }

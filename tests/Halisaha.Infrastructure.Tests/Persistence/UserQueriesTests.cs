@@ -101,8 +101,9 @@ public sealed class UserQueriesTests(PostgresFixture fixture) : IAsyncLifetime
         Assert.Contains("LEFT JOIN \"PlayerProfiles\"", command);
         Assert.Contains("\"Districts\"", command);
         Assert.Contains("\"Provinces\"", command);
-        // Projeksiyon: parola hash'i ve güvenlik damgası gibi kolonlar hiç okunmaz.
-        Assert.DoesNotContain("PasswordHash", command);
+        // Projeksiyon: parola hash'i ve güvenlik damgası gibi kolonlar hiç okunmaz. Tek istisna (Dilim 37): hash dolu mu diye SQL'de
+        // bakılır; değeri veritabanından çıkmaz.
+        Assert.DoesNotContain("PasswordHash", command.Replace("a.\"PasswordHash\" IS NOT NULL", "", StringComparison.Ordinal));
         Assert.DoesNotContain("SecurityStamp", command);
     }
 
