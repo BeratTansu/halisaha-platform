@@ -22,6 +22,8 @@ Burdur Mehmet Akif Ersoy Üniversitesi, Yazılım Mühendisliği bitirme projesi
 - Kadro sohbeti ve arkadaşlar arası mesaj: anında iletim (SignalR), gönderildi / ulaştı / görüldü tikleri, mesaj silme (yalnızca metin;
   süresi dolunca silinir)
 - Puanlama, maçın oyuncusu, arkadaşlar, hazır avatar (forma ve numara), bildirimler, şikâyet ve askı
+- **Yönetici paneli** (`/admin`): yapılacaklar ve haftalık gidiş, saha ekleme, arama ve kapatma, şikâyetler, askılar. Kişi bilgisi yalnızca
+  şikâyet ve askıda; telefon ve sohbetler hiç
 
 ## Çalıştırma
 

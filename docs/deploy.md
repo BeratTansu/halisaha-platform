@@ -81,6 +81,8 @@ deploy/dc.sh run --rm -e Admin__Email -e Admin__Password api create-admin
 unset Admin__Email Admin__Password
 ```
 
+Sahalar panelden eklenir: yönetici hesabıyla gir, **Sahalar → Saha ekle**. Açık saha yokken kimse maç açamaz.
+
 İlk `migrate`'te `__EFMigrationsHistory` için iki `fail:` satırı görünür: tablo henüz yoktur, hata değildir. Sonucu son satır söyler
 (`Database is up to date: … 81 provinces.`).
 
