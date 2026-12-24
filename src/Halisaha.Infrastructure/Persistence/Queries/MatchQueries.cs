@@ -60,6 +60,12 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
              // Dilim 22: açıklanmış MVP'ler; üyenin adı kullanıcı tablosundan (silinmişse anonim), +1'inki maçtan.
              MvpRevealedAt = match.MvpRevealedAt,
              PricePerPlayer = match.PricePerPlayer,
+             RepeatsWeekly = match.RepeatsWeekly,
+             NextWeekOpened = match.NextOpenedAt != null,
+             UnansweredCalls = context.MatchRequests.Count(r => r.MatchId == match.Id
+                 && r.Source == RequestSource.Weekly && r.Status == RequestStatus.Pending),
+             ViewerIsCalled = context.MatchRequests.Any(r => r.MatchId == match.Id && r.PlayerId == viewerId
+                 && r.Source == RequestSource.Weekly && r.Status == RequestStatus.Pending),
              MvpWinners = match.Mvps
                  .Select(x => new MvpWinnerResult(
                      x.PlayerId != null
@@ -225,6 +231,7 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
     public async Task<IReadOnlyList<MatchSearchRow>> SearchAsync(MatchSearchCriteria criteria, CancellationToken cancellationToken)
     {
         var viewerId = criteria.ViewerId;
+        var heldAfter = criteria.Now + WeeklyMatches.SpotsHeldUntil;
         var located = Locate(Joinable(criteria.Now, criteria.From, criteria.Until), criteria.Area);
 
         // Uzaklığı olan arama yakından uzağa, ötekiler en erkenden.
@@ -258,21 +265,30 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                         && r.Status == RequestStatus.Removed)))
             {
                 PricePerPlayer = x.Match.PricePerPlayer,
+                HeldSpots = x.Match.StartsAt > heldAfter
+                    ? context.MatchRequests.Count(r => r.MatchId == x.Match.Id && r.Source == RequestSource.Weekly && r.Status == RequestStatus.Pending)
+                    : 0,
             })
             .ToListAsync(cancellationToken);
     }
 
     public async Task<IReadOnlyList<MatchStartCount>> CountStartsAsync(
-        SearchArea area, DateTimeOffset now, DateTimeOffset until, CancellationToken cancellationToken) =>
-        await Locate(Joinable(now, from: null, until), area)
+        SearchArea area, DateTimeOffset now, DateTimeOffset until, CancellationToken cancellationToken)
+    {
+        var heldAfter = now + WeeklyMatches.SpotsHeldUntil;
+        return await Locate(Joinable(now, from: null, until), area)
             .Select(x => new
             {
                 x.Match.StartsAt,
-                Missing = x.Match.Capacity - x.Match.Guests.Count() - x.Match.Participations.Count(),
+                Missing = x.Match.Capacity - x.Match.Guests.Count() - x.Match.Participations.Count()
+                    - (x.Match.StartsAt > heldAfter
+                        ? context.MatchRequests.Count(r => r.MatchId == x.Match.Id && r.Source == RequestSource.Weekly && r.Status == RequestStatus.Pending)
+                        : 0),
             })
             .GroupBy(x => x.StartsAt)
             .Select(g => new MatchStartCount(g.Key, g.Count(), g.Sum(x => x.Missing)))
             .ToListAsync(cancellationToken);
+    }
 
     public async Task<DistrictCentre?> GetDistrictCentreAsync(int districtId, CancellationToken cancellationToken) =>
         await context.Venues
@@ -285,14 +301,19 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
     /// Katılınabilir maç = MatchStates.Of'un "Open" dediği maç: statü açık, başlamamış (now &lt; StartsAt), boş yer var. C# fonksiyonu
     /// SQL'e çevrilemez; boş yer formülü (Match.CountMissing > 0) burada SQL olarak tekrar yazılıyor. İkisinin aynı kalması sınır
     /// testleriyle bağlı (MatchSearchTests: tam dolu gelmez, 1 boş yer gelir). Sahası pasif maç da gelmez: kapanmış sahadaki maça
-    /// kimseyi yönlendirmeyiz. Liste ve gün sayıları (Dilim 34) aynı tanımı kullanır: çipteki sayı listedekiyle aynı.
+    /// kimseyi yönlendirmeyiz. Dilim 35: haftalık soruya cevap bekleyenin yeri maça 48 saat kalana dek dolu sayılır
+    /// (WeeklyMatches.AreSpotsHeld'in SQL'i). Liste ve gün sayıları (Dilim 34) aynı tanımı kullanır: çipteki sayı listedekiyle aynı.
     /// </summary>
     private IQueryable<Match> Joinable(DateTimeOffset now, DateTimeOffset? from, DateTimeOffset? until)
     {
+        var heldAfter = now + WeeklyMatches.SpotsHeldUntil;
         var joinable = context.Matches.Where(m =>
             m.Status == MatchStatus.Open
             && m.StartsAt > now
             && m.Capacity > m.Guests.Count() + m.Participations.Count()
+                + (m.StartsAt > heldAfter
+                    ? context.MatchRequests.Count(r => r.MatchId == m.Id && r.Source == RequestSource.Weekly && r.Status == RequestStatus.Pending)
+                    : 0)
             && m.Venue!.IsActive);
 
         if (from is { } start)

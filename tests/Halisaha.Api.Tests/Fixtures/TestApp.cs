@@ -47,6 +47,8 @@ public static class TestApp
             builder.UseSetting("Notifications:Cleanup:Enabled", "false");
             // Dilim 22: MVP açıklama işi de; testler handler'ı kendi saatleriyle doğrudan çağırır.
             builder.UseSetting("Mvp:Reveal:Enabled", "false");
+            // Dilim 35: haftalık maç ve hatırlatma işi de.
+            builder.UseSetting("Matches:Schedule:Enabled", "false");
             // Dilim 23a: e-posta ayarları geçerli ama hiçbir yere gitmez; gönderilenler RecordingEmailTransport'ta (tek örnek, host'tan
             // okunur: Factory.Services.GetRequiredService<RecordingEmailTransport>()).
             builder.UseSetting("Email:PublicBaseUrl", "https://halisaha.test");

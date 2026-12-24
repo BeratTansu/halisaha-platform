@@ -55,6 +55,7 @@ internal sealed class MatchRequestQueries(HalisahaDbContext context) : IMatchReq
                    match.Venue.District!.Name,
                    // G1: organizatör de "Ad S."
                    organizer.ShortName,
-                   request.CreatedAt))
+                   request.CreatedAt,
+                   request.Source == RequestSource.Weekly))
             .ToListAsync(cancellationToken);
 }

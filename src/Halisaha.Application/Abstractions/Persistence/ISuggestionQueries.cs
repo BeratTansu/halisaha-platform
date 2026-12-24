@@ -39,6 +39,9 @@ public sealed record SuggestionMatchRow(
     int ProvinceId)
 {
     public int? PricePerPlayer { get; init; }
+
+    /// <summary>Dilim 35: haftalık kadro için tutulan yer; yalnızca oyuncuya önerilen maçlarda dolu (organizatör kendi maçında hepsini görür).</summary>
+    public int HeldSpots { get; init; }
 }
 
 /// <summary>Öneri sorguları (Dilim 20). Entity yüklemez, projeksiyon yapar; her metot tek SQL komutu.</summary>

@@ -13,6 +13,8 @@ namespace Halisaha.Api.Contracts.Matches;
 /// Dilim 22: <c>mvp: { winners: [{ displayName, isGuest }] }</c> maçın oyuncusu açıklandıysa (boş liste: oy yetmedi; adsız +1'de
 /// <c>displayName</c> null), açıklanmadıysa <c>null</c>. Oy sayısı yok.
 /// Dilim 34: <c>pricePerPlayer</c> kişi başı ücret (TL), yazılmadıysa <c>null</c>.
+/// Dilim 35: <c>weekly: { repeats, nextOpened, heldSpots, askedMe }</c>; <c>heldSpots</c> cevabı beklenen eski kadro için tutulan yer
+/// (<c>missingPlayers</c>'ın içinde), <c>askedMe</c> isteyene "bu hafta var mısın?" soruldu.
 /// </summary>
 public sealed record MatchResponse(
     Guid Id,
@@ -27,7 +29,8 @@ public sealed record MatchResponse(
     VenueResponse Venue,
     ViewerResponse Viewer,
     MvpResponse? Mvp,
-    int? PricePerPlayer)
+    int? PricePerPlayer,
+    WeeklyResponse Weekly)
 {
     public static MatchResponse From(MatchDetailResult match) => new(
         match.Id,
@@ -42,8 +45,11 @@ public sealed record MatchResponse(
         VenueResponse.From(match.Venue),
         new ViewerResponse(match.Viewer.Relation, match.Viewer.RequestId, match.Viewer.Actions),
         match.Mvp is { } mvp ? new MvpResponse([.. mvp.Winners.Select(w => new MvpWinnerResponse(w.DisplayName, w.IsGuest))]) : null,
-        match.PricePerPlayer);
+        match.PricePerPlayer,
+        new WeeklyResponse(match.Weekly.Repeats, match.Weekly.NextOpened, match.Weekly.HeldSpots, match.Weekly.AskedMe));
 }
+
+public sealed record WeeklyResponse(bool Repeats, bool NextOpened, int HeldSpots, bool AskedMe);
 
 public sealed record MvpResponse(IReadOnlyList<MvpWinnerResponse> Winners);
 

@@ -101,7 +101,7 @@ public sealed class SuggestMatchesHandler(
         match.Type,
         match.StartsAt,
         match.Capacity,
-        Match.CountMissing(match.Capacity, match.ExternalPlayerCount, match.RosterIds.Count),
+        Match.CountMissing(match.Capacity, match.ExternalPlayerCount, match.RosterIds.Count) - match.HeldSpots,
         match.VenueId,
         match.VenueName,
         match.DistrictName,

@@ -286,6 +286,25 @@ public sealed class MatchesController : ControllerBase
     }
 
     /// <summary>
+    /// "Her hafta tekrarla" (Dilim 35), organizatör: <c>{ "enabled": true }</c>. 204. Açıkken maç başladıktan 2 saat sonra haftaya aynı
+    /// saatte yenisi açılır ve eski kadroya sorulur. 400 alan yok; 403 organizatör değil; 404 maç yok; 409 haftayanın maçı açılmış
+    /// (<c>match.next_week_opened</c>) ya da maç 7 günden eski (<c>match.weekly_window_closed</c>).
+    /// </summary>
+    [HttpPut("{matchId:guid}/weekly")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> SetWeekly(
+        Guid matchId, WeeklyRequest request, [FromServices] SetWeeklyHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new SetWeeklyCommand(User.GetActorId(), matchId, request.Enabled!.Value), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
     /// Organizatör kapasiteyi değiştirir. 204. 400 şekil ya da kapasite kuralı; 403 organizatör değil; 404 maç yok;
     /// 409 maç açık değil, başlamış ya da kapasite kadroya yetmiyor.
     /// </summary>

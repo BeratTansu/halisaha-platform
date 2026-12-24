@@ -83,6 +83,9 @@ public sealed record MatchSearchRow(
     MatchViewerRow Viewer)
 {
     public int? PricePerPlayer { get; init; }
+
+    /// <summary>Dilim 35: haftalık soruya cevap bekleyen kadro için tutulan yer; aramada boş sayılmaz.</summary>
+    public int HeldSpots { get; init; }
 }
 
 /// <param name="MyStatus">
@@ -297,7 +300,7 @@ public sealed class SearchMatchesHandler(
         row.Type,
         row.StartsAt,
         row.Capacity,
-        Match.CountMissing(row.Capacity, row.ExternalPlayerCount, row.RosterCount),
+        Match.CountMissing(row.Capacity, row.ExternalPlayerCount, row.RosterCount) - row.HeldSpots,
         row.VenueId,
         row.VenueName,
         row.DistrictName,
