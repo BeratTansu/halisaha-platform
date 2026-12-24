@@ -72,10 +72,11 @@ public static class ViewerActions
         var actions = new List<ViewerAction>(RequestActions(state, relation, hasProfile));
 
         // Dilim 14: the organizer's screen is offered while one of its commands can still run there: requests, invitations,
-        // capacity and cancel before the start; complete once started; attendance in its window after completion.
+        // capacity and cancel before the start; complete once started; after completion attendance, and (Dilim 30) the score and the
+        // approval of goals and assists, which stay open longer.
         if (relation == ViewerRelation.Organizer
             && (state is MatchState.Open or MatchState.Full or MatchState.Started
-                || (state == MatchState.Completed && windows.AttendanceOpen)))
+                || (state == MatchState.Completed && (windows.AttendanceOpen || windows.StatsApprovalOpen))))
         {
             actions.Add(ViewerAction.Manage);
         }

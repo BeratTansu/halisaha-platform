@@ -8,7 +8,17 @@ public class MatchParticipationConfiguration : IEntityTypeConfiguration<MatchPar
 {
     public void Configure(EntityTypeBuilder<MatchParticipation> builder)
     {
-        builder.ToTable("MatchParticipations");
+        // Dilim 30: gol ve asist birlikte dolu ya da boş; onay beyan olmadan olamaz.
+        builder.ToTable("MatchParticipations", table =>
+        {
+            table.HasCheckConstraint("CK_MatchParticipations_Declared", "(\"DeclaredGoals\" IS NULL) = (\"DeclaredAssists\" IS NULL)");
+            table.HasCheckConstraint(
+                "CK_MatchParticipations_Approved",
+                "(\"ApprovedGoals\" IS NULL) = (\"ApprovedAssists\" IS NULL) AND (\"ApprovedGoals\" IS NULL OR \"DeclaredGoals\" IS NOT NULL)");
+        });
+        builder.Ignore(p => p.Declared);
+        builder.Ignore(p => p.Approved);
+        builder.Ignore(p => p.IsAwaitingApproval);
 
         // Id domain'de üretilir. Bu ayar olmazsa EF, yüklenmiş maça eklenen yeni katılımın dolu key'ini
         // "var olan kayıt" sayıp Modified işaretler; SaveChanges olmayan satıra UPDATE dener ve

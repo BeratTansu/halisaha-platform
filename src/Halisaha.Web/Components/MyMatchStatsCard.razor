@@ -1,0 +1,72 @@
+@inject StatsClient StatsApi
+@inject TimeProvider Clock
+
+@* "Golün ve asistin" (Dilim 30): yalnızca kendin yazarsın, onaylanana kadar değiştirirsin. Yazabilir misin, sunucu söyler. *@
+@if (Stats.DeclarableUntil is { } until)
+{
+    <section class="card my-stats" aria-labelledby="my-stats-title" data-my-stats>
+        <h2 id="my-stats-title">Golün ve asistin</h2>
+        <p class="muted">@(Stats.Mine?.Declared is null
+            ? "Bu maçta kaç gol attın, kaç asist yaptın?"
+            : "Yazdığın onay bekliyor. Onaylanana kadar değiştirebilirsin.")</p>
+        <StatInputs @bind-Line="line" Disabled="busy" />
+        @if (problem is not null)
+        {
+            <p class="form-error" role="alert">@problem</p>
+        }
+        <button type="button" class="primary wide" data-declare disabled="@(busy || Stats.Mine?.Declared == line)" @onclick="SaveAsync">@(busy ? "Kaydediliyor…" : "Kaydet")</button>
+        <p class="hint">Son gün: @MatchText.When(until, Clock). Organizatör onaylayınca istatistiğine eklenir.</p>
+    </section>
+}
+else if (Stats.Mine is { Approved: { } approved } mine)
+{
+    <section class="card my-stats" data-my-stats>
+        <h2>Golün ve asistin</h2>
+        <p data-approved>@StatsText.Line(approved) · onaylandı</p>
+        @if (mine.Declared is { } declared && declared != approved)
+        {
+            <p class="hint" data-corrected>Sen “@StatsText.Line(declared)” yazmıştın; organizatör düzeltti.</p>
+        }
+    </section>
+}
+else if (Stats.Mine is { Declared: { } waiting })
+{
+    <section class="card my-stats" data-my-stats>
+        <h2>Golün ve asistin</h2>
+        <p>@StatsText.Line(waiting) · onay bekliyor</p>
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid MatchId { get; set; }
+
+    [Parameter, EditorRequired]
+    public MatchStats Stats { get; set; } = null!;
+
+    /// <summary>Kaydedildi (ya da bu sırada onaylandı): sayfa sonucu yeniden okur.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private StatLine line = new(0, 0);
+    private bool busy;
+    private string? problem;
+
+    protected override void OnInitialized() => line = Stats.Mine?.Declared ?? line;
+
+    private async Task SaveAsync()
+    {
+        (busy, problem) = (true, null);
+        var result = await StatsApi.DeclareAsync(MatchId, line);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            problem = StatsText.Problem(result, Stats.Type);
+        }
+
+        if (result.Succeeded || result.Error?.Code == "stats.already_approved")
+        {
+            await OnChanged.InvokeAsync();
+        }
+    }
+}

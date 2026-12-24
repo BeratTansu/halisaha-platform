@@ -15,7 +15,7 @@ public class ViewerActionsTests
     private static readonly Guid RequestId = Guid.Parse("44444444-4444-4444-4444-444444444444");
 
     // Completed* (Dilim 14): the page shows "Completed" in all three; what differs is which post-match window is still open.
-    public enum Stage { Open, Full, Started, WithoutResult, Cancelled, Completed, CompletedAttendanceClosed, CompletedRatingClosed }
+    public enum Stage { Open, Full, Started, WithoutResult, Cancelled, Completed, CompletedAttendanceClosed, CompletedRatingClosed, CompletedStatsClosed }
 
     public enum Setup
     {
@@ -77,7 +77,9 @@ public class ViewerActionsTests
             || Accepts(stage, setup, s => s.Match.Cancel(s.Viewer, s.At))
             || Accepts(stage, setup, s => s.Match.Complete(s.Viewer, s.At))
             || Accepts(stage, setup, s => s.Match.RecordAttendance(s.Viewer, TestData.Emre, Attendance.Present, s.At),
-                s => s.Match.IsParticipant(TestData.Emre)))
+                s => s.Match.IsParticipant(TestData.Emre))
+            // Dilim 30: skor ve onay, yoklamadan uzun açık.
+            || Accepts(stage, setup, s => StatsPolicy.EnterScore(s.Match, s.Viewer, new MatchScore(1, 0), s.At)))
         {
             accepted.Add(ViewerAction.Manage);
         }
@@ -269,7 +271,7 @@ public class ViewerActionsTests
             case Stage.Cancelled:
                 match.Cancel(TestData.Organizer, now);
                 break;
-            case Stage.Completed or Stage.CompletedAttendanceClosed or Stage.CompletedRatingClosed:
+            case Stage.Completed or Stage.CompletedAttendanceClosed or Stage.CompletedRatingClosed or Stage.CompletedStatsClosed:
                 // Emre plays and is marked present, so there is someone to rate and someone to mark.
                 match.AddParticipant(TestData.Emre, now);
                 match.CompleteAsOneTeam(TestData.Organizer, TestData.CompletedAt);
@@ -283,6 +285,7 @@ public class ViewerActionsTests
                 {
                     Stage.CompletedAttendanceClosed => TestData.CompletedAt + MatchRules.AttendanceWindow + TestData.Tick,
                     Stage.CompletedRatingClosed => TestData.CompletedAt + MatchRules.RatingWindow + TestData.Tick,
+                    Stage.CompletedStatsClosed => TestData.CompletedAt + MatchRules.StatsApprovalWindow + TestData.Tick,
                     _ => TestData.CompletedAt,
                 };
                 break;

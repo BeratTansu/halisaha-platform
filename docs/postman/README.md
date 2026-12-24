@@ -1,6 +1,6 @@
 # Postman collection
 
-`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları → maç sonrası: oynanan kadro, özellik puanı, maçın oyuncusu → arkadaşlar, engelle ve bildir → kadro kartı ve askıya alma → müsaitlik ve havuz → forma → sağlık kontrolü) ve hata durumlarını sırayla dener:
+`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları → maç sonrası: oynanan kadro, özellik puanı, maçın oyuncusu → arkadaşlar, engelle ve bildir → kadro kartı ve askıya alma → müsaitlik ve havuz → forma → skor, gol ve asist → sağlık kontrolü) ve hata durumlarını sırayla dener:
 
 | # | İstek | Beklenen |
 |---|---|---|
@@ -290,7 +290,18 @@
 | 279 | Forma (admin) | 403 `profile.required` |
 | 280 | Forma (giriş yok) | 401 `auth.unauthenticated` |
 | 281 | Formayı kaldır (Ahmet) | 204, yeniden baş harfler |
-| 282 | Sağlık kontrolü (anonim) | 200 `Healthy` (düz metin; veritabanı kapalı ya da il listesi boşsa 503 `Unhealthy`) |
+| 282 | Maç sonucu, bitmemiş maç (Ahmet) | 200, skor ve golcü yok (Dilim 30; tamamlanmış maçın başarılı yolu Api testlerinde: zaman ister) |
+| 283 | Skor gir, maç tamamlanmadı (Ahmet) | 409 `stats.match_not_completed` |
+| 284 | Skor gir, tek taraf (Ahmet) | 400 `stats.score_incomplete` |
+| 285 | Skor gir (Mert, organizatör değil) | 403 `match.not_organizer` |
+| 286 | Golünü yaz, maç tamamlanmadı (Ahmet) | 409 `stats.match_not_completed` |
+| 287 | Golünü yaz, eksi değer (Ahmet) | 400 `stats.invalid_value` |
+| 288 | Onay, boş liste (Ahmet) | 400 `stats.nothing_to_approve` |
+| 289 | İstatistiklerim (Ahmet) | 200, toplamlar ve maç geçmişi |
+| 290 | İstatistiklerim (admin) | 403 `profile.required` |
+| 291 | Arkadaş sıralaması (Ahmet) | 200, ben de listedeyim |
+| 292 | Maç sonucu (giriş yok) | 401 `auth.unauthenticated` |
+| 293 | Sağlık kontrolü (anonim) | 200 `Healthy` (düz metin; veritabanı kapalı ya da il listesi boşsa 503 `Unhealthy`) |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 

@@ -18,6 +18,9 @@ public enum NotificationType
     FriendRequestReceived = 11,
     FriendRequestAccepted = 12,
     FriendLinkJoined = 13,
+    StatsRequested = 14,
+    StatsAwaitingApproval = 15,
+    StatsCorrected = 16,
 }
 
 /// <summary>

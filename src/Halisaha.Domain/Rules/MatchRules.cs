@@ -15,6 +15,18 @@ public static class MatchRules
     /// <summary>After completion, the player of the match can be voted for this long (Dilim 22, N22-8); then it is announced.</summary>
     public static readonly TimeSpan MvpVotingWindow = TimeSpan.FromHours(48);
 
+    /// <summary>After completion, a present player can write his own goals and assists for this long (Dilim 30); same as rating.</summary>
+    public static readonly TimeSpan StatsDeclarationWindow = RatingWindow;
+
+    /// <summary>
+    /// The organizer enters the score and approves the declarations for this long (Dilim 30): a week more than the players have, so a
+    /// declaration written in the last minute can still be approved.
+    /// </summary>
+    public static readonly TimeSpan StatsApprovalWindow = TimeSpan.FromDays(14);
+
+    /// <summary>Highest goals, assists or team score that can be written: a typing limit, not a football rule.</summary>
+    public const int MaxStat = 99;
+
     /// <summary>Fewer counted votes than this: no player of the match (N22-8). Two votes would tell who voted for whom.</summary>
     public const int MinMvpVotes = 3;
 

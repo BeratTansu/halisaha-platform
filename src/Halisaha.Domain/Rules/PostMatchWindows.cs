@@ -7,8 +7,10 @@ namespace Halisaha.Domain.Rules;
 /// the commands (<c>Match.IsAttendanceOpen</c>, <c>Match.IsRatingOpen</c>) and the match page's buttons (Dilim 14) read the
 /// same rule, so a button is never offered after its command has stopped accepting. Dilim 22: <paramref name="MvpVotingOpen"/>,
 /// the MVP vote's time window (it also closes once the result is announced: <c>Match.IsMvpVotingOpen</c>).
+/// Dilim 30: goals and assists, written by the player and approved by the organizer (<see cref="StatsPolicy"/>).
 /// </summary>
-public readonly record struct PostMatchWindows(bool AttendanceOpen, bool RatingOpen, bool MvpVotingOpen = false)
+public readonly record struct PostMatchWindows(bool AttendanceOpen, bool RatingOpen, bool MvpVotingOpen = false,
+    bool StatsDeclarationOpen = false, bool StatsApprovalOpen = false)
 {
     public static PostMatchWindows Closed => default;
 
@@ -22,6 +24,8 @@ public readonly record struct PostMatchWindows(bool AttendanceOpen, bool RatingO
         return new PostMatchWindows(
             now <= completed + MatchRules.AttendanceWindow,
             now <= completed + MatchRules.RatingWindow,
-            now <= completed + MatchRules.MvpVotingWindow);
+            now <= completed + MatchRules.MvpVotingWindow,
+            now <= completed + MatchRules.StatsDeclarationWindow,
+            now <= completed + MatchRules.StatsApprovalWindow);
     }
 }

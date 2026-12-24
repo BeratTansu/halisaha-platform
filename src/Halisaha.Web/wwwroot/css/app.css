@@ -3255,3 +3255,272 @@ main:has(.landing) {
         max-width: 720px;
     }
 }
+
+/* ---------- Dilim 30: skor, gol ve asist ---------- */
+.match-result {
+    margin-bottom: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--board);
+}
+
+.result-score {
+    display: grid;
+    grid-template-columns: 1fr auto auto auto 1fr;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    color: var(--amber);
+    font-family: var(--font-display);
+    font-size: 3.4rem;
+    font-weight: 900;
+    line-height: 1;
+}
+
+.result-team {
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.result-team:last-child {
+    text-align: right;
+}
+
+.result-none {
+    margin: 0;
+    text-align: center;
+}
+
+.scorers {
+    display: grid;
+    gap: var(--space-4);
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--line);
+}
+
+.scorers.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.scorers ul {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.9rem;
+}
+
+.scorers.two ul:last-child {
+    text-align: right;
+}
+
+.scorers li {
+    display: flex;
+    flex-direction: column;
+}
+
+.scorers.two ul:last-child li {
+    align-items: flex-end;
+}
+
+.scorers li > span:not(.pending-tag) {
+    color: var(--muted);
+}
+
+.pending-tag {
+    flex: none;
+    align-self: center;
+    width: max-content;
+    padding: 1px 8px;
+    border-radius: var(--radius-pill);
+    background: var(--amber-soft);
+    color: var(--amber);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.scorers .pending-tag {
+    align-self: inherit;
+    margin-top: 2px;
+}
+
+.number-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.number-stepper button {
+    width: var(--touch);
+    min-height: var(--touch);
+    padding: 0;
+    font-size: 1.3rem;
+}
+
+.number-stepper b {
+    min-width: 34px;
+    font-family: var(--font-display);
+    font-size: 1.8rem;
+    font-weight: 900;
+    line-height: 1;
+    text-align: center;
+}
+
+.stat-inputs, .score-inputs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    margin: var(--space-3) 0;
+}
+
+.stat-input {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.my-stats .wide, .manage-stats > .wide {
+    margin-top: var(--space-2);
+}
+
+.approval-list, .ranking {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.approval-list li, .ranking li {
+    border-bottom: 1px solid var(--line);
+}
+
+.approval-row, .ranking li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 60px;
+}
+
+.approval-row .col {
+    gap: 2px;
+}
+
+.approval-row .col .muted, .ranking .muted {
+    font-size: 0.85rem;
+}
+
+.approval-edit {
+    padding-bottom: var(--space-4);
+}
+
+.ranking-by {
+    margin-bottom: var(--space-3);
+}
+
+.ranking li {
+    padding: 0 var(--space-3);
+}
+
+.ranking li.me {
+    border-radius: var(--radius-control);
+    background: var(--amber-soft);
+}
+
+.ranking a.name {
+    color: var(--ink);
+}
+
+.ranking .name {
+    font-size: 1rem;
+}
+
+.rank {
+    flex: none;
+    width: 26px;
+    color: var(--muted);
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 900;
+    text-align: center;
+}
+
+.rank-value {
+    flex: none;
+    color: var(--muted);
+    font-size: 0.85rem;
+}
+
+.rank-value b {
+    color: var(--amber);
+    font-family: var(--font-display);
+    font-size: 1.7rem;
+    font-weight: 900;
+}
+
+.stat-tiles.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.record-bar {
+    display: flex;
+    gap: 3px;
+    height: 10px;
+    margin-bottom: var(--space-3);
+}
+
+.record-bar span {
+    flex-basis: 0;
+    border-radius: 3px;
+}
+
+.record-bar .won { background: var(--turf); }
+.record-bar .drawn { background: var(--muted); }
+.record-bar .lost { background: var(--danger); }
+
+.played-row .match-row-main {
+    flex: 1;
+}
+
+.played-score {
+    flex: none;
+    width: 58px;
+    padding: 8px 0;
+    border-radius: 10px;
+    background: var(--board);
+    color: var(--muted);
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 1;
+    text-align: center;
+}
+
+.played-score.won { color: var(--turf-text); }
+.played-score.drawn { color: var(--ink); }
+.played-score.lost { color: var(--danger); }
+
+.stats-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--touch);
+    color: var(--ink);
+    text-decoration: none;
+}
+
+.stats-link > span:first-child {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Üç sekme 390 px'te tek satır. */
+.friend-tabs .segment {
+    padding: 0 6px;
+    font-size: 0.9rem;
+    white-space: nowrap;
+}

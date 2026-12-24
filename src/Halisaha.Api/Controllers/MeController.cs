@@ -70,6 +70,19 @@ public sealed class MeController : ControllerBase
     }
 
     /// <summary>
+    /// İstatistiklerim (Dilim 30): toplamlar ve oynadığım maçlar, yeniden eskiye, sayfada 10. Yalnızca onaylanmış gol ve asist sayılır;
+    /// bekleyen, satırında "onay bekliyor". 400 <c>stats.invalid_page</c>; 403 <c>profile.required</c>.
+    /// </summary>
+    [HttpGet("stats")]
+    [ProducesResponseType<MyStatsResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<MyStatsResponse>> Stats(
+        [FromQuery] int? page, [FromServices] Application.Queries.Stats.GetMyStatsHandler handler, CancellationToken cancellationToken) =>
+        MyStatsResponse.From(await handler.HandleAsync(new Application.Queries.Stats.GetMyStatsQuery(User.GetActorId(), page), cancellationToken));
+
+    /// <summary>
     /// Formanı seç (Dilim 29): hazır avatarın rengi ve numarası (1–99); ikisi de <c>null</c> formayı kaldırır. 204. 400
     /// <c>validation.failed</c> (bilinmeyen renk adı), <c>profile.jersey_incomplete</c>, <c>profile.invalid_jersey_number</c>;
     /// 403 <c>profile.required</c>. Kadroda ve arkadaş listesinde adının yanında görünür.

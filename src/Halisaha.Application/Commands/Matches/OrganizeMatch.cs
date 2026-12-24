@@ -38,7 +38,8 @@ public sealed class CancelMatchHandler(IMatchRepository matches, IUnitOfWork uni
 }
 
 /// <summary>Organizatör maçı tamamlar (başladıktan sonra, en geç 7 gün içinde). Tamamlamak kendi katılımını da beyan eder (Karar 8).</summary>
-public sealed record CompleteMatchCommand(Guid ActorId, Guid MatchId);
+/// <param name="Score">Dilim 30: isteğe bağlı skor, aynı transaction'da; sonra da girilebilir.</param>
+public sealed record CompleteMatchCommand(Guid ActorId, Guid MatchId, Stats.ScoreInput? Score = null);
 
 /// <summary>
 /// 404 maç yok; 403 <c>match.not_organizer</c>; 409 <c>match.not_open</c> (iptal edilmiş ya da zaten tamamlanmış),
@@ -53,11 +54,17 @@ public sealed class CompleteMatchHandler(
     public Task HandleAsync(CompleteMatchCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
+        var score = command.Score?.ToScore();
         return LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
             async (match, ct) =>
             {
                 var positions = await queries.GetPreferredPositionsAsync(command.MatchId, ct);
-                match.Complete(command.ActorId, positions, timeProvider.GetUtcNow());
+                var now = timeProvider.GetUtcNow();
+                match.Complete(command.ActorId, positions, now);
+                if (score is { } value)
+                {
+                    Domain.Rules.StatsPolicy.EnterScore(match, command.ActorId, value, now);
+                }
             });
     }
 }

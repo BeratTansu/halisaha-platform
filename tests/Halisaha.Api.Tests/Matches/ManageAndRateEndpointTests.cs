@@ -51,11 +51,14 @@ public sealed class ManageAndRateEndpointTests(ApiFixture fixture) : IAsyncLifet
         Assert.Equal("", await ActionsAsync(_emre.Token)); // gelmedi: puan veremez
 
         _scene.Clock.Advance(TimeSpan.FromHours(48) + TimeSpan.FromSeconds(1)); // yoklama penceresi kapandı
-        Assert.Equal("Rate", await ActionsAsync(_ahmet.Token));
+        Assert.Equal("Manage,Rate", await ActionsAsync(_ahmet.Token)); // Dilim 30: skor ve onay hâlâ Yönet'te
 
         _scene.Clock.Advance(TimeSpan.FromDays(5)); // puan penceresi (7 gün) kapandı
-        Assert.Equal("", await ActionsAsync(_ahmet.Token));
+        Assert.Equal("Manage", await ActionsAsync(_ahmet.Token));
         Assert.Equal("", await ActionsAsync(_mert.Token));
+
+        _scene.Clock.Advance(TimeSpan.FromDays(7)); // onay penceresi (14 gün) de kapandı
+        Assert.Equal("", await ActionsAsync(_ahmet.Token));
     }
 
     [Fact]

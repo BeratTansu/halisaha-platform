@@ -3,6 +3,7 @@
 @using Halisaha.Web.Forms
 @implements IDisposable
 @inject MatchClient Matches
+@inject StatsClient StatsApi
 @inject IJSRuntime Js
 @inject NavigationManager Navigation
 
@@ -47,6 +48,11 @@ else
             </div>
         }
     </section>
+
+    @if (stats is not null)
+    {
+        <MatchResult Stats="stats" />
+    }
 
     <section class="card place">
         <p class="name">@match.Venue.Name</p>
@@ -107,6 +113,11 @@ else
             <p class="notice" role="status">@done</p>
         }
     </section>
+
+    @if (stats is not null)
+    {
+        <MyMatchStatsCard @key="stats" MatchId="MatchId" Stats="stats" OnChanged="LoadStatsAsync" />
+    }
 
     @if (match.Mvp is { } mvp)
     {
@@ -265,6 +276,7 @@ else
     private readonly CancellationTokenSource disposed = new();
     private MatchDetail? match;
     private MatchRoster? roster;
+    private MatchStats? stats;
     private bool notFound;
     private string? problem;
     private string? rosterProblem;
@@ -309,7 +321,7 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        (match, roster, notFound, problem, rosterProblem, actionProblem, done, shareText) = (null, null, false, null, null, null, null, null);
+        (match, roster, stats, notFound, problem, rosterProblem, actionProblem, done, shareText) = (null, null, null, false, null, null, null, null, null);
         await Task.WhenAll(LoadAsync(), LoadRosterAsync());
     }
 
@@ -320,12 +332,20 @@ else
         if (result.Value is { } found)
         {
             match = found;
+            if (found.State == MatchState.Completed)
+            {
+                await LoadStatsAsync();
+            }
+
             return;
         }
 
         notFound = result.Error?.Code == "match.not_found";
         problem = notFound ? null : MatchText.Problem(result);
     }
+
+    // Dilim 30: yalnızca tamamlanmış maçta. Okunamazsa sonuç bölümü çizilmez, sayfanın geri kalanı çalışır.
+    private async Task LoadStatsAsync() => stats = (await StatsApi.MatchAsync(MatchId, disposed.Token)).Value ?? stats;
 
     private async Task LoadRosterAsync()
     {

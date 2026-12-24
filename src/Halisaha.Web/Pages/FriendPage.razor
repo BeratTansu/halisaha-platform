@@ -60,6 +60,13 @@ else
             <div class="stat-tile"><span class="stat-value">@profile.Matches</span><span class="stat-label">Maç</span></div>
             <div class="stat-tile"><span class="stat-value">@profile.Mvps</span><span class="stat-label">MVP</span></div>
         </div>
+        @if (profile.Goals is { } goals && profile.Assists is { } assists)
+        {
+            <div class="stat-tiles two">
+                <div class="stat-tile" data-goals><span class="stat-value">@goals</span><span class="stat-label">Gol</span></div>
+                <div class="stat-tile" data-assists><span class="stat-value">@assists</span><span class="stat-label">Asist</span></div>
+            </div>
+        }
         <section class="card">
             <dl>
                 <dt>Pozisyon</dt>

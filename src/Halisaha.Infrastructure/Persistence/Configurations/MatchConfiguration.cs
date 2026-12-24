@@ -19,7 +19,8 @@ public class MatchConfiguration : IEntityTypeConfiguration<Match>
 
     public void Configure(EntityTypeBuilder<Match> builder)
     {
-        builder.ToTable("Matches");
+        builder.ToTable("Matches", table => table.HasCheckConstraint(
+            "CK_Matches_Score", "(\"ScoreA\" IS NULL) = (\"ScoreB\" IS NULL)"));
 
         builder.Property(m => m.Id).ValueGeneratedNever();
 
@@ -41,6 +42,7 @@ public class MatchConfiguration : IEntityTypeConfiguration<Match>
         builder.Property(m => m.PlayedFormationA).HasConversion(FormationText).HasMaxLength(MaxFormationLength);
         builder.Property(m => m.PlayedFormationB).HasConversion(FormationText).HasMaxLength(MaxFormationLength);
         builder.Ignore(m => m.HasPlayedLineup);
+        builder.Ignore(m => m.Score);
 
         // Dilim 22 (N22-8): açıklanmış MVP'ler maçın satırları (beraberlikte birden çok). Bir kez yazılır; üye ya da +1, tam biri.
         builder.OwnsMany(m => m.Mvps, mvps =>

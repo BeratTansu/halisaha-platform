@@ -175,6 +175,12 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<int?>("PlayedLineupSource")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("ScoreA")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ScoreB")
+                        .HasColumnType("integer");
+
                     b.Property<DateTimeOffset>("StartsAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -193,7 +199,10 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("VenueId");
 
-                    b.ToTable("Matches", (string)null);
+                    b.ToTable("Matches", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Matches_Score", "(\"ScoreA\" IS NULL) = (\"ScoreB\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.MatchGuest", b =>
@@ -201,9 +210,15 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("Assists")
+                        .HasColumnType("integer");
+
                     b.Property<string>("DisplayName")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
+
+                    b.Property<int?>("Goals")
+                        .HasColumnType("integer");
 
                     b.Property<int?>("Line")
                         .HasColumnType("integer");
@@ -237,7 +252,10 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.HasIndex("MatchId", "Ordinal")
                         .IsUnique();
 
-                    b.ToTable("MatchGuests", (string)null);
+                    b.ToTable("MatchGuests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MatchGuests_Stats", "(\"Goals\" IS NULL) = (\"Assists\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.MatchParticipation", b =>
@@ -245,7 +263,19 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("ApprovedAssists")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ApprovedGoals")
+                        .HasColumnType("integer");
+
                     b.Property<int>("Attendance")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("DeclaredAssists")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("DeclaredGoals")
                         .HasColumnType("integer");
 
                     b.Property<DateTimeOffset>("JoinedAt")
@@ -272,6 +302,9 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<int?>("SlotOrder")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("StatsRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int?>("Team")
                         .HasColumnType("integer");
 
@@ -283,7 +316,12 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("IX_MatchParticipations_MatchId_PlayerId");
 
-                    b.ToTable("MatchParticipations", (string)null);
+                    b.ToTable("MatchParticipations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MatchParticipations_Approved", "(\"ApprovedGoals\" IS NULL) = (\"ApprovedAssists\" IS NULL) AND (\"ApprovedGoals\" IS NULL OR \"DeclaredGoals\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_MatchParticipations_Declared", "(\"DeclaredGoals\" IS NULL) = (\"DeclaredAssists\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.MatchRequest", b =>

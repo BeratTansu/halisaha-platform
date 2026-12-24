@@ -30,6 +30,10 @@ public static class NotificationText
             NotificationType.FriendRequestReceived => $"{actor} sana arkadaşlık isteği gönderdi",
             NotificationType.FriendRequestAccepted => $"{actor} arkadaşlık isteğini kabul etti",
             NotificationType.FriendLinkJoined => $"{actor} davet bağlantınla arkadaşın oldu",
+            // Dilim 30: skor, gol ve asist.
+            NotificationType.StatsRequested => "Maç bitti: golünü ve asistini yaz",
+            NotificationType.StatsAwaitingApproval => "Onayını bekleyen gol ve asistler var",
+            NotificationType.StatsCorrected => $"{actor} yazdığın gol ya da asisti düzeltti",
             _ => "Maçında bir gelişme var",
         };
     }
@@ -39,8 +43,9 @@ public static class NotificationText
     {
         NotificationType.ApplicationAccepted or NotificationType.InvitationAccepted or NotificationType.MvpAwarded
             or NotificationType.FriendRequestAccepted or NotificationType.FriendLinkJoined => "ok",
-        NotificationType.ApplicationReceived or NotificationType.InvitationReceived or NotificationType.FriendRequestReceived => "info",
-        NotificationType.PlayerLeft => "warn",
+        NotificationType.ApplicationReceived or NotificationType.InvitationReceived or NotificationType.FriendRequestReceived
+            or NotificationType.StatsRequested or NotificationType.StatsAwaitingApproval => "info",
+        NotificationType.PlayerLeft or NotificationType.StatsCorrected => "warn",
         _ => "bad",
     };
 
@@ -52,7 +57,7 @@ public static class NotificationText
         ArgumentNullException.ThrowIfNull(notification);
         return notification.Type switch
         {
-            NotificationType.ApplicationReceived => $"/matches/{notification.MatchId}/manage",
+            NotificationType.ApplicationReceived or NotificationType.StatsAwaitingApproval => $"/matches/{notification.MatchId}/manage",
             // Dilim 26: gelen istek cevap bekler (Arkadaşlar > İstekler); kabul ve bağlantı arkadaşın profiline.
             NotificationType.FriendRequestReceived => "/friends?tab=requests",
             NotificationType.FriendRequestAccepted or NotificationType.FriendLinkJoined => $"/friends/{notification.ActorId}",

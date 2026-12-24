@@ -15,6 +15,9 @@ public sealed record ApiError(HttpStatusCode Status, string? Code, IReadOnlyDict
     /// <summary>Dilim 26 Parti 2: askıdaki hesabın girişinde (403 <c>account.suspended</c>) itiraz adresi.</summary>
     public string? SupportEmail { get; init; }
 
+    /// <summary>Dilim 30: <c>stats.exceeds_score</c>'da hangi takımda neyin kaç fazla olduğu.</summary>
+    public IReadOnlyList<StatOverflow> Overflows { get; init; } = [];
+
     public bool HasFieldError(string field) => Errors.ContainsKey(field);
 
     public static async Task<ApiError> ReadAsync(HttpResponseMessage response, CancellationToken cancellationToken = default)
@@ -36,10 +39,11 @@ public sealed record ApiError(HttpStatusCode Status, string? Code, IReadOnlyDict
             body?.Errors ?? new Dictionary<string, string[]>())
         {
             SupportEmail = body?.SupportEmail,
+            Overflows = body?.Overflows ?? [],
         };
     }
 
-    private sealed record ProblemBody(string? Code, Dictionary<string, string[]>? Errors, string? SupportEmail);
+    private sealed record ProblemBody(string? Code, Dictionary<string, string[]>? Errors, string? SupportEmail, List<StatOverflow>? Overflows);
 }
 
 /// <summary>Bir API çağrısının sonucu: başarı, API'nin reddi ya da API'ye hiç ulaşılamaması.</summary>

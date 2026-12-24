@@ -62,6 +62,18 @@ public class Match : INotificationSource
 
     public IReadOnlyCollection<MatchMvp> Mvps => _mvps;
 
+    /// <summary>
+    /// Skor (Dilim 30), isteğe bağlı: karma maçta A ve B takımı; rakipli maçta A biz, B rakip. İkisi birlikte dolu ya da boş.
+    /// Yazan tek yer <see cref="StatsPolicy"/>.
+    /// </summary>
+    public int? ScoreA { get; private set; }
+
+    public int? ScoreB { get; private set; }
+
+    public MatchScore? Score => ScoreA is { } a && ScoreB is { } b ? new MatchScore(a, b) : null;
+
+    internal void RecordScore(MatchScore score) => (ScoreA, ScoreB) = (score.A, score.B);
+
     private Match() { } // EF Core
 
     /// <summary>Bir takımın kişi sayısı ("7'ye 7"); kapasiteden hesaplanır, saklanmaz (Dilim 16).</summary>
@@ -603,6 +615,9 @@ public class Match : INotificationSource
                 throw LineupErrors.PlayedIncomplete();
             }
 
+            // Dilim 30: takım değiştiren oyuncunun onaylı golü yeni takımının skoruna sığmalı.
+            StatsPolicy.EnsureStillFits(this, correction);
+
             RecordPlayed(correction with { FormationA = formations[Team.A], FormationB = formations.GetValueOrDefault(Team.B) },
                 Enums.PlayedLineupSource.OrganizerConfirmed);
             return;
@@ -709,6 +724,13 @@ public class Match : INotificationSource
             ?? throw DomainException.Conflict("match.not_participant", "The player is not in the match.");
 
         participation.SetAttendance(attendance);
+
+        // Dilim 30: "golünü ve asistini yaz", bir kez. Maç tamamlanınca değil "geldi" olunca: öncesinde yazamaz (yalnızca gelen yazar).
+        if (attendance == Attendance.Present && HasPlayedLineup && participation.StatsRequestedAt is null)
+        {
+            participation.MarkStatsRequested(now);
+            Notify(NotificationType.StatsRequested, playerId, actorId, now);
+        }
     }
 
     /// <summary>

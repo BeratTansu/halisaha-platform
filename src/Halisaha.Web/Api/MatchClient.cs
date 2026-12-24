@@ -406,8 +406,13 @@ public sealed class MatchClient(HttpClient http)
     public Task<ApiResult> CancelAsync(Guid matchId, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PostAsync($"api/matches/{matchId}/cancel", content: null, ct), cancellationToken);
 
-    public Task<ApiResult> CompleteAsync(Guid matchId, CancellationToken cancellationToken = default) =>
-        ApiCall.SendAsync(ct => http.PostAsync($"api/matches/{matchId}/complete", content: null, ct), cancellationToken);
+    /// <summary>Dilim 30: skor isteğe bağlı; girilmezse gövde boş gider, sonra Yönet'ten girilir.</summary>
+    public Task<ApiResult> CompleteAsync(Guid matchId, MatchScore? score = null, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(
+            ct => score is null
+                ? http.PostAsync($"api/matches/{matchId}/complete", content: null, ct)
+                : http.PostAsJsonAsync($"api/matches/{matchId}/complete", new { scoreA = score.A, scoreB = score.B }, ApiJson.Options, ct),
+            cancellationToken);
 
     public Task<ApiResult<AttendanceSheet>> AttendanceAsync(Guid matchId, CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<AttendanceSheet>(ct => http.GetAsync($"api/matches/{matchId}/attendance", ct), cancellationToken);

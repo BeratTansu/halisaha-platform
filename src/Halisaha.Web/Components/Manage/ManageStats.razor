@@ -1,0 +1,188 @@
+@inject StatsClient StatsApi
+@inject TimeProvider Clock
+
+@* Yönet: skor, gol ve asist (Dilim 30). Üstte skor; altında herkesin yazdığı tek listede: "Hepsi doğru" ya da tek tek "Düzelt".
+   +1'lerin golünü organizatör yazar. Skoru aşan onayı sunucu reddeder ve hangi takımda kaç fazla olduğunu söyler. *@
+@if (stats?.Approvals is { } sheet)
+{
+    <section class="card manage-stats manage-section" aria-labelledby="manage-stats-title" data-manage-stats>
+        <h2 id="manage-stats-title" class="section-title">Skor, gol ve asist</h2>
+
+        <div class="score-inputs">
+            <span class="stat-input"><span class="muted">@StatsText.Team(stats.Type, Team.A)</span><NumberStepper Label="@StatsText.Team(stats.Type, Team.A)" Key="score-a" Value="score.A" Disabled="@(busy || !sheet.IsOpen)" ValueChanged="a => score = score with { A = a }" /></span>
+            <span class="stat-input"><span class="muted">@StatsText.Team(stats.Type, Team.B)</span><NumberStepper Label="@StatsText.Team(stats.Type, Team.B)" Key="score-b" Value="score.B" Disabled="@(busy || !sheet.IsOpen)" ValueChanged="b => score = score with { B = b }" /></span>
+        </div>
+        @if (sheet.IsOpen && stats.Score != score)
+        {
+            <button type="button" class="primary wide" data-save-score disabled="@busy" @onclick="SaveScoreAsync">Skoru kaydet</button>
+        }
+
+        @if (problem is not null)
+        {
+            <p class="form-error" role="alert" data-stats-problem>@problem</p>
+        }
+        @if (done is not null)
+        {
+            <p class="notice" role="status">@done</p>
+        }
+
+        @foreach (var team in Teams)
+        {
+            <h3 class="list-title">@StatsText.Team(stats.Type, team)</h3>
+            <ul class="approval-list">
+                @foreach (var row in sheet.Players.Where(p => p.Team == team))
+                {
+                    <li data-approval="@row.PlayerId">
+                        <div class="approval-row">
+                            <Avatar Name="@row.DisplayName" Jersey="row.Jersey" Size="small" />
+                            <span class="col">
+                                <b>@row.DisplayName@(row.IsMe ? " (sen)" : "")</b>
+                                <span class="muted" data-state>@RowText(row)</span>
+                            </span>
+                            @if (row.Declared is not null && row.Approved is null)
+                            {
+                                <span class="pending-tag">bekliyor</span>
+                            }
+                            @if (sheet.IsOpen && row.Declared is not null && editing != row.PlayerId)
+                            {
+                                <button type="button" class="link-button" data-edit disabled="@busy" @onclick="() => Edit(row.PlayerId, row.Approved ?? row.Declared)">Düzelt</button>
+                            }
+                        </div>
+                        @if (editing == row.PlayerId)
+                        {
+                            @Editor(() => ApproveAsync([(row, line)], [], $"{row.DisplayName}: {StatsText.Line(line)}, onaylandı."))
+                        }
+                    </li>
+                }
+                @foreach (var guest in sheet.Guests.Where(g => g.Team == team))
+                {
+                    <li data-approval="@guest.GuestId">
+                        <div class="approval-row">
+                            <Avatar Name="+1" Size="small" />
+                            <span class="col">
+                                <b>@(guest.DisplayName ?? "+1") <span class="tag">dışarıdan</span></b>
+                                <span class="muted" data-state>@(guest.Line is { } g ? StatsText.Line(g) : "Golünü sen yazarsın")</span>
+                            </span>
+                            @if (sheet.IsOpen && editing != guest.GuestId)
+                            {
+                                <button type="button" class="link-button" data-edit disabled="@busy" @onclick="() => Edit(guest.GuestId, guest.Line)">@(guest.Line is null ? "Yaz" : "Düzelt")</button>
+                            }
+                        </div>
+                        @if (editing == guest.GuestId)
+                        {
+                            @Editor(() => ApproveAsync([], [(guest.GuestId, line)], $"{guest.DisplayName ?? "+1"}: {StatsText.Line(line)}."))
+                        }
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (sheet.IsOpen)
+        {
+            @if (Waiting.Count > 0)
+            {
+                <button type="button" class="primary wide" data-approve-all disabled="@(busy || stats.Score is null)" @onclick="ApproveAllAsync">Hepsi doğru (@Waiting.Count)</button>
+                @if (stats.Score is null)
+                {
+                    <p class="hint" data-score-first>Onaylamak için önce skoru gir.</p>
+                }
+            }
+            <p class="hint">@MatchText.When(sheet.OpenUntil, Clock) kadar onaylayıp düzeltebilirsin. Gollerin skordan az olması sorun değil.</p>
+        }
+        else
+        {
+            <p class="hint">Onay süresi doldu; artık değiştirilemez.</p>
+        }
+    </section>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public Guid MatchId { get; set; }
+
+    /// <summary>Değişince liste yeniden okunur: yoklama ya da oynanan kadro değişti (kim listede, hangi takımda).</summary>
+    [Parameter]
+    public object? Version { get; set; }
+
+    private MatchStats? stats;
+    private object? loadedVersion;
+    private MatchScore score = new(0, 0);
+    private Guid? editing;
+    private StatLine line = new(0, 0);
+    private bool busy;
+    private string? problem;
+    private string? done;
+
+    private IReadOnlyList<Team> Teams => stats?.Type == MatchType.WithOpponent ? [Team.A] : [Team.A, Team.B];
+
+    private List<ApprovalRow> Waiting => [.. (stats?.Approvals?.Players ?? []).Where(p => p is { Declared: not null, Approved: null })];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (stats is null || !Equals(loadedVersion, Version))
+        {
+            loadedVersion = Version;
+            await LoadAsync();
+        }
+    }
+
+    // Okunamazsa kart çizilmez; sayfanın geri kalanı (yoklama) çalışır.
+    private async Task LoadAsync()
+    {
+        stats = (await StatsApi.MatchAsync(MatchId)).Value ?? stats;
+        score = stats?.Score ?? score;
+    }
+
+    private static string RowText(ApprovalRow row) => row switch
+    {
+        { Declared: null, IsMe: true } => "Henüz yazmadın; maç sayfasından yazabilirsin",
+        { Declared: null } => "Henüz yazmadı",
+        { Approved: { } approved, Declared: var declared } when approved != declared => $"{StatsText.Line(approved)} onayladın (yazdığı: {StatsText.Line(declared!)})",
+        { Approved: { } approved } => $"{StatsText.Line(approved)} ✓",
+        _ => StatsText.Line(row.Declared!),
+    };
+
+    private void Edit(Guid id, StatLine? current) => (editing, line, problem, done) = (id, current ?? new StatLine(0, 0), null, null);
+
+    private RenderFragment Editor(Func<Task> save) =>
+        @<div class="approval-edit">
+            <StatInputs @bind-Line="line" Disabled="busy" />
+            <div class="actions">
+                <button type="button" class="secondary" disabled="@busy" @onclick="() => editing = null">Vazgeç</button>
+                <button type="button" class="primary" data-save disabled="@busy" @onclick="save">Onayla</button>
+            </div>
+        </div>;
+
+    private Task SaveScoreAsync() => RunAsync(() => StatsApi.EnterScoreAsync(MatchId, score), "Skor kaydedildi.", keepScore: true);
+
+    private Task ApproveAllAsync() => ApproveAsync([.. Waiting.Select(p => (p, p.Declared!))], [], "Hepsi onaylandı.");
+
+    private Task ApproveAsync(List<(ApprovalRow, StatLine)> players, List<(Guid, StatLine)> guests, string sentence) =>
+        RunAsync(() => StatsApi.ApproveAsync(MatchId, players, guests), sentence, keepScore: false);
+
+    private async Task RunAsync(Func<Task<ApiResult>> send, string sentence, bool keepScore)
+    {
+        (busy, problem, done) = (true, null, null);
+        var result = await send();
+        if (result.Succeeded)
+        {
+            (done, editing) = (sentence, null);
+            await LoadAsync();
+        }
+        else
+        {
+            problem = StatsText.Problem(result, stats!.Type);
+            if (result.Error?.Code is "stats.declaration_changed" or "stats.not_present" or "match.guest_not_found")
+            {
+                editing = null;
+                await LoadAsync();
+            }
+            else if (!keepScore && stats?.Score is { } saved)
+            {
+                score = saved;
+            }
+        }
+
+        busy = false;
+    }
+}

@@ -1,4 +1,5 @@
 using Halisaha.Domain.Enums;
+using Halisaha.Domain.Rules;
 
 namespace Halisaha.Domain.Entities;
 
@@ -36,6 +37,13 @@ public class MatchGuest
 
     public int? PlayedOrder { get; private set; }
 
+    /// <summary>+1'in golü ve asisti (Dilim 30): organizatör yazar, ayrıca onay istemez. İkisi birlikte dolu ya da boş.</summary>
+    public int? Goals { get; private set; }
+
+    public int? Assists { get; private set; }
+
+    public StatLine? Stats => Goals is { } g && Assists is { } a ? new StatLine(g, a) : null;
+
     private MatchGuest() { } // EF Core
 
     internal MatchGuest(Guid matchId, int ordinal, string? displayName, Position? position)
@@ -47,6 +55,8 @@ public class MatchGuest
     }
 
     internal void Describe(string? displayName, Position? position) => (DisplayName, Position) = (displayName, position);
+
+    internal void RecordStats(StatLine line) => (Goals, Assists) = (line.Goals, line.Assists);
 
     internal void Place(Team team, Position line, int order) => (Team, Line, SlotOrder) = (team, line, order);
 

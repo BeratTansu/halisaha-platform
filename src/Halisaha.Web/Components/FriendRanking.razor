@@ -1,0 +1,73 @@
+@implements IDisposable
+@inject StatsClient StatsApi
+
+@* Arkadaşlar arasında sıralama (Dilim 30): sen ve profilini gizlemeyen arkadaşların. Sırayı sunucu verir. *@
+<div class="segments ranking-by" role="group" aria-label="Neye göre">
+    <button type="button" class="segment" aria-pressed="@(by == RankBy.Goals ? "true" : "false")" data-by="Goals" @onclick="() => LoadAsync(RankBy.Goals)">Gol</button>
+    <button type="button" class="segment" aria-pressed="@(by == RankBy.Assists ? "true" : "false")" data-by="Assists" @onclick="() => LoadAsync(RankBy.Assists)">Asist</button>
+</div>
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="() => LoadAsync(by)" />
+}
+else if (rows is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else if (rows.Count <= 1)
+{
+    <EmptyState Title="Sıralama için arkadaş gerek." Text="Arkadaş ekleyince gollerinizi ve asistlerinizi burada yan yana görürsünüz." />
+}
+else
+{
+    <ol class="ranking">
+        @foreach (var row in rows)
+        {
+            <li class="@(row.IsMe ? "me" : "")" data-ranked="@row.UserId">
+                <span class="rank">@row.Rank</span>
+                <Avatar Name="@row.DisplayName" Jersey="row.Jersey" Size="small" />
+                <span class="col">
+                    @if (row.IsMe)
+                    {
+                        <span class="name">@row.DisplayName <span class="tag tag-me">sen</span></span>
+                    }
+                    else
+                    {
+                        <a class="name" href="/friends/@row.UserId">@row.DisplayName</a>
+                    }
+                    <span class="muted">@row.Matches maç · @(by == RankBy.Goals ? $"{row.Assists} asist" : $"{row.Goals} gol")</span>
+                </span>
+                <span class="rank-value"><b>@(by == RankBy.Goals ? row.Goals : row.Assists)</b> @(by == RankBy.Goals ? "gol" : "asist")</span>
+            </li>
+        }
+    </ol>
+    <p class="hint">Yalnızca onaylanmış gol ve asistler sayılır. Profilini gizleyen arkadaşlar listede yok.</p>
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private RankBy by = RankBy.Goals;
+    private List<RankedPlayer>? rows;
+    private string? problem;
+
+    protected override Task OnInitializedAsync() => LoadAsync(RankBy.Goals);
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    private async Task LoadAsync(RankBy next)
+    {
+        (by, problem) = (next, null);
+        var result = await StatsApi.RankingAsync(next, disposed.Token);
+        if (next != by)
+        {
+            return; // bu sırada öbür sıralama istendi
+        }
+
+        (rows, problem) = (result.Value ?? rows, result.Value is null ? MatchText.Problem(result) : null);
+    }
+}
