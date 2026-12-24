@@ -57,6 +57,12 @@ internal sealed class UnitOfWork(HalisahaDbContext context, ILogger<UnitOfWork> 
             // Asıl exception, stack trace'i bozulmadan.
             throw;
         }
+        finally
+        {
+            // İş bitti ya da geri alındı: izlenenler sonraki işe kalmasın. Kalsaydı aynı scope'ta sırayla çalışan işler (MVP açıklama)
+            // birinciden sonra "kilit ilk okuma olmalı" hatası alır, geri alınan bir değişiklik de sonraki SaveChanges'la yazılırdı.
+            context.ChangeTracker.Clear();
+        }
     }
 
     // Rollback'in kendi hatası yutulur ve loglanır: asıl exception'ın yerini almamalı. Veri güvenliği
