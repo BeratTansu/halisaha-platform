@@ -1,4 +1,5 @@
 using Halisaha.Application.Abstractions.Persistence;
+using Halisaha.Application.Queries.Me;
 using Halisaha.Application.Queries.Friends;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,7 +16,12 @@ internal sealed class FriendQueries(HalisahaDbContext context) : IFriendQueries
                // Parti 2 (D3): askıdaki arkadaş listeden sessizce düşer; arkadaşlık satırı kalır, askı kalkınca geri gelir.
                join profile in context.ActivePlayerProfiles on friendId equals profile.UserId
                orderby user.ShortName, friendId
-               select new FriendResult(friendId, user.ShortName, profile.PreferredPosition, friendship.CreatedAt))
+               select new FriendResult(friendId, user.ShortName, profile.PreferredPosition, friendship.CreatedAt)
+               {
+                   Jersey = profile.JerseyColor != null && profile.JerseyNumber != null
+                       ? new JerseySummary(profile.JerseyColor.Value, profile.JerseyNumber.Value)
+                       : null,
+               })
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<FriendRequestRow>> ListRequestsAsync(Guid userId, CancellationToken cancellationToken) =>
@@ -48,7 +54,12 @@ internal sealed class FriendQueries(HalisahaDbContext context) : IFriendQueries
                     // GetMe ve kadrodaki sayımla aynı (Dilim 22): "geldi" olduğu tamamlanmış maçlar, MVP seçildiği maçlar.
                     context.Matches.Count(m => m.Status == Domain.Enums.MatchStatus.Completed
                         && m.Participations.Any(p => p.PlayerId == friendId && p.Attendance == Domain.Enums.Attendance.Present)),
-                    context.Matches.SelectMany(m => m.Mvps).Count(x => x.PlayerId == friendId)))
+                    context.Matches.SelectMany(m => m.Mvps).Count(x => x.PlayerId == friendId))
+                {
+                    Jersey = profile.JerseyColor != null && profile.JerseyNumber != null
+                        ? new JerseySummary(profile.JerseyColor.Value, profile.JerseyNumber.Value)
+                        : null,
+                })
             .SingleOrDefaultAsync(cancellationToken);
     }
 

@@ -455,6 +455,12 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("JerseyColor")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("JerseyNumber")
+                        .HasColumnType("integer");
+
                     b.Property<int>("PreferredDistrictId")
                         .HasColumnType("integer");
 
@@ -487,7 +493,10 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("PreferredDistrictId");
 
-                    b.ToTable("PlayerProfiles", (string)null);
+                    b.ToTable("PlayerProfiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PlayerProfiles_Jersey", "(\"JerseyColor\" IS NULL) = (\"JerseyNumber\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.Province", b =>

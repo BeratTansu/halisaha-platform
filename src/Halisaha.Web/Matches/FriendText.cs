@@ -9,6 +9,11 @@ public static class FriendText
     /// <summary>"Ahmet Y." → "AY" (yuvarlakta baş harfler).</summary>
     public static string Initials(string displayName)
     {
+        if (displayName.StartsWith('+'))
+        {
+            return displayName; // adsız +1 (Dilim 29)
+        }
+
         var letters = displayName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Select(part => char.ToUpper(part[0], System.Globalization.CultureInfo.GetCultureInfo("tr-TR")))
             .Take(2);

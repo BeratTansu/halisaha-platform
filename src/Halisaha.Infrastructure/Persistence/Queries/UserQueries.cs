@@ -56,6 +56,9 @@ internal sealed class UserQueries(HalisahaDbContext context) : IUserQueries
                              && m.Participations.Any(p => p.PlayerId == profile.UserId && p.Attendance == Attendance.Present)),
                          context.Matches.SelectMany(m => m.Mvps).Count(x => x.PlayerId == profile.UserId)),
                      ShowProfileToFriends = profile.ShowProfileToFriends,
+                     Jersey = profile.JerseyColor != null && profile.JerseyNumber != null
+                         ? new JerseySummary(profile.JerseyColor.Value, profile.JerseyNumber.Value)
+                         : null,
                  }))
         .SingleOrDefaultAsync(cancellationToken);
 

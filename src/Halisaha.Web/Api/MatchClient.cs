@@ -126,6 +126,9 @@ public sealed record RosterPlayer(
 
     /// <summary>Kart: bu kişiye bekleyen isteğin var.</summary>
     public bool FriendRequestSent { get; init; }
+
+    /// <summary>Dilim 29: forması; seçmediyse null.</summary>
+    public Jersey? Jersey { get; init; }
 }
 
 /// <summary>Dilim 22: "12 maç · 3 kez MVP", yalnızca oyuncu kadroda göstermeyi seçtiyse gelir.</summary>

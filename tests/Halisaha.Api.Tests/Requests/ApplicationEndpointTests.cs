@@ -266,7 +266,7 @@ public sealed class ApplicationEndpointTests(ApiFixture fixture) : IAsyncLifetim
         Assert.All(guests, g => Assert.Equal(JsonValueKind.Null, g.GetProperty("displayName").ValueKind));
         var players = json.RootElement.GetProperty("players").EnumerateArray().ToList();
         Assert.Equal(
-            ["displayName", "friendId", "friendRequestSent", "isMe", "isOrganizer", "participationId", "phone", "playerId", "position"],
+            ["displayName", "friendId", "friendRequestSent", "isMe", "isOrganizer", "jersey", "participationId", "phone", "playerId", "position"],
             Names(players[0]));
         Assert.All(players, p => Assert.Equal(JsonValueKind.Null, p.GetProperty("phone").ValueKind)); // G2: Selin kadroda değil
         // Dilim 26 Parti 2: kadro kartı yalnızca kadrodakilere; Selin kadroda değil, katılım görmez.

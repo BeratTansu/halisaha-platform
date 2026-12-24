@@ -1,4 +1,5 @@
 using Halisaha.Application.Abstractions.Persistence;
+using Halisaha.Application.Queries.Me;
 using Halisaha.Application.Errors;
 using Halisaha.Domain.Enums;
 using Halisaha.Domain.Rules;
@@ -34,6 +35,9 @@ public sealed record RosterPlayerResult(
 
     /// <summary>Kart: soranın bu kişiye bekleyen arkadaşlık isteği var ("İstek gönderildi").</summary>
     public bool FriendRequestSent { get; init; }
+
+    /// <summary>Dilim 29: forma rengi ve numarası; seçilmediyse <c>null</c> (baş harfler görünür).</summary>
+    public JerseySummary? Jersey { get; init; }
 
     // Kişisel veri ToString'de görünmez.
     private bool PrintMembers(System.Text.StringBuilder builder)

@@ -25,6 +25,9 @@
         case "bell":
             <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"></path><path d="M10 21h4"></path>
             break;
+        case "balance":
+            <path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"></path>
+            break;
         case "pin":
             <path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"></path><circle cx="12" cy="10" r="2.5"></circle>
             break;
@@ -32,7 +35,7 @@
 </svg>
 
 @code {
-    /// <summary>search, calendar, user, bell, back, phone, pin.</summary>
+    /// <summary>search, calendar, user, bell, back, phone, pin, balance.</summary>
     [Parameter, EditorRequired]
     public string Name { get; set; } = "";
 }

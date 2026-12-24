@@ -7,7 +7,10 @@ namespace Halisaha.Api.Contracts.Friends;
 /// <summary><c>{ userId, displayName, position, since }</c>: arkadaş listesinde bir kişi ("Ad S.").</summary>
 public sealed record FriendResponse(Guid UserId, string DisplayName, Position Position, DateTimeOffset Since)
 {
-    public static FriendResponse From(FriendResult result) => new(result.UserId, result.DisplayName, result.Position, result.Since);
+    /// <summary>Dilim 29: <c>{ color, number }</c>; seçilmediyse <c>null</c>.</summary>
+    public Me.JerseyResponse? Jersey { get; init; }
+
+    public static FriendResponse From(FriendResult result) => new(result.UserId, result.DisplayName, result.Position, result.Since) { Jersey = Me.JerseyResponse.From(result.Jersey) };
 }
 
 /// <summary>
@@ -26,10 +29,16 @@ public sealed record FriendProfileResponse(
     int? Mvps,
     int? Level)
 {
+    /// <summary>Dilim 29: <c>{ color, number }</c>; seçilmediyse <c>null</c>.</summary>
+    public Me.JerseyResponse? Jersey { get; init; }
+
     public static FriendProfileResponse From(FriendProfileResult result) => new(
         result.UserId, result.DisplayName, result.Since, result.Details is null,
         result.Details?.Position, result.Details?.SecondaryPosition, result.Details?.Side,
-        result.Details?.Matches, result.Details?.Mvps, result.Details?.Level);
+        result.Details?.Matches, result.Details?.Mvps, result.Details?.Level)
+    {
+        Jersey = Me.JerseyResponse.From(result.Jersey),
+    };
 }
 
 /// <summary><c>{ code }</c>: arkadaş eklenecek oyuncunun kodu.</summary>

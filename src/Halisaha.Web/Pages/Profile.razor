@@ -32,12 +32,25 @@ else
     {
         <p class="notice" role="status">Parolan değişti. Diğer cihazlardaki oturumların kapandı.</p>
     }
+    else if (Saved == "jersey")
+    {
+        <p class="notice" role="status">Forman kaydedildi.</p>
+    }
 
-    <section class="card">
-        <p class="name">@me.FirstName @me.LastName</p>
-        <p class="muted">@me.Email</p>
+    <section class="card identity">
+        @if (me.Profile is { } own)
+        {
+            <Avatar Name="@($"{me.FirstName} {me.LastName}")" Jersey="own.Jersey" Size="large" />
+        }
+        <div class="identity-text">
+            <p class="name">@me.FirstName @me.LastName</p>
+            <p class="muted">@me.Email</p>
+            @if (me.Profile is not null)
+            {
+                <a class="edit-jersey" href="/me/jersey">@(me.Profile.Jersey is null ? "Formanı seç" : "Formanı değiştir")</a>
+            }
+        </div>
     </section>
-
 
     @if (me.Profile is { } profile)
     {

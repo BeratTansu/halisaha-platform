@@ -94,7 +94,7 @@ public sealed class FriendRequestEndpointTests(ApiFixture fixture) : IAsyncLifet
         var response = await _scene.SendAsync("GET", "/api/me/friends", ahmet.Token);
         using var json = await MatchScenario.ReadJsonAsync(response);
         var friend = Assert.Single(json.RootElement.EnumerateArray());
-        Assert.Equal(["displayName", "position", "since", "userId"], friend.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal(["displayName", "jersey", "position", "since", "userId"], friend.EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal(("Mert K.", "Forward"), (friend.GetProperty("displayName").GetString(), friend.GetProperty("position").GetString()));
     }
 

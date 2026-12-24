@@ -49,7 +49,7 @@ internal static class SeedDemoCommandLine
     /// <param name="Goalkeeping">Yalnızca birinci ya da ikinci hattı kale olana sorulur.</param>
     internal sealed record DemoPlayer(
         string FirstName, string LastName, Position Position, PlayingSide Side, Position? Second,
-        int[] Attributes, int? Goalkeeping, int Frequency, int TeamHistory)
+        int[] Attributes, int? Goalkeeping, int Frequency, int TeamHistory, JerseyColor? Color, int? Number)
     {
         public string Email => $"{Ascii(FirstName)}@demo.halisaha.local";
 
@@ -63,20 +63,20 @@ internal static class SeedDemoCommandLine
     /// </summary>
     internal static readonly IReadOnlyList<DemoPlayer> Players =
     [
-        new("Ahmet", "Yılmaz", Position.Midfielder, PlayingSide.Center, Position.Defender, [3, 3, 4, 4, 3], null, 4, 3),
-        new("Mert", "Kaya", Position.Forward, PlayingSide.Center, Position.Midfielder, [4, 4, 3, 4, 1], null, 4, 3),
-        new("Emre", "Demir", Position.Goalkeeper, PlayingSide.Any, null, [2, 1, 3, 2, 3], 4, 3, 2),
-        new("Can", "Şahin", Position.Defender, PlayingSide.Left, Position.Midfielder, [4, 2, 3, 3, 4], null, 3, 2),
-        new("Burak", "Çelik", Position.Forward, PlayingSide.Left, null, [4, 3, 2, 3, 1], null, 3, 1),
-        new("Kerem", "Aydın", Position.Midfielder, PlayingSide.Right, Position.Forward, [3, 3, 3, 3, 2], null, 3, 2),
-        new("Serkan", "Öztürk", Position.Defender, PlayingSide.Center, null, [2, 1, 2, 2, 4], null, 3, 1),
-        new("Deniz", "Arslan", Position.Defender, PlayingSide.Right, Position.Goalkeeper, [2, 1, 2, 1, 3], 2, 2, 1),
-        new("Onur", "Doğan", Position.Midfielder, PlayingSide.Left, null, [2, 2, 2, 2, 2], null, 2, 1),
-        new("Tolga", "Kılıç", Position.Forward, PlayingSide.Right, Position.Midfielder, [3, 2, 1, 2, 1], null, 2, 1),
-        new("Barış", "Aslan", Position.Goalkeeper, PlayingSide.Any, Position.Defender, [1, 1, 2, 1, 2], 2, 2, 1),
-        new("Hakan", "Koç", Position.Midfielder, PlayingSide.Center, Position.Defender, [1, 1, 2, 1, 2], null, 1, 1),
-        new("Volkan", "Kurt", Position.Defender, PlayingSide.Any, null, [1, 1, 1, 1, 2], null, 1, 1),
-        new("Yusuf", "Özkan", Position.Forward, PlayingSide.Any, Position.Defender, [2, 1, 1, 1, 1], null, 1, 1),
+        new("Ahmet", "Yılmaz", Position.Midfielder, PlayingSide.Center, Position.Defender, [3, 3, 4, 4, 3], null, 4, 3, JerseyColor.Yellow, 10),
+        new("Mert", "Kaya", Position.Forward, PlayingSide.Center, Position.Midfielder, [4, 4, 3, 4, 1], null, 4, 3, JerseyColor.Red, 9),
+        new("Emre", "Demir", Position.Goalkeeper, PlayingSide.Any, null, [2, 1, 3, 2, 3], 4, 3, 2, JerseyColor.Black, 1),
+        new("Can", "Şahin", Position.Defender, PlayingSide.Left, Position.Midfielder, [4, 2, 3, 3, 4], null, 3, 2, JerseyColor.Blue, 3),
+        new("Burak", "Çelik", Position.Forward, PlayingSide.Left, null, [4, 3, 2, 3, 1], null, 3, 1, JerseyColor.Orange, 11),
+        new("Kerem", "Aydın", Position.Midfielder, PlayingSide.Right, Position.Forward, [3, 3, 3, 3, 2], null, 3, 2, JerseyColor.White, 8),
+        new("Serkan", "Öztürk", Position.Defender, PlayingSide.Center, null, [2, 1, 2, 2, 4], null, 3, 1, JerseyColor.Green, 4),
+        new("Deniz", "Arslan", Position.Defender, PlayingSide.Right, Position.Goalkeeper, [2, 1, 2, 1, 3], 2, 2, 1, JerseyColor.Turquoise, 2),
+        new("Onur", "Doğan", Position.Midfielder, PlayingSide.Left, null, [2, 2, 2, 2, 2], null, 2, 1, JerseyColor.Purple, 6),
+        new("Tolga", "Kılıç", Position.Forward, PlayingSide.Right, Position.Midfielder, [3, 2, 1, 2, 1], null, 2, 1, JerseyColor.Red, 7),
+        new("Barış", "Aslan", Position.Goalkeeper, PlayingSide.Any, Position.Defender, [1, 1, 2, 1, 2], 2, 2, 1, JerseyColor.Yellow, 12),
+        new("Hakan", "Koç", Position.Midfielder, PlayingSide.Center, Position.Defender, [1, 1, 2, 1, 2], null, 1, 1, JerseyColor.Blue, 5),
+        new("Volkan", "Kurt", Position.Defender, PlayingSide.Any, null, [1, 1, 1, 1, 2], null, 1, 1, JerseyColor.White, 15),
+        new("Yusuf", "Özkan", Position.Forward, PlayingSide.Any, Position.Defender, [2, 1, 1, 1, 1], null, 1, 1, null, null),
     ];
 
     public static async Task<int> RunAsync(IServiceProvider services, IHostEnvironment environment, TextWriter output)
@@ -145,6 +145,13 @@ internal static class SeedDemoCommandLine
         {
             await handler.HandleAsync(
                 new SubmitAssessmentCommand(userId, player.Position, player.Side, player.Second, AnswersOf(player)), CancellationToken.None);
+            return null;
+        });
+
+        // Forma (Dilim 29); sonuncusu seçmemiş: baş harfli hâl de görünsün.
+        await InScopeAsync<ChooseJerseyHandler, object?>(services, async handler =>
+        {
+            await handler.HandleAsync(new ChooseJerseyCommand(userId, player.Color, player.Number), CancellationToken.None);
             return null;
         });
         return userId;

@@ -9,7 +9,9 @@ public class PlayerProfileConfiguration : IEntityTypeConfiguration<PlayerProfile
 {
     public void Configure(EntityTypeBuilder<PlayerProfile> builder)
     {
-        builder.ToTable("PlayerProfiles");
+        builder.ToTable("PlayerProfiles", table => table.HasCheckConstraint(
+            // Forma (Dilim 29): renk ve numara birlikte dolu ya da boş.
+            "CK_PlayerProfiles_Jersey", "(\"JerseyColor\" IS NULL) = (\"JerseyNumber\" IS NULL)"));
 
         // PK, convention'ın aradığı "Id" / "PlayerProfileId" adlarından biri değil; açıkça belirtilir.
         builder.HasKey(p => p.UserId);

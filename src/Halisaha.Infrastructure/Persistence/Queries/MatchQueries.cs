@@ -1,4 +1,5 @@
 using Halisaha.Application.Abstractions.Persistence;
+using Halisaha.Application.Queries.Me;
 using Halisaha.Application.Queries.GetMe;
 using Halisaha.Application.Queries.Matches;
 using Halisaha.Application.Queries.Venues;
@@ -123,6 +124,10 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                                          && m.Participations.Any(p => p.PlayerId == viewerId)
                                          && context.FriendRequests.Any(r => r.SenderId == viewerId && r.RecipientId == participation.PlayerId
                                                                            && r.Status == FriendRequestStatus.Pending),
+                     // Dilim 29: forma herkesin gördüğü kadroda (ad gibi).
+                     Jersey = profile.JerseyColor != null && profile.JerseyNumber != null
+                         ? new JerseySummary(profile.JerseyColor.Value, profile.JerseyNumber.Value)
+                         : null,
                  }).ToList(),
                 m.Guests.Count(),
                 m.Type,

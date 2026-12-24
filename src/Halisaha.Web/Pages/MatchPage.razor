@@ -161,7 +161,7 @@ else
                 {
                     @* Karar 2A (Dilim 15): ad ve etiketler üstte, pozisyon ve not altta, sağda telefon. Gizli ayraçlar ekran
                        okuyucuya ve kopyalanan metne "Ahmet Y. · Organizatör" diye okunur. *@
-                    <li class="roster-player@(player.IsMe ? " me" : "")">
+                    <li class="roster-player with-avatar@(player.IsMe ? " me" : "")">
                         @if (player.ParticipationId is { } spot)
                         {
                             @* Dilim 26 Parti 2 (V3 B): kadrodaki biri başkasının adına dokunur, kısa kart açılır. *@
@@ -192,16 +192,19 @@ else
                                 <a class="button secondary call" href="@CallLink(phone)" aria-label="@($"Ara: {player.DisplayName}")"><Icon Name="phone" /></a>
                             }
                         </span>
+                        @* Dilim 29: solda; sayfada sonda, çünkü süs (yeri CSS'te). *@
+                        <Avatar Name="@player.DisplayName" Jersey="player.Jersey" Size="small" />
                     </li>
                 }
                 @* Dilim 17: +1'ler adıyla (organizatör verdiyse) ve pozisyonuyla; platform üyesi değiller, telefon ve puan yok. *@
                 @foreach (var guest in roster.GuestList)
                 {
-                    <li class="roster-player guest" data-guest-row>
+                    <li class="roster-player guest with-avatar" data-guest-row>
                         <span>@guest.Label<span class="tag"><span class="visually-hidden"> · </span>dışarıdan</span></span>
                         <span class="roster-end">
                             <span class="roster-meta"><span class="muted">@(guest.Position is { } position ? PositionNames.Of(position) : "Pozisyonu belli değil")</span></span>
                         </span>
+                        <Avatar Name="@guest.Label" Size="small" />
                     </li>
                 }
             </ul>

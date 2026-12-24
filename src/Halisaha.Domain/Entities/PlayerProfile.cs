@@ -35,6 +35,14 @@ public class PlayerProfile
     /// </summary>
     public bool ShowProfileToFriends { get; private set; } = true;
 
+    /// <summary>
+    /// Avatarın forma rengi ve numarası (Dilim 29); ikisi birlikte dolu ya da boş (<see cref="Jersey"/>). Boşsa adının baş harfleri
+    /// görünür. Ayrı kolonlar: okuma sorguları onları doğrudan projekte eder.
+    /// </summary>
+    public JerseyColor? JerseyColor { get; private set; }
+
+    public int? JerseyNumber { get; private set; }
+
     /// <summary>Profil sorularının son cevaplandığı an; <c>null</c> = hiç cevaplanmadı.</summary>
     public DateTimeOffset? AssessedAt { get; private set; }
 
@@ -164,6 +172,13 @@ public class PlayerProfile
         ShowProfileToFriends = showToFriends;
     }
 
+    /// <summary>Formanı seç ya da kaldır (Dilim 29); <c>null</c> = baş harflere dön.</summary>
+    public void WearJersey(Jersey? jersey)
+    {
+        EnsureActive();
+        (JerseyColor, JerseyNumber) = (jersey?.Color, jersey?.Number);
+    }
+
     /// <summary>Kadroda maç ve MVP sayısını göster / gizle (Dilim 22).</summary>
     public void SetMatchRecordVisibility(bool show)
     {
@@ -185,6 +200,9 @@ public class PlayerProfile
         _assessmentAnswers.Clear();
         AssessedAt = null;
         ShowMatchRecord = false;
+
+        // Forma kişinin seçimi (Dilim 29): "Silinmiş oyuncu" baş harfsiz ve formasız görünür.
+        (JerseyColor, JerseyNumber) = (null, null);
     }
 
     /// <summary>Askıya alındı (Parti 2). Kuralları <see cref="SuspensionPolicy.Suspend"/> kontrol eder.</summary>

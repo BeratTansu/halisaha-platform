@@ -1,0 +1,95 @@
+@* Tanıtım sayfası (Dilim 29): girişsiz gelen ne işe yaradığını, nasıl çalıştığını ve gerçek ekranları görür. Kural: ölçülmemiş sayı,
+   uydurma yorum ya da kullanıcı sayısı yazılmaz; görüntüler seed-demo hesaplarıyla alınmış gerçek ekranlar (wwwroot/img/vitrin). *@
+<div class="landing">
+    <section class="landing-hero">
+        <div class="hero">
+            <h1>@Brand.Name</h1>
+            <p class="landing-slogan">@Brand.Slogan</p>
+            <p class="landing-lead">Halısaha maçına eksik oyuncu bul, boş kadrolara katıl, takımları dengeli kur.</p>
+            <div class="actions">
+                <a class="button primary" href="/register">Kayıt ol</a>
+                <a class="button secondary" href="/login">Giriş yap</a>
+            </div>
+            <a class="landing-more" href="/#nasil">Nasıl çalışıyor?</a>
+        </div>
+        <LandingShot Name="mac" Alt="Maç sayfası: saat, eksik sayısı ve kadronun sahadaki dizilişi" Eager />
+    </section>
+
+    <section aria-labelledby="ne">
+        <h2 id="ne">Ne işe yarar?</h2>
+        <ul class="landing-cards">
+            <li class="card"><Icon Name="users" /><h3>Maçına adam bul</h3><p>Maçını aç, kaç kişi eksik yaz. Başvuranları gör, müsait oyuncuları ve arkadaşlarını davet et.</p></li>
+            <li class="card"><Icon Name="search" /><h3>Oynayacak maç bul</h3><p>İlçendeki ya da yakınındaki maçları gör, boş yere başvur. Boş akşamlarını “müsaitim” diye işaretle, seni çağırsınlar.</p></li>
+            <li class="card"><Icon Name="balance" /><h3>Takımları dengele</h3><p>Karma maçta iki takımı tek dokunuşla kur. “Hep aynı takım kazanıyor” tartışması bitsin.</p></li>
+        </ul>
+    </section>
+
+    <section aria-labelledby="nasil">
+        <h2 id="nasil">Üç adımda</h2>
+        <ol class="landing-steps">
+            <li><span class="step-number" aria-hidden="true">1</span><div><h3>Kayıt ol</h3><p>Pozisyonunu seç, birkaç soruyu cevapla. Başlangıç seviyen cevaplarından hesaplanır.</p></div></li>
+            <li><span class="step-number" aria-hidden="true">2</span><div><h3>Maç aç ya da maça katıl</h3><p>Organizatörsen saatini ve sahanı gir, başvuruları onayla. Oyuncuysan boş yere başvur.</p></div></li>
+            <li><span class="step-number" aria-hidden="true">3</span><div><h3>Oyna, sonra puanla</h3><p>Maçtan sonra yoklama alınır, takım arkadaşlarını puanlarsın, maçın oyuncusu oylanır.</p></div></li>
+        </ol>
+    </section>
+
+    <section aria-labelledby="ekranlar">
+        <h2 id="ekranlar">İçeriden görüntüler</h2>
+        <div class="landing-gallery" role="group" aria-label="Ekran görüntüleri" tabindex="0">
+            <LandingShot Name="ara" Alt="Ara sayfası: ilçedeki maçlar, saatleri ve eksik sayıları" Caption="Yakınındaki maçlar" />
+            <LandingShot Name="kadro" Alt="Kadro listesi: oyuncuların formaları, adları ve pozisyonları" Caption="Kadro ve formalar" />
+            <LandingShot Name="puan" Alt="Puan verme sayfası: takım arkadaşları ve maçın oyuncusu oylaması" Caption="Maç sonrası puanlar" />
+            <LandingShot Name="profil" Alt="Profil sayfası: forma, seviye ve oyuncu özellikleri" Caption="Profilin ve seviyen" />
+        </div>
+        <p class="hint">Görüntüler uygulamanın kendisinden, demo hesaplarla alındı.</p>
+    </section>
+
+    <section class="landing-balance" aria-labelledby="denge">
+        <LandingShot Name="denge" Alt="Takım dengeleme önerisi: denge puanı ve önerilen iki takım" />
+        <div>
+            <h2 id="denge">Takım dengeleme</h2>
+            <p>Uygulama bir genetik algoritmayla çok sayıda kadro dener, en dengelisini önerir. Şunlara birlikte bakar:</p>
+            <ul class="landing-criteria">
+                <li><strong>Güç:</strong> iki takımın toplam seviyesi yakın olsun.</li>
+                <li><strong>Pozisyon:</strong> herkes bildiği yerde oynasın, kaleciler ayrılsın.</li>
+                <li><strong>Hat eşleşmesi:</strong> birinin forveti öbürünün defansına denk olsun.</li>
+                <li><strong>Özellikler:</strong> hızlılar da teknikler de tek takımda toplanmasın.</li>
+                <li><strong>Çeşitlilik:</strong> hep aynı kişiler aynı takımda olmasın.</li>
+            </ul>
+            <p>Öneriyi olduğu gibi uygula, istediğin oyuncuyu sürükleyip değiştir ya da vazgeç. Son söz organizatörün.</p>
+        </div>
+    </section>
+
+    <section aria-labelledby="sss">
+        <h2 id="sss">Sık sorulanlar</h2>
+        <div class="landing-faq">
+            @foreach (var (question, answer) in Questions)
+            {
+                <details>
+                    <summary>@question</summary>
+                    <p>@answer</p>
+                </details>
+            }
+        </div>
+    </section>
+
+    <section class="landing-end">
+        <p class="landing-slogan">@Brand.Slogan</p>
+        <a class="button primary" href="/register">Kayıt ol</a>
+    </section>
+</div>
+
+@code {
+    // Cevaplar bugünkü davranış: kural değişirse burası da değişir (telefon süresi ve yaş sabitlerden).
+    private static readonly IReadOnlyList<(string Question, string Answer)> Questions =
+    [
+        ("Ücretli mi?", "Şu an bütün özellikler ücretsiz. Uygulama ödeme almaz; saha ücretini kendi aranızda ödersiniz."),
+        ("Uygulama indirmem gerekiyor mu?", "Hayır. Telefonunun ya da bilgisayarının tarayıcısında çalışır."),
+        ("Saha kiralıyor musunuz?", "Hayır. Sahayı organizatör ayarlar; uygulama kadroyu tamamlamak ve takımları kurmak için."),
+        ("Üye olmayan arkadaşımı kadroya yazabilir miyim?", "Evet. Organizatör dışarıdan geleni “+1” olarak ekler, isterse adını ve pozisyonunu da yazar."),
+        ("Telefon numaram görünür mü?", $"Numara vermek zorunda değilsin. Verirsen, yalnızca sen açarsan ve yalnızca kabul edildiğin maçın kadrosu görür; maç başladıktan {Legal.LegalText.PhoneHoursAfterStart} saat sonra gizlenir."),
+        ("Seviyemi kim belirliyor?", "Kayıttan sonra cevapladığın birkaç soru. Takımlar dengelenirken takım arkadaşlarının maç sonrası verdiği puanlar da hesaba katılır."),
+        ("Kimler üye olabilir?", "18 yaşını doldurmuş herkes."),
+        ("Hesabımı silebilir miyim?", "Evet, Profil sayfasından kendin silersin. Oynadığın maçlar “Silinmiş oyuncu” olarak kalır."),
+    ];
+}

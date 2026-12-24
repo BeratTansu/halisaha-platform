@@ -48,6 +48,9 @@ public sealed record MeResponse(
                 AttributeResponse.From(profile.Assessment?.Attributes ?? []),
                 new MatchRecordResponse(profile.MatchRecord.ShowOnRoster, profile.MatchRecord.Matches, profile.MatchRecord.Mvps),
                 profile.ShowProfileToFriends)
+            {
+                Jersey = JerseyResponse.From(profile.Jersey),
+            }
             : null);
 
     // Kişisel veri ToString'de görünmez (LoginRequest ile aynı kalıp).
@@ -71,7 +74,11 @@ public sealed record MeProfileResponse(
     bool AssessmentPending,
     IReadOnlyList<AttributeResponse> Attributes,
     MatchRecordResponse MatchRecord,
-    bool ShowProfileToFriends);
+    bool ShowProfileToFriends)
+{
+    /// <summary>Dilim 29: <c>{ color, number }</c>; seçilmediyse <c>null</c>.</summary>
+    public JerseyResponse? Jersey { get; init; }
+}
 
 /// <summary>
 /// Dilim 22 (N22-8): <c>{ showOnRoster, matches, mvps }</c>. "geldi" olduğun tamamlanmış maçlar ve maçın oyuncusu seçildiğin

@@ -4,7 +4,7 @@ using Halisaha.Web.Forms;
 namespace Halisaha.Web.Api;
 
 /// <summary>Arkadaş listesinde bir kişi (Dilim 26): "Ad S.", birinci pozisyon, ne zamandan beri.</summary>
-public sealed record Friend(Guid UserId, string DisplayName, Position Position, DateTimeOffset Since);
+public sealed record Friend(Guid UserId, string DisplayName, Position Position, DateTimeOffset Since, Jersey? Jersey = null);
 
 public sealed record IncomingFriendRequest(Guid Id, Guid SenderId, string SenderName, Position SenderPosition, DateTimeOffset SentAt);
 
@@ -24,7 +24,7 @@ public sealed record RosterFriendRequestSent(string DisplayName, bool BecameFrie
 /// <summary>Arkadaşın profili (A6). <c>Hidden</c> ise yalnızca ad ve tarih; <c>Level</c> boş = "Henüz belli değil".</summary>
 public sealed record FriendProfile(
     Guid UserId, string DisplayName, DateTimeOffset Since, bool Hidden, Position? Position, Position? SecondaryPosition,
-    PlayingSide? Side, int? Matches, int? Mvps, int? Level);
+    PlayingSide? Side, int? Matches, int? Mvps, int? Level, Jersey? Jersey = null);
 
 /// <summary>Davet bağlantım: belirteç (adres <c>/f/{token}</c>), ne zamana kadar, kaç kişi katıldı.</summary>
 public sealed record FriendLink(string Token, DateTimeOffset ExpiresAt, int JoinedCount);

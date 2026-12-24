@@ -7,7 +7,7 @@
 <div class="sheet-backdrop">
     <div class="sheet roster-card" role="dialog" aria-modal="true" aria-labelledby="card-title">
         <div class="card-person">
-            <span class="avatar" aria-hidden="true">@FriendText.Initials(Player.DisplayName)</span>
+            <Avatar Name="@Player.DisplayName" Jersey="Player.Jersey" />
             <div>
                 <h2 id="card-title">@Player.DisplayName</h2>
                 <p class="muted" data-card-meta>@PositionNames.Of(Player.Position)@(Team is { } team ? $" · bu maçta {team} takımı" : "")</p>
