@@ -81,6 +81,9 @@ public sealed class NewMatchForm
     public int? PricePerPlayer =>
         int.TryParse(Price.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var lira) ? lira : null;
 
+    /// <summary>"Her hafta tekrarla" (Dilim 35).</summary>
+    public bool RepeatsWeekly { get; set; }
+
     /// <summary>Seçilen gün ve saat, kullanıcının saat diliminde; o günün saat farkıyla (20:00+03:00).</summary>
     public DateTimeOffset? StartsAt(TimeZoneInfo zone)
     {
@@ -196,6 +199,7 @@ public sealed class NewMatchForm
         guests = Guests.Select(g => g.ToRequest()).ToList(),
         description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
         pricePerPlayer = PricePerPlayer,
+        repeatsWeekly = RepeatsWeekly,
     };
 
     private static string PriceRange => $"1 ile {MaxPricePerPlayer} arasında tam sayı yaz (TL) ya da boş bırak.";

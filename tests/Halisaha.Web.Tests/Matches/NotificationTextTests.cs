@@ -23,6 +23,12 @@ public sealed class NotificationTextTests
     [InlineData(NotificationType.PlayerLeft, "Ahmet Y. maçından ayrıldı")]
     [InlineData(NotificationType.MatchCancelled, "Maç iptal edildi")]
     [InlineData(NotificationType.MvpAwarded, "Maçın oyuncusu seçildin")]
+    [InlineData(NotificationType.WeeklyCall, "Ahmet Y. soruyor: bu hafta var mısın?")]
+    [InlineData(NotificationType.WeeklyCallReminder, "Ahmet Y. hâlâ cevabını bekliyor: bu hafta var mısın?")]
+    [InlineData(NotificationType.WeeklyDeclined, "Ahmet Y. bu hafta gelemiyor")]
+    [InlineData(NotificationType.WeeklyOpened, "Haftalık maçın açıldı, kadrona soruldu")]
+    [InlineData(NotificationType.WeeklyStopped, "Haftalık maçın durdu: saha artık listede yok")]
+    [InlineData(NotificationType.MatchReminder, "Maçın yaklaşıyor")]
     public void EveryType_HasItsSentence(NotificationType type, string sentence)
     {
         Assert.Equal(sentence, NotificationText.Sentence(Of(type)));

@@ -281,6 +281,7 @@ else
             }
             <button type="button" class="danger-outline wide" data-cancel disabled="@busy" @onclick="() => confirming = Confirm.Cancel">Maçı iptal et</button>
         </section>
+        @WeeklyCard
     }
     else if (match.State == MatchState.Started)
     {
@@ -290,6 +291,7 @@ else
             <button type="button" class="primary wide" data-complete disabled="@busy" @onclick="() => confirming = Confirm.Complete">Maçı tamamla</button>
             <p class="hint">Oynanmadıysa tamamlama: başlangıçtan 7 gün sonra maç “sonuçsuz” olur.</p>
         </section>
+        @WeeklyCard
     }
     else if (match.State == MatchState.Completed && attendance is not null)
     {
@@ -301,6 +303,7 @@ else
         }
         @* Dilim 30: yoklamadan sonra, çünkü listede yalnızca "geldi" olanlar var. *@
         <ManageStats MatchId="MatchId" Version="attendance" />
+        @WeeklyCard
     }
     else
     {
@@ -314,6 +317,10 @@ else
         <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cancel-title">
             <h2 id="cancel-title">Maç iptal edilsin mi?</h2>
             <p>Kadrodakiler maçı “iptal edildi” olarak görür. Geri alınamaz.</p>
+            @if (match?.Weekly is { Repeats: true })
+            {
+                <p data-weekly-cancel>Yalnızca bu hafta iptal olur, haftaya maç yine açılır. Tamamen bırakmak için önce “Her hafta tekrarla”yı kapat.</p>
+            }
             <div class="actions">
                 <button type="button" class="secondary" @onclick="() => confirming = Confirm.None">Vazgeç</button>
                 <button type="button" class="danger" @onclick="CancelMatchAsync">İptal et</button>
@@ -362,6 +369,17 @@ else
 }
 
 @code {
+    /// <summary>Dilim 35: maç oynanırken ve yoklama sürerken de durur; "haftaya da oynayalım" kararı çoğu zaman sahada verilir.</summary>
+    private RenderFragment WeeklyCard => @<text>
+        @if (match?.Weekly is { } weekly)
+        {
+            <ManageWeekly Weekly="weekly" StartsAt="match.StartsAt" Busy="busy" OnSwitch="SetWeeklyAsync" />
+        }
+    </text>;
+
+    private Task SetWeeklyAsync(bool enabled) =>
+        RunAsync(ct => Matches.SetWeeklyAsync(MatchId, enabled, ct), enabled ? "Maç her hafta tekrarlanacak." : "Haftalık tekrar kapandı.");
+
     [Parameter]
     public Guid MatchId { get; set; }
 

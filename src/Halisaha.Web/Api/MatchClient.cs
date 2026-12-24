@@ -86,7 +86,14 @@ public sealed record MatchDetail(
     MatchVenue Venue,
     MatchViewer Viewer,
     MatchMvp? Mvp = null,
-    int? PricePerPlayer = null);
+    int? PricePerPlayer = null,
+    MatchWeekly? Weekly = null);
+
+/// <summary>
+/// Haftalık maç (Dilim 35). <see cref="HeldSpots"/>: cevabı beklenen eski kadro için tutulan yer, eksik sayısının içinde.
+/// <see cref="AskedMe"/>: bana "bu hafta var mısın?" soruldu.
+/// </summary>
+public sealed record MatchWeekly(bool Repeats, bool NextOpened, int HeldSpots, bool AskedMe);
 
 /// <summary>Dilim 22: açıklanmış maçın oyuncusu; <see cref="Winners"/> boşsa oy yetmedi. Oy sayısı gelmez.</summary>
 public sealed record MatchMvp(IReadOnlyList<MvpWinner> Winners);
@@ -429,6 +436,10 @@ public sealed class MatchClient(HttpClient http)
 
     public Task<ApiResult> RemoveFromRosterAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.DeleteAsync($"api/matches/{matchId}/participants/{playerId}", ct), cancellationToken);
+
+    /// <summary>Dilim 35: "her hafta tekrarla" anahtarı.</summary>
+    public Task<ApiResult> SetWeeklyAsync(Guid matchId, bool enabled, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PutAsJsonAsync($"api/matches/{matchId}/weekly", new { enabled }, ApiJson.Options, ct), cancellationToken);
 
     public Task<ApiResult> CancelAsync(Guid matchId, CancellationToken cancellationToken = default) =>
         ApiCall.SendAsync(ct => http.PostAsync($"api/matches/{matchId}/cancel", content: null, ct), cancellationToken);

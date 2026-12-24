@@ -34,6 +34,13 @@ public static class NotificationText
             NotificationType.StatsRequested => "Maç bitti: golünü ve asistini yaz",
             NotificationType.StatsAwaitingApproval => "Onayını bekleyen gol ve asistler var",
             NotificationType.StatsCorrected => $"{actor} yazdığın gol ya da asisti düzeltti",
+            // Dilim 35: haftalık maç ve hatırlatma.
+            NotificationType.WeeklyCall => $"{actor} soruyor: bu hafta var mısın?",
+            NotificationType.WeeklyCallReminder => $"{actor} hâlâ cevabını bekliyor: bu hafta var mısın?",
+            NotificationType.WeeklyDeclined => $"{actor} bu hafta gelemiyor",
+            NotificationType.WeeklyOpened => "Haftalık maçın açıldı, kadrona soruldu",
+            NotificationType.WeeklyStopped => "Haftalık maçın durdu: saha artık listede yok",
+            NotificationType.MatchReminder => "Maçın yaklaşıyor",
             _ => "Maçında bir gelişme var",
         };
     }
@@ -44,8 +51,10 @@ public static class NotificationText
         NotificationType.ApplicationAccepted or NotificationType.InvitationAccepted or NotificationType.MvpAwarded
             or NotificationType.FriendRequestAccepted or NotificationType.FriendLinkJoined => "ok",
         NotificationType.ApplicationReceived or NotificationType.InvitationReceived or NotificationType.FriendRequestReceived
-            or NotificationType.StatsRequested or NotificationType.StatsAwaitingApproval => "info",
-        NotificationType.PlayerLeft or NotificationType.StatsCorrected => "warn",
+            or NotificationType.StatsRequested or NotificationType.StatsAwaitingApproval
+            or NotificationType.WeeklyCall or NotificationType.WeeklyOpened or NotificationType.MatchReminder => "info",
+        NotificationType.PlayerLeft or NotificationType.StatsCorrected
+            or NotificationType.WeeklyCallReminder or NotificationType.WeeklyStopped or NotificationType.WeeklyDeclined => "warn",
         _ => "bad",
     };
 
@@ -57,7 +66,7 @@ public static class NotificationText
         ArgumentNullException.ThrowIfNull(notification);
         return notification.Type switch
         {
-            NotificationType.ApplicationReceived or NotificationType.StatsAwaitingApproval => $"/matches/{notification.MatchId}/manage",
+            NotificationType.ApplicationReceived or NotificationType.StatsAwaitingApproval or NotificationType.WeeklyOpened => $"/matches/{notification.MatchId}/manage",
             // Dilim 26: gelen istek cevap bekler (Arkadaşlar > İstekler); kabul ve bağlantı arkadaşın profiline.
             NotificationType.FriendRequestReceived => "/friends?tab=requests",
             NotificationType.FriendRequestAccepted or NotificationType.FriendLinkJoined => $"/friends/{notification.ActorId}",

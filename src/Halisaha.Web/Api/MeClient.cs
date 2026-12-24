@@ -67,7 +67,7 @@ public sealed record MyMatchItem(MyMatchKind Kind, MyMatchSummary Match, Attenda
 
 public sealed record MyMatchesPage(IReadOnlyList<MyMatchItem> Items, int Page, int PageSize, bool HasMore);
 
-public sealed record MyInvitation(Guid InvitationId, MyMatchSummary Match, DateTimeOffset InvitedAt);
+public sealed record MyInvitation(Guid InvitationId, MyMatchSummary Match, DateTimeOffset InvitedAt, bool IsWeekly = false);
 
 public sealed record MyApplication(Guid ApplicationId, MyMatchSummary Match, DateTimeOffset AppliedAt);
 

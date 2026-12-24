@@ -21,6 +21,12 @@ public enum NotificationType
     StatsRequested = 14,
     StatsAwaitingApproval = 15,
     StatsCorrected = 16,
+    WeeklyCall = 17,
+    WeeklyOpened = 18,
+    WeeklyStopped = 19,
+    MatchReminder = 20,
+    WeeklyCallReminder = 21,
+    WeeklyDeclined = 22,
 }
 
 /// <summary>

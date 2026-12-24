@@ -482,6 +482,43 @@ public sealed class MatchPageTests : PageTestContext
         return Render<MatchPage>(p => p.Add(m => m.MatchId, MatchId));
     }
 
+    // ---- Haftalık maç (Dilim 35) ----
+
+    private static string WithWeekly(string detail, string weekly) =>
+        detail.TrimEnd()[..^1] + $",\"weekly\":{weekly}}}";
+
+    [Fact]
+    public void TheWeeklyQuestion_IsAnsweredWithVarimOrYokum_AndTheHeldSpotsAreExplained()
+    {
+        var request = Guid.NewGuid();
+        Api.On($"GET api/matches/{MatchId}", HttpStatusCode.OK, WithWeekly(
+            DetailJson("Invited", request, "AcceptInvitation,DeclineInvitation"), """{"repeats":true,"nextOpened":false,"heldSpots":7,"askedMe":true}"""));
+        Api.On($"POST api/matches/{MatchId}/requests/{request}/reject", () => new HttpResponseMessage(HttpStatusCode.NoContent));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal("Ahmet Y. soruyor: bu hafta var mısın?", page.Find(".viewer-text").TextContent));
+        Assert.Equal(["Varım", "Bu hafta yokum"], page.FindAll("[data-action]").Select(b => b.TextContent.Trim()));
+        Assert.Equal("Her hafta", page.Find("[data-weekly]").TextContent);
+        Assert.Equal("7 yer geçen haftanın kadrosu için tutuluyor.", page.Find("[data-held]").TextContent);
+
+        page.Find("[data-action=DeclineInvitation]").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("Tamam, bu hafta yoksun. Fikrin değişirse başvurabilirsin.", page.Find(".viewer .notice").TextContent));
+    }
+
+    [Fact]
+    public void AnOrdinaryMatch_SaysNothingAboutWeeks()
+    {
+        Api.On($"GET api/matches/{MatchId}", HttpStatusCode.OK, WithWeekly(
+            DetailJson("Invited", Guid.NewGuid(), "AcceptInvitation,DeclineInvitation"), """{"repeats":false,"nextOpened":false,"heldSpots":0,"askedMe":false}"""));
+
+        var page = OpenMatch();
+
+        page.WaitForAssertion(() => Assert.Equal(["Daveti kabul et", "Daveti reddet"], page.FindAll("[data-action]").Select(b => b.TextContent.Trim())));
+        Assert.Empty(page.FindAll("[data-weekly], [data-held]"));
+    }
+
     private static string DetailJson(
         string relation, Guid? requestId, string actions, string state = "Open", int missing = 9, string? description = "Kramponsuz gelmeyin.")
     {

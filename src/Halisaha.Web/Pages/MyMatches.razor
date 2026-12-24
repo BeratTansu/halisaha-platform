@@ -50,7 +50,7 @@ else if (!Past)
         @foreach (var invitation in invitations)
         {
             <MatchRow Id="invitation.Match.Id" StartsAt="invitation.Match.StartsAt"
-                      Text="@($"{invitation.Match.Organizer} seni çağırdı · {invitation.Match.VenueName}")"
+                      Text="@($"{invitation.Match.Organizer} {(invitation.IsWeekly ? "soruyor: bu hafta var mısın?" : "seni çağırdı")} · {invitation.Match.VenueName}")"
                       Badge="@(Cancelled(invitation.Match) ? "İptal edildi" : "Cevap ver")"
                       BadgeClass="@(Cancelled(invitation.Match) ? "badge-red" : "badge-solid")" />
         }
