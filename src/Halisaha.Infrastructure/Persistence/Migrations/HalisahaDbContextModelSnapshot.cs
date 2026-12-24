@@ -27,6 +27,9 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("MatchId")
                         .HasColumnType("uuid");
 
@@ -57,6 +60,8 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ChatMessages", null, t =>
                         {
+                            t.HasCheckConstraint("CK_ChatMessages_DeletedHasNoText", "\"DeletedAt\" IS NULL OR \"Text\" = ''");
+
                             t.HasCheckConstraint("CK_ChatMessages_OneTarget", "(\"MatchId\" IS NULL) <> (\"RecipientId\" IS NULL)");
                         });
                 });
@@ -561,6 +566,12 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("PreferredPosition")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("ReadReceipts")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("ReadReceiptsSince")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int?>("SecondaryPosition")
                         .HasColumnType("integer");
