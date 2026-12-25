@@ -52,6 +52,12 @@ public static class SquadRosters
         }
 
         match.EnsureOpenAndNotStarted(now);
+        // Karar 42-1: karşının kadrosundaysa önce oradan çıkmalı (karşının organizatörü çıkamaz, takımında kalır).
+        if (isComing && match.Opponent?.IsParticipant(playerId) == true)
+        {
+            throw OfferErrors.OnOtherSide();
+        }
+
         if (!isComing && match.IsParticipant(playerId))
         {
             match.Withdraw(playerId, now); // organizatör: 409, önce devretmeli ya da iptal etmeli

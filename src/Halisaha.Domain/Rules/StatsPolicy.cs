@@ -54,6 +54,12 @@ public static class StatsPolicy
     {
         ArgumentNullException.ThrowIfNull(match);
         match.EnsureOrganizer(actorId);
+        if (match.PairingId is not null)
+        {
+            // Karar 42-7: rakibi platformda olan maçın skoru tek taraflı yazılmaz (MatchPairing.ProposeScore).
+            throw new InvalidOperationException($"The score of match {match.Id} is agreed with its opponent.");
+        }
+
         EnsureOpen(match, PostMatchWindows.Of(match.Status, match.CompletedAt, now).StatsApprovalOpen);
         EnsureFits(Lines(match), score);
 

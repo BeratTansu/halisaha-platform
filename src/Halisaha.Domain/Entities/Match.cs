@@ -71,6 +71,25 @@ public class Match : INotificationSource
     /// <summary>"Kadroyu seç" hatırlatması gitti, bir kez.</summary>
     public DateTimeOffset? RosterReminderSentAt { get; private set; }
 
+    /// <summary>
+    /// Sahası hazır takım maçı rakip arıyor (Karar 42, Paket 2): "Rakip bul"da görünür. Rakip bulununca boşalır, rakip iptal ederse yeniden dolar.
+    /// </summary>
+    public DateTimeOffset? SeeksOpponentSince { get; private set; }
+
+    /// <summary>Rakip takımın maçıyla bağ; platformda rakibi yoksa boş.</summary>
+    public Guid? PairingId { get; private set; }
+
+    /// <summary>Bağdaki yarı: A teklifi gönderen, B alan. Kadrodaki A/B ile ilgisi yok (rakipli maçta kadro hep A).</summary>
+    public Team? PairingSide { get; private set; }
+
+    /// <summary>Yüklü değilse boş: bağlı maçı değiştiren komut onu <c>IMatchRepository</c>'den ikisi kilitli ve yüklü alır.</summary>
+    public MatchPairing? Pairing { get; private set; }
+
+    /// <summary>Rakip takımın maçı; bağ yoksa <c>null</c>.</summary>
+    public Match? Opponent => PairingId is null
+        ? null
+        : (Pairing ?? throw new InvalidOperationException($"The pairing of match {Id} is not loaded.")).Matches.Single(m => m.Id != Id);
+
     /// <summary>Organizatörün seçtiği diziliş (Dilim 16); boşsa kural seçer. Rakipli maçta yalnızca A.</summary>
     public Formation? FormationA { get; private set; }
 
@@ -174,6 +193,12 @@ public class Match : INotificationSource
             throw MatchErrors.AlreadyParticipant();
         }
 
+        // Karar 42-1: aynı kişi iki tarafta birden oynayamaz. Kadroya giren her yol buradan geçer.
+        if (Opponent?.IsParticipant(playerId) == true)
+        {
+            throw OfferErrors.OnOtherSide();
+        }
+
         if (IsFull)
         {
             throw DomainException.Conflict("match.full", "The match is full.");
@@ -243,9 +268,11 @@ public class Match : INotificationSource
 
     public bool IsRatingOpen(DateTimeOffset now) => PostMatchWindows.Of(Status, CompletedAt, now).RatingOpen;
 
-    /// <summary>MVP oyu (Dilim 22): tamamlanmış, 48 saat geçmemiş ve sonuç henüz açıklanmamış.</summary>
+    /// <summary>MVP oyu (Dilim 22): tamamlanmış, 48 saat geçmemiş ve sonuç henüz açıklanmamış. Bağlı maçta pencere ortak (Karar 42-7).</summary>
     public bool IsMvpVotingOpen(DateTimeOffset now) =>
-        MvpRevealedAt is null && PostMatchWindows.Of(Status, CompletedAt, now).MvpVotingOpen;
+        MvpRevealedAt is null && Status == MatchStatus.Completed && MvpWindow?.IsOpenAt(now) == true;
+
+    internal MvpWindow? MvpWindow => Rules.MvpWindow.Of(CompletedAt, PairingId is not null, Opponent?.CompletedAt);
 
     /// <summary>
     /// MVP sonucunu açıklar (Dilim 22, N22-8), zamanı geldiyse: herkes oy verdi ya da pencere kapandı. Bir kez olur: açıklanmışsa
@@ -262,18 +289,24 @@ public class Match : INotificationSource
             return false;
         }
 
-        if (now <= completedAt + MatchRules.MvpVotingWindow && !MvpPolicy.EveryoneVoted(this, matchVotes))
+        var window = Rules.MvpWindow.Of(completedAt, PairingId is not null, Opponent?.CompletedAt)!.Value;
+        if (now < window.OpensAt || (now <= window.ClosesAt && !MvpPolicy.EveryoneVoted(this, matchVotes)))
         {
             return false;
         }
 
-        MvpRevealedAt = now;
-        foreach (var winner in MvpPolicy.Winners(this, matchVotes))
+        // Bağlı maçta tek sonuç: kazanan kendi maçına yazılır (iki yere yazılsa iki MVP sayılırdı), açıklanma ikisine de.
+        var winners = MvpPolicy.Winners(this, matchVotes);
+        foreach (var match in Opponent is { } opponent ? [this, opponent] : new[] { this })
         {
-            _mvps.Add(new MatchMvp(winner));
-            if (winner.PlayerId is { } playerId)
+            match.MvpRevealedAt = now;
+            foreach (var winner in winners.Where(w => MvpPolicy.IsOwn(match, w)))
             {
-                Notify(NotificationType.MvpAwarded, playerId, actorUserId: null, now);
+                match._mvps.Add(new MatchMvp(winner));
+                if (winner.PlayerId is { } playerId)
+                {
+                    match.Notify(NotificationType.MvpAwarded, playerId, actorUserId: null, now);
+                }
             }
         }
 
@@ -315,6 +348,11 @@ public class Match : INotificationSource
         EnsureOrganizer(actorId);
 
         EnsureOpenAndNotStarted(now);
+
+        if (PairingId is not null && capacity != Capacity)
+        {
+            throw OfferErrors.NeedsAgreement();
+        }
 
         ValidateCapacity(Type, capacity, guestCount, rosterCount: _participations.Count);
         var described = Describe(guests ?? KeepFirst(guestCount), existing: _guests);
@@ -570,7 +608,7 @@ public class Match : INotificationSource
     }
 
     // Açarken ve düzenlerken (Dilim 38) aynı üç kural.
-    private static void EnsureCanStartAt(DateTimeOffset startsAt, DateTimeOffset now)
+    internal static void EnsureCanStartAt(DateTimeOffset startsAt, DateTimeOffset now)
     {
         if (now >= startsAt)
         {
@@ -685,28 +723,80 @@ public class Match : INotificationSource
             EnsureCanStartAt(newStart, now);
         }
 
+        // Karar 42-5: rakiple ortak olan tek taraflı değişmez. Açıklama, ücret ve tempo her maçın kendinin.
+        if (PairingId is not null && (newStart != StartsAt || venueId != VenueId))
+        {
+            throw OfferErrors.NeedsAgreement();
+        }
+
         var cleaned = CleanDescription(description);
         EnsureValidPrice(pricePerPlayer);
         EnsureValidTempo(tempo);
 
         var tell = newStart != StartsAt || venueId != VenueId || pricePerPlayer != PricePerPlayer;
-        if (newStart != StartsAt && now < newStart - MatchRules.ReminderBefore)
+        MoveTo(venueId, newStart, now);
+        (Description, PricePerPlayer, Tempo) = (cleaned, pricePerPlayer, tempo);
+        if (tell)
+        {
+            TellChanged(actorId, pendingPlayers, now);
+        }
+    }
+
+    /// <summary>Rakiple anlaşılan yeni saat ve saha (Karar 42-5); iki maçta aynı anda, <see cref="MatchPairing.AcceptChange"/> çağırır.</summary>
+    internal void Reschedule(int venueId, DateTimeOffset startsAt, Guid actorId, IReadOnlyCollection<Guid> waiting, DateTimeOffset now)
+    {
+        MoveTo(venueId, startsAt, now);
+        TellChanged(actorId, waiting, now);
+    }
+
+    // Saat ileri alınıp hatırlatma anı yeniden gelecekse hatırlatma bir kez daha gider.
+    private void MoveTo(int venueId, DateTimeOffset startsAt, DateTimeOffset now)
+    {
+        if (startsAt != StartsAt && now < startsAt - MatchRules.ReminderBefore)
         {
             ReminderSentAt = null;
         }
 
-        if (newStart != StartsAt && now < newStart - SquadRosters.ReminderBefore)
+        if (startsAt != StartsAt && now < startsAt - SquadRosters.ReminderBefore)
         {
             RosterReminderSentAt = null;
         }
 
-        (VenueId, StartsAt, Description, PricePerPlayer, Tempo) = (venueId, newStart, cleaned, pricePerPlayer, tempo);
-        if (tell)
+        (VenueId, StartsAt) = (venueId, startsAt);
+    }
+
+    private void TellChanged(Guid actorId, IReadOnlyCollection<Guid> waiting, DateTimeOffset now)
+    {
+        foreach (var playerId in _participations.Select(p => p.PlayerId).Union(waiting))
         {
-            foreach (var playerId in _participations.Select(p => p.PlayerId).Union(pendingPlayers))
-            {
-                Notify(NotificationType.MatchChanged, playerId, actorId, now);
-            }
+            Notify(NotificationType.MatchChanged, playerId, actorId, now);
+        }
+    }
+
+    // ---- Rakip (Karar 42, Paket 2). ----
+
+    /// <summary>Sahası hazır maçı "Rakip bul"a koyar ya da çeker. Kim sorusuna (yönetici mi) handler bakar.</summary>
+    public void SeekOpponent(bool seek, DateTimeOffset now)
+    {
+        EnsureOpenAndNotStarted(now);
+        if (SquadId is null || Type != MatchType.WithOpponent || PairingId is not null)
+        {
+            throw OfferErrors.CannotSeek();
+        }
+
+        SeeksOpponentSince = seek ? SeeksOpponentSince ?? now : null;
+    }
+
+    internal void Pair(MatchPairing pairing, Team side) => (Pairing, PairingId, PairingSide, SeeksOpponentSince) = (pairing, pairing.Id, side, null);
+
+    internal void Unpair() => (Pairing, PairingId, PairingSide) = (null, null, null);
+
+    internal void LoseOpponent(DateTimeOffset now)
+    {
+        SeeksOpponentSince = now;
+        foreach (var participation in _participations)
+        {
+            Notify(NotificationType.OpponentLost, participation.PlayerId, actorUserId: null, now);
         }
     }
 
@@ -816,6 +906,14 @@ public class Match : INotificationSource
         {
             Notify(NotificationType.MatchCancelled, playerId, actorId, now);
         }
+
+        if (PairingId is not null)
+        {
+            _ = Opponent;
+            Pairing!.Break(this, now);
+        }
+
+        SeeksOpponentSince = null;
     }
 
     /// <summary>

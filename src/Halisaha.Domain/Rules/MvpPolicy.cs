@@ -53,7 +53,7 @@ public static class MvpPolicy
             throw DomainException.Conflict("mvp.voter_not_present", "Only players marked present can vote.");
         }
 
-        if (!IsCandidate(match, candidate))
+        if (!IsCandidate(match, candidate) && !(match.Opponent is { } other && IsCandidate(other, candidate)))
         {
             throw DomainException.Conflict("mvp.candidate_not_present", "Only present members and +1s can be voted for.");
         }
@@ -75,16 +75,20 @@ public static class MvpPolicy
     /// match (attendance can be corrected within its window).
     /// </summary>
     public static IReadOnlyList<MvpVote> Counted(Match match, IReadOnlyCollection<MvpVote> matchVotes) =>
-        [.. matchVotes.Where(v => match.ParticipationOf(v.VoterId)?.Attendance == Attendance.Present && IsCandidate(match, v.Candidate))];
+        [.. matchVotes.Where(v => Sides(match).Any(side => side.Id == v.MatchId && side.ParticipationOf(v.VoterId)?.Attendance == Attendance.Present)
+            && Sides(match).Any(side => IsCandidate(side, v.Candidate)))];
 
     /// <summary>Every present member has a counted vote: the result need not wait for the window.</summary>
     public static bool EveryoneVoted(Match match, IReadOnlyCollection<MvpVote> matchVotes)
     {
-        var present = match.Participations.Where(p => p.Attendance == Attendance.Present).Select(p => p.PlayerId).ToHashSet();
+        var present = Sides(match).SelectMany(side => side.Participations).Where(p => p.Attendance == Attendance.Present).Select(p => p.PlayerId).ToHashSet();
         return present.Count > 0 && present.SetEquals(Counted(match, matchVotes).Select(v => v.VoterId));
     }
 
-    /// <summary>The winners: most counted votes, shared on a tie; none under <see cref="MatchRules.MinMvpVotes"/>.</summary>
+    /// <summary>
+    /// The winners: most counted votes, shared on a tie; none under <see cref="MatchRules.MinMvpVotes"/>. A paired match (Karar 42-7) has one
+    /// player of the match across both teams: a tie goes first to the most votes from the other team, then to the winning team, then to nobody.
+    /// </summary>
     public static IReadOnlyList<MvpCandidate> Winners(Match match, IReadOnlyCollection<MvpVote> matchVotes)
     {
         var counted = Counted(match, matchVotes);
@@ -95,12 +99,33 @@ public static class MvpPolicy
 
         var tally = counted.GroupBy(v => v.Candidate).Select(g => (Candidate: g.Key, Votes: g.Count())).ToList();
         var most = tally.Max(t => t.Votes);
-        return [.. tally.Where(t => t.Votes == most).Select(t => t.Candidate)];
+        List<MvpCandidate> best = [.. tally.Where(t => t.Votes == most).Select(t => t.Candidate)];
+        if (match.Opponent is null || best.Count == 1)
+        {
+            return best;
+        }
+
+        var fromOpponent = best.ToDictionary(c => c, c => counted.Count(v => v.Candidate == c && v.MatchId != SideOf(match, c).Id));
+        best = [.. best.Where(c => fromOpponent[c] == fromOpponent.Values.Max())];
+        if (best.Count > 1)
+        {
+            best = [.. best.Where(c => SideOf(match, c).Score is { } score && score.A > score.B)];
+        }
+
+        return best.Count == 1 ? best : [];
     }
+
+    /// <summary>The candidate is in this match's own roster (or +1s), not the opponent's.</summary>
+    internal static bool IsOwn(Match match, MvpCandidate candidate) =>
+        candidate.PlayerId is { } playerId ? match.IsParticipant(playerId) : match.Guests.Any(g => g.Id == candidate.GuestId);
+
+    private static IReadOnlyList<Match> Sides(Match match) => match.Opponent is { } opponent ? [match, opponent] : [match];
+
+    private static Match SideOf(Match match, MvpCandidate candidate) => Sides(match).Single(side => IsOwn(side, candidate));
 
     internal static void EnsureVotesOf(Match match, IReadOnlyCollection<MvpVote> matchVotes)
     {
-        if (matchVotes.Any(v => v.MatchId != match.Id))
+        if (matchVotes.Any(v => Sides(match).All(side => side.Id != v.MatchId)))
         {
             throw new InvalidOperationException($"The votes of match {match.Id} contain another match's vote.");
         }
