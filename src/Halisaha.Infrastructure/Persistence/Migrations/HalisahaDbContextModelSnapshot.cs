@@ -905,6 +905,12 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<int?>("Tempo")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("WantedPositions")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("WantedUntil")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Id");
 
                     b.HasIndex("DistrictId");
@@ -979,6 +985,37 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "PlayerId" }, "IX_SquadAnswers_PlayerId");
 
                     b.ToTable("SquadAnswers", (string)null);
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.SquadApplication", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PlayerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SquadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "PlayerId" }, "IX_SquadApplications_PlayerId");
+
+                    b.HasIndex(new[] { "SquadId", "PlayerId" }, "IX_SquadApplications_SquadId_PlayerId_Pending")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 1");
+
+                    b.ToTable("SquadApplications", (string)null);
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.SquadInvitation", b =>
@@ -2069,6 +2106,21 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.HasOne("Halisaha.Domain.Entities.PlayerProfile", null)
                         .WithMany()
                         .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.SquadApplication", b =>
+                {
+                    b.HasOne("Halisaha.Domain.Entities.PlayerProfile", null)
+                        .WithMany()
+                        .HasForeignKey("PlayerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Halisaha.Domain.Entities.Squad", null)
+                        .WithMany()
+                        .HasForeignKey("SquadId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

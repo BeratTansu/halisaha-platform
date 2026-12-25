@@ -81,6 +81,21 @@ public class SquadInvitationConfiguration : IEntityTypeConfiguration<SquadInvita
     }
 }
 
+public class SquadApplicationConfiguration : IEntityTypeConfiguration<SquadApplication>
+{
+    public void Configure(EntityTypeBuilder<SquadApplication> builder)
+    {
+        builder.ToTable("SquadApplications");
+        builder.Property(a => a.Id).ValueGeneratedNever();
+        builder.HasOne<Squad>().WithMany().HasForeignKey(a => a.SquadId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<PlayerProfile>().WithMany().HasForeignKey(a => a.PlayerId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(a => new { a.SquadId, a.PlayerId }, "IX_SquadApplications_SquadId_PlayerId_Pending")
+               .IsUnique()
+               .HasFilter($"\"Status\" = {(int)SquadApplicationStatus.Pending}");
+        builder.HasIndex(a => a.PlayerId, "IX_SquadApplications_PlayerId");
+    }
+}
+
 public class SquadAnswerConfiguration : IEntityTypeConfiguration<SquadAnswer>
 {
     public void Configure(EntityTypeBuilder<SquadAnswer> builder)

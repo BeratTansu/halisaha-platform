@@ -36,6 +36,7 @@ internal static class PostgresErrorTranslator
         // Karar 42: takım satırının kilidi varken tetiklenmesi beklenmez; yine de doğru hata dönsün.
         ["PK_SquadMembers"] = SquadErrors.AlreadyMember,
         ["IX_SquadInvitations_SquadId_PlayerId_Pending"] = SquadErrors.InvitationPending,
+        ["IX_SquadApplications_SquadId_PlayerId_Pending"] = SquadErrors.ApplicationPending,
         ["IX_SquadReports_ReporterId_SquadId_Open"] = Halisaha.Domain.Entities.SquadReport.AlreadyOpen,
         ["IX_SquadOffers_FromSquadId_ToSquadId_Pending"] = OfferErrors.AlreadyPending,
         // Dilim 27: kişinin ilk müsaitliği iki istekle aynı anda yazılırsa ikincisi; yeniden denemesi doğru sonucu verir.
