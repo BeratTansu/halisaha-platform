@@ -83,6 +83,13 @@ else
                     <span class="badge badge-solid">Bak</span>
                 </a>
             }
+            @foreach (var applications in home.Applications ?? [])
+            {
+                <a class="todo-row" data-applications="@applications.Squad.Id" href="/teams/@applications.Squad.Id/applications">
+                    <span><strong>@(applications.Count == 1 ? "Takımına başvuru var" : $"Takımına {applications.Count} başvuru var")</strong><span class="muted">@applications.Squad.Name cevabını bekliyor.</span></span>
+                    <span class="badge badge-solid">Bak</span>
+                </a>
+            }
             @foreach (var score in home.ScoresToApprove ?? [])
             {
                 <a class="todo-row" data-score="@score.MatchId" href="/matches/@score.MatchId">

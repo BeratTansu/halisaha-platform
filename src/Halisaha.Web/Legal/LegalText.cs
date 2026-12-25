@@ -10,7 +10,7 @@ public static class LegalText
     /// <summary>Hukukçu onaylayana kadar doğru: iki sayfanın başında "taslak" uyarısı durur.</summary>
     public const bool IsDraft = true;
 
-    public const string Version = "Taslak 9, 26 Aralık 2026";
+    public const string Version = "Taslak 10, 26 Aralık 2026";
 
     public const string Product = Brand.Name;
     public const string Website = "topculazim.com.tr";
@@ -39,6 +39,10 @@ public static class LegalText
     public const int AdminActionDays = 365;
     public const int SquadInvitationDays = 30;
     public const int SquadAnswerDays = 30;
+    public const int SquadApplicationDays = 14;
+    public const int SquadApplicationRejectedDays = 30;
+    public const int AfterSquadMatchDays = 14;
+    public const int OpponentDays = 30;
     public const int PhoneHoursAfterStart = 3;
     public const int MinimumRatings = 3;
 }

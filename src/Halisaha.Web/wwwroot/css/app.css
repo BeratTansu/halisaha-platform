@@ -6025,3 +6025,66 @@ main:has(.admin-shell) {
         flex-wrap: wrap;
     }
 }
+
+/* ---------- Karar 42, Paket 3: topçu arıyoruz ---------- */
+.team-wants, .own-team {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: var(--space-3);
+}
+
+/* İki düğme dar telefonda tek satırda dursun. */
+.player-ad .actions button, [data-applicant] .actions button {
+    padding: 0 6px;
+    font-stretch: 100%;
+}
+
+.own-team {
+    margin: var(--space-4) 0;
+}
+
+/* Kaptanın açık ilanı: sarı her yerde "eksik yer". */
+.player-ad {
+    margin: 0 0 var(--space-4);
+    padding: var(--space-4);
+    border-radius: var(--radius-card);
+    background: var(--need);
+    color: var(--ink);
+}
+
+.player-ad h2 {
+    margin: 0;
+    font-stretch: 125%;
+    font-size: 1.4rem;
+    font-weight: 900;
+    line-height: 1.15;
+}
+
+.player-ad .secondary {
+    background: transparent;
+}
+
+.want-chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin: var(--space-3) 0;
+}
+
+.want-chips button {
+    min-height: var(--touch);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.want-chips button[aria-pressed="true"] {
+    border-color: var(--chosen);
+    background: var(--chosen);
+    color: var(--chosen-ink);
+}

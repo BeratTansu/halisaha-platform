@@ -1,0 +1,208 @@
+@page "/search/teams"
+@layout AppLayout
+@implements IDisposable
+@inject SquadClient SquadApi
+@inject MeClient MeApi
+@inject NavigationManager Navigation
+
+<PageTitle>Takım bul · @Brand.Name</PageTitle>
+
+@* Takım bul (Karar 42, Paket 3): ilin topçu arayan takımları. Mevki yalnızca listeyi süzer, istemcide. Birlikte oynadığın ve
+   başvurduğun takım ilanı kapalı olsa da burada, süzgece takılmaz. *@
+<div class="split search-page">
+<div class="split-side">
+    <h1>Takım bul</h1>
+    <FindTabs Active="team" />
+    <button type="button" class="link-button" data-change-district aria-expanded="@(choosing ? "true" : "false")" @onclick="() => choosing = !choosing">İlçeyi değiştir</button>
+    @if (choosing)
+    {
+        <div class="chooser"><DistrictPicker DistrictId="null" DistrictIdChanged="DistrictChosen" /></div>
+    }
+</div>
+<div class="split-main">
+<div aria-live="polite">
+    @if (done is not null)
+    {
+        <p class="notice" role="status">@done</p>
+    }
+    @if (actionProblem is not null)
+    {
+        <ErrorBox Message="@actionProblem" />
+    }
+</div>
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (needsDistrict)
+{
+    <EmptyState Title="Aramak için bir ilçe seç." Text="Oyuncu profilin olmadığı için ilçen bilinmiyor." />
+}
+else if (teams is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else
+{
+    @if (teams.Count > 0)
+    {
+        <p class="list-note"><strong data-count>@(teams.Count(t => t.Positions.Count > 0)) takım topçu arıyor</strong></p>
+        <div class="day-chips" role="group" aria-label="Mevkiye göre süz">
+            <button type="button" class="day-chip" aria-pressed="@(position is null ? "true" : "false")" @onclick="() => position = null">Hepsi</button>
+            @foreach (var option in SquadText.Positions)
+            {
+                <button type="button" class="day-chip" data-position="@option" aria-pressed="@(position == option ? "true" : "false")" @key="option"
+                        @onclick="() => position = position == option ? null : option">@AvailabilityText.Position(option)</button>
+            }
+        </div>
+    }
+    @foreach (var team in Shown)
+    {
+        <article class="answer-card" data-team="@team.Squad.Id" @key="team.Squad.Id">
+            <div class="answer-head">
+                <SquadShirt Name="@team.Squad.Name" Color="team.Squad.Color" />
+                <div><strong>@team.Squad.Name</strong><span class="muted">@team.MemberCount üye, @team.CaptainName, @team.DistrictName</span></div>
+                @if (team.Tempo is { } mood)
+                {
+                    <span class="badge badge-gray">@SquadText.Tempo(mood)</span>
+                }
+            </div>
+            <div class="team-wants">
+                <span class="badge @(team.Positions.Count > 0 ? "badge-need" : "badge-green")" data-wants>@(team.Positions.Count > 0 ? SquadText.Wanted(team.Positions) : team.PlayedRecently ? "Birlikte oynadınız" : "İlan kapandı")</span>
+                @if (team.IsMine)
+                {
+                    <span class="badge badge-green">Senin takımın</span>
+                }
+                else if (team.ApplicationId is { } id)
+                {
+                    <button type="button" class="secondary strong" data-withdraw disabled="@busy" @onclick="() => WithdrawAsync(team, id)">Geri al</button>
+                }
+                else if (team.CanApply)
+                {
+                    <button type="button" class="primary" data-apply disabled="@busy" @onclick="() => ApplyAsync(team)">Başvur</button>
+                }
+                else
+                {
+                    <span class="muted">Şu an başvuramazsın</span>
+                }
+            </div>
+            @if (team.PlayedRecently && team.Positions.Count > 0)
+            {
+                <p class="hint">Geçenlerde birlikte oynadınız.</p>
+            }
+        </article>
+    }
+    @if (teams.Count == 0)
+    {
+        <EmptyState Title="Şu an topçu arayan takım yok." Text="Kendi takımını kur, arkadaşlarını topla." />
+    }
+    else if (Shown.Count == 0)
+    {
+        <EmptyState Title="Bu mevkiyi arayan takım yok." Text="Başka bir mevki seç." />
+    }
+    <div class="own-team">
+        <strong>Aradığın yok mu?</strong>
+        <a class="button secondary strong" href="/teams/new">Takım kur</a>
+    </div>
+}
+</div>
+</div>
+
+@if (askingPosition is { } waiting)
+{
+    <PositionSheet OnClose="() => askingPosition = null" OnChosen="() => { askingPosition = null; return ApplyAsync(waiting); }" />
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private IReadOnlyList<SeekingSquad>? teams;
+    private string? problem;
+    private string? actionProblem;
+    private string? done;
+    private bool needsDistrict;
+    private bool choosing;
+    private bool busy;
+    private PositionChoice? position;
+    private SeekingSquad? askingPosition;
+
+    [SupplyParameterFromQuery(Name = "district")]
+    public int? District { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    private IReadOnlyList<SeekingSquad> Shown =>
+        [.. teams!.Where(t => position is not { } p || t.Positions.Count == 0 || t.Positions.Contains(PositionChoice.Any) || t.Positions.Contains(p))];
+
+    protected override Task OnParametersSetAsync()
+    {
+        teams = null;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        problem = null;
+        var districtId = District;
+        if (districtId is null)
+        {
+            var me = await MeApi.GetAsync(disposed.Token);
+            districtId = me?.Profile?.District.Id;
+            (needsDistrict, problem) = (me is not null && districtId is null, me is null ? "Bilgilerin yüklenemedi. Bağlantını kontrol edip tekrar dene." : null);
+        }
+        else
+        {
+            needsDistrict = false;
+        }
+
+        if (districtId is { } id)
+        {
+            var result = await SquadApi.SeekingAsync(id, disposed.Token);
+            (teams, problem) = (result.Value, result.Value is null ? SquadText.Of(result) : null);
+        }
+    }
+
+    private void DistrictChosen(int? districtId)
+    {
+        if (districtId is { } id)
+        {
+            choosing = false;
+            Navigation.NavigateTo($"/search/teams?district={id}");
+        }
+    }
+
+    private async Task ApplyAsync(SeekingSquad team)
+    {
+        (busy, done, actionProblem) = (true, null, null);
+        var result = await SquadApi.ApplyAsync(team.Squad.Id, disposed.Token);
+        busy = false;
+        if (result.Value is { Joined: true })
+        {
+            Navigation.NavigateTo($"/teams/{team.Squad.Id}");
+            return;
+        }
+
+        if (result.Error?.Code == "profile.position_required")
+        {
+            askingPosition = team;
+            return;
+        }
+
+        (done, actionProblem) = result.Value is not null
+            ? ($"{team.Squad.Name} takımına başvurdun. Cevap gelince haber veririz.", null)
+            : ((string?)null, SquadText.Of(result));
+        await LoadAsync();
+    }
+
+    private async Task WithdrawAsync(SeekingSquad team, Guid applicationId)
+    {
+        (busy, done, actionProblem) = (true, null, null);
+        var result = await SquadApi.WithdrawApplicationAsync(applicationId, disposed.Token);
+        busy = false;
+        (done, actionProblem) = result.Succeeded ? ($"{team.Squad.Name} başvurun geri alındı.", null) : ((string?)null, SquadText.Of(result));
+        await LoadAsync();
+    }
+}
