@@ -44,6 +44,9 @@ public class HalisahaDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     public DbSet<SquadInvitation> SquadInvitations => Set<SquadInvitation>();
     public DbSet<SquadAnswer> SquadAnswers => Set<SquadAnswer>();
     public DbSet<SquadReport> SquadReports => Set<SquadReport>();
+    public DbSet<SquadAd> SquadAds => Set<SquadAd>();
+    public DbSet<SquadOffer> SquadOffers => Set<SquadOffer>();
+    public DbSet<MatchPairing> MatchPairings => Set<MatchPairing>();
 
     /// <summary>
     /// "Etkin profil" (Dilim 26 Parti 2): silinmemiş ve askıda değil (<see cref="PlayerProfile.IsActive"/>'in SQL'i). Profil gerektiren
