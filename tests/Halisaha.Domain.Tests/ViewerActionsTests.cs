@@ -20,7 +20,7 @@ public class ViewerActionsTests
     public enum Setup
     {
         Stranger, Organizer, Participant, PresentParticipant, PendingApplication, PendingInvitation, RejectedApplication,
-        DeclinedInvitation, WithdrawnApplication, RemovedFromRoster,
+        DeclinedInvitation, WithdrawnApplication, RemovedFromRoster, StrangerToUnlisted,
     }
 
     public static TheoryData<Stage, Setup> Every()
@@ -212,7 +212,8 @@ public class ViewerActionsTests
             pending is null ? null : new PendingRequestFact(pending.Id, pending.Type),
             s.History.Any(r => r.Type == RequestType.Application && r.Status == RequestStatus.Rejected),
             s.Match.ParticipationOf(s.Viewer)?.Attendance == Attendance.Present,
-            s.History.Any(r => r.Status == RequestStatus.Removed));
+            s.History.Any(r => r.Status == RequestStatus.Removed),
+            s.Match.IsListed);
     }
 
     private static Scenario Build(Stage stage, Setup setup)
@@ -222,6 +223,11 @@ public class ViewerActionsTests
         // Dolu maç: 4 kişilik, 2 dışarıdan + organizatör + bir kişi (Mert kadrodaysa o, değilse Emre).
         var match = stage == Stage.Full ? TestData.OpenMatch(capacity: 4, externalPlayerCount: 2) : TestData.OpenMatch();
         var viewer = setup == Setup.Organizer ? TestData.Organizer : Mert;
+        if (setup == Setup.StrangerToUnlisted) // Karar 42: takım maçı, boş yer ilanda değil
+        {
+            match.BelongTo(Guid.NewGuid());
+        }
+
         var history = new List<MatchRequest>();
 
         if (setup is Setup.Participant or Setup.PresentParticipant)

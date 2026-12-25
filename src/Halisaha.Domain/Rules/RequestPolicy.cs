@@ -27,6 +27,12 @@ public static class RequestPolicy
         EnsureClientSource(source);
 
         // Who: the applicant is the signed-in user, so there is nothing to check.
+        // Karar 42: a team match takes applications only while its manager has listed the open spots.
+        if (match is { Status: MatchStatus.Open, IsListed: false } && !match.HasStarted(now) && !match.IsParticipant(playerId))
+        {
+            throw SquadErrors.NotListed();
+        }
+
         return Send(match, playerId, RequestType.Application, pairHistory, now, source);
     }
 

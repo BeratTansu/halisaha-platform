@@ -74,7 +74,38 @@ public enum NotificationType
 
     // Dilim 38: organizatör saati, sahayı ya da ücreti değiştirdi.
     MatchChanged = 24,
+
+    // Karar 42: takım olayları; maça bağlı değiller, takımları var (Notification.SquadId).
+    SquadInvitationReceived = 25,
+    SquadInvitationAccepted = 26,
+    SquadMemberJoined = 27,
+    SquadMemberLeft = 28,
+    SquadMemberRemoved = 29,
+    SquadCaptaincyReceived = 30,
+    SquadDeputyChosen = 31,
+    SquadClosed = 32,
+    SquadClosedByAdmin = 33,
+    SquadNameReset = 34,
+
+    // Karar 42: takım maçı. "Var mısın?", kadro açıklanınca iki cevap, yöneticilere "kadroyu seç", maçı devralana haber.
+    SquadMatchCall = 35,
+    SquadRosterChosen = 36,
+    SquadRosterNotChosen = 37,
+    SquadRosterReminder = 38,
+    MatchHandedOver = 39,
 }
+
+/// <summary>Takımdaki rol (Karar 42). Sayının sırası yetkinin sırasıdır: kaptan önce. Sayı olarak saklanır: yalnızca sona eklenir.</summary>
+public enum SquadRole { Captain = 1, Deputy = 2, Player = 3 }
+
+/// <summary>Takım davetinin saklanan durumu; kabul edilen satır silinir. Sayı olarak saklanır.</summary>
+public enum SquadInvitationStatus { Pending = 1, Rejected = 2 }
+
+/// <summary>
+/// Maçın havası (Karar 42), isteğe bağlı: Keyfine, Dengeli, Rekabetçi. Aramada süzer; öneriyi ve dengelemeyi etkilemez. Sayı olarak
+/// saklanır: yeniden numaralanmaz, yalnızca sona eklenir.
+/// </summary>
+public enum Tempo { Casual = 1, Balanced = 2, Competitive = 3 }
 
 /// <summary>Sahanın üstü (Dilim 36c). <c>Both</c>: işletmede ikisi de var. Bilinmiyorsa boş. Sayı olarak saklanır: yalnızca sona eklenir.</summary>
 public enum VenueCover { Open = 1, Covered = 2, Both = 3 }
@@ -94,6 +125,11 @@ public enum AdminActionType
     ReportReviewed = 7,
     SuggestionApproved = 8,
     SuggestionDeclined = 9,
+
+    // Karar 42: bildirilen takım.
+    SquadNameReset = 10,
+    SquadClosed = 11,
+    SquadReportDismissed = 12,
 }
 
 /// <summary>Bir arkadaşlığın nasıl kurulduğu (Dilim 26): kodla gönderilen istek kabul edildi ya da davet bağlantısı. Sayı olarak saklanır.</summary>

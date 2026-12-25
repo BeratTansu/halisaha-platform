@@ -50,6 +50,27 @@ public class Match : INotificationSource
     /// <summary>"Maçın yaklaşıyor" gitti (Dilim 35), bir kez.</summary>
     public DateTimeOffset? ReminderSentAt { get; private set; }
 
+    /// <summary>Maçın havası (Karar 42), isteğe bağlı. Yalnızca bilgi ve arama süzgeci.</summary>
+    public Tempo? Tempo { get; private set; }
+
+    /// <summary>
+    /// Takım maçıysa takımı (Karar 42). Üyelere "var mısın?" sorulur, kadroyu yönetici seçer (<see cref="SquadRosters"/>); kapasite, yoklama,
+    /// puan ve istatistik her maçtaki gibi.
+    /// </summary>
+    public Guid? SquadId { get; private set; }
+
+    /// <summary>
+    /// Aramada görünür ve başvuru alır mı. Takım maçı kapalı başlar: yerler önce üyelerin, boş kalanı yönetici ilana çıkarır. Yer dolunca
+    /// kapanır; sonradan açılan yere kendiliğinden başvuru gelmez. Takımı olmayan maçta hep doğru.
+    /// </summary>
+    public bool IsListed { get; private set; } = true;
+
+    /// <summary>Takım kadrosunun ilk açıklandığı an; boşsa üyeler hâlâ bekliyor.</summary>
+    public DateTimeOffset? RosterAnnouncedAt { get; private set; }
+
+    /// <summary>"Kadroyu seç" hatırlatması gitti, bir kez.</summary>
+    public DateTimeOffset? RosterReminderSentAt { get; private set; }
+
     /// <summary>Organizatörün seçtiği diziliş (Dilim 16); boşsa kural seçer. Rakipli maçta yalnızca A.</summary>
     public Formation? FormationA { get; private set; }
 
@@ -159,6 +180,15 @@ public class Match : INotificationSource
         }
 
         _participations.Add(new MatchParticipation(Id, playerId, now));
+        CloseListingIfFull();
+    }
+
+    private void CloseListingIfFull()
+    {
+        if (SquadId is not null && IsFull)
+        {
+            IsListed = false;
+        }
     }
 
     public void Withdraw(Guid playerId, DateTimeOffset now)
@@ -574,6 +604,62 @@ public class Match : INotificationSource
         }
     }
 
+    private static void EnsureValidTempo(Tempo? tempo)
+    {
+        if (tempo is { } given && !Enum.IsDefined(given))
+        {
+            throw DomainException.Validation("match.invalid_tempo", "Tempo must be one of the defined values.");
+        }
+    }
+
+    // ---- Takım maçı (Karar 42). Kim ve ne zaman soruları SquadRosters'ta; burası yalnızca maçın kendi hâlini korur. ----
+
+    /// <summary>Yeni açılan maçı takıma bağlar; bir kez.</summary>
+    internal void BelongTo(Guid squadId)
+    {
+        if (SquadId is not null || squadId == Guid.Empty)
+        {
+            throw new InvalidOperationException($"Match {Id} cannot be bound to team {squadId}.");
+        }
+
+        (SquadId, IsListed) = (squadId, false);
+    }
+
+    internal void AnnounceRoster(bool listOpenSpots, DateTimeOffset now)
+    {
+        RosterAnnouncedAt ??= now;
+        IsListed = listOpenSpots && !IsFull;
+    }
+
+    /// <summary>Kadrodan çıkarır, haber vererek; istekle girmemiş üye için (<see cref="RemoveParticipant"/> organizatörün komutudur).</summary>
+    internal void DropFromRoster(Guid playerId, Guid actorId, DateTimeOffset now)
+    {
+        _participations.Remove(ParticipationOf(playerId)!);
+        Notify(NotificationType.RemovedFromRoster, playerId, actorId, now);
+    }
+
+    /// <summary>
+    /// Organizatör değişir. <paramref name="oldLeaves"/>: eskisi maçtan da çıkar (hesabı gitti ya da takımdan ayrıldı), yeni organizatör
+    /// kadroda değilse onun boşalan yerine girer; organizatör her zaman kadrodadır.
+    /// </summary>
+    internal void HandOver(Guid successor, bool oldLeaves, DateTimeOffset now)
+    {
+        if (oldLeaves)
+        {
+            _participations.Remove(ParticipationOf(OrganizerUserId)!);
+        }
+
+        if (!IsParticipant(successor))
+        {
+            AddParticipant(successor, now);
+        }
+
+        OrganizerUserId = successor;
+        Notify(NotificationType.MatchHandedOver, successor, actorUserId: null, now);
+    }
+
+    internal void MarkRosterReminded(DateTimeOffset now) => RosterReminderSentAt = now;
+
     /// <summary>Düzenlenebilir mi (Dilim 38): Kim (403) → Ne zaman (409, açık ve başlamamış).</summary>
     public void EnsureCanEdit(Guid actorId, DateTimeOffset now)
     {
@@ -589,7 +675,7 @@ public class Match : INotificationSource
     /// <param name="pendingPlayers">Bekleyen başvuru ve davetlerin oyuncuları: eski saate göre istemiş ya da çağrılmışlardı.</param>
     public void Edit(
         Guid actorId, int venueId, DateTimeOffset startsAt, string? description, int? pricePerPlayer,
-        IReadOnlyCollection<Guid> pendingPlayers, DateTimeOffset now)
+        IReadOnlyCollection<Guid> pendingPlayers, DateTimeOffset now, Tempo? tempo = null)
     {
         ArgumentNullException.ThrowIfNull(pendingPlayers);
         EnsureCanEdit(actorId, now);
@@ -601,6 +687,7 @@ public class Match : INotificationSource
 
         var cleaned = CleanDescription(description);
         EnsureValidPrice(pricePerPlayer);
+        EnsureValidTempo(tempo);
 
         var tell = newStart != StartsAt || venueId != VenueId || pricePerPlayer != PricePerPlayer;
         if (newStart != StartsAt && now < newStart - MatchRules.ReminderBefore)
@@ -608,7 +695,12 @@ public class Match : INotificationSource
             ReminderSentAt = null;
         }
 
-        (VenueId, StartsAt, Description, PricePerPlayer) = (venueId, newStart, cleaned, pricePerPlayer);
+        if (newStart != StartsAt && now < newStart - SquadRosters.ReminderBefore)
+        {
+            RosterReminderSentAt = null;
+        }
+
+        (VenueId, StartsAt, Description, PricePerPlayer, Tempo) = (venueId, newStart, cleaned, pricePerPlayer, tempo);
         if (tell)
         {
             foreach (var playerId in _participations.Select(p => p.PlayerId).Union(pendingPlayers))
@@ -650,7 +742,12 @@ public class Match : INotificationSource
             return null;
         }
 
-        var next = Create(OrganizerUserId, VenueId, Type, WeeklyMatches.NextStart(StartsAt, now), Capacity, 0, Description, now, PricePerPlayer);
+        var next = Create(OrganizerUserId, VenueId, Type, WeeklyMatches.NextStart(StartsAt, now), Capacity, 0, Description, now, PricePerPlayer, Tempo);
+        if (SquadId is { } squadId)
+        {
+            next.BelongTo(squadId);
+        }
+
         (next.RepeatsWeekly, next.PreviousMatchId) = (true, Id);
         (RepeatsWeekly, NextOpenedAt) = (false, now);
         next.Notify(NotificationType.WeeklyOpened, OrganizerUserId, actorUserId: null, now);
@@ -702,7 +799,8 @@ public class Match : INotificationSource
         return true;
     }
 
-    public void Cancel(Guid actorId, DateTimeOffset now)
+    /// <param name="alsoTell">Takım maçında "varım" deyip kadroda olmayanlar: akşamlarını ayırmışlardı.</param>
+    public void Cancel(Guid actorId, DateTimeOffset now, IReadOnlyCollection<Guid>? alsoTell = null)
     {
         EnsureOrganizer(actorId);
 
@@ -714,9 +812,9 @@ public class Match : INotificationSource
 
         // Kadrodaki herkes (organizatör kendisi hariç; Notify onu zaten atlar). Bekleyen başvuru ve davet sahipleri
         // bildirilmez: istekleri listede "kapandı" görünür (Karar 9). Hesap silmeden doğan iptal de buradan geçer (21-4 A).
-        foreach (var participation in _participations)
+        foreach (var playerId in _participations.Select(p => p.PlayerId).Union(alsoTell ?? []))
         {
-            Notify(NotificationType.MatchCancelled, participation.PlayerId, actorId, now);
+            Notify(NotificationType.MatchCancelled, playerId, actorId, now);
         }
     }
 
@@ -938,9 +1036,10 @@ public class Match : INotificationSource
         int externalPlayerCount,
         string? description,
         DateTimeOffset now,
-        int? pricePerPlayer = null)
+        int? pricePerPlayer = null,
+        Tempo? tempo = null)
     {
-        return Create(organizerUserId, venueId, type, startsAt, capacity, externalPlayerCount, guests: null, description, now, pricePerPlayer);
+        return Create(organizerUserId, venueId, type, startsAt, capacity, externalPlayerCount, guests: null, description, now, pricePerPlayer, tempo);
     }
 
     /// <summary>Dilim 17: +1'ler adı ve pozisyonuyla (ikisi de isteğe bağlı). Yeni maçta Id'li +1 olmaz (409).</summary>
@@ -953,10 +1052,11 @@ public class Match : INotificationSource
         IReadOnlyList<GuestEntry> guests,
         string? description,
         DateTimeOffset now,
-        int? pricePerPlayer = null)
+        int? pricePerPlayer = null,
+        Tempo? tempo = null)
     {
         ArgumentNullException.ThrowIfNull(guests);
-        return Create(organizerUserId, venueId, type, startsAt, capacity, guests.Count, guests, description, now, pricePerPlayer);
+        return Create(organizerUserId, venueId, type, startsAt, capacity, guests.Count, guests, description, now, pricePerPlayer, tempo);
     }
 
     private static Match Create(
@@ -969,7 +1069,8 @@ public class Match : INotificationSource
         IReadOnlyList<GuestEntry>? guests,
         string? description,
         DateTimeOffset now,
-        int? pricePerPlayer = null)
+        int? pricePerPlayer = null,
+        Tempo? tempo = null)
     {
         if (organizerUserId == Guid.Empty)
         {
@@ -982,6 +1083,7 @@ public class Match : INotificationSource
 
         description = CleanDescription(description);
         EnsureValidPrice(pricePerPlayer);
+        EnsureValidTempo(tempo);
 
         var match = new Match
         {
@@ -995,6 +1097,7 @@ public class Match : INotificationSource
             Capacity = capacity,
             Description = description,
             PricePerPlayer = pricePerPlayer,
+            Tempo = tempo,
             Status = MatchStatus.Open,
             CreatedAt = now,
         };
