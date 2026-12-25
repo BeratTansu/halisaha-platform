@@ -251,8 +251,12 @@ public class Squad : INotificationSource
                 .FirstOrDefault();
             if (next is null)
             {
-                // Kapanan takımın satırında kaptan kalır; silinen hesap orada da "Silinmiş oyuncu" görünür.
                 ClosedAt = now;
+                if (!keepMembership)
+                {
+                    _members.Remove(leaver);
+                }
+
                 return;
             }
 

@@ -67,6 +67,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationStore, NotificationStore>();
         services.AddScoped<IFriendRepository, FriendRepository>();
         services.AddScoped<IFriendQueries, FriendQueries>();
+        services.AddScoped<ISquadRepository, SquadRepository>();
         services.AddScoped<IReportStore, ReportStore>();
         services.AddScoped<ISuspensionStore, SuspensionStore>();
         services.AddScoped<IAvailabilityRepository, AvailabilityRepository>();

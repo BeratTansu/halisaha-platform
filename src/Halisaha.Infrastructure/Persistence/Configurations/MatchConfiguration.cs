@@ -70,6 +70,15 @@ public class MatchConfiguration : IEntityTypeConfiguration<Match>
         // Arka plan işi 10 dakikada bir sorar; tekrar eden maç az, index yalnızca onları tutar.
         builder.HasIndex(m => m.StartsAt, "IX_Matches_StartsAt_RepeatsWeekly").HasFilter("\"RepeatsWeekly\"");
 
+        // Karar 42: takım maçı. Takım satırı silinmez (kapanır). IsListed'in varsayılanı doğru: şemayı günceller güncellemez çalışan eski
+        // sürüm kolonu bilmeden maç açar. Sentinel de doğru: EF "yanlış"ı varsayılan sanıp yazmadan geçmesin.
+        builder.HasOne<Squad>()
+               .WithMany()
+               .HasForeignKey(m => m.SquadId)
+               .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(m => new { m.SquadId, m.StartsAt }, "IX_Matches_SquadId_StartsAt").HasFilter("\"SquadId\" IS NOT NULL");
+        builder.Property(m => m.IsListed).HasDefaultValue(true).HasSentinel(true);
+
         builder.HasMany(m => m.Participations)
                .WithOne()
                .HasForeignKey(p => p.MatchId)

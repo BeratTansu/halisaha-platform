@@ -38,6 +38,13 @@ public class HalisahaDbContext : IdentityDbContext<ApplicationUser, IdentityRole
 
     public DbSet<ChatDelivery> ChatDeliveries => Set<ChatDelivery>();
 
+    // Karar 42: kalıcı takım.
+    public DbSet<Squad> Squads => Set<Squad>();
+    public DbSet<SquadLink> SquadLinks => Set<SquadLink>();
+    public DbSet<SquadInvitation> SquadInvitations => Set<SquadInvitation>();
+    public DbSet<SquadAnswer> SquadAnswers => Set<SquadAnswer>();
+    public DbSet<SquadReport> SquadReports => Set<SquadReport>();
+
     /// <summary>
     /// "Etkin profil" (Dilim 26 Parti 2): silinmemiş ve askıda değil (<see cref="PlayerProfile.IsActive"/>'in SQL'i). Profil gerektiren
     /// her soru, listeler ve arama bunu kullanır; tanım tek yerde, yeni bir durum eklenirse tek satır değişir. Sorgunun içinde

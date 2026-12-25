@@ -98,6 +98,18 @@ internal sealed class AccountStore(HalisahaDbContext context) : IAccountStore
             .Where(r => r.UserId == userId)
             .ExecuteDeleteAsync(cancellationToken);
 
+        // Karar 42 (KVKK envanteri): cevapları, iki yöndeki takım davetleri ve "çıkarıldı" kayıtları. Açık takımlardaki üyeliğini Squad.Depart
+        // kaldırdı; kapanmış takımların satırında kalan üyelik de gider. Takım bildirimi kalır, kimin yaptığı gider.
+        await context.SquadAnswers.Where(a => a.PlayerId == userId).ExecuteDeleteAsync(cancellationToken);
+        await context.SquadInvitations.Where(i => i.PlayerId == userId || i.InvitedById == userId).ExecuteDeleteAsync(cancellationToken);
+        await context.Set<SquadRemoval>().Where(r => r.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        await context.Set<SquadMember>()
+            .Where(m => m.UserId == userId && context.Squads.Any(s => s.Id == m.SquadId && s.ClosedAt != null))
+            .ExecuteDeleteAsync(cancellationToken);
+        await context.SquadReports
+            .Where(r => r.ReporterId == userId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(r => r.ReporterId, (Guid?)null), cancellationToken);
+
         // Dilim 37: Google bağı da gider; yoksa aynı Google hesabı silinmiş hesaba yeniden girerdi.
         await context.UserLogins.Where(l => l.UserId == userId).ExecuteDeleteAsync(cancellationToken);
 

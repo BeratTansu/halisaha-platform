@@ -36,6 +36,12 @@ public class NotificationConfiguration : IEntityTypeConfiguration<Notification>
                .HasForeignKey(n => n.MatchId)
                .OnDelete(DeleteBehavior.Restrict);
 
+        // Karar 42: takım olayları; takım satırı silinmez.
+        builder.HasOne<Squad>()
+               .WithMany()
+               .HasForeignKey(n => n.SquadId)
+               .OnDelete(DeleteBehavior.Restrict);
+
         // Liste, sayı ve "okundu" hep "bu kişinin, şu tarihten yeni" diye sorar.
         builder.HasIndex(n => new { n.RecipientUserId, n.CreatedAt }, "IX_Notifications_RecipientUserId_CreatedAt");
 
