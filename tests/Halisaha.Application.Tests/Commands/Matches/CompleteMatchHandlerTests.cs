@@ -93,5 +93,5 @@ public class CompleteMatchHandlerTests
         Assert.Equal(Position.Forward, _match.ParticipationOf(Mert)!.PlayedLine);
     }
 
-    private CompleteMatchHandler Handler(DateTimeOffset now) => new(_matches, _queries, _unitOfWork, new FixedTimeProvider(now));
+    private CompleteMatchHandler Handler(DateTimeOffset now) => new(_matches, _queries, new FakeSquadRepository(), _unitOfWork, new FixedTimeProvider(now));
 }

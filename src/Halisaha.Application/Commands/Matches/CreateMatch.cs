@@ -25,7 +25,8 @@ public sealed record CreateMatchCommand(
     int? PricePerPlayer = null,
     bool RepeatsWeekly = false,
     Tempo? Tempo = null,
-    Guid? SquadId = null)
+    Guid? SquadId = null,
+    bool SeekOpponent = false)
 {
     /// <summary>Dilim 17: +1'ler listeyle (sayı yerine). Liste yoksa <see cref="ExternalPlayerCount"/> kadar adsız +1.</summary>
     public IReadOnlyList<GuestEntry> GuestEntries => [.. (Guests ?? []).Select(g => g!.ToEntry())];
@@ -143,6 +144,12 @@ public sealed class CreateMatchHandler(
             if (command.SquadId is { } squadId)
             {
                 await OpenForSquadAsync(match, squadId, ct);
+            }
+
+            // Karar 42-4: sahası hazır maç "Rakip bul"a da çıkar. Takımsız ya da karma maçta 409 match.cannot_seek_opponent.
+            if (command.SeekOpponent)
+            {
+                match.SeekOpponent(seek: true, timeProvider.GetUtcNow());
             }
 
             matches.Add(match);

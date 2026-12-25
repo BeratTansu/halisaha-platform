@@ -101,7 +101,12 @@ internal sealed class SquadQueries(HalisahaDbContext context) : ISquadQueries
                 context.Squads.Where(s => s.Id == squadId).SelectMany(s => s.Members).Count(x => m.Participations.Any(p => p.PlayerId == x.UserId)
                     || context.SquadAnswers.Any(a => a.MatchId == m.Id && a.PlayerId == x.UserId && a.IsComing)),
                 context.Squads.Where(s => s.Id == squadId).SelectMany(s => s.Members).Count(x => !m.Participations.Any(p => p.PlayerId == x.UserId)
-                    && !context.SquadAnswers.Any(a => a.MatchId == m.Id && a.PlayerId == x.UserId))))
+                    && !context.SquadAnswers.Any(a => a.MatchId == m.Id && a.PlayerId == x.UserId)))
+            {
+                Opponent = context.Squads.Where(s => m.PairingId != null && context.Matches.Any(o => o.PairingId == m.PairingId && o.Id != m.Id && o.SquadId == s.Id))
+                    .Select(s => new SquadBadge(s.Id, s.Name, s.Color)).FirstOrDefault(),
+                SeeksOpponent = m.SeeksOpponentSince != null,
+            })
             .ToListAsync(cancellationToken);
 
         var oldest = now - SquadInvitation.Lifetime;
@@ -114,9 +119,24 @@ internal sealed class SquadQueries(HalisahaDbContext context) : ISquadQueries
                      select new SquadPendingInvitationResult(invitation.Id, user.ShortName, invitation.CreatedAt + SquadInvitation.Lifetime))
                 .ToListAsync(cancellationToken);
 
+        var last = await (from match in context.Matches
+                          where match.SquadId == squadId && match.Pairing!.ScoreAgreedAt != null
+                          from opponent in context.Matches.Where(o => o.PairingId == match.PairingId && o.Id != match.Id)
+                          join other in context.Squads on opponent.SquadId equals other.Id
+                          orderby match.StartsAt descending
+                          select new SquadLastResult(
+                              match.Id, new SquadBadge(other.Id, other.Name, other.Color), match.ScoreA!.Value, match.ScoreB!.Value, match.StartsAt))
+            .Take(5).ToListAsync(cancellationToken);
+
         return new SquadDetailResult(
             squadId, header.Name, header.Color, header.DistrictId, header.DistrictName, header.ProvinceId, header.Tempo, role, header.Played, members,
-            upcoming, invitations);
+            upcoming, invitations)
+        {
+            Record = (await OpponentQueries.RecordsOf(context, [squadId]).SingleAsync(cancellationToken)).Record,
+            LastResults = last,
+            OffersToAnswer = !manages ? 0 : await context.SquadOffers.CountAsync(
+                o => o.ToSquadId == squadId && o.Status == SquadOfferStatus.Pending && o.ExpiresAt > now, cancellationToken),
+        };
     }
 
     public async Task<(Guid Id, DateTimeOffset ExpiresAt, int JoinedCount)?> GetActiveLinkAsync(
@@ -256,8 +276,39 @@ internal sealed class SquadQueries(HalisahaDbContext context) : ISquadQueries
             next is null ? 0 : await mine.CountAsync(cancellationToken),
             [.. questions.Select(q => new HomeQuestion(
                 q.Id, q.Squad, q.Type, MatchSizes.TeamSizeOf(q.Type, q.Capacity), q.StartsAt, q.VenueName, q.DistrictName, q.Coming))],
-            rosters, approvals);
+            rosters, approvals)
+        {
+            Offers = await ListOffersAsync(userId, now, cancellationToken),
+            ScoresToApprove = await ListScoresAsync(userId, now - MatchRules.StatsApprovalWindow, cancellationToken),
+        };
     }
+
+    private async Task<IReadOnlyList<HomeOffers>> ListOffersAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken) =>
+        await context.Squads
+            .Where(s => s.ClosedAt == null && s.Members.Any(m => m.UserId == userId && m.Role != SquadRole.Player)
+                && context.SquadOffers.Any(o => o.ToSquadId == s.Id && o.Status == SquadOfferStatus.Pending && o.ExpiresAt > now))
+            .OrderBy(s => s.Name).ThenBy(s => s.Id)
+            .Select(s => new HomeOffers(
+                new SquadBadge(s.Id, s.Name, s.Color),
+                context.SquadOffers.Count(o => o.ToSquadId == s.Id && o.Status == SquadOfferStatus.Pending && o.ExpiresAt > now)))
+            .Take(MaxOnHome).ToListAsync(cancellationToken);
+
+    private async Task<IReadOnlyList<HomeScoreToApprove>> ListScoresAsync(Guid userId, DateTimeOffset since, CancellationToken cancellationToken) =>
+        await (from match in context.Matches
+               where match.PairingId != null && match.Pairing!.ScoreBy != null && match.Pairing.ScoreAgreedAt == null
+                     && match.Pairing.ScoreBy != match.PairingSide
+                     && match.Pairing.Matches.Any(m => m.CompletedAt != null) && !match.Pairing.Matches.Any(m => m.CompletedAt < since)
+                     && (match.OrganizerUserId == userId
+                         || context.Squads.Any(s => s.Id == match.SquadId && s.ClosedAt == null
+                             && s.Members.Any(m => m.UserId == userId && m.Role != SquadRole.Player)))
+               from opponent in context.Matches.Where(o => o.PairingId == match.PairingId && o.Id != match.Id)
+               join other in context.Squads on opponent.SquadId equals other.Id
+               orderby match.StartsAt descending
+               select new HomeScoreToApprove(
+                   match.Id, other.Name,
+                   match.PairingSide == Team.A ? match.Pairing!.ScoreA!.Value : match.Pairing!.ScoreB!.Value,
+                   match.PairingSide == Team.A ? match.Pairing!.ScoreB!.Value : match.Pairing!.ScoreA!.Value, match.StartsAt))
+            .Take(MaxOnHome).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<ReportedSquadResult>> ListReportedAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
         await context.Squads

@@ -42,16 +42,19 @@ public sealed record RatingSheetResponse(
                 mvp.VotableUntil,
                 mvp.MyVote is { } vote ? new MvpCandidateRef(vote.PlayerId, vote.GuestId) : null,
                 mvp.OrganizerName,
-                [.. mvp.Candidates.Select(c => new MvpCandidateResponse(c.PlayerId, c.GuestId, c.DisplayName))])
+                [.. mvp.Candidates.Select(c => new MvpCandidateResponse(c.PlayerId, c.GuestId, c.DisplayName, c.OpponentName))],
+                mvp.OpensAt)
             : null);
 }
 
 public sealed record MvpSheetResponse(
-    bool CanVote, DateTimeOffset? VotableUntil, MvpCandidateRef? MyVote, string OrganizerName, IReadOnlyList<MvpCandidateResponse> Candidates);
+    bool CanVote, DateTimeOffset? VotableUntil, MvpCandidateRef? MyVote, string OrganizerName, IReadOnlyList<MvpCandidateResponse> Candidates,
+    DateTimeOffset? OpensAt = null);
 
 public sealed record MvpCandidateRef(Guid? PlayerId, Guid? GuestId);
 
-public sealed record MvpCandidateResponse(Guid? PlayerId, Guid? GuestId, string? DisplayName);
+/// <summary><c>opponentName</c>: rakip takımın adayıysa takımının adı (Karar 42-7), kendi takımımda null.</summary>
+public sealed record MvpCandidateResponse(Guid? PlayerId, Guid? GuestId, string? DisplayName, string? OpponentName = null);
 
 /// <summary><c>POST /api/matches/{id}/mvp-vote</c> gövdesi (Dilim 22): <c>{ playerId }</c> ya da <c>{ guestId }</c>, tam biri.</summary>
 public sealed record MvpVoteRequest(Guid? PlayerId, Guid? GuestId)

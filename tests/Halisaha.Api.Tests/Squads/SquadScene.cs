@@ -12,6 +12,8 @@ public sealed class SquadScene(ApiFixture fixture) : IAsyncDisposable
 {
     private int _venueId;
 
+    public int VenueId => _venueId;
+
     public MatchScenario Scene { get; } = new(fixture);
 
     /// <summary>Kendi ilçesi: aramada yalnızca bu testin maçları görünür.</summary>

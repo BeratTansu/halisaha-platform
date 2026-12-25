@@ -78,7 +78,12 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                      s.Members.Count(m => match.Participations.Any(p => p.PlayerId == m.UserId)
                          || context.SquadAnswers.Any(a => a.MatchId == match.Id && a.PlayerId == m.UserId && a.IsComing)),
                      s.Members.Count(m => !match.Participations.Any(p => p.PlayerId == m.UserId)
-                         && !context.SquadAnswers.Any(a => a.MatchId == match.Id && a.PlayerId == m.UserId))))
+                         && !context.SquadAnswers.Any(a => a.MatchId == match.Id && a.PlayerId == m.UserId)))
+                 {
+                     OpponentMatchId = context.Matches.Where(o => match.PairingId != null && o.PairingId == match.PairingId && o.Id != match.Id)
+                         .Select(o => (Guid?)o.Id).FirstOrDefault(),
+                     SeeksOpponent = match.SeeksOpponentSince != null,
+                 })
                  .FirstOrDefault(),
              RepeatsWeekly = match.RepeatsWeekly,
              NextWeekOpened = match.NextOpenedAt != null,
@@ -86,11 +91,13 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                  && r.Source == RequestSource.Weekly && r.Status == RequestStatus.Pending),
              ViewerIsCalled = context.MatchRequests.Any(r => r.MatchId == match.Id && r.PlayerId == viewerId
                  && r.Source == RequestSource.Weekly && r.Status == RequestStatus.Pending),
-             MvpWinners = match.Mvps
+             // Karar 42-7: bağlı maçta tek sonuç; kazananın satırı kendi takımının maçında durur.
+             MvpWinners = context.Matches.Where(o => o.Id == match.Id || (match.PairingId != null && o.PairingId == match.PairingId))
+                 .SelectMany(o => o.Mvps)
                  .Select(x => new MvpWinnerResult(
                      x.PlayerId != null
                          ? context.Users.Where(u => u.Id == x.PlayerId).Select(u => u.ShortName).FirstOrDefault()
-                         : match.Guests.Where(g => g.Id == x.GuestId).Select(g => g.DisplayName).FirstOrDefault(),
+                         : context.MatchGuests.Where(g => g.Id == x.GuestId).Select(g => g.DisplayName).FirstOrDefault(),
                      x.GuestId != null))
                  .ToList(),
          })
@@ -249,6 +256,18 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                 MvpRevealedAt = m.MvpRevealedAt,
                 MyVotePlayerId = context.MvpVotes.Where(v => v.MatchId == m.Id && v.VoterId == raterId).Select(v => v.CandidatePlayerId).FirstOrDefault(),
                 MyVoteGuestId = context.MvpVotes.Where(v => v.MatchId == m.Id && v.VoterId == raterId).Select(v => v.CandidateGuestId).FirstOrDefault(),
+                // Karar 42-7: bağlı maçta rakip takımın "geldi" olanları da aday; oylama penceresi ortak.
+                IsPaired = m.PairingId != null,
+                Opponent = context.Matches.Where(o => m.PairingId != null && o.PairingId == m.PairingId && o.Id != m.Id)
+                    .Select(o => new OpponentMvpRow(
+                        o.CompletedAt, context.Squads.Where(s => s.Id == o.SquadId).Select(s => s.Name).FirstOrDefault() ?? "",
+                        (from participation in o.Participations
+                         join player in context.Users on participation.PlayerId equals player.Id
+                         where participation.Attendance == Attendance.Present
+                         orderby participation.JoinedAt, participation.PlayerId
+                         select new MvpGuestRow(participation.PlayerId, player.ShortName)).ToList(),
+                        o.Guests.OrderBy(x => x.Ordinal).Select(x => new MvpGuestRow(x.Id, x.DisplayName)).ToList()))
+                    .FirstOrDefault(),
             })
             .SingleOrDefaultAsync(cancellationToken);
 

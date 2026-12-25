@@ -231,6 +231,28 @@ public static class DependencyInjection
         // Kalıcı takım (Karar 42).
         services.AddScoped<Commands.Squads.SquadSteps>();
         services.AddScoped<Commands.Squads.SquadDepartures>();
+        services.AddScoped<Commands.Opponents.OfferSteps>();
+        services.AddScoped<Commands.Opponents.GameSteps>();
+        services.AddScoped<Commands.Opponents.PostSquadAdHandler>();
+        services.AddScoped<Commands.Opponents.CloseSquadAdHandler>();
+        services.AddScoped<Commands.Opponents.RenewOfferCodeHandler>();
+        services.AddScoped<Commands.Opponents.SendOfferHandler>();
+        services.AddScoped<Commands.Opponents.RejectOfferHandler>();
+        services.AddScoped<Commands.Opponents.WithdrawOfferHandler>();
+        services.AddScoped<Commands.Opponents.CounterOfferHandler>();
+        services.AddScoped<Commands.Opponents.AcceptOfferHandler>();
+        services.AddScoped<Commands.Opponents.SeekOpponentHandler>();
+        services.AddScoped<Commands.Opponents.ConfirmVenueHandler>();
+        services.AddScoped<Commands.Opponents.ProposeChangeHandler>();
+        services.AddScoped<Commands.Opponents.AnswerChangeHandler>();
+        services.AddScoped<Commands.Opponents.ApproveScoreHandler>();
+        services.AddScoped<Commands.Opponents.SendBookingRemindersHandler>();
+        services.AddScoped<Commands.Opponents.AcceptSilentScoresHandler>();
+        services.AddScoped<Commands.Opponents.CleanUpOpponentDataHandler>();
+        services.AddScoped<Queries.Opponents.SearchOpponentsHandler>();
+        services.AddScoped<Queries.Opponents.GetSquadBoardHandler>();
+        services.AddScoped<Queries.Opponents.GetOfferTargetHandler>();
+        services.AddScoped<Queries.Opponents.GetPairingHandler>();
         services.AddScoped<Commands.Squads.CreateSquadHandler>();
         services.AddScoped<Commands.Squads.EditSquadHandler>();
         services.AddScoped<Commands.Squads.CloseSquadHandler>();

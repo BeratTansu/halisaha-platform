@@ -69,6 +69,8 @@ public static class DependencyInjection
         services.AddScoped<IFriendQueries, FriendQueries>();
         services.AddScoped<ISquadRepository, SquadRepository>();
         services.AddScoped<ISquadQueries, SquadQueries>();
+        services.AddScoped<IOpponentRepository, OpponentRepository>();
+        services.AddScoped<IOpponentQueries, OpponentQueries>();
         services.AddScoped<IReportStore, ReportStore>();
         services.AddScoped<ISuspensionStore, SuspensionStore>();
         services.AddScoped<IAvailabilityRepository, AvailabilityRepository>();

@@ -27,12 +27,29 @@ public sealed record SquadPendingInvitationResult(Guid Id, string DisplayName, D
 /// <param name="Coming">Kaç üye "varım" dedi. Kimin dediğini yalnızca yönetici, kadro seçerken görür.</param>
 public sealed record SquadMatchResult(
     Guid MatchId, MatchType Type, DateTimeOffset StartsAt, int Capacity, int RosterCount, string VenueName, string DistrictName,
-    bool? MyAnswer, bool OnRoster, bool IsOrganizer, bool IsAnnounced, int Coming, int Waiting);
+    bool? MyAnswer, bool OnRoster, bool IsOrganizer, bool IsAnnounced, int Coming, int Waiting)
+{
+    /// <summary>Platformdaki rakip; yoksa <c>null</c>.</summary>
+    public SquadBadge? Opponent { get; init; }
+
+    public bool SeeksOpponent { get; init; }
+}
 
 /// <summary>Takım sayfası; yalnızca üyesine.</summary>
 public sealed record SquadDetailResult(
     Guid Id, string Name, JerseyColor Color, int DistrictId, string DistrictName, int ProvinceId, Tempo? Tempo, SquadRole MyRole, int PlayedMatches,
-    IReadOnlyList<SquadMemberResult> Members, IReadOnlyList<SquadMatchResult> Upcoming, IReadOnlyList<SquadPendingInvitationResult> Invitations);
+    IReadOnlyList<SquadMemberResult> Members, IReadOnlyList<SquadMatchResult> Upcoming, IReadOnlyList<SquadPendingInvitationResult> Invitations)
+{
+    /// <summary>Paket 2: karne ve en yeniden eskiye son 5 onaylı sonuç; saklanmaz.</summary>
+    public Opponents.SquadRecord Record { get; init; } = new(0, 0, 0, 0);
+
+    public IReadOnlyList<SquadLastResult> LastResults { get; init; } = [];
+
+    /// <summary>Cevap bekleyen rakip teklifi; yalnızca yöneticilere.</summary>
+    public int OffersToAnswer { get; init; }
+}
+
+public sealed record SquadLastResult(Guid MatchId, SquadBadge Opponent, int Us, int Them, DateTimeOffset StartsAt);
 
 /// <summary>Yöneticiye takımın bağlantısı: paylaşılacak belirteç, ne zamana kadar, kaç kişi katıldı.</summary>
 public sealed record SquadLinkResult(string Token, DateTimeOffset ExpiresAt, int JoinedCount);
@@ -62,7 +79,13 @@ public sealed record SquadRosterResult(
 
 /// <summary>Maç sayfasındaki takım bölümü. Üye olmayana yalnızca takım ve ilan durumu; sayılar ve cevap boş.</summary>
 public sealed record MatchSquadResult(
-    Guid Id, string Name, JerseyColor Color, bool IsAnnounced, bool IsListed, bool IsMember, bool CanManage, bool? MyAnswer, int? Coming, int? Waiting);
+    Guid Id, string Name, JerseyColor Color, bool IsAnnounced, bool IsListed, bool IsMember, bool CanManage, bool? MyAnswer, int? Coming, int? Waiting)
+{
+    /// <summary>Rakibin maçı (Paket 2); platformda rakip yoksa <c>null</c>. Ayrıntı <c>GET …/opponent</c>'te.</summary>
+    public Guid? OpponentMatchId { get; init; }
+
+    public bool SeeksOpponent { get; init; }
+}
 
 /// <summary>Site yöneticisine: adı bildirilmiş takım, açık bildirimleriyle.</summary>
 public sealed record ReportedSquadResult(

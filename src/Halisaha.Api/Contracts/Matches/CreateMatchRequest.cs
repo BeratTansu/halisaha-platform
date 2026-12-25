@@ -25,10 +25,11 @@ public sealed record CreateMatchRequest(
     int? PricePerPlayer = null,
     bool RepeatsWeekly = false,
     Domain.Enums.Tempo? Tempo = null,
-    Guid? SquadId = null)
+    Guid? SquadId = null,
+    bool SeekOpponent = false)
 {
     public CreateMatchCommand ToCommand(Guid actorId) =>
-        new(actorId, VenueId, Type, StartsAt, TeamSize, ExternalPlayerCount, Description, Guests, PricePerPlayer, RepeatsWeekly, Tempo, SquadId);
+        new(actorId, VenueId, Type, StartsAt, TeamSize, ExternalPlayerCount, Description, Guests, PricePerPlayer, RepeatsWeekly, Tempo, SquadId, SeekOpponent);
 
     // Açıklama serbest metin (kişisel veri içerebilir): MVC Trace log'unda görünmesin (LoginRequest kalıbı).
     private bool PrintMembers(System.Text.StringBuilder builder)

@@ -74,6 +74,14 @@ public sealed class NotificationCleanupService(IServiceScopeFactory scopes, ILog
             {
                 logger.LogInformation("Deleted {Count} team answers, invitations, links and reports past their retention.", squadData);
             }
+
+            // Karar 42, Paket 2: biten rakip ilanları ve teklifler (30 gün), iptalle çözülen bağlar.
+            var opponentData = await scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Opponents.CleanUpOpponentDataHandler>()
+                .HandleAsync(cancellationToken);
+            if (opponentData > 0)
+            {
+                logger.LogInformation("Deleted {Count} opponent ads, offers and dissolved pairings past their retention.", opponentData);
+            }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

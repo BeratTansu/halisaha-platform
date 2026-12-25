@@ -54,7 +54,12 @@ public sealed record MatchSnapshot(
 
 /// <summary>Maç sayfasındaki takım bölümünün saklanan gerçekleri. Kapanmış takımda <paramref name="Role"/> yok.</summary>
 public sealed record MatchSquadRow(
-    Guid Id, string Name, JerseyColor Color, bool IsAnnounced, bool IsListed, SquadRole? Role, bool? MyAnswer, int Coming, int Waiting);
+    Guid Id, string Name, JerseyColor Color, bool IsAnnounced, bool IsListed, SquadRole? Role, bool? MyAnswer, int Coming, int Waiting)
+{
+    public Guid? OpponentMatchId { get; init; }
+
+    public bool SeeksOpponent { get; init; }
+}
 
 /// <summary>
 /// Haftalık maç (Dilim 35). <paramref name="Repeats"/>: haftaya kendiliğinden açılacak. <paramref name="NextOpened"/>: açıldı, tekrar artık
@@ -157,6 +162,10 @@ public sealed class GetMatchHandler(IMatchQueries matches, TimeProvider timeProv
         return new Squads.MatchSquadResult(
             squad.Id, squad.Name, squad.Color, squad.IsAnnounced, squad.IsListed, isMember,
             CanManage: squad.Role is (SquadRole.Captain or SquadRole.Deputy) && state is (MatchState.Open or MatchState.Full),
-            squad.MyAnswer, isMember ? squad.Coming : null, isMember ? squad.Waiting : null);
+            squad.MyAnswer, isMember ? squad.Coming : null, isMember ? squad.Waiting : null)
+        {
+            OpponentMatchId = squad.OpponentMatchId,
+            SeeksOpponent = squad.SeeksOpponent,
+        };
     }
 }
