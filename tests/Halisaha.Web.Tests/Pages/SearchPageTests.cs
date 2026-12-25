@@ -135,7 +135,7 @@ public sealed class SearchPageTests : PageTestContext
         Assert.False(body.RootElement.TryGetProperty("radiusKm", out _)); // sunucunun varsayılanı: 10 km
         Assert.DoesNotContain("40.98", CurrentPath);
         Assert.Equal("Yakınımda", Pressed(page));
-        Assert.Equal("1,1 km", page.Find(".match-card-top .muted").TextContent);
+        Assert.Equal(" · 1,1 km", page.Find("[data-distance]").TextContent);
     }
 
     [Fact]
@@ -262,7 +262,7 @@ public sealed class SearchPageTests : PageTestContext
         var page = Open<Search>("/search");
 
         page.WaitForAssertion(() => Assert.Equal(2, page.FindAll(".match-card").Count));
-        Assert.Equal("Kişi başı 350 TL", page.FindAll(".match-card")[0].QuerySelector("[data-price]")!.TextContent);
+        Assert.Equal(" · Kişi başı 350 TL", page.FindAll(".match-card")[0].QuerySelector("[data-price]")!.TextContent);
         Assert.Null(page.FindAll(".match-card")[1].QuerySelector("[data-price]"));
         page.WaitForAssertion(() => Assert.Equal("1 kişi eksik · Kişi başı 1.250 TL", page.Find(".suggestion-missing").TextContent));
     }

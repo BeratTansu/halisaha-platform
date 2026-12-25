@@ -17,37 +17,39 @@ else if (match is null)
 else
 {
     <p class="wordmark"><a href="/">@Brand.Name</a></p>
-    <section class="scoreboard" data-public-match>
-        <div class="badges"><StateBadge State="match.State" /></div>
+    <div class="match-page public" data-public-match>
+    <header class="match-head">
         <h1 class="match-title"><When StartsAt="match.StartsAt" /></h1>
-        <p class="muted">@MatchText.Type(match.Type) maç · @MatchText.Size(match.TeamSize)</p>
+        <p>@MatchText.Type(match.Type) maç · @MatchText.Size(match.TeamSize)</p>
+        <p class="match-venue"><b>@match.Venue.Name</b></p>
+        <div class="badges"><StateBadge State="match.State" /></div>
+    </header>
+    <section class="viewer@(match is { State: MatchState.Open, MissingPlayers: > 0 } ? " needed" : "")">
         @if (match.State is MatchState.Open or MatchState.Full)
         {
-            <div class="tally" aria-hidden="true">
-                <span><b>@(match.Capacity - match.MissingPlayers)</b>kadroda</span>
-                <span class="missing"><b>@match.MissingPlayers</b>eksik</span>
-            </div>
+            <p class="viewer-count" data-count><b>@(match.MissingPlayers > 0 ? $"{match.MissingPlayers} kişi lazım" : "Kadro tamam")</b><span>@(match.Capacity - match.MissingPlayers) kişi hazır</span></p>
         }
-    </section>
-    <section class="card place">
-        <p class="name">@match.Venue.Name</p>
-        <p class="muted">@match.Venue.Address · @match.Venue.District, @match.Venue.Province</p>
-        <VenueChips Features="match.Venue.Features" />
-        <div class="place-actions">
-            <a class="button secondary" data-directions target="_blank" rel="noopener noreferrer"
-               href="@VenueText.DirectionsUrl(match.Venue.Latitude, match.Venue.Longitude)"><Icon Name="route" />Yol tarifi</a>
-        </div>
-    </section>
-    @if (match.PricePerPlayer is { } price)
-    {
-        <p class="price"><b>@MatchText.Price(price)</b> <span class="muted">· sahada ödenir</span></p>
-    }
-    <section class="viewer">
         <p class="viewer-text">@Invitation</p>
         <a class="button primary wide" data-join href="@($"/register?returnUrl={Uri.EscapeDataString(Here)}")">Kayıt ol</a>
         <a class="button secondary wide" data-sign-in href="@LoginAddress.For(Here)">Hesabım var, giriş yap</a>
         <p class="hint">Kadroyu ve organizatörü giriş yapınca görürsün.</p>
     </section>
+    <aside class="match-info" aria-label="Maç bilgisi">
+        <section class="card place">
+            <p class="name">@match.Venue.Name</p>
+            <p class="muted">@match.Venue.Address · @match.Venue.District, @match.Venue.Province</p>
+            <VenueChips Features="match.Venue.Features" />
+            <div class="place-actions">
+                <a class="button secondary" data-directions target="_blank" rel="noopener noreferrer"
+                   href="@VenueText.DirectionsUrl(match.Venue.Latitude, match.Venue.Longitude)"><Icon Name="route" />Yol tarifi</a>
+            </div>
+        </section>
+        @if (match.PricePerPlayer is { } price)
+        {
+            <p class="price"><b>@MatchText.Price(price)</b> <span class="muted">· sahada ödenir</span></p>
+        }
+    </aside>
+    </div>
 }
 
 @code {

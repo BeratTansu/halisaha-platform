@@ -8,49 +8,45 @@
 @* Takım adları sahanın dışında, üstte ve altta: sahanın içinde ceza sahası çizgileri ve oyuncularla çakışıyordu. *@
 @if (Lineup.Teams.FirstOrDefault(t => t.Team == Team.B) is { } top)
 {
-    <p class="pitch-team" aria-hidden="true">@TeamName(top.Team) · @top.Formation</p>
+    <p class="pitch-team @Shirt(top.Team)" aria-hidden="true">@TeamName(top.Team) · @top.Formation</p>
 }
 @* Düzenleme (Dilim 16): sahanın üstünde her yer için gerçek bir düğme (SVG'de düğme olmaz; klavye ve ekran okuyucu düğmeyi
    bilir). Konumu çizimle aynı hesaptan; sürükleme bu düğmelerle (js/lineup-drag.js). *@
-<div class="@(Editable ? "pitch-wrap editing" : "pitch-wrap")" @ref="wrap">
+@* Her oyuncu kendi noktasında çizilir (dıştaki g yeri, içteki .upright duruşu verir): geniş ekranda saha CSS ile yan yatar,
+   formalar ve adlar dik kalır. Sarı yalnızca boş yer; oyuncunun kendisi beyaz kutudaki adından anlaşılır. *@
+<div class="pitch-wrap@(Editable ? " editing" : Wide ? " wide-pitch" : "")" @ref="wrap">
 <svg class="pitch" viewBox="0 0 @W @H" role="img" aria-label="@Summary">
-    <defs>
-        <radialGradient id="pitch-light" cx="0.8" cy="0" r="1.1">
-            <stop offset="0" stop-color="#2D7A4A"></stop>
-            <stop offset="1" stop-color="#123A24"></stop>
-        </radialGradient>
-    </defs>
-    <rect width="@W" height="@H" rx="12" fill="url(#pitch-light)"></rect>
-    <g fill="none" stroke="#DDE7DF" stroke-width="2" opacity="0.7">
-        <rect x="2" y="2" width="@(W - 4)" height="@(H - 4)" rx="10"></rect>
-        <path d="M2 @(H / 2)H@(W - 2)"></path>
+    <rect class="turf" width="@W" height="@H" rx="10"></rect>
+    <g fill="none" stroke="#FFFFFF" stroke-width="2" opacity="0.55">
+        <rect x="8" y="8" width="@(W - 16)" height="@(H - 16)"></rect>
+        <path d="M8 @(H / 2)H@(W - 8)"></path>
         <circle cx="@(W / 2)" cy="@(H / 2)" r="40"></circle>
-        <rect x="@(W / 2 - 80)" y="2" width="160" height="56"></rect>
-        <rect x="@(W / 2 - 35)" y="2" width="70" height="20"></rect>
-        <rect x="@(W / 2 - 80)" y="@(H - 58)" width="160" height="56"></rect>
-        <rect x="@(W / 2 - 35)" y="@(H - 22)" width="70" height="20"></rect>
+        <path d="M@(W / 2 - 80) 8V62H@(W / 2 + 80)V8M@(W / 2 - 80) @(H - 8)V@(H - 62)H@(W / 2 + 80)V@(H - 8)"></path>
     </g>
 
     @foreach (var team in Lineup.Teams)
     {
-        var bottom = team.Team == Team.A;
-
-        foreach (var (slot, at, x, y, crowded) in Place(team, bottom))
+        foreach (var (slot, at, x, y, crowded) in Place(team, team.Team == Team.A))
         {
             var label = crowded ? null : Label(slot);
-            if (Editable && Selected == new SlotRef(team.Team, at))
+            <g transform="translate(@F(x) @F(y))">
+            @if (Editable && Selected == new SlotRef(team.Team, at))
             {
-                <circle class="selected-ring" cx="@F(x)" cy="@F(y)" r="@F(Radius(crowded) + 6)" fill="rgba(255,176,32,0.22)" stroke="#FFB020" stroke-width="3"></circle>
+                <circle class="selected-ring" r="@F(Radius(crowded) + 7)"></circle>
             }
-            if (slot.Player is { } index && index < Players.Count)
+            @if (slot.Player is { } index && index < Players.Count)
             {
                 var player = Players[index];
-                <g class="token@(player.IsMe ? " me" : "")" data-team="@team.Team">
-                    <circle cx="@F(x)" cy="@F(y)" r="@F(Radius(crowded))" fill="@(player.IsMe ? "#FFB020" : "#F4F6F8")"></circle>
-                    <text x="@F(x)" y="@F(y + 4)" text-anchor="middle" font-size="12" font-weight="700" fill="#0E1A2B">@Initials(player.DisplayName)</text>
+                <g class="token upright @(player.IsMe ? Shirt(team.Team) + " me" : Shirt(team.Team))" data-team="@team.Team">
+                    <g transform="@ShirtScale(crowded)"><JerseyShape /></g>
+                    <text class="mark" y="5" text-anchor="middle" font-size="@(crowded ? 8 : 11)">@(player.Jersey is { } jersey ? jersey.Number.ToString(CultureInfo.InvariantCulture) : Initials(player.DisplayName))</text>
                     @if (label is not null)
                     {
-                        <g><text x="@F(x)" y="@F(y + 30)" text-anchor="middle" font-size="11" font-weight="@(player.IsMe ? "700" : "600")" fill="#F4F6F8">@label</text></g>
+                        @if (player.IsMe)
+                        {
+                            <rect class="me-label" x="@F(-LabelWidth(label) / 2)" y="19" width="@F(LabelWidth(label))" height="16" rx="4"></rect>
+                        }
+                        <g><text class="player-name" y="31" text-anchor="middle" font-size="12">@label</text></g>
                     }
                 </g>
             }
@@ -58,34 +54,42 @@
             {
                 @* Dilim 17: adı varsa baş harfleri ve adı ("Eren E."); yoksa "+1" ve "dışarıdan". *@
                 var guestName = GuestName(slot);
-                <g class="token external" data-team="@team.Team">
-                    <circle cx="@F(x)" cy="@F(y)" r="@F(Radius(crowded))" fill="#6B7A90"></circle>
-                    <text x="@F(x)" y="@F(y + 4)" text-anchor="middle" font-size="12" font-weight="700" fill="#F4F6F8">@(guestName is null ? "+1" : Initials(guestName))</text>
+                <g class="token upright external" data-team="@team.Team">
+                    <g transform="@ShirtScale(crowded)"><JerseyShape /></g>
+                    <text class="mark" y="5" text-anchor="middle" font-size="@(crowded ? 8 : 11)">@(guestName is null ? "+1" : Initials(guestName))</text>
                     @if (label is not null)
                     {
-                        <g><text x="@F(x)" y="@F(y + 30)" text-anchor="middle" font-size="11" font-weight="600" fill="#C9D3DF">@(guestName ?? "dışarıdan")</text></g>
+                        <g><text class="player-name" y="31" text-anchor="middle" font-size="12">@(guestName ?? "dışarıdan")</text></g>
                     }
                 </g>
             }
             else
             {
-                <g class="token empty" data-team="@team.Team">
-                    <circle cx="@F(x)" cy="@F(y)" r="@F(Radius(crowded) - 1)" fill="none" stroke="#FFB020" stroke-width="2" stroke-dasharray="4 4"></circle>
+                <g class="token upright empty" data-team="@team.Team">
+                    <circle r="@F(Radius(crowded) - 2)"></circle>
+                    <circle class="ring" r="@F(Radius(crowded) + 2)" stroke-width="1.5" stroke-dasharray="4 3.5"></circle>
+                    @if (CanJoin && !crowded)
+                    {
+                        <g><text class="join" y="3.5" text-anchor="middle" font-size="9.5">SEN?</text></g>
+                    }
                     @if (label is not null)
                     {
-                        <g><text x="@F(x)" y="@F(y + 30)" text-anchor="middle" font-size="11" font-weight="600" fill="#FFB020">boş @Short(slot.Line)</text></g>
+                        <g><text class="player-name" y="33" text-anchor="middle" font-size="12">boş @Short(slot.Line)</text></g>
                     }
                 </g>
             }
+            </g>
         }
     }
 
     @if (Lineup.HasOpponent)
     {
         <g class="opponent">
-            <rect x="2" y="2" width="@(W - 4)" height="@(H / 2 - 2)" rx="10" fill="#050B14" opacity="0.6"></rect>
-            <text x="@(W / 2)" y="@(H / 4)" text-anchor="middle" font-size="14" font-weight="700" fill="#C9D3DF">Rakip takım</text>
-            <text x="@(W / 2)" y="@(H / 4 + 20)" text-anchor="middle" font-size="12" fill="#A9B6C6">platformda değiller</text>
+            <rect x="0" y="0" width="@W" height="@(H / 2)" rx="10"></rect>
+            <g transform="translate(@(W / 2) @(H / 4))"><g class="upright">
+                <text text-anchor="middle" font-size="15" font-weight="800">Rakip takım</text>
+                <text y="20" text-anchor="middle" font-size="12">platformda değiller</text>
+            </g></g>
         </g>
     }
 </svg>
@@ -118,7 +122,7 @@
 </div>
 @if (Lineup.Teams.FirstOrDefault(t => t.Team == Team.A) is { } bottomTeam)
 {
-    <p class="pitch-team" aria-hidden="true">@TeamName(bottomTeam.Team) · @bottomTeam.Formation</p>
+    <p class="pitch-team @Shirt(bottomTeam.Team)" aria-hidden="true">@TeamName(bottomTeam.Team) · @bottomTeam.Formation</p>
 }
 
 @code {
@@ -129,7 +133,7 @@
     /// Kaleci hattının y'si (alt yarı) ve ileri hatların alt/üst sınırı. En ileri hat orta çizgiden 40 birim geride: iki
     /// takımın forvetleri ve adları üst üste binmez (Chromium ekran görüntüsünden).
     /// </summary>
-    private const double KeeperY = 484, FirstLineY = 420, LastLineY = 300;
+    private const double KeeperY = 474, FirstLineY = 420, LastLineY = 300;
 
     /// <summary>Bir hatta bundan fazla yer varsa adlar yazılmaz, daireler küçülür (liste görünümünde hepsi var).</summary>
     private const int MaxNamedPerLine = 5;
@@ -158,6 +162,14 @@
 
     [Parameter]
     public EventCallback<SlotRef> OnTap { get; set; }
+
+    /// <summary>Bakan kişi başvurabiliyor: boş yerlerde "SEN?" yazar.</summary>
+    [Parameter]
+    public bool CanJoin { get; set; }
+
+    /// <summary>Geniş ekranda saha yan yatar (yalnızca CSS). Düzenlemede kapalı: dokunma yerleri dikey hesaplanır.</summary>
+    [Parameter]
+    public bool Wide { get; set; }
 
     private ElementReference wrap;
 
@@ -216,6 +228,14 @@
 
     private static double LineY(int index, int count) =>
         count <= 1 ? (FirstLineY + LastLineY) / 2 : FirstLineY - index * (FirstLineY - LastLineY) / (count - 1);
+
+    /// <summary>Yelekliler siyah, yeleksizler beyaz; tek takım çizilince beyaz.</summary>
+    private string Shirt(Team team) => team == Team.A && !Lineup.HasOpponent ? "jersey-black" : "jersey-white";
+
+    private static string ShirtScale(bool crowded) => crowded ? "translate(-12 -12) scale(0.5)" : "translate(-19.2 -19.2) scale(0.8)";
+
+    // SVG yazıyı ölçemez: ortalama harf genişliğinden, kenarları biraz bol.
+    private static double LabelWidth(string label) => label.Length * 6.9 + 10;
 
     private static double Radius(bool crowded) => crowded ? 11 : 17;
 

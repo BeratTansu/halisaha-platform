@@ -18,8 +18,8 @@ public sealed class LineupPitchTests : BunitContext
             new TeamLineup(Team.A, "1-0-0", [new LineupSlot(Position.Goalkeeper, 0, false)]),
             new TeamLineup(Team.B, "1-0-0", [new LineupSlot(Position.Goalkeeper, 1, false)])));
 
-        var tokens = pitch.FindAll(".token circle");
-        Assert.Equal(("484", "36"), (tokens[0].GetAttribute("cy"), tokens[1].GetAttribute("cy")));
+        Assert.Equal(["translate(175 474)", "translate(175 46)"], pitch.FindAll(".token").Select(t => t.ParentElement!.GetAttribute("transform")));
+        Assert.Equal(["jersey-black", "jersey-white"], pitch.FindAll(".token").Select(t => t.ClassList.Single(c => c.StartsWith("jersey-", StringComparison.Ordinal))));
         Assert.Equal(["Takım 2 · 1-0-0", "Takım 1 · 1-0-0"], pitch.FindAll(".pitch-team").Select(t => t.TextContent)); // üstte B, altta A
         Assert.Empty(pitch.FindAll(".opponent"));
     }
@@ -56,9 +56,35 @@ public sealed class LineupPitchTests : BunitContext
         var spread = Render(Lineup(true, new TeamLineup(Team.A, "3-0-0", three)));
         var crowded = Render(Lineup(true, new TeamLineup(Team.A, "6-0-0", six)));
 
-        Assert.Equal(["87.5", "175", "262.5"], spread.FindAll(".token.empty circle").Select(c => c.GetAttribute("cx")));
+        Assert.Equal(["translate(87.5 360)", "translate(175 360)", "translate(262.5 360)"], spread.FindAll(".token.empty").Select(t => t.ParentElement!.GetAttribute("transform")));
         Assert.Equal(3, spread.FindAll(".token.empty text").Count);
         Assert.Empty(crowded.FindAll(".token.empty text"));
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void AnEmptySpot_InvitesOnlySomeoneWhoCanJoin(bool canJoin, int invitations)
+    {
+        var pitch = Render<LineupPitch>(p => p
+            .Add(c => c.Lineup, Lineup(true, new TeamLineup(Team.A, "0-0-1", [new LineupSlot(Position.Goalkeeper, 0, false), new LineupSlot(Position.Forward, null, false)])))
+            .Add(c => c.Players, [Ahmet]).Add(c => c.CanJoin, canJoin));
+
+        Assert.Equal(invitations, pitch.FindAll(".join").Count);
+        Assert.Empty(pitch.FindAll(".token:not(.empty) .join"));
+    }
+
+    [Fact]
+    public void AShirtNumber_ReplacesTheInitials_AndMyNameIsInTheWhiteBox()
+    {
+        var me = new RosterPlayer("Ahmet Y.", Position.Goalkeeper, true, true) { Jersey = new Jersey(JerseyColor.Red, 10) };
+        var pitch = Render<LineupPitch>(p => p
+            .Add(c => c.Lineup, Lineup(true, new TeamLineup(Team.A, "0-0-1", [new LineupSlot(Position.Goalkeeper, 0, false), new LineupSlot(Position.Forward, 1, false)])))
+            .Add(c => c.Players, [me, Mert with { IsMe = false }]));
+
+        Assert.Equal(["10", "MK"], pitch.FindAll(".mark").Select(m => m.TextContent));
+        Assert.Single(pitch.FindAll(".me-label"));
+        Assert.NotNull(pitch.Find(".token.me .me-label"));
     }
 
     [Theory]

@@ -3,37 +3,33 @@
 @* Maç kartı (Dilim 13): arama listesi ve boş durum dışındaki her maç listesi aynı kartı kullanır. Bütün kart tek
    bağlantı: telefonda parmak hedefi büyük, ekran okuyucu tek cümle okur. *@
 <a class="match-card" href="@Href">
-    <span class="match-card-top">
-        <span class="when"><When StartsAt="StartsAt" /></span>
-        @if (DistanceKm is { } km)
+    <span class="when"><When StartsAt="StartsAt" /></span>
+    <span class="match-card-main">
+        <span class="where">@Venue · @District</span>
+        <span class="muted">@MatchText.Type(Type) · @MatchText.Size(TeamSize)@* Dilim 34: yazılmadıysa hiçbir şey yazmaz ("ücretsiz" demek değil). *@
+            @if (PricePerPlayer is { } price)
+            {
+                <span data-price> · @MatchText.Price(price)</span>
+            }
+            @if (DistanceKm is { } km)
+            {
+                <span data-distance> · @MatchText.Distance(km)</span>
+            }
+        </span>
+        <SpotDots Capacity="Capacity" Missing="MissingPlayers" />
+        @* Dilim 26 (V5 A): kadrodaki arkadaşın. Kadro zaten herkese açık. *@
+        @if (Friends is { } friends)
         {
-            <span class="muted">@MatchText.Distance(km)</span>
+            <span class="friends-in-match" data-friends-in-match>@FriendText.InMatch(friends.FirstName, friends.Count)</span>
         }
     </span>
-    <span class="where">@Venue · @District</span>
-    <span class="badges">
-        @* Doluluk çubuğu (Dilim 15): kaç yerin dolduğu bir bakışta; sayısı yanındaki rozette. *@
-        <span class="fill" aria-hidden="true"><span style="width: @FilledPercent%"></span></span>
-        <span class="badge @(MissingPlayers > 0 ? "badge-green" : "badge-gray")">@MatchText.Missing(MissingPlayers)</span>
+    <span class="match-card-end">
+        <span class="badge @(MissingPlayers > 0 ? "badge-need" : "badge-gray")">@MatchText.Missing(MissingPlayers)</span>
         @if (MatchText.Relation(MyStatus) is { } relation)
         {
             <span class="badge @RelationClass">@relation</span>
         }
-        <span class="muted">@MatchText.Type(Type) · @MatchText.Size(TeamSize)</span>
-        @* Dilim 34: yazılmadıysa hiçbir şey yazmaz ("ücretsiz" demek değil). *@
-        @if (PricePerPlayer is { } price)
-        {
-            <span class="muted" data-price>@MatchText.Price(price)</span>
-        }
     </span>
-    @* Dilim 26 (V5 A): kadrodaki arkadaşın; yüz + cümle. Kadro zaten herkese açık. *@
-    @if (Friends is { } friends)
-    {
-        <span class="friends-in-match" data-friends-in-match>
-            <span class="avatar tiny" aria-hidden="true">@FriendText.Initials(friends.FirstName)</span>
-            @FriendText.InMatch(friends.FirstName, friends.Count)
-        </span>
-    }
 </a>
 
 @code {
@@ -79,8 +75,6 @@
     public string? From { get; set; }
 
     private string Href => From is null ? $"/matches/{Id}" : $"/matches/{Id}?from={From}";
-
-    private int FilledPercent => Capacity <= 0 ? 0 : Math.Clamp((Capacity - MissingPlayers) * 100 / Capacity, 0, 100);
 
     // Renk = anlam (Dilim 15): cevap vermen gereken davet dolu, beklediğin başvuru çerçeveli, kadrodasın yeşil, kendi maçın bilgi.
     private string RelationClass => MyStatus switch

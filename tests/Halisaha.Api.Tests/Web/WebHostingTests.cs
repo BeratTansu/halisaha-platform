@@ -74,7 +74,7 @@ public sealed partial class WebHostingTests(ApiFixture fixture) : IAsyncLifetime
             .Select(m => m.Groups["file"].Value).Distinct().ToList();
 
         Assert.Contains("css/fonts.css", html);
-        Assert.Equal(10, files.Count);
+        Assert.Equal(2, files.Count); // latin ve latin-ext, tek değişken dosya
         foreach (var file in files)
         {
             var response = await _client.GetAsync("/fonts/" + file);

@@ -1,34 +1,37 @@
-/* Dilim 15 · Yön 3 "Gece maçı" (Berat, 5 Aralık): projektör ışığı altında gece laciverdi, skor tabelası rakamları
-   (Big Shoulders Display), gövde Inter. Bütün renk, yazı, boşluk ve köşe değerleri buradaki değişkenlerden; sayfalarda elle
-   yazılmış renk yok. Kontrast (WCAG AA) ölçüldü: en düşük metin/zemin çifti 4,7:1. */
+/* "Bir yer boş" görünümü (Berat, 25 Aralık 2026): açık zemin, çim yeşili, büyük siyah yazı. Sarının tek anlamı var: eksik yer (ve
+   onu dolduran "Maç aç"). Bütün renk, yazı, boşluk ve köşe değerleri buradaki değişkenlerden; sayfalarda elle yazılmış renk yok. */
 :root {
-    color-scheme: dark;
+    color-scheme: light;
 
-    --ground: #0E1A2B;
-    --surface: #15243A;
-    --surface-sunk: #0A1422;
-    --board: #050B14;
-    --line: #26374F;
-    --ink: #F4F6F8;
-    --muted: #A9B6C6;
+    --ground: #F2F5F0;
+    --surface: #FFFFFF;
+    --surface-sunk: #E3E9E1;
+    --board: #0F1A12;
+    --line: #C6D0C4;
+    --ink: #0F1A12;
+    --muted: #4A5B4F;
+    --field-line: #6B7B70;
 
-    --amber: #FFB020;
-    --amber-ink: #1B1300;
-    --amber-soft: #2E2A1C;
-    --turf: #3FB86A;
-    --turf-text: #7CDB9C;
-    --turf-soft: #173A31;
-    --info: #A9CEFF;
-    --info-soft: #1B2F4D;
-    --seen: #4DB8FF;
-    --neutral-soft: #26374F;
-    --neutral-text: #C9D3DF;
-    --danger: #FF8F7D;
-    --danger-soft: #3A1E22;
-    --danger-line: #6B3036;
+    --need: #FFD21F;
+    --need-soft: #FFF4C2;
+    --need-line: #D9AE00;
+    --chosen: #0F1A12;
+    --chosen-ink: #FFFFFF;
+    --accent: #0B5E30;
+    --turf: #0B6B37;
+    --turf-text: #0B5E30;
+    --turf-soft: #DCEBDD;
+    --info: #1D4B8F;
+    --info-soft: #E1EAF6;
+    --seen: #1467C2;
+    --neutral-soft: #E3E9E1;
+    --neutral-text: #3A4A3F;
+    --danger: #B3261E;
+    --danger-soft: #FBE6E3;
+    --danger-line: #DDA49D;
 
-    --font-body: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-    --font-display: "Big Shoulders Display", Impact, "Arial Narrow", sans-serif;
+    --font-body: Archivo, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-display: var(--font-body);
 
     --space-1: 4px;
     --space-2: 8px;
@@ -37,8 +40,8 @@
     --space-5: 24px;
     --space-6: 32px;
 
-    --radius-control: 12px;
-    --radius-card: 14px;
+    --radius-control: 6px;
+    --radius-card: 10px;
     --radius-pill: 999px;
 
     --touch: 44px;
@@ -51,23 +54,21 @@ html, body {
     min-height: 100%;
     color: var(--ink);
     font-family: var(--font-body);
+    font-stretch: 100%;
     font-size: 16px;
     line-height: 1.45;
 }
 
 body {
-    background:
-        radial-gradient(120% 420px at 85% -60px, rgba(255, 236, 190, 0.22), rgba(255, 236, 190, 0) 70%),
-        var(--ground);
-    background-attachment: fixed;
+    background: var(--ground);
 }
 
 a {
-    color: var(--amber);
+    color: var(--accent);
 }
 
 :focus-visible {
-    outline: 2px solid var(--amber);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
 }
 
@@ -100,21 +101,21 @@ main {
 h1 {
     margin: var(--space-2) 0 var(--space-3);
     font-family: var(--font-display);
-    font-size: 2.5rem;
+    font-stretch: 125%;
+    font-size: clamp(1.7rem, 8vw, 2.1rem);
     font-weight: 900;
-    line-height: 0.95;
-    text-transform: uppercase;
-    letter-spacing: 0.01em;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
 }
 
 h2, .section-title {
     margin: var(--space-5) 0 var(--space-2);
     font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 800;
+    font-stretch: 125%;
+    font-size: 1.02rem;
+    font-weight: 900;
     line-height: 1.05;
-    text-transform: uppercase;
-    letter-spacing: 0.02em;
+    letter-spacing: -0.02em;
 }
 
 .muted {
@@ -131,6 +132,7 @@ h2, .section-title {
     margin: var(--space-5) 0 var(--space-2);
     color: var(--muted);
     font-family: var(--font-body);
+    font-stretch: 100%;
     font-size: 0.8rem;
     font-weight: 700;
     letter-spacing: 0.05em;
@@ -169,17 +171,17 @@ button, .button {
 }
 
 .primary {
-    background: var(--amber);
-    color: var(--amber-ink);
+    background: var(--chosen);
+    color: var(--chosen-ink);
     font-family: var(--font-display);
-    font-size: 1.35rem;
+    font-stretch: 125%;
+    font-size: 1rem;
     font-weight: 900;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: -0.02em;
 }
 
 .primary:hover {
-    background: #FFC24D;
+    background: #26352A;
 }
 
 .secondary {
@@ -193,7 +195,7 @@ button, .button {
 
 .danger {
     background: var(--danger);
-    color: #2A0E0A;
+    color: #FFFFFF;
 }
 
 .danger-outline {
@@ -206,7 +208,7 @@ button, .button {
     padding: 0;
     border: 0;
     background: none;
-    color: var(--amber);
+    color: var(--accent);
 }
 
 button:disabled {
@@ -263,9 +265,9 @@ label {
 input, select, textarea {
     min-height: var(--touch-main);
     padding: 0 var(--space-3);
-    border: 1px solid var(--line);
+    border: 1.5px solid var(--field-line);
     border-radius: var(--radius-control);
-    background: var(--surface-sunk);
+    background: var(--surface);
     color: var(--ink);
     font: inherit;
 }
@@ -276,7 +278,7 @@ textarea {
 }
 
 input:focus, select:focus, textarea:focus {
-    outline: 2px solid var(--amber);
+    outline: 2px solid var(--accent);
     outline-offset: 1px;
 }
 
@@ -337,14 +339,14 @@ legend {
 }
 
 .venue.chosen {
-    border: 1.5px solid var(--amber);
+    border: 1.5px solid var(--need-line);
 }
 
 .venue input, .types input, .check input {
     min-height: auto;
     width: 22px;
     height: 22px;
-    accent-color: var(--amber);
+    accent-color: var(--accent);
 }
 
 .venue > span {
@@ -396,12 +398,10 @@ legend {
 
 .wordmark {
     margin: var(--space-2) 0 var(--space-5);
-    font-family: var(--font-display);
-    font-size: 2rem;
+    font-stretch: 125%;
+    font-size: 1.35rem;
     font-weight: 900;
-    letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--amber);
 }
 
 /* Slogan adın altına yapışık durur; karttan uzaklığı adınki kadar. */
@@ -506,10 +506,11 @@ dd {
     flex: 1 1 auto;
     white-space: nowrap;
     font-family: var(--font-display);
+    font-stretch: 125%;
     font-size: clamp(1.2rem, 6vw, 1.6rem);
     font-weight: 900;
-    letter-spacing: 0.08em;
-    color: var(--amber);
+    letter-spacing: -0.02em;
+    color: var(--accent);
 }
 
 .code-row > button {
@@ -539,7 +540,7 @@ form.code-row input {
 }
 
 /* ---------- Rozet: renk = anlam ----------
-   solid: senin yapacağın iş · green: açık, olumlu · amber: başkasını bekliyorsun · blue: bilgi · gray: bitti, nötr · red: iptal */
+   need: eksik yer · solid: senin yapacağın iş · green: açık, olumlu · amber: başkasını bekliyorsun · blue: bilgi · gray: bitti, nötr · red: iptal */
 .badges {
     display: flex;
     flex-wrap: wrap;
@@ -556,9 +557,10 @@ form.code-row input {
     white-space: nowrap;
 }
 
-.badge-solid { background: var(--amber); color: var(--amber-ink); }
+.badge-need { background: var(--need); color: var(--ink); }
+.badge-solid { background: var(--chosen); color: var(--chosen-ink); }
 .badge-green { background: var(--turf-soft); color: var(--turf-text); }
-.badge-amber { border: 1px solid var(--amber); color: var(--amber); padding: 3px 9px; }
+.badge-amber { border: 1px solid var(--ink); color: var(--ink); padding: 3px 9px; }
 .badge-blue { background: var(--info-soft); color: var(--info); }
 .badge-gray { background: var(--neutral-soft); color: var(--neutral-text); }
 .badge-red { background: var(--danger-soft); color: var(--danger); }
@@ -600,45 +602,168 @@ form.code-row input {
     50% { opacity: 0.55; }
 }
 
-/* ---------- Uygulama çerçevesi: altta üç sekme, simgeli ---------- */
+/* ---------- Uygulama çerçevesi: üstte yeşil şerit (ad, zil), altta sekmeler; 900 px'ten sonra hepsi üstte ---------- */
 .app {
-    padding-bottom: 72px;
+    padding: 56px 0 72px;
+}
+
+/* Paylaşılan maç (girişsiz) ve yöneticinin parola sayfası: menü yok. */
+.app:not(:has(+ .app-top)) {
+    padding-top: 0;
+}
+
+.app-top {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    padding: 0 20px;
+    background: var(--turf);
+}
+
+.app-brand, .app-top > a[data-bell] {
+    color: #FFFFFF;
+    text-decoration: none;
+}
+
+.app-brand {
+    font-stretch: 125%;
+    font-weight: 900;
+    font-size: 1.1rem;
+    text-transform: uppercase;
+}
+
+.app-top > a[data-bell] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--touch);
+    min-height: var(--touch);
+    margin-right: -10px;
+}
+
+.app-top .icon {
+    width: 24px;
+    height: 24px;
+}
+
+.bell-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
 }
 
 .tabs {
     position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    inset: auto 0 0;
     z-index: 5;
     display: flex;
-    background: #08111D;
-    border-top: 1px solid var(--line);
+    background: var(--surface);
+    border-top: 2px solid var(--ink);
     padding-bottom: env(safe-area-inset-bottom);
 }
 
 .tabs a {
     flex: 1;
-    min-height: 56px;
+    min-width: 0;
+    min-height: 58px;
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 3px;
     align-items: center;
     justify-content: center;
-    color: var(--muted);
+    color: var(--ink);
     font-size: 0.75rem;
     font-weight: 600;
     text-decoration: none;
 }
 
 .tabs a.active {
-    color: var(--amber);
+    background: var(--turf-soft);
     font-weight: 700;
 }
 
-.tabs .icon {
-    width: 22px;
-    height: 22px;
+.tabs a.open-match {
+    background: var(--need);
+    font-weight: 700;
+}
+
+@media (min-width: 900px) {
+    .app {
+        padding: 88px 0 48px;
+    }
+
+    .app-top {
+        height: 64px;
+        gap: 4px;
+        padding: 0 max(24px, calc(50% - 576px));
+    }
+
+    .app-brand {
+        margin-right: 24px;
+        font-size: 1.2rem;
+    }
+
+    .tabs {
+        position: static;
+        flex: 1;
+        gap: 4px;
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+
+    .tabs a, .app-top > a[data-bell] {
+        flex: none;
+        flex-direction: row;
+        min-height: var(--touch);
+        margin: 0;
+        padding: 0 14px;
+        border-radius: var(--radius-control);
+        color: #FFFFFF;
+        font-size: 1rem;
+        font-weight: 600;
+    }
+
+    .tabs a:hover, .app-top > a[data-bell]:hover {
+        background: rgba(255, 255, 255, 0.14);
+    }
+
+    .tabs a.active, .app-top > a[data-bell].active {
+        background: #FFFFFF;
+        color: var(--ink);
+    }
+
+    .tabs .icon {
+        display: none;
+    }
+
+    .tabs .bell:has(.bell-count) {
+        order: 2;
+        margin-left: 14px;
+    }
+
+    .bell-text {
+        position: static;
+        width: auto;
+        height: auto;
+        clip: auto;
+        margin-left: 18px;
+    }
+
+    /* Yazılı düğme, sekmelerin sonunda: sayfa hangi olursa olsun aynı yerde. */
+    .tabs a.open-match, .tabs a.open-match:hover {
+        order: 9;
+        margin-left: auto;
+        background: var(--need);
+        color: var(--ink);
+        font-weight: 800;
+    }
 }
 
 .page-head {
@@ -667,9 +792,9 @@ form.code-row input {
 }
 
 .segment[aria-pressed="true"] {
-    background: var(--amber);
-    border-color: var(--amber);
-    color: var(--amber-ink);
+    background: var(--chosen);
+    border-color: var(--chosen);
+    color: var(--chosen-ink);
     font-weight: 700;
 }
 
@@ -682,9 +807,9 @@ form.code-row input {
     min-height: var(--touch);
     margin: var(--space-4) 0 0;
     padding: var(--space-3) var(--space-4);
-    border: 1px solid rgba(255, 176, 32, 0.45);
+    border: 1px solid var(--need-line);
     border-radius: var(--radius-card);
-    background: var(--amber-soft);
+    background: var(--need-soft);
     color: var(--ink);
     font-weight: 500;
     text-align: left;
@@ -718,9 +843,9 @@ form.code-row input {
 }
 
 .day-chip[aria-pressed="true"] {
-    background: var(--amber);
-    border-color: var(--amber);
-    color: var(--amber-ink);
+    background: var(--chosen);
+    border-color: var(--chosen);
+    color: var(--chosen-ink);
 }
 
 .day-chip[aria-pressed="true"] b {
@@ -733,86 +858,118 @@ form.code-row input {
     margin: var(--space-3) 0;
 }
 
-/* ---------- Maç kartı: skor tabelası saati, saha, doluluk (Ara ve Maçlarım aynı aile, karar 4A) ---------- */
+/* ---------- Maç kartı ve satırı: gün küçük, saat büyük, eksik sarı ---------- */
 .match-card, .match-row {
     display: flex;
-    gap: var(--space-3);
+    gap: var(--space-3) var(--space-5);
     align-items: center;
-    padding: 14px var(--space-4);
+    padding: var(--space-4);
     margin-bottom: 10px;
     border-radius: var(--radius-card);
     background: var(--surface);
-    border: 1px solid var(--line);
+    border: 1px solid transparent;
     color: var(--ink);
     text-decoration: none;
 }
 
 .match-card {
+    display: grid;
+    grid-template-columns: 1fr auto;
+}
+
+.match-card-main {
+    grid-column: 1 / -1;
+    display: flex;
     flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-}
-
-.match-card-top {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-}
-
-.match-card-top > .muted {
-    margin-left: auto;
-    font-size: 0.85rem;
-    white-space: nowrap;
-}
-
-/* Skor tabelası saati: gün küçük, saat kehribar. Metin "Bugün 20:00" bütün kalır (ekran okuyucu ve testler için). */
-.when, .match-row-when {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    gap: 2px;
     min-width: 0;
 }
 
-.clock {
-    font-family: var(--font-display);
-    font-weight: 900;
-    line-height: 1;
-    letter-spacing: 0.04em;
-    color: var(--amber);
+.match-card-end {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
 }
 
-.when .clock, .match-row-when .clock {
-    padding: 4px 10px;
-    border-radius: 8px;
-    background: var(--board);
-    border: 1px solid var(--line);
-    font-size: 1.9rem;
+.match-card-end .badge {
+    font-size: 0.95rem;
+}
+
+/* Metin "Bugün 20:00" bütün kalır (ekran okuyucu ve testler için); ayraç gizli. */
+.when, .match-row-when {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
 }
 
 .when .day, .match-row-when .day {
-    order: 2;
     color: var(--muted);
-    font-size: 0.9rem;
+    font-size: 0.95rem;
     font-weight: 600;
+}
+
+.clock {
+    font-stretch: 125%;
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+}
+
+.when .clock, .match-row-when .clock {
+    font-size: 2.1rem;
+}
+
+.match-row-when .clock {
+    font-size: 1.6rem;
+}
+
+.match-card .friends-in-match {
+    padding: 0;
+    border: 0;
 }
 
 .where {
-    font-weight: 600;
+    font-size: 1.1rem;
+    font-weight: 700;
 }
 
-.fill {
-    flex: 1;
-    min-width: 60px;
-    height: 8px;
-    border-radius: var(--radius-pill);
-    background: var(--neutral-soft);
-    overflow: hidden;
+.spots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: var(--space-2);
 }
 
-.fill > span {
-    display: block;
-    height: 100%;
-    background: linear-gradient(90deg, #2E8A4E, var(--turf));
+.spots span {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--turf);
+    border-radius: 50%;
+    box-sizing: border-box;
+    background: var(--turf);
+}
+
+.spots .open {
+    border-color: var(--ink);
+    background: var(--need);
+}
+
+@media (min-width: 700px) {
+    .match-card {
+        grid-template-columns: 128px minmax(0, 1fr) auto;
+        padding: 20px var(--space-5);
+    }
+
+    .match-card-main {
+        grid-column: 2;
+    }
+
+    .match-card-end {
+        grid-column: 3;
+    }
 }
 
 .match-row-main {
@@ -828,75 +985,38 @@ form.code-row input {
 }
 
 .match-card:hover, .match-row:hover {
-    border-color: #36506F;
+    border-color: var(--ink);
 }
 
-/* ---------- Maç sayfası: skor tabelası ---------- */
-.scoreboard {
-    margin: var(--space-2) 0 var(--space-4);
-    padding: 14px var(--space-4) var(--space-4);
-    border-radius: 16px;
-    background: var(--board);
-    border: 1px solid var(--line);
-    text-align: center;
-}
-
-.scoreboard .badges {
-    justify-content: center;
-}
-
-.match-title {
-    margin: var(--space-3) 0 var(--space-2);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-1);
-}
-
-.match-title .day {
-    color: var(--muted);
-    font-family: var(--font-body);
-    font-size: 0.9rem;
-    font-weight: 600;
-    text-transform: none;
-    letter-spacing: 0;
-}
-
-.match-title .clock {
-    font-size: 5.5rem;
-    line-height: 0.85;
-    letter-spacing: 0.03em;
-}
-
-.match-title + p {
+/* ---------- Maç sayfası: saat başlık, eksik sarı kutuda, kadro sahada ---------- */
+.match-head p {
     margin: 0;
-    color: var(--muted);
-    font-size: 0.9rem;
 }
 
-.tally {
-    display: flex;
-    justify-content: space-around;
+.match-head .badges {
     margin-top: var(--space-3);
 }
 
-.tally span {
+.match-title {
+    margin: var(--space-1) 0 var(--space-2);
     display: flex;
-    flex-direction: column;
-    font-size: 0.75rem;
-    color: var(--muted);
-}
-
-.tally b {
-    font-family: var(--font-display);
-    font-size: 2.4rem;
-    font-weight: 800;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 0.28em;
+    font-size: clamp(2.1rem, 10.5vw, 2.75rem);
     line-height: 1;
-    color: var(--ink);
 }
 
-.tally .missing b {
-    color: var(--amber);
+.match-venue {
+    font-size: 1.1rem;
+}
+
+.match-main > section:first-child > .section-title {
+    margin-top: 0;
+}
+
+.match-info {
+    margin-top: var(--space-5);
 }
 
 .place {
@@ -990,17 +1110,55 @@ form.code-row input {
 
 .viewer {
     margin: var(--space-4) 0;
+    padding: 20px;
+    border-radius: var(--radius-card);
+    background: var(--surface);
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
 }
 
+.viewer:not(:has(*)) {
+    display: none;
+}
+
+.viewer.needed {
+    background: var(--need);
+}
+
+.viewer.needed .hint {
+    color: var(--ink);
+}
+
+.viewer.needed .secondary, .viewer.needed .danger-outline {
+    border-color: var(--ink);
+}
+
+.viewer.needed .secondary:hover {
+    background: var(--need-soft);
+}
+
+.viewer .hint, .viewer .wide {
+    margin: 0;
+}
+
+.viewer-count {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+}
+
+.viewer-count b {
+    font-stretch: 125%;
+    font-size: 1.65rem;
+    font-weight: 900;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+}
+
 .viewer-text {
     margin: 0;
-    padding: var(--space-3) 14px;
-    border-radius: var(--radius-control);
-    background: var(--amber-soft);
-    color: var(--amber);
     font-weight: 700;
 }
 
@@ -1031,7 +1189,7 @@ form.code-row input {
 }
 
 .roster li.me {
-    background: var(--amber-soft);
+    background: var(--need-soft);
 }
 
 .roster li.muted {
@@ -1105,8 +1263,8 @@ section + button.wide {
 }
 
 .tag-me {
-    background: var(--amber);
-    color: var(--amber-ink);
+    background: var(--chosen);
+    color: var(--chosen-ink);
 }
 
 .roster .call {
@@ -1118,7 +1276,7 @@ section + button.wide {
     padding: 0;
     border: 1px solid var(--line);
     border-radius: var(--radius-pill);
-    color: var(--amber);
+    color: var(--accent);
 }
 
 .roster-view {
@@ -1126,7 +1284,7 @@ section + button.wide {
     padding: 4px;
     margin-bottom: var(--space-3);
     border-radius: var(--radius-control);
-    background: rgba(255, 255, 255, 0.06);
+    background: var(--surface);
 }
 
 .roster-view button {
@@ -1137,8 +1295,8 @@ section + button.wide {
 }
 
 .roster-view button[aria-pressed="true"] {
-    background: var(--amber);
-    color: var(--amber-ink);
+    background: var(--chosen);
+    color: var(--chosen-ink);
     font-weight: 700;
 }
 
@@ -1148,11 +1306,107 @@ section + button.wide {
     height: auto;
 }
 
+.pitch .turf {
+    fill: var(--turf);
+}
+
+.pitch text, .landing-pitch text, .landing-kit svg text {
+    font-family: var(--font-body);
+}
+
+.token .jersey-body {
+    stroke: none;
+}
+
+.token .mark {
+    fill: var(--jersey-ink);
+    font-weight: 800;
+}
+
+.token .player-name {
+    fill: #FFFFFF;
+    font-weight: 600;
+}
+
+.token.me .player-name {
+    fill: var(--ink);
+    font-weight: 800;
+}
+
+.token.external {
+    --jersey: #BFD3C3;
+    --jersey-ink: var(--ink);
+}
+
+.me-label {
+    fill: #FFFFFF;
+}
+
+.token.empty circle {
+    fill: var(--need);
+}
+
+.token.empty .ring {
+    fill: none;
+    stroke: var(--need);
+}
+
+.token .join {
+    fill: var(--ink);
+    font-weight: 900;
+}
+
+.selected-ring {
+    fill: rgba(255, 255, 255, 0.25);
+    stroke: #FFFFFF;
+    stroke-width: 3;
+}
+
+.opponent rect {
+    fill: var(--ink);
+    opacity: 0.55;
+}
+
+.opponent text {
+    fill: #FFFFFF;
+}
+
+/* Geniş ekranda saha yan yatar: çizim 90° döner, formalar kendi noktasında geri döner. Oran SVG'nin 350×520'si. */
+@media (min-width: 900px) {
+    .wide-pitch {
+        aspect-ratio: 520 / 350;
+    }
+
+    .wide-pitch .pitch {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: calc(100% * 350 / 520);
+        transform: translate(-50%, -50%) rotate(90deg);
+    }
+
+    .wide-pitch .upright {
+        transform: rotate(-90deg);
+    }
+}
+
 .pitch-team {
     margin: 0 0 6px;
     color: var(--neutral-text);
     font-size: 0.8rem;
     font-weight: 700;
+}
+
+.pitch-team::before {
+    content: "";
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    margin-right: 6px;
+    border: 1.5px solid var(--ink);
+    border-radius: 3px;
+    background: var(--jersey);
+    vertical-align: -2px;
 }
 
 .pitch-wrap + .pitch-team {
@@ -1185,19 +1439,19 @@ section + button.wide {
 }
 
 .pitch-hits .hit:focus-visible {
-    outline: 3px solid var(--amber);
+    outline: 3px solid var(--accent);
     outline-offset: 2px;
 }
 
 .pitch-hits .hit.lifted {
     z-index: 2;
-    background: var(--amber);
+    background: var(--chosen);
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
     cursor: grabbing;
 }
 
 .pitch-wrap.dragging .hit:not(.lifted) {
-    outline: 2px dashed rgba(255, 176, 32, 0.6);
+    outline: 2px dashed var(--need-line);
 }
 
 .formation-chips {
@@ -1216,6 +1470,11 @@ section + button.wide {
 }
 
 /* Düzenlerken takım adı ve dizilişi çiplerde yazıyor; sahanın altındaki/üstündeki tekrar gizli. */
+.pitch-wrap:not(.wide-pitch) {
+    max-width: 460px;
+    margin: 0 auto;
+}
+
 .lineup-editor .pitch-team {
     display: none;
 }
@@ -1226,7 +1485,7 @@ section + button.wide {
 
 .pitch-hits .hit.lifted .ghost {
     display: block;
-    color: var(--amber-ink);
+    color: var(--chosen-ink);
     font-size: 0.8rem;
     font-weight: 800;
 }
@@ -1236,17 +1495,18 @@ section + button.wide {
     padding: 0 12px;
     border: 1px solid var(--line);
     border-radius: var(--radius-pill);
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--surface);
     color: var(--ink);
     font-family: var(--font-display);
-    font-size: 1.1rem;
-    font-weight: 800;
+    font-stretch: 125%;
+    font-size: 1rem;
+    font-weight: 900;
 }
 
 .formation-chips .chip.on {
-    border-color: var(--amber);
-    background: var(--amber);
-    color: var(--amber-ink);
+    border-color: var(--chosen);
+    background: var(--chosen);
+    color: var(--chosen-ink);
 }
 
 .lineup-editor .selection {
@@ -1255,9 +1515,9 @@ section + button.wide {
     gap: var(--space-3);
     margin: var(--space-3) 0;
     padding: var(--space-2) var(--space-3);
-    border: 1px solid rgba(255, 176, 32, 0.45);
+    border: 1px solid var(--need-line);
     border-radius: var(--radius-control);
-    background: var(--amber-soft);
+    background: var(--need-soft);
     font-size: 0.9rem;
 }
 
@@ -1277,14 +1537,14 @@ section + button.wide {
     gap: 2px;
     margin: var(--space-2) 0;
     padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--amber);
+    border: 1px solid var(--need-line);
     border-radius: var(--radius-control);
-    background: var(--amber-soft);
+    background: var(--need-soft);
     font-size: 0.85rem;
 }
 
 .lineup-editor .balance-strip b {
-    color: var(--amber);
+    color: var(--accent);
 }
 
 .lineup-editor .balance-strip .muted {
@@ -1371,15 +1631,15 @@ section + button.wide {
     min-height: var(--touch);
     border: 1px solid var(--line);
     border-radius: var(--radius-control);
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--surface);
     color: var(--ink);
     font-weight: 700;
 }
 
 .lineup-editor .level-chips .chip.on {
-    border-color: var(--amber);
-    background: var(--amber);
-    color: var(--amber-ink);
+    border-color: var(--chosen);
+    background: var(--chosen);
+    color: var(--chosen-ink);
 }
 
 .lineup-editor .actions {
@@ -1408,7 +1668,7 @@ section + button.wide {
 .sheet-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(3, 7, 13, 0.7);
+    background: rgba(15, 26, 18, 0.55);
     display: flex;
     align-items: flex-end;
     justify-content: center;
@@ -1501,6 +1761,7 @@ section + button.wide {
     min-height: var(--touch);
     padding: 0 14px;
     font-family: var(--font-body);
+    font-stretch: 100%;
     font-size: 0.95rem;
     font-weight: 700;
     text-transform: none;
@@ -1524,8 +1785,9 @@ section + button.wide {
     padding: 0;
     border: 1px solid var(--line);
     font-family: var(--font-display);
-    font-size: 1.3rem;
-    font-weight: 800;
+    font-stretch: 125%;
+    font-size: 1rem;
+    font-weight: 900;
 }
 
 .score.primary {
@@ -1558,14 +1820,15 @@ section + button.wide {
 
 .segment.level {
     font-family: var(--font-display);
-    font-size: 1.3rem;
-    font-weight: 800;
+    font-stretch: 125%;
+    font-size: 1rem;
+    font-weight: 900;
 }
 
 .position-note {
     margin-top: var(--space-3);
     padding: 10px var(--space-3);
-    border: 1px solid var(--amber);
+    border: 1px solid var(--need-line);
     border-radius: var(--radius-control);
     color: var(--ink);
 }
@@ -1630,10 +1893,11 @@ section + button.wide {
 }
 
 .deletion-list .when {
-    color: var(--amber);
+    color: var(--accent);
     font-family: var(--font-display);
-    font-size: 1.15rem;
-    font-weight: 800;
+    font-stretch: 125%;
+    font-size: 1rem;
+    font-weight: 900;
 }
 
 .deletion-stays ul {
@@ -1676,10 +1940,11 @@ form > .button.wide {
 .stepper .count {
     min-width: 1.5rem;
     text-align: center;
-    color: var(--amber);
+    color: var(--accent);
     font-family: var(--font-display);
-    font-size: 1.5rem;
-    font-weight: 800;
+    font-stretch: 125%;
+    font-size: 1.02rem;
+    font-weight: 900;
 }
 
 .guest-row {
@@ -1772,9 +2037,9 @@ form > .button.wide {
 .listing-summary {
     margin: 0 0 var(--space-4);
     padding: var(--space-2) var(--space-3);
-    border: 1px solid var(--amber);
+    border: 1px solid var(--need-line);
     border-radius: var(--radius-control);
-    background: var(--amber-soft);
+    background: var(--need-soft);
     font-size: 0.85rem;
 }
 
@@ -1860,7 +2125,7 @@ form > .button.wide {
 }
 
 .suggestion-missing {
-    color: var(--amber);
+    color: var(--ink);
     font-size: 0.85rem;
     font-weight: 700;
 }
@@ -1870,7 +2135,7 @@ form > .button.wide {
 }
 
 /* ---------- Bildirimler (Dilim 21, 21-8 A): dördüncü sekmede zil ve sayı, liste ---------- */
-.tabs .bell {
+.bell {
     position: relative;
     display: inline-flex;
 }
@@ -1884,8 +2149,8 @@ form > .button.wide {
     padding: 0 5px;
     box-sizing: border-box;
     border-radius: var(--radius-pill);
-    border: 2px solid #08111D;
-    background: #E5484D;
+    border: 2px solid var(--surface);
+    background: #C8202B;
     color: #FFFFFF;
     font-size: 0.68rem;
     font-weight: 800;
@@ -1908,8 +2173,8 @@ form > .button.wide {
 }
 
 .notification.unread {
-    background: var(--amber-soft);
-    border-left-color: var(--amber);
+    background: var(--need-soft);
+    border-left-color: var(--need-line);
 }
 
 .notification .dot {
@@ -1922,8 +2187,8 @@ form > .button.wide {
 }
 
 .notification .dot.ok { background: var(--turf); }
-.notification .dot.info { background: #6FA8FF; }
-.notification .dot.warn { background: var(--amber); }
+.notification .dot.info { background: var(--info); }
+.notification .dot.warn { background: var(--need-line); }
 .notification .dot.bad { background: var(--danger); }
 
 .notification-main {
@@ -1978,7 +2243,7 @@ form > .button.wide {
 .progress-bar > span {
     display: block;
     height: 100%;
-    background: var(--amber);
+    background: var(--chosen);
 }
 
 .progress-text {
@@ -2012,7 +2277,7 @@ form > .button.wide {
     padding: 0 14px;
     border: 1px solid var(--line);
     border-radius: var(--radius-control);
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--surface);
     color: var(--ink);
     font-weight: 500;
     text-align: left;
@@ -2028,14 +2293,14 @@ form > .button.wide {
 }
 
 .option[aria-checked="true"] {
-    border: 2px solid var(--amber);
-    background: rgba(255, 176, 32, 0.12);
+    border: 2px solid var(--need-line);
+    background: var(--need-soft);
     font-weight: 700;
 }
 
 .option[aria-checked="true"] .dot {
-    border-color: var(--amber);
-    background: radial-gradient(circle, var(--amber) 0 4px, transparent 5px);
+    border-color: var(--need-line);
+    background: radial-gradient(circle, var(--need-line) 0 4px, transparent 5px);
 }
 
 .assessment .next {
@@ -2048,9 +2313,9 @@ form > .button.wide {
     gap: var(--space-4);
     margin-bottom: var(--space-3);
     padding: var(--space-4);
-    border: 2px solid var(--amber);
+    border: 2px solid var(--need-line);
     border-radius: 16px;
-    background: rgba(255, 176, 32, 0.08);
+    background: var(--need-soft);
 }
 
 .level-number {
@@ -2062,10 +2327,11 @@ form > .button.wide {
     height: 84px;
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
-    background: var(--board);
-    color: var(--amber);
+    background: var(--need);
+    color: var(--ink);
     font-family: var(--font-display);
-    font-size: 4rem;
+    font-stretch: 125%;
+    font-size: 2.72rem;
     font-weight: 900;
 }
 
@@ -2076,7 +2342,7 @@ form > .button.wide {
 }
 
 .level-caption {
-    color: var(--amber);
+    color: var(--accent);
     font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.06em;
@@ -2110,7 +2376,7 @@ form > .button.wide {
 .bar > span {
     display: block;
     height: 100%;
-    background: linear-gradient(90deg, #2E8A4E, var(--turf));
+    background: var(--turf);
 }
 
 .attribute-value {
@@ -2135,8 +2401,8 @@ form > .button.wide {
 }
 
 .complete-profile {
-    border: 2px solid var(--amber);
-    background: rgba(255, 176, 32, 0.08);
+    border: 2px solid var(--need-line);
+    background: var(--need-soft);
 }
 
 .complete-profile .button {
@@ -2156,7 +2422,7 @@ form > .button.wide {
 /* Dilim 22 (N22-V3 A): "Böyle mi oynadınız?" kartı yoklamanın altında; çerçeve "senin işin" rengi, onaylanınca normal. */
 .played-lineup {
     margin-top: var(--space-4);
-    border-color: var(--amber);
+    border-color: var(--need-line);
 }
 
 .played-lineup[data-played="OrganizerConfirmed"] {
@@ -2183,6 +2449,7 @@ form > .button.wide {
     margin: 0;
     color: var(--muted);
     font-family: var(--font-body);
+    font-stretch: 100%;
     font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.05em;
@@ -2194,8 +2461,8 @@ form > .button.wide {
     flex-direction: column;
     gap: var(--space-3);
     margin-bottom: var(--space-4);
-    border-color: var(--amber);
-    background: rgba(255, 176, 32, 0.06);
+    border-color: var(--need-line);
+    background: var(--need-soft);
 }
 
 .mvp-card p {
@@ -2219,9 +2486,9 @@ form > .button.wide {
 }
 
 .mvp-chips .chip.on {
-    border-color: var(--amber);
-    background: var(--amber);
-    color: var(--amber-ink);
+    border-color: var(--chosen);
+    background: var(--chosen);
+    color: var(--chosen-ink);
 }
 
 .rate-head {
@@ -2249,8 +2516,8 @@ form > .button.wide {
 }
 
 .segmented button.on {
-    background: var(--amber);
-    color: var(--amber-ink);
+    background: var(--chosen);
+    color: var(--chosen-ink);
     font-weight: 700;
 }
 
@@ -2264,7 +2531,7 @@ form > .button.wide {
 }
 
 .rate-card.open {
-    border-color: var(--amber);
+    border-color: var(--need-line);
 }
 
 .rate-row {
@@ -2299,13 +2566,13 @@ form > .button.wide {
 
 .star path {
     fill: none;
-    stroke: #4A5B74;
+    stroke: var(--muted);
     stroke-width: 1.5;
 }
 
 .star.lit path {
-    fill: var(--amber);
-    stroke: var(--amber);
+    fill: var(--need-line);
+    stroke: var(--need-line);
 }
 
 .rate-card .attribute-row .bar {
@@ -2314,7 +2581,7 @@ form > .button.wide {
 }
 
 .rate-card .attribute-row.changed .bar > span {
-    background: var(--amber);
+    background: var(--chosen);
 }
 
 .stepper {
@@ -2337,17 +2604,18 @@ form > .button.wide {
 .stepper b {
     width: 22px;
     font-family: var(--font-display);
-    font-size: 1.25rem;
+    font-stretch: 125%;
+    font-size: 1rem;
     text-align: center;
 }
 
 .rate-card .attribute-row.changed .stepper b {
-    color: var(--amber);
+    color: var(--accent);
 }
 
 .changed-tag {
     width: 44px;
-    color: var(--amber);
+    color: var(--accent);
     font-size: 0.7rem;
     font-weight: 700;
 }
@@ -2359,8 +2627,8 @@ form > .button.wide {
 /* Dilim 22: maç sayfasında açıklanmış maçın oyuncusu. */
 .mvp-result {
     margin: var(--space-4) 0;
-    border-color: var(--amber);
-    background: rgba(255, 176, 32, 0.06);
+    border-color: var(--need-line);
+    background: var(--need-soft);
 }
 
 .mvp-result .mvp-names {
@@ -2369,11 +2637,6 @@ form > .button.wide {
 }
 
 /* ---------- Arkadaşlar (Dilim 26) ---------- */
-/* Beş sekme (V1 B): etiketler biraz küçülür; 390 px'te "Bildirimler" sığar. */
-.tabs a {
-    font-size: 0.7rem;
-}
-
 .count-dot {
     display: inline-block;
     box-sizing: border-box;
@@ -2381,7 +2644,7 @@ form > .button.wide {
     margin-left: var(--space-1);
     padding: 0 5px;
     border-radius: var(--radius-pill);
-    background: #E5484D;
+    background: #C8202B;
     color: #FFFFFF;
     font-size: 0.7rem;
     font-weight: 800;
@@ -2511,7 +2774,7 @@ form > .button.wide {
 
 .jersey-body {
     fill: var(--jersey);
-    stroke: rgba(244, 246, 248, 0.35);
+    stroke: rgba(15, 26, 18, 0.35);
     stroke-width: 1.5;
     stroke-linejoin: round;
 }
@@ -2519,6 +2782,7 @@ form > .button.wide {
 .jersey-number {
     fill: var(--jersey-ink);
     font-family: var(--font-display);
+    font-stretch: 125%;
     font-size: 19px;
     font-weight: 900;
 }
@@ -2573,19 +2837,20 @@ form > .button.wide {
 .swatch {
     min-height: var(--touch-main);
     padding: 0;
-    border: 1px solid rgba(244, 246, 248, 0.35);
+    border: 1px solid rgba(15, 26, 18, 0.35);
     background: var(--jersey);
 }
 
 .swatch[aria-pressed="true"] {
-    outline: 3px solid var(--amber);
+    outline: 3px solid var(--accent);
     outline-offset: 2px;
 }
 
 .jersey-number-input {
     width: 96px;
     font-family: var(--font-display);
-    font-size: 1.8rem;
+    font-stretch: 125%;
+    font-size: 1.22rem;
     font-weight: 900;
     text-align: center;
 }
@@ -2621,17 +2886,18 @@ form > .button.wide {
     gap: var(--space-1);
     padding: 10px 6px;
     border-radius: var(--radius-control);
-    background: var(--board);
+    background: var(--surface);
     border: 1px solid var(--line);
     text-align: center;
 }
 
 .stat-value {
     font-family: var(--font-display);
-    font-size: 1.9rem;
+    font-stretch: 125%;
+    font-size: 1.29rem;
     font-weight: 900;
     line-height: 1;
-    color: var(--amber);
+    color: var(--accent);
 }
 
 .stat-value small {
@@ -2641,6 +2907,7 @@ form > .button.wide {
 
 .stat-value.small {
     font-family: var(--font-body);
+    font-stretch: 100%;
     font-size: 0.8rem;
     font-weight: 700;
     color: var(--muted);
@@ -2727,8 +2994,8 @@ form > .button.wide {
 }
 
 .choice[aria-pressed="true"] {
-    border: 2px solid var(--amber);
-    background: var(--amber-soft);
+    border: 2px solid var(--need-line);
+    background: var(--need-soft);
 }
 
 .block-sheet .step {
@@ -2892,13 +3159,14 @@ form > .button.wide {
     margin: var(--space-3) 0;
     padding: var(--space-3) 14px;
     border-radius: var(--radius-card);
-    background: var(--amber-soft);
-    border: 1px solid rgba(255, 176, 32, 0.4);
+    background: var(--need-soft);
+    border: 1px solid var(--need-line);
 }
 
 .avail-card h2 {
     margin: 0;
     font-family: var(--font-body);
+    font-stretch: 100%;
     font-size: 0.95rem;
     font-weight: 800;
     text-transform: none;
@@ -2920,7 +3188,7 @@ form > .button.wide {
     padding: var(--space-3);
     border-radius: var(--radius-card);
     background: var(--turf-soft);
-    border: 1px solid rgba(63, 184, 106, 0.45);
+    border: 1px solid var(--turf);
 }
 
 .avail-strip-head {
@@ -2935,7 +3203,7 @@ form > .button.wide {
     height: 10px;
     border-radius: 50%;
     background: var(--turf);
-    box-shadow: 0 0 0 4px rgba(63, 184, 106, 0.25);
+    box-shadow: 0 0 0 4px rgba(11, 107, 55, 0.18);
 }
 
 .avail-strip-text {
@@ -2976,6 +3244,7 @@ form > .button.wide {
 .avail-sheet .avail-label {
     margin: var(--space-3) 0 6px;
     font-family: var(--font-body);
+    font-stretch: 100%;
     font-size: 0.75rem;
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -3002,9 +3271,9 @@ form > .button.wide {
 }
 
 .avail-chips .chip.on {
-    border-color: var(--amber);
-    background: var(--amber);
-    color: var(--amber-ink);
+    border-color: var(--chosen);
+    background: var(--chosen);
+    color: var(--chosen-ink);
 }
 
 .avail-sheet select {
@@ -3057,11 +3326,11 @@ form > .button.wide {
 }
 
 .switch-toggle[aria-checked="true"] {
-    background: var(--amber);
+    background: var(--chosen);
 }
 
 .switch-toggle[aria-checked="true"] span {
-    background: var(--amber-ink);
+    background: var(--chosen-ink);
     transform: translateX(18px);
 }
 
@@ -3101,284 +3370,513 @@ form > .button.wide {
 }
 
 .notice.draft {
-    background: var(--amber-soft);
-    color: var(--amber);
+    background: var(--need-soft);
+    color: var(--accent);
 }
 
-/* ---------- Dilim 29: tanıtım sayfası (girişsiz) ---------- */
+/* ---------- Tanıtım sayfası (girişsiz) ---------- */
 main:has(.landing) {
-    max-width: 1080px;
-    padding-bottom: var(--space-6);
+    max-width: none;
+    padding: 0;
 }
 
-.landing > section {
-    margin-top: 48px;
-}
-
-.landing > section:first-child {
-    margin-top: 0;
-}
-
-.landing h2 {
-    margin: 0 0 var(--space-4);
-    font-size: 2rem;
-    font-weight: 900;
-}
-
-.landing h3 {
-    margin: 0 0 var(--space-1);
+.landing {
     font-size: 1.1rem;
+    line-height: 1.5;
 }
 
-.landing-hero, .landing-balance {
-    display: grid;
-    gap: var(--space-5);
-    justify-items: center;
+.landing-wrap, .landing-top {
+    box-sizing: border-box;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 20px;
 }
 
-/* Telefonda önce başlık ve anlatım, sonra görüntü. */
-.landing-balance > .landing-shot {
-    order: 1;
-}
-
-.landing-hero .hero {
-    width: 100%;
+.landing p, .landing figure {
     margin: 0;
-    padding: var(--space-4) 0 0;
-    border: 0;
-    background: none;
 }
 
-.landing-hero h1 {
-    margin-top: 0;
-    /* Ad 320 px'te de tek satır; bölünürse Ç'nin kuyruğu alttaki harfe değmesin diye satır aralığı 1. */
-    font-size: clamp(3.2rem, 17vw, 6.5rem);
-    line-height: 1;
-}
-
-.landing-slogan {
-    margin: 0;
-    color: var(--amber);
-    font-family: var(--font-display);
-    font-size: 1.7rem;
-    font-weight: 800;
-    line-height: 1.1;
-}
-
-.landing-lead {
-    margin: var(--space-3) 0 0;
-    max-width: 34ch;
-    font-size: 1.1rem;
-}
-
-.landing-more {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--touch);
-    margin-top: var(--space-2);
-}
-
-.landing-cards, .landing-steps, .landing-criteria {
+.landing ul, .landing ol, .landing dl, .landing dd {
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-.landing-cards {
-    display: grid;
-    gap: var(--space-3);
-}
-
-.landing-cards .card {
+.landing h1, .landing h2 {
     margin: 0;
+    line-height: 1.05;
 }
 
-.landing-cards .icon {
-    width: 28px;
-    height: 28px;
-    margin-bottom: var(--space-2);
-    color: var(--turf-text);
-}
-
-.landing-cards p, .landing-steps p {
-    margin: 0;
-    color: var(--muted);
-}
-
-.landing-steps {
-    display: grid;
-    gap: var(--space-5);
-}
-
-.landing-steps li {
-    display: flex;
-    gap: var(--space-4);
-}
-
-.step-number {
-    flex: none;
-    width: 52px;
-    height: 60px;
-    display: grid;
-    place-items: center;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    background: var(--board);
-    color: var(--amber);
-    font-family: var(--font-display);
-    font-size: 2.4rem;
-    font-weight: 900;
+.landing h1 {
+    font-size: clamp(2.6rem, 6.1vw, 5rem);
     line-height: 1;
+    text-transform: uppercase;
 }
 
-.landing-shot {
-    margin: 0;
-    width: 100%;
-    max-width: 270px;
+.landing h2 {
+    font-size: clamp(1.9rem, 4.4vw, 3.5rem);
 }
 
-.landing-shot img {
-    display: block;
-    box-sizing: border-box;
-    width: 100%;
-    height: auto;
-    border: 6px solid var(--board);
-    border-radius: 28px;
-    outline: 1px solid var(--line);
-    background: var(--board);
-}
-
-.landing-shot figcaption {
-    margin-top: var(--space-2);
-    font-weight: 600;
-    text-align: center;
-}
-
-/* Telefonda yana kayan şerit: kenardan kenara, dördüncü görüntü yarım görünür ki kaydırılacağı anlaşılsın. */
-.landing-gallery {
-    display: flex;
-    gap: var(--space-4);
-    margin: 0 -20px;
-    padding: 2px 20px var(--space-2);
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scroll-padding: 0 20px;
-}
-
-.landing-gallery .landing-shot {
-    flex: none;
-    width: 230px;
-    scroll-snap-align: start;
-}
-
-.landing-criteria li {
-    margin-bottom: var(--space-2);
-    padding-left: var(--space-4);
-    position: relative;
-}
-
-.landing-criteria li::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 0.55em;
-    width: 8px;
-    height: 8px;
-    border-radius: 2px;
-    background: var(--turf);
-}
-
-.landing-faq details {
-    border-bottom: 1px solid var(--line);
-}
-
-.landing-faq summary {
+.landing-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-3);
-    min-height: 56px;
-    font-weight: 600;
-    cursor: pointer;
-    list-style: none;
+    gap: var(--space-5);
+    min-height: 64px;
 }
 
-.landing-faq summary::-webkit-details-marker {
+.landing-top a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch);
+    color: var(--ink);
+    font-size: 1rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.landing-top .landing-brand {
+    font-stretch: 125%;
+    font-size: 1.2rem;
+    font-weight: 900;
+    text-transform: uppercase;
+}
+
+.landing-top nav {
+    display: flex;
+    gap: var(--space-5);
+}
+
+.landing-top .landing-jump {
     display: none;
 }
 
-.landing-faq summary::after {
-    content: "+";
-    color: var(--amber);
-    font-size: 1.5rem;
-    font-weight: 400;
+.landing-top .landing-in {
+    text-decoration: underline;
+    text-underline-offset: 4px;
 }
 
-.landing-faq details[open] summary::after {
-    content: "–";
+.landing-hero, .landing-kit {
+    background: var(--turf);
+    color: #FFFFFF;
 }
 
-.landing-faq p {
-    margin: 0 0 var(--space-4);
-    max-width: 65ch;
+.landing-pitchline {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    padding: 40px 0 var(--space-5);
+}
+
+.landing-pitchline p {
+    max-width: 30em;
+    font-size: 1.2rem;
+}
+
+.landing-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+}
+
+.call-to-play {
+    min-height: 56px;
+    padding: 0 26px;
+    background: var(--need);
+    color: var(--ink);
+    font-size: 1.1rem;
+    font-weight: 800;
+}
+
+.call-to-play:hover {
+    background: #FFE066;
+}
+
+.on-turf {
+    min-height: 56px;
+    padding: 0 26px;
+    border: 2px solid #FFFFFF;
+    color: #FFFFFF;
+    font-size: 1.1rem;
+    font-weight: 700;
+}
+
+.landing-pitch {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.landing-pitch .jersey-body, .landing-kit .jersey-body {
+    stroke: none;
+}
+
+.kit-number {
+    fill: var(--jersey-ink);
+    font-weight: 900;
+}
+
+.open-spot circle {
+    fill: var(--need);
+}
+
+.open-spot .ring {
+    fill: none;
+    stroke: var(--need);
+}
+
+.open-spot text {
+    fill: var(--ink);
+    font-weight: 900;
+}
+
+.landing-evening, .landing-balance {
+    display: grid;
+    gap: var(--space-6);
+    padding-top: 64px;
+    padding-bottom: 64px;
+}
+
+.landing-evening h2 + p, .landing-balance h2 ~ p {
+    max-width: 32em;
+    margin-top: var(--space-4);
+}
+
+.landing-evening li {
+    display: flex;
+    gap: var(--space-5);
+    padding: 20px 0;
+    border-top: 1px solid var(--line);
+}
+
+.landing-evening li:first-child {
+    border-top: 2px solid var(--ink);
+}
+
+.landing-evening .at {
+    flex: 0 0 92px;
+    font-stretch: 125%;
+    font-size: 1.6rem;
+    font-weight: 900;
+    line-height: 1.2;
+}
+
+.landing-evening b {
+    display: block;
+}
+
+.landing-evening .kick-off {
+    padding: 20px;
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--need);
+}
+
+.landing-evening .kick-off .at {
+    flex-basis: 72px;
+}
+
+.landing-balance figure {
+    padding: 20px 16px;
+    border-radius: var(--radius-card);
+    background: var(--surface);
+}
+
+.landing-balance figcaption {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: 20px;
+}
+
+.landing-balance figcaption span {
+    color: var(--muted);
+    font-size: 1rem;
+}
+
+.landing-teams {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+}
+
+.landing-team {
+    padding: 10px 14px;
+    border-radius: var(--radius-control);
+    color: #FFFFFF;
+    font-weight: 800;
+}
+
+.landing-team.with-bibs { background: var(--ink); }
+.landing-team.without-bibs { background: var(--turf); }
+
+.landing-teams li {
+    display: flex;
+    justify-content: space-between;
+    gap: 0 var(--space-2);
+    padding: 9px 2px;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.95rem;
+    white-space: nowrap;
+}
+
+.landing-teams li span:last-child {
     color: var(--muted);
 }
 
-.landing-end {
+.landing-week {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.landing ul.landing-week {
+    margin: var(--space-6) 0 80px;
+}
+
+.landing-week li {
+    flex: 1 1 60px;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 18px var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--surface-sunk);
+    color: var(--muted);
+    font-size: 1rem;
+}
+
+.landing-week b {
+    display: block;
+}
+
+.landing-week .day-fixed, .landing-week .day-free, .landing-week .day-played {
+    flex: 4 1 220px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 18px 22px var(--space-5);
+    color: #FFFFFF;
+}
+
+.landing-week .day-fixed { background: var(--turf); }
+.landing-week .day-free { background: var(--need); color: var(--ink); }
+.landing-week .day-played { background: var(--ink); }
+
+.landing-week .big {
+    margin-top: 28px;
+    font-stretch: 125%;
+    font-size: 2.6rem;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.02em;
+}
+
+.landing-week strong {
+    font-size: 1.2rem;
+}
+
+.landing-questions {
+    background: var(--surface);
+}
+
+.landing-questions .landing-wrap {
+    padding-top: 64px;
+    padding-bottom: 72px;
+}
+
+.landing dl {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px 72px;
+    margin-top: 40px;
+}
+
+.landing dl > div {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.landing dt, .landing dd {
+    padding: var(--space-3) 20px;
+}
+
+.landing dt {
+    border-radius: 16px 16px 16px 4px;
+    background: var(--surface-sunk);
+    color: var(--ink);
+    font-weight: 700;
+}
+
+.landing dd {
+    max-width: 27em;
+    margin-left: auto;
+    padding: var(--space-3) 20px;
+    border-radius: 16px 16px 4px 16px;
+    background: var(--turf);
+    color: #FFFFFF;
+    font-weight: 400;
+}
+
+.landing-kit .landing-wrap {
+    display: grid;
+    gap: 40px;
+    padding-top: 56px;
+    padding-bottom: 64px;
+}
+
+.landing-kit svg {
+    display: block;
+    width: 100%;
+    max-width: 440px;
+    height: auto;
+    margin: 0 auto;
+}
+
+.kit-choices {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-5);
+}
+
+.kit-choices h2 {
+    font-size: clamp(2.4rem, 5.4vw, 4.4rem);
+    line-height: 1;
+}
+
+.kit-positions, .kit-colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.kit-positions button, .kit-count button {
+    border: 2px solid #FFFFFF;
+    color: #FFFFFF;
+    font-weight: 700;
+}
+
+.kit-positions button[aria-pressed="true"] {
+    background: #FFFFFF;
+    color: var(--ink);
+}
+
+.kit-colors {
+    gap: var(--space-3);
+}
+
+.kit-colors button {
+    width: var(--touch);
+    min-height: var(--touch);
+    padding: 0;
+    border: 2px solid #FFFFFF;
+    border-radius: 50%;
+    background: var(--jersey);
+}
+
+.kit-colors button[aria-pressed="true"] {
+    outline: 3px solid var(--need);
+    outline-offset: 2px;
+}
+
+.kit-count {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.kit-count button {
+    width: var(--touch-main);
+    padding: 0;
+    font-size: 1.5rem;
+}
+
+.kit-count b {
+    min-width: 36px;
+    font-size: 1.5rem;
+    font-weight: 900;
     text-align: center;
 }
 
-.landing-end .button {
-    margin-top: var(--space-4);
-    min-width: 220px;
+.landing a:focus-visible {
+    outline-color: var(--ink);
+}
+
+.landing-hero a:focus-visible, .landing-kit a:focus-visible, .landing-kit button:focus-visible {
+    outline: 3px solid #FFFFFF;
+    outline-offset: 3px;
+}
+
+.landing + .legal-links {
+    margin: var(--space-4) 0;
+}
+
+.kit-ready {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    font-weight: 700;
 }
 
 @media (min-width: 800px) {
-    .landing > section {
-        margin-top: 88px;
+    .landing-wrap, .landing-top {
+        padding: 0 24px;
     }
 
-    .landing-hero {
-        grid-template-columns: 1fr 300px;
+    .landing-top .landing-jump {
+        display: inline-flex;
+    }
+
+    .landing-hero .landing-wrap {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 48px;
         align-items: center;
-        padding-top: var(--space-5);
     }
 
-    .landing-hero .actions {
-        max-width: 380px;
+    .landing-pitchline {
+        padding: 56px 0;
+    }
+
+    .landing-pitch {
+        align-self: end;
+    }
+
+    .landing-evening, .landing-balance {
+        grid-template-columns: 1fr 1.25fr;
+        gap: 72px;
+        padding-top: 96px;
+        padding-bottom: 96px;
     }
 
     .landing-balance {
-        grid-template-columns: 300px 1fr;
-        gap: 64px;
+        padding-top: 0;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: center;
     }
 
-    .landing-balance > .landing-shot {
-        order: 0;
+    .landing-balance figure {
+        padding: 28px;
     }
 
-    .landing-shot {
-        max-width: 300px;
+    .landing dl {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .landing-cards, .landing-steps {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: var(--space-5);
+    .landing-questions .landing-wrap {
+        padding-top: 88px;
+        padding-bottom: 88px;
     }
 
-    .landing-gallery {
-        margin: 0;
-        padding: 2px;
-    }
-
-    .landing-gallery .landing-shot {
-        flex: 1;
-        width: auto;
-    }
-
-    .landing-faq {
-        max-width: 720px;
+    .landing-kit .landing-wrap {
+        grid-template-columns: 1fr 1.2fr;
+        gap: 72px;
+        align-items: center;
+        padding-top: 72px;
+        padding-bottom: 72px;
     }
 }
 
@@ -3386,9 +3884,9 @@ main:has(.landing) {
 .match-result {
     margin-bottom: var(--space-3);
     padding: var(--space-4);
-    border: 1px solid var(--line);
     border-radius: var(--radius-card);
     background: var(--board);
+    color: #FFFFFF;
 }
 
 .result-score {
@@ -3397,16 +3895,18 @@ main:has(.landing) {
     align-items: center;
     gap: var(--space-2);
     margin: 0;
-    color: var(--amber);
+    color: #FFFFFF;
     font-family: var(--font-display);
-    font-size: 3.4rem;
+    font-stretch: 125%;
+    font-size: 2.31rem;
     font-weight: 900;
     line-height: 1;
 }
 
 .result-team {
-    color: var(--ink);
+    color: #FFFFFF;
     font-family: var(--font-body);
+    font-stretch: 100%;
     font-size: 0.9rem;
     font-weight: 600;
 }
@@ -3425,7 +3925,7 @@ main:has(.landing) {
     gap: var(--space-4);
     margin-top: var(--space-3);
     padding-top: var(--space-3);
-    border-top: 1px solid var(--line);
+    border-top: 1px solid rgba(255, 255, 255, 0.25);
 }
 
 .scorers.two {
@@ -3455,8 +3955,8 @@ main:has(.landing) {
     align-items: flex-end;
 }
 
-.scorers li > span:not(.pending-tag) {
-    color: var(--muted);
+.scorers li > span:not(.pending-tag), .match-result .muted {
+    color: #C6D0C4;
 }
 
 .pending-tag {
@@ -3465,8 +3965,8 @@ main:has(.landing) {
     width: max-content;
     padding: 1px 8px;
     border-radius: var(--radius-pill);
-    background: var(--amber-soft);
-    color: var(--amber);
+    background: var(--need-soft);
+    color: var(--accent);
     font-size: 0.75rem;
     font-weight: 700;
 }
@@ -3492,7 +3992,8 @@ main:has(.landing) {
 .number-stepper b {
     min-width: 34px;
     font-family: var(--font-display);
-    font-size: 1.8rem;
+    font-stretch: 125%;
+    font-size: 1.22rem;
     font-weight: 900;
     line-height: 1;
     text-align: center;
@@ -3555,7 +4056,7 @@ main:has(.landing) {
 
 .ranking li.me {
     border-radius: var(--radius-control);
-    background: var(--amber-soft);
+    background: var(--need-soft);
 }
 
 .ranking a.name {
@@ -3571,7 +4072,8 @@ main:has(.landing) {
     width: 26px;
     color: var(--muted);
     font-family: var(--font-display);
-    font-size: 1.5rem;
+    font-stretch: 125%;
+    font-size: 1.02rem;
     font-weight: 900;
     text-align: center;
 }
@@ -3583,9 +4085,10 @@ main:has(.landing) {
 }
 
 .rank-value b {
-    color: var(--amber);
+    color: var(--accent);
     font-family: var(--font-display);
-    font-size: 1.7rem;
+    font-stretch: 125%;
+    font-size: 1.16rem;
     font-weight: 900;
 }
 
@@ -3618,10 +4121,11 @@ main:has(.landing) {
     width: 58px;
     padding: 8px 0;
     border-radius: 10px;
-    background: var(--board);
+    background: var(--surface-sunk);
     color: var(--muted);
     font-family: var(--font-display);
-    font-size: 1.5rem;
+    font-stretch: 125%;
+    font-size: 1.02rem;
     line-height: 1;
     text-align: center;
 }
@@ -3657,6 +4161,7 @@ main:has(.landing) {
 }
 
 .inbox-tabs .segment {
+    color: var(--ink);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -3665,9 +4170,9 @@ main:has(.landing) {
 }
 
 .inbox-tabs .segment[aria-current="page"] {
-    border-color: var(--amber);
-    background: var(--amber);
-    color: var(--amber-ink);
+    border-color: var(--chosen);
+    background: var(--chosen);
+    color: var(--chosen-ink);
 }
 
 .chat {
@@ -3835,19 +4340,19 @@ main:has(.admin-shell) {
     justify-content: space-between;
     gap: var(--space-3);
     padding: var(--space-2) var(--space-4);
-    background: #08111D;
+    background: var(--surface);
     border-bottom: 1px solid var(--line);
 }
 
 .admin-brand {
     margin: 0;
-    color: var(--amber);
+    color: var(--accent);
     font-family: var(--font-display);
-    font-size: 1.35rem;
+    font-stretch: 125%;
+    font-size: 1rem;
     font-weight: 900;
     line-height: 1;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: -0.02em;
 }
 
 .admin-brand span {
@@ -3855,6 +4360,7 @@ main:has(.admin-shell) {
     margin-top: 3px;
     color: var(--muted);
     font-family: var(--font-body);
+    font-stretch: 100%;
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0;
@@ -3882,7 +4388,7 @@ main:has(.admin-shell) {
     inset: auto 0 0;
     z-index: 5;
     display: flex;
-    background: #08111D;
+    background: var(--surface);
     border-top: 1px solid var(--line);
     padding-bottom: env(safe-area-inset-bottom);
 }
@@ -3903,7 +4409,7 @@ main:has(.admin-shell) {
 }
 
 .admin-nav a.active, .nav-more.active {
-    color: var(--amber);
+    color: var(--accent);
 }
 
 .nav-more {
@@ -3924,8 +4430,8 @@ main:has(.admin-shell) {
     padding: var(--space-2);
     border: 1px solid var(--line);
     border-radius: var(--radius-card);
-    background: #08111D;
-    box-shadow: 0 8px 24px rgb(0 0 0 / 50%);
+    background: var(--surface);
+    box-shadow: 0 8px 24px rgb(15 26 18 / 25%);
 }
 
 .nav-rest.open {
@@ -3949,7 +4455,7 @@ main:has(.admin-shell) {
     min-width: 18px;
     padding: 0 5px;
     border-radius: var(--radius-pill);
-    background: #E5484D;
+    background: #C8202B;
     color: #FFFFFF;
     font-size: 0.7rem;
     font-weight: 700;
@@ -4128,7 +4634,7 @@ main:has(.admin-shell) {
 }
 
 .attention-go {
-    color: var(--amber);
+    color: var(--accent);
     font-weight: 600;
     white-space: nowrap;
 }
@@ -4170,14 +4676,16 @@ main:has(.admin-shell) {
 .admin-tile dd {
     margin: 0;
     font-family: var(--font-display);
-    font-size: 2.5rem;
-    font-weight: 800;
+    font-stretch: 125%;
+    font-size: 1.7rem;
+    font-weight: 900;
     line-height: 1.1;
 }
 
 .admin-tile .tile-note {
     color: var(--muted);
     font-family: var(--font-body);
+    font-stretch: 100%;
     font-size: 0.85rem;
     font-weight: 400;
     line-height: 1.4;
@@ -4267,7 +4775,8 @@ main:has(.admin-shell) {
     position: relative;
 }
 
-.bar {
+.bar-slot .bar {
+    flex: none;
     grid-row: 1;
     grid-column: 1;
     width: min(60%, 24px);
@@ -4475,7 +4984,7 @@ main:has(.admin-shell) {
         content: "";
         grid-column: 1;
         grid-row: 1 / 3;
-        background: #08111D;
+        background: var(--surface);
         border-right: 1px solid var(--line);
     }
 
@@ -4487,7 +4996,7 @@ main:has(.admin-shell) {
         position: fixed;
         top: 24px;
         left: 24px;
-        font-size: 1.6rem;
+        font-size: 1.25rem;
     }
 
     .admin-account {
@@ -4531,7 +5040,7 @@ main:has(.admin-shell) {
 
     .admin-nav a.active {
         background: var(--surface);
-        color: var(--amber);
+        color: var(--accent);
     }
 
     .nav-count {
@@ -4685,5 +5194,143 @@ main:has(.admin-shell) {
     .admin-shell .sheet {
         border: 1px solid var(--line);
         border-radius: 16px;
+    }
+}
+
+/* ---------- İki sütun (geniş ekran): Maç bul ve maç sayfası; öteki sayfalar okunur genişlikte tek sütun ---------- */
+@media (min-width: 900px) {
+    main:has(.app) {
+        max-width: 720px;
+        padding: 0 24px;
+    }
+
+    main:has(.app .split), main:has(.app .match-page:not(.public)) {
+        max-width: 1152px;
+    }
+
+    .app h1 {
+        font-size: 2.75rem;
+    }
+
+    /* Profil: kartlar iki sütuna dökülür. */
+    main:has(.app > .identity) {
+        max-width: 1040px;
+    }
+
+    .app:has(> .identity) {
+        columns: 2;
+        column-gap: 24px;
+    }
+
+    .app:has(> .identity) > h1, .app:has(> .identity) > .notice {
+        column-span: all;
+    }
+
+    .app:has(> .identity) > * {
+        break-inside: avoid;
+    }
+
+    .split {
+        display: grid;
+        grid-template-columns: 300px minmax(0, 1fr);
+        gap: 48px;
+        align-items: start;
+    }
+
+    .split-side .segment {
+        padding: 0 6px;
+        font-size: 0.95rem;
+    }
+
+    .split-main > :first-child {
+        margin-top: 0;
+    }
+
+    .match-page:not(.public) {
+        display: grid;
+        grid-template: "head head" auto "main box" auto "main info" 1fr / minmax(0, 1fr) 340px;
+        gap: 0 32px;
+        align-items: start;
+    }
+
+    .match-head { grid-area: head; margin-bottom: var(--space-5); }
+    .match-page:not(.public) > .viewer { grid-area: box; margin: 0 0 var(--space-4); }
+    .match-main { grid-area: main; min-width: 0; }
+    .match-page:not(.public) > .match-info { grid-area: info; margin: 0; }
+
+    .match-page:not(.public) .match-head {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 2px var(--space-5);
+        align-items: end;
+    }
+
+    .match-head .match-title {
+        grid-row: 1 / 4;
+        margin: 0;
+        font-size: 4.6rem;
+    }
+
+    .public .match-head .match-title {
+        margin-bottom: var(--space-3);
+    }
+
+    .sheet-backdrop {
+        align-items: center;
+    }
+
+    .sheet {
+        border-radius: var(--radius-card);
+    }
+}
+
+/* Dar ekranda dört diziliş tek satırda, kod düğmesiyle yan yana kalır. */
+@media (max-width: 420px) {
+    .formation-chips {
+        gap: 4px;
+    }
+
+    .formation-chips .chip {
+        padding: 0 8px;
+        font-size: 0.8rem;
+    }
+
+    .code-row code {
+        font-size: 1.05rem;
+    }
+
+    .admin-head-actions .button {
+        padding: 0 12px;
+        font-size: 0.9rem;
+        white-space: nowrap;
+    }
+
+    .admin-head h1 {
+        font-size: 1.6rem;
+    }
+}
+
+/* En küçük telefonlar (320 px). */
+@media (max-width: 359px) {
+    .formation-chips .chip {
+        padding: 0 5px;
+        font-size: 0.7rem;
+    }
+
+    .spots {
+        gap: 3px;
+    }
+
+    .spots span {
+        width: 13px;
+        height: 13px;
+    }
+
+    .landing-teams {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-head {
+        flex-wrap: wrap;
     }
 }

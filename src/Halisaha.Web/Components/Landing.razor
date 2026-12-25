@@ -1,97 +1,170 @@
-@* Tanıtım sayfası (Dilim 29): girişsiz gelen ne işe yaradığını, nasıl çalıştığını ve gerçek ekranları görür. Kural: ölçülmemiş sayı,
-   uydurma yorum ya da kullanıcı sayısı yazılmaz; görüntüler seed-demo hesaplarıyla alınmış gerçek ekranlar (wwwroot/img/vitrin). *@
+@using System.Globalization
+@using Halisaha.Web.Forms
+
+@* Tanıtım sayfası (girişsiz). Kural: ölçülmemiş sayı, uydurma yorum ya da kullanıcı sayısı yazılmaz; örnek olan "örnek" der. *@
 <div class="landing">
+    <header class="landing-top">
+        <a class="landing-brand" href="/">@Brand.Name</a>
+        <nav aria-label="Sayfa bölümleri">
+            <a class="landing-jump" href="/#aksam">Nasıl işler</a>
+            <a class="landing-jump" href="/#denge">Takım dengesi</a>
+            <a class="landing-jump" href="/#sss">Sorular</a>
+            <a class="landing-in" href="/login">Giriş yap</a>
+        </nav>
+    </header>
+
     <section class="landing-hero">
-        <div class="hero">
-            <h1>@Brand.Name</h1>
-            <p class="landing-slogan">@Brand.Slogan</p>
-            <p class="landing-lead">Halısaha maçına eksik oyuncu bul, boş kadrolara katıl, takımları dengeli kur.</p>
-            <div class="actions">
-                <a class="button primary" href="/register">Kayıt ol</a>
-                <a class="button secondary" href="/login">Giriş yap</a>
+        <div class="landing-wrap">
+            <div class="landing-pitchline">
+                <h1>Bir adam<br />mı lazım?</h1>
+                <p>Halısaha maçına eksik oyuncu bul ya da boş kalan yeri sen kap. Bu akşam tamamla.</p>
+                <div class="landing-actions">
+                    <a class="button call-to-play" href="/register?returnUrl=%2Fsearch">Oynayacak maç bul</a>
+                    <a class="button on-turf" href="/register?returnUrl=%2Fmatches%2Fnew">Maç aç</a>
+                </div>
             </div>
-            <a class="landing-more" href="/#nasil">Nasıl çalışıyor?</a>
+            <svg class="landing-pitch" viewBox="0 0 600 640" role="img" aria-label="Sahada altı oyuncu yerinde, orta sahada bir yer boş">
+                <g fill="none" stroke="#FFFFFF" stroke-width="4" opacity="0.55">
+                    <path d="M20 640V40H580V640M160 40V150H440V40M235 40V85H365V40M230 150A72 72 0 0 0 370 150M190 640A110 110 0 0 1 410 640"></path>
+                </g>
+                @foreach (var (x, y, number, name) in Squad)
+                {
+                    <g class="@(number == 1 ? "jersey-black" : "jersey-white")" transform="translate(@x @y)">
+                        <g transform="translate(-48 -48) scale(2)"><JerseyShape /></g>
+                        <text class="kit-number" y="18" text-anchor="middle" font-size="28">@number</text>
+                        <text y="66" text-anchor="middle" font-size="19" font-weight="700" fill="#FFFFFF">@name</text>
+                    </g>
+                }
+                <g class="open-spot" transform="translate(300 385)">
+                    <circle r="62"></circle>
+                    <circle class="ring" r="74" stroke-width="4" stroke-dasharray="10 9"></circle>
+                    <text y="10" text-anchor="middle" font-size="31">SEN?</text>
+                </g>
+            </svg>
         </div>
-        <LandingShot Name="mac" Alt="Maç sayfası: saat, eksik sayısı ve kadronun sahadaki dizilişi" Eager />
     </section>
 
-    <section aria-labelledby="ne">
-        <h2 id="ne">Ne işe yarar?</h2>
-        <ul class="landing-cards">
-            <li class="card"><Icon Name="users" /><h3>Maçına adam bul</h3><p>Maçını aç, kaç kişi eksik yaz. Başvuranları gör, müsait oyuncuları ve arkadaşlarını davet et.</p></li>
-            <li class="card"><Icon Name="search" /><h3>Oynayacak maç bul</h3><p>İlçendeki ya da yakınındaki maçları gör, boş yere başvur. Boş akşamlarını “müsaitim” diye işaretle, seni çağırsınlar.</p></li>
-            <li class="card"><Icon Name="balance" /><h3>Takımları dengele</h3><p>Karma maçta iki takımı tek dokunuşla kur. “Hep aynı takım kazanıyor” tartışması bitsin.</p></li>
-        </ul>
-    </section>
-
-    <section aria-labelledby="nasil">
-        <h2 id="nasil">Üç adımda</h2>
-        <ol class="landing-steps">
-            <li><span class="step-number" aria-hidden="true">1</span><div><h3>Kayıt ol</h3><p>Pozisyonunu seç, birkaç soruyu cevapla. Başlangıç seviyen cevaplarından hesaplanır.</p></div></li>
-            <li><span class="step-number" aria-hidden="true">2</span><div><h3>Maç aç ya da maça katıl</h3><p>Organizatörsen saatini ve sahanı gir, başvuruları onayla. Oyuncuysan boş yere başvur.</p></div></li>
-            <li><span class="step-number" aria-hidden="true">3</span><div><h3>Oyna, sonra yaz</h3><p>Skor, gol ve asist kayda geçer. Takım arkadaşlarını puanlar, maçın oyuncusunu oylarsın.</p></div></li>
+    <section class="landing-wrap landing-evening" aria-labelledby="aksam">
+        <div>
+            <h2 id="aksam">Saha tutuldu.<br />13 kişisiniz.</h2>
+            <p>Grupta “tanıdığı olan var mı?” diye beklemek yerine ilanı aç. Örnek bir akşam böyle geçer.</p>
+        </div>
+        <ol>
+            <li><span class="at">19:45</span><p><b>Maçı açarsın.</b> Saati, sahayı ve kaç kişi eksik olduğunu yazarsın.</p></li>
+            <li><span class="at">19:58</span><p><b>Başvurular gelir.</b> Pozisyonunu, seviyesini ve maçlara gelip gelmediğini görürsün. İstersen o akşam müsait olanı sen çağırırsın.</p></li>
+            <li><span class="at">20:10</span><p><b>Kadro tamam.</b> Takımları dengele, kadro sohbetinde yelek rengini konuşun.</p></li>
+            <li class="kick-off"><span class="at">21:00</span><p><b>Maç başlar.</b> Bitince skor, gol ve asist yazılır, maçın oyuncusu oylanır.</p></li>
         </ol>
     </section>
 
-    <section aria-labelledby="ekranlar">
-        <h2 id="ekranlar">İçeriden görüntüler</h2>
-        <div class="landing-gallery" role="group" aria-label="Ekran görüntüleri" tabindex="0">
-            <LandingShot Name="ara" Alt="Ara sayfası: ilçedeki maçlar, saatleri ve eksik sayıları" Caption="Yakınındaki maçlar" />
-            <LandingShot Name="kadro" Alt="Kadro listesi: oyuncuların formaları, adları ve pozisyonları" Caption="Kadro ve formalar" />
-            <LandingShot Name="sonuc" Alt="Oynanmış maç: skor, golcüler ve asistler" Caption="Sonuç ve golcüler" />
-            <LandingShot Name="puan" Alt="Puan verme sayfası: takım arkadaşları ve maçın oyuncusu oylaması" Caption="Maç sonrası puanlar" />
-            <LandingShot Name="istatistik" Alt="İstatistiklerim: maç, gol ve asist sayıları, galibiyetler ve maç geçmişi" Caption="İstatistiklerin" />
-            <LandingShot Name="profil" Alt="Profil sayfası: forma, seviye ve oyuncu özellikleri" Caption="Profilin ve seviyen" />
-        </div>
-        <p class="hint">Görüntüler uygulamanın kendisinden, demo hesaplarla alındı.</p>
-    </section>
-
-    <section class="landing-balance" aria-labelledby="denge">
-        <LandingShot Name="denge" Alt="Takım dengeleme önerisi: denge puanı ve önerilen iki takım" />
+    <section class="landing-wrap landing-balance" aria-labelledby="denge">
         <div>
-            <h2 id="denge">Takım dengeleme</h2>
-            <p>Uygulama bir genetik algoritmayla çok sayıda kadro dener, en dengelisini önerir. Şunlara birlikte bakar:</p>
-            <ul class="landing-criteria">
-                <li><strong>Güç:</strong> iki takımın toplam seviyesi yakın olsun.</li>
-                <li><strong>Pozisyon:</strong> herkes bildiği yerde oynasın, kaleciler ayrılsın.</li>
-                <li><strong>Hat eşleşmesi:</strong> birinin forveti öbürünün defansına denk olsun.</li>
-                <li><strong>Özellikler:</strong> hızlılar da teknikler de tek takımda toplanmasın.</li>
-                <li><strong>Çeşitlilik:</strong> hep aynı kişiler aynı takımda olmasın.</li>
-            </ul>
-            <p>Öneriyi olduğu gibi uygula, istediğin oyuncuyu sürükleyip değiştir ya da vazgeç. Son söz organizatörün.</p>
+            <h2 id="denge">“Hep aynı takım kazanıyor” bitti.</h2>
+            <p>Uygulama bir genetik algoritmayla çok sayıda kadro dener, en dengelisini önerir. Güce, pozisyona, hat eşleşmesine, hızlıların dağılımına ve kimin hep kiminle oynadığına birlikte bakar.</p>
+            <p>Beğenmezsen oyuncuyu sürükle, değiştir. Son söz organizatörün.</p>
+        </div>
+        <figure>
+            <figcaption><b>Önerilen takımlar</b><span>Örnek kadro</span></figcaption>
+            <div class="landing-teams">
+                @foreach (var (team, css, players) in Teams)
+                {
+                    <div>
+                        <p class="landing-team @css">@team</p>
+                        <ul>
+                            @foreach (var (name, position) in players)
+                            {
+                                <li><span>@name</span><span>@PositionNames.Of(position)</span></li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </div>
+        </figure>
+    </section>
+
+    <section class="landing-wrap" aria-labelledby="hafta">
+        <h2 id="hafta">Topçunun haftası</h2>
+        <ul class="landing-week">
+            <li><b>Pzt</b>Boş</li>
+            <li class="day-fixed"><b>Salı</b><span class="big">21:00</span><strong>Sabit maçın</strong><p>Bir kez kurarsın. Kadroya her hafta “bu hafta var mısın?” diye sorulur.</p></li>
+            <li><b>Çar</b>Boş</li>
+            <li class="day-free"><b>Perşembe</b><span class="big">Müsait</span><strong>Seni çağırsınlar</strong><p>İlan aramazsın. Boş akşamını işaretlersin, eksiği olan seni bulur.</p></li>
+            <li><b>Cum</b>Boş</li>
+            <li class="day-played"><b>Cumartesi</b><span class="big">5–3</span><strong>2 gol, 1 asist</strong><p>Maç biter, golün profiline yazılır. Maçın oyuncusunu kadro seçer.</p></li>
+            <li><b>Paz</b>Boş</li>
+        </ul>
+    </section>
+
+    <section class="landing-questions" aria-labelledby="sss">
+        <div class="landing-wrap">
+            <h2 id="sss">Soyunma odasında sorulanlar</h2>
+            <dl>
+                @foreach (var (question, answer) in Questions)
+                {
+                    <div><dt>@question</dt><dd>@answer</dd></div>
+                }
+            </dl>
         </div>
     </section>
 
-    <section aria-labelledby="sss">
-        <h2 id="sss">Sık sorulanlar</h2>
-        <div class="landing-faq">
-            @foreach (var (question, answer) in Questions)
-            {
-                <details>
-                    <summary>@question</summary>
-                    <p>@answer</p>
-                </details>
-            }
+    <section class="landing-kit" aria-labelledby="forma">
+        <div class="landing-wrap">
+            <svg class="@JerseyText.Css(color)" viewBox="0 0 400 400" role="img" aria-label="@KitLabel" data-kit-preview>
+                <circle cx="200" cy="200" r="186" fill="none" stroke="#FFFFFF" stroke-width="4" opacity="0.55"></circle>
+                <g transform="translate(44 44) scale(6.5)"><JerseyShape /></g>
+                <text class="kit-number" x="200" y="262" text-anchor="middle" font-size="104">@number</text>
+            </svg>
+            <div class="kit-choices">
+                <h2 id="forma">Formanı<br />giy, gel.</h2>
+                <div class="kit-positions" role="group" aria-label="Mevki">
+                    @foreach (var (value, name) in PositionNames.All)
+                    {
+                        <button type="button" data-position="@value" aria-pressed="@(position == value ? "true" : "false")" @onclick="() => position = value">@name</button>
+                    }
+                </div>
+                <div class="kit-colors" role="group" aria-label="Forma rengi">
+                    @foreach (var (value, name) in JerseyText.Colors)
+                    {
+                        <button type="button" class="@JerseyText.Css(value)" data-color="@value" aria-label="@name" title="@name" aria-pressed="@(color == value ? "true" : "false")" @onclick="() => color = value"></button>
+                    }
+                </div>
+                <div class="kit-count" role="group" aria-label="Numara">
+                    <button type="button" data-less aria-label="Numarayı azalt" @onclick="() => number = number > 1 ? number - 1 : 99">−</button>
+                    <b aria-live="polite">@number</b>
+                    <button type="button" data-more aria-label="Numarayı artır" @onclick="() => number = number < 99 ? number + 1 : 1">+</button>
+                </div>
+                <a class="button call-to-play" data-join-with-kit href="@(new Kit(new Jersey(color, number), position).RegisterUrl)">@number numara, @PositionNames.Of(position).ToLower(Turkish): kayıt ol</a>
+            </div>
         </div>
-    </section>
-
-    <section class="landing-end">
-        <p class="landing-slogan">@Brand.Slogan</p>
-        <a class="button primary" href="/register">Kayıt ol</a>
     </section>
 </div>
 
 @code {
-    // Cevaplar bugünkü davranış: kural değişirse burası da değişir (telefon süresi ve yaş sabitlerden).
+    private static readonly CultureInfo Turkish = CultureInfo.GetCultureInfo("tr-TR");
+
+    private JerseyColor color = JerseyColor.White;
+    private Position position = Position.Midfielder;
+    private int number = 10;
+
+    private string KitLabel => $"{JerseyText.Colors.First(c => c.Value == color).Name} forma, {number} numara";
+
+    private static readonly IReadOnlyList<(int X, int Y, int Number, string Name)> Squad =
+        [(300, 100, 9, "Mert"), (130, 270, 7, "Burak"), (470, 270, 11, "Kerem"), (130, 470, 3, "Can"), (470, 470, 4, "Serkan"), (300, 555, 1, "Emre")];
+
+    private static readonly IReadOnlyList<(string Team, string Css, IReadOnlyList<(string Name, Position Position)> Players)> Teams =
+    [
+        ("Yelekliler", "with-bibs", [("Emre D.", Position.Goalkeeper), ("Can Ş.", Position.Defender), ("Okan T.", Position.Defender), ("Ahmet Y.", Position.Midfielder), ("Kerem A.", Position.Midfielder), ("Umut K.", Position.Midfielder), ("Mert K.", Position.Forward)]),
+        ("Yeleksizler", "without-bibs", [("Hakan B.", Position.Goalkeeper), ("Serkan Ö.", Position.Defender), ("Volkan E.", Position.Defender), ("Tolga S.", Position.Midfielder), ("Eren G.", Position.Midfielder), ("Barış N.", Position.Midfielder), ("Burak Ç.", Position.Forward)]),
+    ];
+
+    // Cevaplar bugünkü davranış: kural değişirse burası da değişir (telefon süresi sabitten).
     private static readonly IReadOnlyList<(string Question, string Answer)> Questions =
     [
         ("Ücretli mi?", "Şu an bütün özellikler ücretsiz. Uygulama ödeme almaz; saha ücretini kendi aranızda ödersiniz."),
-        ("Uygulama indirmem gerekiyor mu?", "Hayır. Telefonunun ya da bilgisayarının tarayıcısında çalışır."),
-        ("Saha kiralıyor musunuz?", "Hayır. Sahayı organizatör ayarlar; uygulama kadroyu tamamlamak ve takımları kurmak için."),
-        ("Üye olmayan arkadaşımı kadroya yazabilir miyim?", "Evet. Organizatör dışarıdan geleni “+1” olarak ekler, isterse adını ve pozisyonunu da yazar."),
-        ("Telefon numaram görünür mü?", $"Numara vermek zorunda değilsin. Verirsen, yalnızca sen açarsan ve yalnızca kabul edildiğin maçın kadrosu görür; maç başladıktan {Legal.LegalText.PhoneHoursAfterStart} saat sonra gizlenir."),
-        ("Seviyemi kim belirliyor?", "Kayıttan sonra cevapladığın birkaç soru. Takımlar dengelenirken takım arkadaşlarının maç sonrası verdiği puanlar da hesaba katılır."),
-        ("Kimler üye olabilir?", "18 yaşını doldurmuş herkes."),
-        ("Hesabımı silebilir miyim?", "Evet, Profil sayfasından kendin silersin. Oynadığın maçlar “Silinmiş oyuncu” olarak kalır."),
+        ("İndirmem gerekiyor mu?", "Hayır. Telefonunun ya da bilgisayarının tarayıcısında çalışır."),
+        ("Numaramı herkes görür mü?", $"Hayır. Numara vermek zorunda değilsin. Verirsen yalnızca sen açarsan ve yalnızca kabul edildiğin maçın kadrosu görür; maç başladıktan {Legal.LegalText.PhoneHoursAfterStart} saat sonra gizlenir."),
+        ("Üye olmayan arkadaşım gelebilir mi?", "Evet. Organizatör onu kadroya “+1” olarak yazar."),
+        ("Seviyemi kim belirliyor?", "Kayıttan sonra cevapladığın birkaç soru. Takımlar dengelenirken takım arkadaşlarının verdiği puanlar da hesaba katılır."),
+        ("Kimler üye olabilir?", "18 yaşını doldurmuş herkes. Hesabını istediğin zaman Profil sayfasından kendin silersin."),
     ];
 }

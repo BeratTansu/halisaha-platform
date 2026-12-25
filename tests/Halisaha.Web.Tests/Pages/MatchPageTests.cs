@@ -387,17 +387,18 @@ public sealed class MatchPageTests : PageTestContext
     }
 
     [Theory]
-    [InlineData("Open", 9, "5|9")]
-    [InlineData("Full", 0, "14|0")]
-    [InlineData("Cancelled", 9, null)]
-    public void TheScoreboard_CountsWhoIsInAndWhoIsMissing_WhileTheMatchIsOpen(string state, int missing, string? tally)
+    [InlineData("Open", 9, "9 kişi lazım|5 kişi hazır", true)]
+    [InlineData("Full", 0, "Kadro tamam|14 kişi hazır", false)]
+    [InlineData("Cancelled", 9, null, false)]
+    public void TheBox_SaysHowManyAreNeeded_AndIsYellowOnlyWhileSomeoneIs(string state, int missing, string? count, bool yellow)
     {
         Api.On(Detail, HttpStatusCode.OK, DetailJson("None", null, "", state: state, missing: missing));
 
         var page = OpenMatch();
 
-        page.WaitForAssertion(() => Assert.Equal("20:00", page.Find(".scoreboard .match-title .clock").TextContent));
-        Assert.Equal(tally, page.FindAll(".tally b") is { Count: 2 } b ? $"{b[0].TextContent}|{b[1].TextContent}" : null);
+        page.WaitForAssertion(() => Assert.Equal("20:00", page.Find(".match-title .clock").TextContent));
+        Assert.Equal(count, page.FindAll("[data-count] > *") is { Count: 2 } b ? $"{b[0].TextContent}|{b[1].TextContent}" : null);
+        Assert.Equal(yellow, page.Find(".viewer").ClassList.Contains("needed"));
     }
 
     // ---- Kadro sahada (Dilim 15, Formasyon A) ----
@@ -415,7 +416,7 @@ public sealed class MatchPageTests : PageTestContext
         Assert.True(page.Find("ul.roster").HasAttribute("hidden"));
         Assert.Equal("Kadro sahada: 4 yer, 3 dolu, 1 boş. Takım 1 dizilişi 1-0-0, Takım 2 dizilişi 1-0-0.",
             page.Find("svg.pitch").GetAttribute("aria-label"));
-        Assert.Equal("MK", page.Find(".token.me text").TextContent); // sarı sensin
+        Assert.Equal("MK", page.Find(".token.me text").TextContent); // beyaz kutudaki sensin
         Assert.Single(page.FindAll(".token.external"));
         Assert.Single(page.FindAll(".token.empty"));
     }
@@ -469,7 +470,7 @@ public sealed class MatchPageTests : PageTestContext
         Api.On(Detail, HttpStatusCode.OK, DetailJson("Participant", null, "", state: "Completed", missing: 0));
         Api.On(Roster, HttpStatusCode.OK, LineupRosterJson.Replace("\"externalPlayerCount\":1,", "\"externalPlayerCount\":1,\"playedLineup\":\"Plan\",", StringComparison.Ordinal));
         var page = OpenMatch();
-        page.WaitForAssertion(() => Assert.Equal("Maçta böyle oynandı. Sarı sensin.", page.Find("[data-pitch-note]").TextContent));
+        page.WaitForAssertion(() => Assert.Equal("Maçta böyle oynandı. Beyaz kutudaki sensin.", page.Find("[data-pitch-note]").TextContent));
 
         Api.On(Roster, HttpStatusCode.OK, LineupRosterJson);
         var open = OpenMatch();

@@ -3,6 +3,7 @@
 @using Halisaha.Web.Forms
 @inject AuthClient Auth
 @inject AccessTokenStore Tokens
+@inject MeClient MeApi
 @inject NavigationManager Navigation
 
 <PageTitle>Kayıt · @Brand.Name</PageTitle>
@@ -10,7 +11,12 @@
 @* Kısa kayıt (Dilim 37): tek sayfa. Pozisyon burada sorulmaz, ilk başvuruda sorulur; seviye soruları Profil'de. *@
 <section class="auth-card">
     <h1>Kayıt ol</h1>
-    <GoogleButton ReturnUrl="@Destination" />
+    @if (kit is { } chosen)
+    {
+        @* Tanıtım sayfasında seçti: kayıt bitince profiline yazılır. *@
+        <p class="kit-ready" data-kit><Avatar Name="" Jersey="chosen.Jersey" /><span>@KitText</span></p>
+    }
+    <GoogleButton ReturnUrl="@(kit is { } mine && ReturnUrl is null ? mine.ChooseUrl : Destination)" />
 
     <form @onsubmit="SubmitAsync" novalidate>
         <div class="row">
@@ -74,12 +80,26 @@
     [SupplyParameterFromQuery]
     public string? ReturnUrl { get; set; }
 
+    [SupplyParameterFromQuery]
+    public string? Color { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Number { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Position { get; set; }
+
+    private Kit? kit;
+
+    private string KitText => $"{kit!.Jersey.Number} numara{(kit.Position is { } p ? $", {PositionNames.Of(p).ToLower(System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))}" : "")}. Forman hazır.";
+
     private string Destination => Session.ReturnUrl.Sanitize(ReturnUrl);
 
     private string LoginLink => LoginAddress.For(ReturnUrl);
 
     protected override void OnInitialized()
     {
+        _ = Kit.TryParse(Color, Number, Position, out kit);
         if (Tokens.IsSignedIn)
         {
             Navigation.NavigateTo(Destination, replace: true);
@@ -105,6 +125,16 @@
 
         busy = true;
         var result = await Auth.SignUpAsync(form);
+        if (result.Succeeded && kit is not null)
+        {
+            // Süs: yazılamazsa kayıt yine bitmiştir, formasını Profil'den seçer.
+            await MeApi.ChooseJerseyAsync(kit.Jersey);
+            if (kit.Position is { } position)
+            {
+                await MeApi.ChoosePositionAsync(position);
+            }
+        }
+
         busy = false;
         if (result.Succeeded)
         {

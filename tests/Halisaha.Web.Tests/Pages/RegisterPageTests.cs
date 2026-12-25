@@ -78,6 +78,55 @@ public sealed class RegisterPageTests : PageTestContext
         Assert.True(body.GetProperty("isAdult").GetBoolean());
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.NoContent)]
+    [InlineData(HttpStatusCode.InternalServerError)] // forma yazılamasa da kayıt bitmiştir
+    public void AKitFromTheLandingPage_IsSavedAfterSigningUp(HttpStatusCode saved)
+    {
+        Api.On(RegisterRoute, HttpStatusCode.Created, TokenJson);
+        Api.On("PUT api/me/jersey", () => new HttpResponseMessage(saved));
+        Api.On("PUT api/me/position", () => new HttpResponseMessage(saved));
+        var page = Open<Register>("/register?color=White&number=10&position=Midfielder");
+        Assert.Contains("10 numara, orta saha. Forman hazır.", page.Find("[data-kit]").TextContent, StringComparison.Ordinal);
+
+        Fill(page);
+        page.Find("form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal("/", CurrentPath));
+        Assert.Equal("""{"color":"White","number":10}""", Api.Requests.Single(r => r.Route == "PUT api/me/jersey").Body);
+        Assert.Single(Api.Requests, r => r.Route == "PUT api/me/position");
+    }
+
+    [Theory]
+    [InlineData("/register")]
+    [InlineData("/register?color=Gold&number=10")]
+    public void WithoutAKit_NothingIsShown_AndNothingIsSaved(string address)
+    {
+        Api.On(RegisterRoute, HttpStatusCode.Created, TokenJson);
+        var page = Open<Register>(address);
+        Assert.Empty(page.FindAll("[data-kit]"));
+
+        Fill(page);
+        page.Find("form").Submit();
+
+        page.WaitForAssertion(() => Assert.Equal("/", CurrentPath));
+        Assert.DoesNotContain(Api.Routes, r => r.StartsWith("PUT ", StringComparison.Ordinal));
+    }
+
+    [Theory] // Google'a giderken sayfa kapanır: seçilen forma ancak dönüş adresinde kalır
+    [InlineData("/register?color=White&number=10&position=Midfielder", "/me/jersey?color=White&number=10")]
+    [InlineData("/register?color=White&number=10&returnUrl=%2Fmatches%2F7", "/matches/7")] // paylaşılan maç önce gelir
+    [InlineData("/register", "/")]
+    public void ThroughGoogle_TheKitTravelsInTheReturnAddress(string address, string returnUrl)
+    {
+        Api.On("GET api/auth/options", HttpStatusCode.OK, """{"google":true}""");
+        var page = Open<Register>(address);
+
+        page.WaitForElement("[data-google]").Click();
+
+        Assert.Equal("/api/auth/google/start?returnUrl=" + Uri.EscapeDataString(returnUrl), CurrentPath);
+    }
+
     [Fact]
     public void ATakenEmail_MarksTheEmail_AndKeepsTheRest()
     {

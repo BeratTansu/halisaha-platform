@@ -1,0 +1,18 @@
+@* Kadronun her yeri bir nokta: yeşil dolu, sarı boş. Süs: sayıyı yanındaki rozet söyler. *@
+@if (Capacity > 0)
+{
+    <span class="spots" aria-hidden="true">
+        @for (var i = 0; i < Capacity; i++)
+        {
+            <span class="@(i < Capacity - Missing ? "taken" : "open")"></span>
+        }
+    </span>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public int Capacity { get; set; }
+
+    [Parameter, EditorRequired]
+    public int Missing { get; set; }
+}
