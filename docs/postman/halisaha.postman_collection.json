@@ -6362,7 +6362,7 @@
                 "exec": [
                   "pm.test('200, boş önizleme', () => {",
                   "    pm.response.to.have.status(200);",
-                  "    pm.expect(pm.response.json()).to.eql({ cancelledMatches: [], leftMatches: [], withdrawnApplications: 0, declinedInvitations: 0, playedMatches: 0 });",
+                  "    pm.expect(pm.response.json()).to.eql({ cancelledMatches: [], leftMatches: [], withdrawnApplications: 0, declinedInvitations: 0, playedMatches: 0, handedOverMatches: [], captainOf: [] });",
                   "});"
                 ]
               }
@@ -7017,7 +7017,7 @@
                   "    const items = pm.response.json();",
                   "    pm.expect(items).to.be.an('array').that.is.not.empty;",
                   "    pm.expect(items.length).to.be.at.most(50);",
-                  "    pm.expect(Object.keys(items[0]).sort()).to.eql(['actorId', 'actorName', 'createdAt', 'id', 'isRead', 'matchId', 'matchStartsAt', 'type', 'venueName']);",
+                  "    pm.expect(Object.keys(items[0]).sort()).to.eql(['actorId', 'actorName', 'createdAt', 'id', 'isRead', 'matchId', 'matchStartsAt', 'squadId', 'squadName', 'type', 'venueName']);",
                   "    pm.expect(items.filter(i => i.matchId !== null).every(i => i.actorId === null), 'maç bildiriminde actorId yok (Dilim 26)').to.eql(true);",
                   "    pm.expect(items.map(i => i.type)).to.include('ApplicationReceived');",
                   "    pm.expect(items.find(i => i.type === 'ApplicationReceived').actorName).to.eql('Mert K.');",

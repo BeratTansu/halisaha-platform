@@ -5504,7 +5504,24 @@ main:has(.admin-shell) {
 }
 
 .squad-shirt .jersey-number {
-    font-size: 13px;
+    font-size: 11.5px;
+}
+
+.link-actions {
+    flex-wrap: wrap;
+}
+
+.link-actions > * {
+    padding: 0 12px;
+    white-space: nowrap;
+}
+
+.card > form.code-row > button {
+    margin-top: 0;
+}
+
+.tempo-picker + button {
+    margin-top: var(--space-5);
 }
 
 .squad-shirt.small { width: 26px; height: 26px; }

@@ -48,7 +48,7 @@ else
         {
             <p class="muted">Gruba at, dokunan katılır. @MatchText.When(active.ExpiresAt, Clock) tarihine kadar geçerli@(active.JoinedCount > 0 ? $", {active.JoinedCount} kişi katıldı" : "").</p>
             <input class="link-url" readonly value="@LinkUrl(active)" aria-label="Takım bağlantısı" data-link-url />
-            <div class="actions">
+            <div class="actions link-actions">
                 <button type="button" class="primary" data-share @onclick="() => ShareAsync(active)">Paylaş</button>
                 <button type="button" class="secondary" data-new-link disabled="@busy" @onclick="CreateLinkAsync">Yenile</button>
                 <button type="button" class="secondary" data-revoke-link disabled="@busy" @onclick="RevokeLinkAsync">İptal et</button>

@@ -105,7 +105,15 @@ public sealed class HandOverMatchHandler(ISquadRepository squads, IMatchReposito
                 throw SquadErrors.SuccessorNotManager();
             }
 
-            SquadRosters.HandOver(match, squad, command.ActorId, command.PlayerId, timeProvider.GetUtcNow());
+            var now = timeProvider.GetUtcNow();
+            var former = match.OrganizerUserId;
+            SquadRosters.HandOver(match, squad, command.ActorId, command.PlayerId, now);
+
+            // Eski organizatör kadroda kalır. Organizatöre "var mısın?" sorulmamıştı: cevabı yazılmazsa kadro değişince seçilemezdi.
+            if (former != command.PlayerId && await squads.GetAnswerAsync(match.Id, former, ct) is null)
+            {
+                squads.Add(SquadRosters.Answer(match, squad, former, existing: null, isComing: true, now));
+            }
         }, cancellationToken);
     }
 }

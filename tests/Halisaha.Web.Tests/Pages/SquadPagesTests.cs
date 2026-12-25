@@ -320,6 +320,22 @@ public sealed class SquadPagesTests : PageTestContext
     }
 
     [Fact]
+    public void MatchPage_LeavingTheRoster_AsksFirst()
+    {
+        Api.On($"PUT api/matches/{Match}/answer", NoContent);
+        var page = OpenMatch("Participant", """
+            "isAnnounced":true,"isListed":false,"isMember":true,"canManage":false,"myAnswer":true,"coming":7,"waiting":0
+            """, "\"Leave\"");
+        Assert.Empty(page.FindAll("[data-action='Leave']")); // aynı iş iki düğmede olmasın
+
+        page.Find("[data-coming='no']").Click();
+        Assert.DoesNotContain($"PUT api/matches/{Match}/answer", Api.Routes);
+        page.Find("[data-confirm-decline]").Click();
+
+        page.WaitForAssertion(() => Assert.Equal("""{"coming":false}""", BodyOf($"PUT api/matches/{Match}/answer")));
+    }
+
+    [Fact]
     public void MatchPage_AStrangerSeesThatItIsClosed_AndMayReportTheName()
     {
         Api.On($"POST api/squads/{Squad}/reports", NoContent);

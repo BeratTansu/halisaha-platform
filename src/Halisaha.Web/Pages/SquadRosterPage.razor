@@ -111,11 +111,11 @@ else
 
     // Organizatör "varım" düğmesine basmaz, zaten kadroda. Kaleci üstte: önce o aranır.
     private List<SquadCandidate> Coming =>
-        [.. roster!.Players.Where(p => p.IsOrganizer || p.Answer == true).OrderBy(p => p.Position).ThenBy(p => p.DisplayName, StringComparer.Ordinal)];
+        [.. roster!.Players.Where(p => p.OnRoster || p.IsOrganizer || p.Answer == true).OrderBy(p => p.Position).ThenBy(p => p.DisplayName, StringComparer.Ordinal)];
 
-    private List<SquadCandidate> NotComing => [.. roster!.Players.Where(p => !p.IsOrganizer && p.Answer == false)];
+    private List<SquadCandidate> NotComing => [.. roster!.Players.Where(p => !p.OnRoster && p.Answer == false)];
 
-    private List<SquadCandidate> Silent => [.. roster!.Players.Where(p => !p.IsOrganizer && p.Answer is null)];
+    private List<SquadCandidate> Silent => [.. roster!.Players.Where(p => !p.OnRoster && p.Answer is null)];
 
     private List<SquadCandidate> Successors => [.. roster!.Players.Where(p => !p.IsOrganizer && p.Role != SquadRole.Player)];
 

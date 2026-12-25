@@ -74,8 +74,11 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                      s.Id, s.Name, s.Color, match.RosterAnnouncedAt != null, match.IsListed,
                      s.Members.Where(m => m.UserId == viewerId && s.ClosedAt == null).Select(m => (SquadRole?)m.Role).FirstOrDefault(),
                      context.SquadAnswers.Where(a => a.MatchId == match.Id && a.PlayerId == viewerId).Select(a => (bool?)a.IsComing).FirstOrDefault(),
-                     context.SquadAnswers.Count(a => a.MatchId == match.Id && a.IsComing),
-                     s.Members.Count() - context.SquadAnswers.Count(a => a.MatchId == match.Id)))
+                     // Kadrodaki üye (organizatör dahil) cevap vermese de "geliyor" sayılır.
+                     s.Members.Count(m => match.Participations.Any(p => p.PlayerId == m.UserId)
+                         || context.SquadAnswers.Any(a => a.MatchId == match.Id && a.PlayerId == m.UserId && a.IsComing)),
+                     s.Members.Count(m => !match.Participations.Any(p => p.PlayerId == m.UserId)
+                         && !context.SquadAnswers.Any(a => a.MatchId == match.Id && a.PlayerId == m.UserId))))
                  .FirstOrDefault(),
              RepeatsWeekly = match.RepeatsWeekly,
              NextWeekOpened = match.NextOpenedAt != null,

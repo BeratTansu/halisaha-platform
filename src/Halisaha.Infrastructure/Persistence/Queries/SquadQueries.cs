@@ -97,8 +97,11 @@ internal sealed class SquadQueries(HalisahaDbContext context) : ISquadQueries
                 m.Id, m.Type, m.StartsAt, m.Capacity, m.Guests.Count() + m.Participations.Count(), m.Venue!.Name, m.Venue.District!.Name,
                 context.SquadAnswers.Where(a => a.MatchId == m.Id && a.PlayerId == viewerId).Select(a => (bool?)a.IsComing).FirstOrDefault(),
                 m.Participations.Any(p => p.PlayerId == viewerId), m.OrganizerUserId == viewerId, m.RosterAnnouncedAt != null,
-                context.SquadAnswers.Count(a => a.MatchId == m.Id && a.IsComing),
-                members.Count - context.SquadAnswers.Count(a => a.MatchId == m.Id)))
+                // Kadrodaki üye (organizatör dahil) cevap vermese de "geliyor" sayılır.
+                context.Squads.Where(s => s.Id == squadId).SelectMany(s => s.Members).Count(x => m.Participations.Any(p => p.PlayerId == x.UserId)
+                    || context.SquadAnswers.Any(a => a.MatchId == m.Id && a.PlayerId == x.UserId && a.IsComing)),
+                context.Squads.Where(s => s.Id == squadId).SelectMany(s => s.Members).Count(x => !m.Participations.Any(p => p.PlayerId == x.UserId)
+                    && !context.SquadAnswers.Any(a => a.MatchId == m.Id && a.PlayerId == x.UserId))))
             .ToListAsync(cancellationToken);
 
         var oldest = now - SquadInvitation.Lifetime;
@@ -215,7 +218,8 @@ internal sealed class SquadQueries(HalisahaDbContext context) : ISquadQueries
                                {
                                    match.Id, Squad = new SquadBadge(squad.Id, squad.Name, squad.Color), match.Type, match.Capacity, match.StartsAt,
                                    VenueName = match.Venue!.Name, DistrictName = match.Venue.District!.Name,
-                                   Coming = context.SquadAnswers.Count(a => a.MatchId == match.Id && a.IsComing),
+                                   Coming = squad.Members.Count(x => match.Participations.Any(p => p.PlayerId == x.UserId)
+                                       || context.SquadAnswers.Any(a => a.MatchId == match.Id && a.PlayerId == x.UserId && a.IsComing)),
                                })
             .Take(MaxOnHome).ToListAsync(cancellationToken);
 
@@ -227,8 +231,10 @@ internal sealed class SquadQueries(HalisahaDbContext context) : ISquadQueries
                              orderby match.StartsAt, match.Id
                              select new HomeRosterToChoose(
                                  match.Id, new SquadBadge(squad.Id, squad.Name, squad.Color), match.StartsAt,
-                                 context.SquadAnswers.Count(a => a.MatchId == match.Id && a.IsComing),
-                                 squad.Members.Count() - context.SquadAnswers.Count(a => a.MatchId == match.Id)))
+                                 squad.Members.Count(x => match.Participations.Any(p => p.PlayerId == x.UserId)
+                                     || context.SquadAnswers.Any(a => a.MatchId == match.Id && a.PlayerId == x.UserId && a.IsComing)),
+                                 squad.Members.Count(x => !match.Participations.Any(p => p.PlayerId == x.UserId)
+                                     && !context.SquadAnswers.Any(a => a.MatchId == match.Id && a.PlayerId == x.UserId))))
             .Take(MaxOnHome).ToListAsync(cancellationToken);
 
         var approvalSince = now - MatchRules.StatsApprovalWindow;

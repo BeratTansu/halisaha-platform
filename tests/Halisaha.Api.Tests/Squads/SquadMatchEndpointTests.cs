@@ -50,7 +50,7 @@ public sealed class SquadMatchEndpointTests(ApiFixture fixture) : IAsyncLifetime
         await _s.AnswerAsync(match, _can.Token, coming: true);
         Assert.Equal(["Ahmet Y."], await _s.RosterAsync(match, _emre.Token)); // "varım" kadroya sokmaz
         Assert.Empty((await _s.GetAsync("/api/me/home", _emre.Token)).GetProperty("questions").EnumerateArray());
-        Assert.Equal(2, (await _s.GetAsync("/api/me/home", _ahmet.Token)).GetProperty("rostersToChoose")[0].GetProperty("coming").GetInt32());
+        Assert.Equal(2, (await _s.GetAsync("/api/me/home", _ahmet.Token)).GetProperty("rostersToChoose")[0].GetProperty("coming").GetInt32() - 1); // organizatör dahil 3
 
         // Yardımcı da seçebilir; organizatör listede olmasa da kalır.
         await _s.AnnounceAsync(match, _mert.Token, listOpenSpots: true, _emre.Id);
@@ -111,7 +111,7 @@ public sealed class SquadMatchEndpointTests(ApiFixture fixture) : IAsyncLifetime
 
         const string Same = "\"id\":\"S\",\"name\":\"Kartallar\",\"color\":\"Blue\",\"isAnnounced\":false,\"isListed\":false,";
         Assert.Equal($"{{{Same}\"isMember\":false,\"canManage\":false,\"myAnswer\":null,\"coming\":null,\"waiting\":null}}", await SquadAsync(_selin.Token));
-        Assert.StartsWith($"{{{Same}\"isMember\":true,\"canManage\":false,\"myAnswer\":true,\"coming\":", await SquadAsync(_emre.Token), StringComparison.Ordinal);
+        Assert.StartsWith($"{{{Same}\"isMember\":true,\"canManage\":false,\"myAnswer\":true,\"coming\":2,\"waiting\":2}}", await SquadAsync(_emre.Token), StringComparison.Ordinal);
         Assert.Contains("\"canManage\":true", await SquadAsync(_mert.Token), StringComparison.Ordinal);
         Assert.Equal("Competitive", (await _s.GetAsync($"/api/matches/{match}", _selin.Token)).GetProperty("tempo").GetString());
     }
@@ -156,6 +156,9 @@ public sealed class SquadMatchEndpointTests(ApiFixture fixture) : IAsyncLifetime
         await _s.OkAsync("PUT", url, _ahmet.Token, new { playerId = _mert.Id });
 
         Assert.Equal("Organizer", (await _s.GetAsync($"/api/matches/{match}", _mert.Token)).GetProperty("viewer").GetProperty("relation").GetString());
+        // Eski organizatör yeni kadroda da seçilebilir.
+        await _s.AnnounceAsync(match, _mert.Token, false, _ahmet.Id);
+        Assert.Equal(["Ahmet Y.", "Mert K."], await _s.RosterAsync(match, _mert.Token));
     }
 
     [Fact]

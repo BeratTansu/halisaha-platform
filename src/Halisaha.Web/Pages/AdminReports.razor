@@ -14,24 +14,6 @@
 
 <h1>Şikâyetler</h1>
 
-@* Karar 42-8: adı bildirilmiş takımlar. Yalnızca açıklar; karar verilince iner, işlem kaydında kalır. *@
-@foreach (var squad in squads)
-{
-    <section class="card report" data-reported-squad="@squad.SquadId">
-        <p class="report-head"><strong>Takım adı: @squad.Name</strong><span class="open-count">@squad.Reports.Count açık şikâyet</span></p>
-        <p class="muted">@squad.MemberCount üye · @squad.UpcomingMatches yaklaşan maç@(squad.IsClosed ? " · kapanmış" : "") · @NotificationText.Age(squad.FirstReportedAt, Clock)</p>
-        @foreach (var row in squad.Reports.Where(r => r.Note is not null || r.ReportedName != squad.Name))
-        {
-            <p class="report-note">@(row.ReportedName != squad.Name ? $"Bildirildiğinde adı: {row.ReportedName}. " : "")@(row.Note is { } note ? $"“{note}”" : "")</p>
-        }
-        <div class="actions">
-            <button type="button" class="secondary" data-moderate="Dismiss" disabled="@busy" @onclick="() => ModerateAsync(squad, SquadModeration.Dismiss)">Sorun yok</button>
-            <button type="button" class="secondary" data-moderate="ResetName" disabled="@(busy || squad.IsClosed)" @onclick="() => ModerateAsync(squad, SquadModeration.ResetName)">Adı sıfırla</button>
-            <button type="button" class="danger-outline" data-moderate="Close" disabled="@(busy || squad.IsClosed)" @onclick="() => closing = squad">Takımı kapat</button>
-        </div>
-    </section>
-}
-
 @if (closing is { } target)
 {
     <div class="sheet-backdrop">
@@ -51,6 +33,24 @@
     <button type="button" class="segment" aria-pressed="@((!openOnly) ? "true" : "false")" data-filter="all" @onclick="() => SwitchAsync(false)">Tümü</button>
 </div>
 
+@* Karar 42-8: adı bildirilmiş takımlar. Yalnızca açıklar; karar verilince iner, işlem kaydında kalır. *@
+@foreach (var squad in squads)
+{
+    <section class="card report" data-reported-squad="@squad.SquadId">
+        <p class="report-head"><strong>Takım adı: @squad.Name</strong><span class="open-count">@squad.Reports.Count açık şikâyet</span></p>
+        <p class="muted">@squad.MemberCount üye · @squad.UpcomingMatches yaklaşan maç@(squad.IsClosed ? " · kapanmış" : "") · @NotificationText.Age(squad.FirstReportedAt, Clock)</p>
+        @foreach (var row in squad.Reports.Where(r => r.Note is not null || r.ReportedName != squad.Name))
+        {
+            <p class="report-note">@(row.ReportedName != squad.Name ? $"Bildirildiğinde adı: {row.ReportedName}. " : "")@(row.Note is { } note ? $"“{note}”" : "")</p>
+        }
+        <div class="actions">
+            <button type="button" class="secondary" data-moderate="Dismiss" disabled="@busy" @onclick="() => ModerateAsync(squad, SquadModeration.Dismiss)">Sorun yok</button>
+            <button type="button" class="secondary" data-moderate="ResetName" disabled="@(busy || squad.IsClosed)" @onclick="() => ModerateAsync(squad, SquadModeration.ResetName)">Adı sıfırla</button>
+            <button type="button" class="danger-outline" data-moderate="Close" disabled="@(busy || squad.IsClosed)" @onclick="() => closing = squad">Takımı kapat</button>
+        </div>
+    </section>
+}
+
 @if (done is not null)
 {
     <p class="notice" role="status" data-done>@done</p>
@@ -66,7 +66,7 @@ else if (reports is null)
 }
 else if (reports.Count == 0)
 {
-    <EmptyState Title="@(openOnly ? "Açık şikâyet yok." : "Şikâyet yok.")" Text="Oyuncuların bildirdikleri burada görünür. 180 gün saklanır." />
+    <EmptyState Title="@(squads.Count > 0 ? "Oyuncu şikâyeti yok." : openOnly ? "Açık şikâyet yok." : "Şikâyet yok.")" Text="Oyuncuların bildirdikleri burada görünür. 180 gün saklanır." />
 }
 else
 {

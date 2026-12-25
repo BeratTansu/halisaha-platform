@@ -23,6 +23,9 @@ Burdur Mehmet Akif Ersoy Üniversitesi, Yazılım Mühendisliği bitirme projesi
 - Skor, gol ve asist (oyuncu yazar, organizatör onaylar), istatistikler, arkadaşlar arasında sıralama
 - Kadro sohbeti ve arkadaşlar arası mesaj: anında iletim (SignalR), gönderildi / ulaştı / görüldü tikleri, mesaj silme (yalnızca metin;
   süresi dolunca silinir)
+- **Kalıcı takım:** davet bağlantısı, kaptan ve yardımcılar; takım maçında üyelere "var mısın?" sorulur, kadroyu kaptan seçer, boş yer
+  istenirse ilana çıkar
+- Ana sayfa (sıradaki maç, cevap bekleyenler) ve tempo: Keyfine, Dengeli, Rekabetçi
 - Puanlama, maçın oyuncusu, arkadaşlar, hazır avatar (forma ve numara), bildirimler, şikâyet ve askı
 - **Yönetici paneli** (`/admin`): yapılacaklar ve haftalık gidiş, sahalar ve oyuncuların saha önerileri, üyeler, maçlar (salt
   okunur), şikâyetler, askılar, işlem kaydı. Üyenin telefonu, e-postası ve sohbetleri panele hiç gelmez

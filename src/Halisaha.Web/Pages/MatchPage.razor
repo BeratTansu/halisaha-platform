@@ -76,7 +76,7 @@ else
                 <p class="viewer-text">@SquadLine(squad)</p>
                 @if (match.Viewer.Relation != ViewerRelation.Organizer)
                 {
-                    <ComingButtons MatchId="MatchId" Answer="@(match.Viewer.Relation == ViewerRelation.Participant ? true : squad.MyAnswer)" OnAnswered="_ => AnsweredAsync()" />
+                    <ComingButtons MatchId="MatchId" Answer="@(match.Viewer.Relation == ViewerRelation.Participant ? true : squad.MyAnswer)" OnRoster="match.Viewer.Relation == ViewerRelation.Participant" OnAnswered="_ => AnsweredAsync()" />
                 }
                 @if (squad.CanManage)
                 {

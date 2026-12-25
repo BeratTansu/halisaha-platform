@@ -83,7 +83,7 @@ else
         @if (squad.CanManage)
         {
             <div class="actions squad-actions">
-                <a class="button primary" data-open-match href="/matches/new?team=@squad.Id">Takımla maç aç</a>
+                <a class="button primary" data-open-match href="/matches/new?team=@squad.Id">Maç aç</a>
                 <a class="button secondary strong" data-invite href="/teams/@squad.Id/invite">Üye davet et</a>
             </div>
         }
@@ -107,7 +107,7 @@ else
                     </div>
                     @if (!match.IsOrganizer)
                     {
-                        <ComingButtons MatchId="match.MatchId" Answer="@(match.OnRoster ? true : match.MyAnswer)" OnAnswered="AnsweredAsync" />
+                        <ComingButtons MatchId="match.MatchId" Answer="@(match.OnRoster ? true : match.MyAnswer)" OnRoster="match.OnRoster" OnAnswered="AnsweredAsync" />
                     }
                     @if (squad.CanManage)
                     {
