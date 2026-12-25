@@ -157,7 +157,7 @@ internal sealed class OpponentQueries(HalisahaDbContext context) : IOpponentQuer
                     us.Members.Where(m => m.UserId == viewerId && us.ClosedAt == null).Select(m => (SquadRole?)m.Role).FirstOrDefault(),
                     pairing.ChangeBy, pairing.ChangeVenueId, context.Venues.Where(v => v.Id == pairing.ChangeVenueId).Select(v => v.Name).FirstOrDefault(),
                     pairing.ChangeStartsAt, pairing.ScoreBy, pairing.ScoreA, pairing.ScoreB, pairing.ScoreProposedAt, pairing.ScoreAgreedAt != null,
-                    match.Status, match.StartsAt,
+                    match.StartsAt,
                     opponent.CompletedAt == null || match.CompletedAt < opponent.CompletedAt ? match.CompletedAt ?? opponent.CompletedAt : opponent.CompletedAt))
             .SingleOrDefaultAsync(cancellationToken);
     }

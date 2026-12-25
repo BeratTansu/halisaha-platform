@@ -335,9 +335,9 @@ public class OpponentTests
     {
         var (pairing, ours, theirs) = Paired();
         Complete(ours, Played);
-        Complete(theirs, Played);
         pairing.ProposeScore(ours, Ahmet, 5, 3, [], Played);
 
+        // Kaan kendi maçını daha kapatmadı; yine de itiraz edebilir.
         pairing.ProposeScore(theirs, Kaan, 4, 4, [], Played);
         Assert.Equal((Enums.Team.B, 4, 4), (pairing.ScoreBy, pairing.ScoreA, pairing.ScoreB));
 

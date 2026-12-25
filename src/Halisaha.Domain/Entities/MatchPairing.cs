@@ -196,18 +196,13 @@ public class MatchPairing
 
     /// <summary>
     /// Skoru yazar (Karar 42-7): ilk giren yazar, öteki onaylar. Karşının yazdığıyla aynıysa onay sayılır, farklıysa yeni öneri olur ve bu kez
-    /// ilk yazan onaylar. İlk tamamlanmadan 14 gün sonra yazılamaz.
+    /// ilk yazan onaylar. Biri maçı kapatınca açılır (öteki kendi maçını kapatmadan da itiraz edebilsin), 14 gün sonra kapanır.
     /// </summary>
     public void ProposeScore(Match mine, Guid actorId, int us, int them, IReadOnlyCollection<Guid> theirManagers, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(mine);
         var side = SideOf(mine);
         var score = side == Team.A ? new MatchScore(us, them) : new MatchScore(them, us);
-        if (mine.Status != MatchStatus.Completed)
-        {
-            throw StatsErrors.NotCompleted();
-        }
-
         EnsureScoreOpen(now);
         if (ScoreBy is { } by && by != side && ScoreA == score.A && ScoreB == score.B)
         {
@@ -243,7 +238,7 @@ public class MatchPairing
         return true;
     }
 
-    /// <summary>Skor ne zamana kadar yazılır ve onaylanır; iki maç da tamamlanmadıysa <c>null</c>.</summary>
+    /// <summary>Skor ne zamana kadar yazılır ve onaylanır; ikisi de tamamlanmadıysa <c>null</c>.</summary>
     public DateTimeOffset? ScoreDeadline => _matches.Min(m => m.CompletedAt) + MatchRules.StatsApprovalWindow;
 
     /// <summary>

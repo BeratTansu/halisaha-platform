@@ -56,7 +56,7 @@ public sealed record PairingResult(
 public sealed record PairingRow(
     Guid OpponentMatchId, SquadBadge Us, SquadBadge Them, string OrganizerName, string? OrganizerPhone, Team Side, Team BookedBy, bool VenueIsBooked,
     bool ViewerIsOrganizer, SquadRole? ViewerRole, Team? ChangeBy, int? ChangeVenueId, string? ChangeVenueName, DateTimeOffset? ChangeStartsAt,
-    Team? ScoreBy, int? ScoreA, int? ScoreB, DateTimeOffset? ScoreProposedAt, bool ScoreIsAgreed, MatchStatus Status, DateTimeOffset StartsAt,
+    Team? ScoreBy, int? ScoreA, int? ScoreB, DateTimeOffset? ScoreProposedAt, bool ScoreIsAgreed, DateTimeOffset StartsAt,
     DateTimeOffset? FirstCompletedAt);
 
 public sealed record SearchOpponentsQuery(Guid ActorId, int? DistrictId);
@@ -136,7 +136,7 @@ public sealed class GetPairingHandler(IOpponentQueries opponents, TimeProvider t
                     row.Side == Team.A ? a : b, row.Side == Team.A ? b : a, writer == row.Side, row.ScoreIsAgreed,
                     row.ScoreIsAgreed || acceptedAt > deadline ? null : acceptedAt)
                 : null,
-            CanWriteScore: canManage && row.Status == MatchStatus.Completed && !row.ScoreIsAgreed && now <= deadline,
+            CanWriteScore: canManage && !row.ScoreIsAgreed && now <= deadline,
             IsOver: deadline is { } end && now > end);
     }
 }
