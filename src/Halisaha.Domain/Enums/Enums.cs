@@ -108,6 +108,11 @@ public enum NotificationType
     MatchChangeRejected = 48,
     ScoreProposed = 49,
     ScoreAgreed = 50,
+
+    // Karar 42, Paket 3: takıma başvuru. Takım olayları; ret kimin reddettiğini söylemez.
+    SquadApplicationReceived = 51,
+    SquadApplicationAccepted = 52,
+    SquadApplicationRejected = 53,
 }
 
 /// <summary>Rakip teklifinin durumu (Karar 42). "Süresi doldu" saklanmaz, hesaplanır. Sayı olarak saklanır: yalnızca sona eklenir.</summary>
@@ -118,6 +123,9 @@ public enum SquadRole { Captain = 1, Deputy = 2, Player = 3 }
 
 /// <summary>Takım davetinin saklanan durumu; kabul edilen satır silinir. Sayı olarak saklanır.</summary>
 public enum SquadInvitationStatus { Pending = 1, Rejected = 2 }
+
+/// <summary>Takıma başvurunun saklanan durumu; kabul edilen satır silinir. Sayı olarak saklanır.</summary>
+public enum SquadApplicationStatus { Pending = 1, Rejected = 2 }
 
 /// <summary>
 /// Maçın havası (Karar 42), isteğe bağlı: Keyfine, Dengeli, Rekabetçi. Aramada süzer; öneriyi ve dengelemeyi etkilemez. Sayı olarak

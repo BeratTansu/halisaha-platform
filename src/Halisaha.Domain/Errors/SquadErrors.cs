@@ -50,6 +50,21 @@ public static class SquadErrors
     public static DomainException InvitationNotFound() =>
         DomainException.NotFound("squad.invitation_not_found", "No open team invitation was found.");
 
+    public static DomainException NotSeekingPlayers() =>
+        DomainException.Conflict("squad.not_seeking_players", "This team is not looking for players right now.");
+
+    public static DomainException ApplicationPending() =>
+        DomainException.Conflict("squad.application_pending", "You already have an open application to this team.");
+
+    public static DomainException ApplicationUnavailable() =>
+        DomainException.Conflict("squad.application_unavailable", "You cannot apply to this team right now.");
+
+    public static DomainException ApplicationNotFound() =>
+        DomainException.NotFound("squad.application_not_found", "No open application was found.");
+
+    public static DomainException TooManyApplications() => DomainException.Conflict(
+        "squad.too_many_applications", $"A player can have at most {SquadApplication.MaxPendingPerPlayer} open applications.");
+
     public static DomainException MatchTooClose() =>
         DomainException.Conflict("squad.match_too_close", "The team already has a match within two hours of this time.");
 
