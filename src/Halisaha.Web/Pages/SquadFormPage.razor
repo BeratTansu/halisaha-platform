@@ -1,0 +1,187 @@
+@page "/teams/new"
+@page "/teams/{SquadId:guid}/edit"
+@layout AppLayout
+@implements IDisposable
+@inject SquadClient SquadApi
+@inject MeClient MeApi
+@inject LocationClient Locations
+@inject NavigationManager Navigation
+
+<PageTitle>@Title · @Brand.Name</PageTitle>
+
+@* Takım kur ve düzenle (Karar 42): ad, renk, ilçe, tempo. Forma yazarken değişir. Kural sunucuda; buradaki uzunluk kolaylık. *@
+<BackLink Href="@(SquadId is null ? "/teams" : $"/teams/{SquadId}")" Text="Takıma dön" />
+<h1>@Title</h1>
+
+@if (loadProblem is not null)
+{
+    <ErrorBox Message="@loadProblem" OnRetry="LoadAsync" />
+}
+else if (!loaded)
+{
+    <LoadingSkeleton Rows="2" />
+}
+else if (forbidden)
+{
+    <EmptyState Title="Takımı yalnızca kaptan düzenleyebilir." ActionText="Takıma dön" ActionHref="@($"/teams/{SquadId}")" />
+}
+else
+{
+    <form @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
+        <div class="squad-preview">
+            <SquadShirt Name="@name" Color="color" Size="huge" />
+            <p class="name">@(string.IsNullOrWhiteSpace(name) ? "Takımının adı" : name)</p>
+        </div>
+
+        <label for="team-name">Takım adı</label>
+        <input id="team-name" type="text" maxlength="@MaxName" autocomplete="off" @bind="name" @bind:event="oninput" aria-invalid="@(nameError is null ? null : "true")" />
+        <FieldError Id="team-name-error" Message="@nameError" />
+
+        <p class="label" id="team-color-label">Renk</p>
+        <div class="swatches" role="group" aria-labelledby="team-color-label">
+            @foreach (var (value, text) in JerseyText.Colors)
+            {
+                <button type="button" class="swatch @JerseyText.Css(value)" data-color="@value" aria-label="@text" title="@text"
+                        aria-pressed="@(color == value ? "true" : "false")" @onclick="() => color = value"></button>
+            }
+        </div>
+
+        <div class="row">
+            <div class="col">
+                <label for="province">İl</label>
+                <select id="province" value="@provinceId" @onchange="ProvinceChangedAsync">
+                    @foreach (var province in provinces)
+                    {
+                        <option value="@province.Id">@province.Name</option>
+                    }
+                </select>
+            </div>
+            <div class="col">
+                <label for="district">İlçe</label>
+                <select id="district" value="@districtId" @onchange="@(e => districtId = Number(e))">
+                    <option value="">İlçe seç</option>
+                    @foreach (var district in districts)
+                    {
+                        <option value="@district.Id">@district.Name</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <p class="label">Nasıl oynarsınız? (isteğe bağlı)</p>
+        <TempoPicker @bind-Value="tempo" Label="Nasıl oynarsınız?" />
+
+        @if (problem is not null)
+        {
+            <p class="form-error" role="alert">@problem</p>
+        }
+        <button type="submit" class="primary wide" data-save disabled="@busy">@(busy ? "Kaydediliyor…" : SquadId is null ? "Takımı kur" : "Kaydet")</button>
+    </form>
+}
+
+@code {
+    private const int MinName = 3;
+    private const int MaxName = 24;
+
+    private readonly CancellationTokenSource disposed = new();
+    private IReadOnlyList<LocationOption> provinces = [];
+    private IReadOnlyList<LocationOption> districts = [];
+    private string name = "";
+    private JerseyColor color = JerseyColor.Green;
+    private Tempo? tempo;
+    private int? provinceId;
+    private int? districtId;
+    private bool loaded;
+    private bool forbidden;
+    private bool busy;
+    private string? loadProblem;
+    private string? nameError;
+    private string? problem;
+
+    [Parameter]
+    public Guid? SquadId { get; set; }
+
+    private string Title => SquadId is null ? "Takım kur" : "Takımı düzenle";
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        loadProblem = null;
+        if (SquadId is { } id)
+        {
+            var result = await SquadApi.GetAsync(id, disposed.Token);
+            if (result.Value is not { } squad)
+            {
+                loadProblem = SquadText.Of(result);
+                return;
+            }
+
+            forbidden = squad.MyRole != SquadRole.Captain;
+            (name, color, tempo, provinceId, districtId) = (squad.Name, squad.Color, squad.Tempo, squad.ProvinceId, squad.DistrictId);
+        }
+        else
+        {
+            // İlçem seçili gelir: takım genelde orada oynar.
+            var profile = (await MeApi.GetAsync(disposed.Token))?.Profile;
+            (provinceId, districtId) = (profile?.Province.Id, profile?.District.Id);
+        }
+
+        provinces = await Locations.ProvincesAsync(disposed.Token) ?? [];
+        districts = provinceId is { } province ? await Locations.DistrictsAsync(province, disposed.Token) ?? [] : [];
+        loaded = true;
+    }
+
+    private static int? Number(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+
+    private async Task ProvinceChangedAsync(ChangeEventArgs e)
+    {
+        (provinceId, districtId, districts) = (Number(e), null, []);
+        if (provinceId is { } province)
+        {
+            districts = await Locations.DistrictsAsync(province, disposed.Token) ?? [];
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        (nameError, problem) = (name.Trim().Length is < MinName or > MaxName ? SquadText.Problem("squad.invalid_name") : null, null);
+        if (busy || nameError is not null)
+        {
+            return;
+        }
+
+        busy = true;
+        var body = new { name, districtId, color, tempo };
+        if (SquadId is { } id)
+        {
+            var edited = await SquadApi.EditAsync(id, body, disposed.Token);
+            busy = false;
+            if (edited.Succeeded)
+            {
+                Navigation.NavigateTo($"/teams/{id}");
+                return;
+            }
+
+            problem = SquadText.Of(edited);
+            return;
+        }
+
+        var created = await SquadApi.CreateAsync(body, disposed.Token);
+        busy = false;
+        if (created.Value is { } squad)
+        {
+            // Tek kişilik takımın ilk işi üye çağırmak.
+            Navigation.NavigateTo($"/teams/{squad.Id}/invite?new=true");
+            return;
+        }
+
+        problem = SquadText.Of(created);
+    }
+}

@@ -1,0 +1,19 @@
+@* Tempo (Karar 42): üç seçenek, isteğe bağlı. Seçili olana ikinci dokunuş seçimi kaldırır. *@
+<div class="tempo-picker" role="group" aria-label="@Label">
+    @foreach (var tempo in SquadText.Tempos)
+    {
+        <button type="button" data-tempo="@tempo" aria-pressed="@(Value == tempo ? "true" : "false")"
+                @onclick="() => ValueChanged.InvokeAsync(Value == tempo ? null : tempo)">@SquadText.Tempo(tempo)</button>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public Tempo? Value { get; set; }
+
+    [Parameter]
+    public EventCallback<Tempo?> ValueChanged { get; set; }
+
+    [Parameter]
+    public string Label { get; set; } = "Tempo";
+}

@@ -15,7 +15,8 @@ internal sealed class NotificationStore(HalisahaDbContext context) : INotificati
                from match in context.Matches.Where(m => m.Id == notification.MatchId).DefaultIfEmpty()
                // Dilim 22: MVP sonucunun aktörü yok (sol birleşim).
                from actor in context.Users.Where(u => u.Id == notification.ActorUserId).DefaultIfEmpty()
-               from squad in context.Squads.Where(s => s.Id == notification.SquadId).DefaultIfEmpty()
+               // Karar 42: takım olayının takımı ya da maçınki ("Kartallar maç yapıyor, var mısın?").
+               from squad in context.Squads.Where(s => s.Id == notification.SquadId || s.Id == match.SquadId).DefaultIfEmpty()
                // Aynı anda doğan iki bildirim (maç iptali) her okumada aynı sırada.
                orderby notification.CreatedAt descending, notification.Id
                select new NotificationResult(
@@ -30,7 +31,7 @@ internal sealed class NotificationStore(HalisahaDbContext context) : INotificati
                    notification.ReadAt != null,
                    // Arkadaşın profiline gitmek için; maç olaylarında aktörün Id'si istemciye çıkmaz (eskisi gibi).
                    notification.MatchId == null && notification.SquadId == null ? notification.ActorUserId : null,
-                   notification.SquadId,
+                   squad != null ? squad.Id : null,
                    squad != null ? squad.Name : null))
             .Take(limit)
             .ToListAsync(cancellationToken);

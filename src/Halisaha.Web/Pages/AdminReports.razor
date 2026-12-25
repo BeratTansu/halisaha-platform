@@ -2,6 +2,7 @@
 @layout AdminLayout
 @implements IDisposable
 @inject FriendClient FriendApi
+@inject SquadClient SquadApi
 @inject TimeProvider Clock
 @inject AdminState State
 
@@ -12,6 +13,38 @@
    API korur (yalnızca Admin rolü); 403 gelirse yalnızca bir cümle görünür. *@
 
 <h1>Şikâyetler</h1>
+
+@* Karar 42-8: adı bildirilmiş takımlar. Yalnızca açıklar; karar verilince iner, işlem kaydında kalır. *@
+@foreach (var squad in squads)
+{
+    <section class="card report" data-reported-squad="@squad.SquadId">
+        <p class="report-head"><strong>Takım adı: @squad.Name</strong><span class="open-count">@squad.Reports.Count açık şikâyet</span></p>
+        <p class="muted">@squad.MemberCount üye · @squad.UpcomingMatches yaklaşan maç@(squad.IsClosed ? " · kapanmış" : "") · @NotificationText.Age(squad.FirstReportedAt, Clock)</p>
+        @foreach (var row in squad.Reports.Where(r => r.Note is not null || r.ReportedName != squad.Name))
+        {
+            <p class="report-note">@(row.ReportedName != squad.Name ? $"Bildirildiğinde adı: {row.ReportedName}. " : "")@(row.Note is { } note ? $"“{note}”" : "")</p>
+        }
+        <div class="actions">
+            <button type="button" class="secondary" data-moderate="Dismiss" disabled="@busy" @onclick="() => ModerateAsync(squad, SquadModeration.Dismiss)">Sorun yok</button>
+            <button type="button" class="secondary" data-moderate="ResetName" disabled="@(busy || squad.IsClosed)" @onclick="() => ModerateAsync(squad, SquadModeration.ResetName)">Adı sıfırla</button>
+            <button type="button" class="danger-outline" data-moderate="Close" disabled="@(busy || squad.IsClosed)" @onclick="() => closing = squad">Takımı kapat</button>
+        </div>
+    </section>
+}
+
+@if (closing is { } target)
+{
+    <div class="sheet-backdrop">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="close-squad-title">
+            <h2 id="close-squad-title">@target.Name kapatılsın mı?</h2>
+            <p>Takım bütün üyelerden kalkar, @target.UpcomingMatches yaklaşan maçı iptal edilir ve herkese haber gider. Geri alınamaz.</p>
+            <div class="actions">
+                <button type="button" class="secondary" @onclick="() => closing = null">Vazgeç</button>
+                <button type="button" class="danger" data-close-squad disabled="@busy" @onclick="() => ModerateAsync(target, SquadModeration.Close)">Takımı kapat</button>
+            </div>
+        </div>
+    </div>
+}
 
 <div class="segments admin-filter" role="group" aria-label="Süzgeç">
     <button type="button" class="segment" aria-pressed="@(openOnly ? "true" : "false")" data-filter="open" @onclick="() => SwitchAsync(true)">Açık@(State.OpenReports > 0 ? $" ({State.OpenReports})" : "")</button>
@@ -89,6 +122,8 @@ else
     private readonly CancellationTokenSource disposed = new();
     private List<AdminReport>? reports;
     private AdminReport? suspending;
+    private IReadOnlyList<ReportedSquad> squads = [];
+    private ReportedSquad? closing;
     private string? problem;
     private string? done;
     private bool openOnly = true;
@@ -120,6 +155,7 @@ else
             return;
         }
 
+        squads = (await SquadApi.ReportedAsync(disposed.Token)).Value ?? [];
         reports = found;
         await State.RefreshAsync(disposed.Token);
     }
@@ -136,6 +172,26 @@ else
             return;
         }
 
+        await LoadAsync();
+    }
+
+    private async Task ModerateAsync(ReportedSquad squad, SquadModeration action)
+    {
+        (busy, done) = (true, null);
+        var result = await SquadApi.ModerateAsync(squad.SquadId, action, disposed.Token);
+        (busy, closing) = (false, null);
+        if (!result.Succeeded)
+        {
+            problem = SquadText.Of(result);
+            return;
+        }
+
+        done = action switch
+        {
+            SquadModeration.Dismiss => $"{squad.Name}: sorun yok olarak kapatıldı.",
+            SquadModeration.ResetName => $"{squad.Name} adı sıfırlandı, kaptana haber gitti.",
+            _ => $"{squad.Name} kapatıldı.",
+        };
         await LoadAsync();
     }
 

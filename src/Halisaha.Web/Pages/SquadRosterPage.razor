@@ -1,0 +1,208 @@
+@page "/matches/{MatchId:guid}/squad"
+@layout AppLayout
+@using Halisaha.Web.Forms
+@implements IDisposable
+@inject SquadClient SquadApi
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+<PageTitle>Kadroyu seç · @Brand.Name</PageTitle>
+
+@* Kadroyu seç (Karar 42-6): yalnızca "varım" diyenler seçilir, seçim taslaktır; "Kadroyu açıkla" deyince herkes öğrenir. Organizatör hep
+   kadroda. Boş yer kalırsa ilana çıkarmak işaretli gelir. Kural ve sınır sunucuda. *@
+@if (problem is not null)
+{
+    <BackLink Href="@($"/matches/{MatchId}")" Text="Maça dön" />
+    <h1>Kadroyu seç</h1>
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (roster is null)
+{
+    <h1 class="visually-hidden">Kadroyu seç</h1>
+    <LoadingSkeleton Rows="4" />
+}
+else
+{
+    <BackLink Href="@($"/teams/{roster.Squad.Id}")" Text="Takıma dön" />
+    <h1>@(roster.AnnouncedAt is null ? "Kadroyu seç" : "Kadroyu değiştir")</h1>
+    <p>@MatchText.When(roster.StartsAt, Clock), @roster.VenueName. @Coming.Count varım, @NotComing.Count yokum, @Silent.Count cevapsız.</p>
+
+    @if (!roster.IsOpen)
+    {
+        <p class="notice">Bu maçın kadrosu artık değiştirilemez.</p>
+    }
+    else
+    {
+        @if (Coming.Any(p => p.WasInLastRoster && !p.IsOrganizer))
+        {
+            <button type="button" class="secondary strong wide" data-last @onclick="UseLast">Geçen maçın kadrosunu getir</button>
+        }
+
+        @if (actionProblem is not null)
+        {
+            <ErrorBox Message="@actionProblem" />
+        }
+
+        <div class="squad-picks" role="group" aria-label="Varım diyenler">
+            @foreach (var player in Coming)
+            {
+                var on = picked.Contains(player.PlayerId);
+                <button type="button" class="squad-pick" data-pick="@player.PlayerId" aria-pressed="@(on ? "true" : "false")"
+                        disabled="@(player.IsOrganizer || (!on && Free == 0))" @onclick="() => Toggle(player.PlayerId)">
+                    <span class="squad-pick-box" aria-hidden="true">@(on ? "✓" : "")</span>
+                    <strong>@player.DisplayName@(player.IsOrganizer ? " (organizatör)" : "")</strong>
+                    <span class="muted">@PositionNames.Of(player.Position)</span>
+                </button>
+            }
+        </div>
+        @if (Coming.Count <= 1)
+        {
+            <p class="muted" data-nobody>Henüz başka “varım” diyen yok. Cevaplar geldikçe burada görünür.</p>
+        }
+
+        @if (Silent.Count > 0)
+        {
+            <p class="muted" data-silent><b>Cevap vermedi:</b> @string.Join(", ", Silent.Select(p => p.DisplayName))</p>
+        }
+        @if (NotComing.Count > 0)
+        {
+            <p class="muted" data-not-coming><b>Gelemiyor:</b> @string.Join(", ", NotComing.Select(p => p.DisplayName))</p>
+        }
+        @if (roster.Outsiders.Count + roster.GuestCount > 0)
+        {
+            <p class="muted" data-outsiders><b>Dışarıdan:</b> @string.Join(", ", roster.Outsiders.Concat(roster.GuestCount > 0 ? [$"+{roster.GuestCount}"] : []))</p>
+        }
+
+        <div class="squad-pick-bar@(Free == 0 && HasKeeper ? " ready" : "")">
+            <div class="squad-pick-count" aria-live="polite"><strong data-count>@picked.Count / @Spots seçildi</strong><span>@(HasKeeper ? "Kaleci var" : "Kaleci lazım")</span></div>
+            @if (Free > 0)
+            {
+                <label class="check"><input type="checkbox" id="list-open" @bind="listOpenSpots" /> Boş yeri ilana çıkar (@Free kişi)</label>
+            }
+            <button type="button" class="primary wide" data-announce disabled="@busy" @onclick="AnnounceAsync">@(busy ? "Açıklanıyor…" : roster.AnnouncedAt is null ? "Kadroyu açıkla" : "Değişikliği açıkla")</button>
+        </div>
+
+        @if (canHandOver && Successors.Count > 0)
+        {
+            <section class="hand-over" aria-labelledby="hand-over-title">
+                <h2 id="hand-over-title">Maçı devret</h2>
+                <p class="muted">Yoklamayı ve gol onayını organizatör yapar. Gelemiyorsan maçı başka bir yöneticiye bırak.</p>
+                @foreach (var manager in Successors)
+                {
+                    <button type="button" class="secondary strong wide" data-hand-over="@manager.PlayerId" disabled="@busy" @onclick="() => HandOverAsync(manager)">@manager.DisplayName organizatör olsun</button>
+                }
+            </section>
+        }
+    }
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private readonly HashSet<Guid> picked = [];
+    private SquadRoster? roster;
+    private string? problem;
+    private string? actionProblem;
+    private bool listOpenSpots = true;
+    private bool canHandOver;
+    private bool busy;
+
+    [Parameter]
+    public Guid MatchId { get; set; }
+
+    // Organizatör "varım" düğmesine basmaz, zaten kadroda. Kaleci üstte: önce o aranır.
+    private List<SquadCandidate> Coming =>
+        [.. roster!.Players.Where(p => p.IsOrganizer || p.Answer == true).OrderBy(p => p.Position).ThenBy(p => p.DisplayName, StringComparer.Ordinal)];
+
+    private List<SquadCandidate> NotComing => [.. roster!.Players.Where(p => !p.IsOrganizer && p.Answer == false)];
+
+    private List<SquadCandidate> Silent => [.. roster!.Players.Where(p => !p.IsOrganizer && p.Answer is null)];
+
+    private List<SquadCandidate> Successors => [.. roster!.Players.Where(p => !p.IsOrganizer && p.Role != SquadRole.Player)];
+
+    /// <summary>Üyelere kalan yer: dışarıdan gelenler yer tutar.</summary>
+    private int Spots => Math.Max(roster!.Capacity - roster.GuestCount - roster.Outsiders.Count, 0);
+
+    private int Free => Math.Max(Spots - picked.Count, 0);
+
+    private bool HasKeeper => roster!.Players.Any(p => p.Position == Position.Goalkeeper && picked.Contains(p.PlayerId));
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        problem = null;
+        var result = await SquadApi.RosterAsync(MatchId, disposed.Token);
+        if (result.Value is not { } found)
+        {
+            problem = SquadText.Of(result);
+            return;
+        }
+
+        roster = found;
+        listOpenSpots = found.AnnouncedAt is null || found.IsListed;
+        // Herkes sığıyorsa hepsi seçili gelir: kaptana yalnızca "açıkla" kalır.
+        Pick(found.AnnouncedAt is null && Coming.Count > Spots ? _ => false : found.AnnouncedAt is null ? _ => true : p => p.OnRoster);
+        var squad = (await SquadApi.GetAsync(found.Squad.Id, disposed.Token)).Value;
+        canHandOver = squad?.MyRole == SquadRole.Captain || squad?.Upcoming.Any(m => m.MatchId == MatchId && m.IsOrganizer) == true;
+    }
+
+    private void Pick(Func<SquadCandidate, bool> wanted)
+    {
+        picked.Clear();
+        foreach (var player in Coming.OrderByDescending(p => p.IsOrganizer).Where(p => p.IsOrganizer || wanted(p)).Take(Math.Max(Spots, 1)))
+        {
+            picked.Add(player.PlayerId);
+        }
+    }
+
+    private void UseLast() => Pick(p => p.WasInLastRoster);
+
+    private void Toggle(Guid playerId)
+    {
+        if (!picked.Remove(playerId))
+        {
+            picked.Add(playerId);
+        }
+    }
+
+    private async Task AnnounceAsync()
+    {
+        (busy, actionProblem) = (true, null);
+        var result = await SquadApi.AnnounceAsync(MatchId, picked, Free > 0 && listOpenSpots, disposed.Token);
+        busy = false;
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo($"/matches/{MatchId}");
+            return;
+        }
+
+        await FailedAsync(result);
+    }
+
+    private async Task HandOverAsync(SquadCandidate manager)
+    {
+        (busy, actionProblem) = (true, null);
+        var result = await SquadApi.HandOverAsync(MatchId, manager.PlayerId, disposed.Token);
+        busy = false;
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo($"/matches/{MatchId}");
+            return;
+        }
+
+        await FailedAsync(result);
+    }
+
+    // Bu arada biri "yokum" demiş olabilir: liste yenilenir, ne olduğu yazar.
+    private async Task FailedAsync(ApiResult result)
+    {
+        await LoadAsync();
+        actionProblem = SquadText.Of(result);
+    }
+}

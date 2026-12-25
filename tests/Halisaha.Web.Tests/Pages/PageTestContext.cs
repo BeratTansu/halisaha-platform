@@ -36,6 +36,7 @@ public abstract class PageTestContext : BunitContext
         Services.AddScoped<ChatClient>();
         Services.AddScoped<NotificationClient>();
         Services.AddScoped<FriendClient>();
+        Services.AddScoped<SquadClient>();
         Services.AddScoped<AdminClient>();
         Services.AddScoped<AdminState>();
         Services.AddScoped<AvailabilityClient>();

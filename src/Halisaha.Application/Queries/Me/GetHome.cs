@@ -10,7 +10,8 @@ namespace Halisaha.Application.Queries.Me;
 
 /// <summary>"Var mısın?" sorusu: cevap vermediğim yaklaşan takım maçı.</summary>
 public sealed record HomeQuestion(
-    Guid MatchId, SquadBadge Squad, MatchType Type, int TeamSize, DateTimeOffset StartsAt, string VenueName, string DistrictName);
+    Guid MatchId, SquadBadge Squad, MatchType Type, int TeamSize, DateTimeOffset StartsAt, string VenueName, string DistrictName,
+    int Coming);
 
 /// <summary>Kadrosunu seçebileceğim takım maçı: yöneticiyim, kadro açıklanmadı, en az bir "varım" var.</summary>
 public sealed record HomeRosterToChoose(Guid MatchId, SquadBadge Squad, DateTimeOffset StartsAt, int Coming, int Waiting);

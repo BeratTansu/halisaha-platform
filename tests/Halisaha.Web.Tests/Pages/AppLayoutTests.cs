@@ -21,15 +21,16 @@ public sealed class AppLayoutTests : PageTestContext
     public void SignedIn_ShowsThePage_AndTheFiveTabs_MarkingTheCurrentOne()
     {
         SignIn();
-        Navigation.NavigateTo("/me/matches");
+        Navigation.NavigateTo("/teams/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f/invite");
 
         var layout = Render<AppLayout>(p => p.Add(x => x.Body, Page));
 
         Assert.NotNull(layout.Find("#page"));
-        Assert.Equal(["Maç bul", "Maçlarım", "Maç aç", "Arkadaşlar", "Profil"], layout.FindAll(".tabs a").Select(a => a.TextContent));
-        Assert.Equal(["/search", "/me/matches", "/matches/new", "/friends", "/me"], layout.FindAll(".tabs a").Select(a => a.GetAttribute("href")));
-        // "/me" Maçlarım'ın ("/me/matches") öneki: Profil tam eşleşmeyle işaretlenir, iki sekme birden yanmaz.
-        Assert.Equal(["Maçlarım"], layout.FindAll(".tabs a.active").Select(a => a.TextContent));
+        Assert.Equal(["Ana sayfa", "Bul", "Maç aç", "Takımım", "Profil"], layout.FindAll(".tabs a").Select(a => a.TextContent));
+        Assert.Equal(["/home", "/search", "/matches/new", "/teams", "/me"], layout.FindAll(".tabs a").Select(a => a.GetAttribute("href")));
+        // Karar 42: Arkadaşlar üst şeritte, zilin solunda.
+        Assert.Equal(["/friends", "/notifications"], layout.FindAll(".top-links a").Select(a => a.GetAttribute("href")));
+        Assert.Equal(["Takımım"], layout.FindAll(".tabs a.active").Select(a => a.TextContent));
     }
 
     [Theory] // Dilim 37: girişsiz açılan tek oyuncu sayfası maçın kendisi; altındakiler giriş ister
@@ -165,13 +166,13 @@ public sealed class AppLayoutTests : PageTestContext
     }
 
     [Fact]
-    public void Home_SendsASignedInUserToSearch()
+    public void Home_SendsASignedInUserToHisHomePage()
     {
         SignIn();
 
         Render<Home>();
 
-        Assert.Equal("/search", CurrentPath);
+        Assert.Equal("/home", CurrentPath);
     }
 
     [Fact]

@@ -5,11 +5,19 @@
 <a class="match-card" href="@Href">
     <span class="when"><When StartsAt="StartsAt" /></span>
     <span class="match-card-main">
+        @if (Squad is { } squad)
+        {
+            <span class="card-squad" data-squad><SquadShirt Name="@squad.Name" Color="squad.Color" Size="small" />@squad.Name</span>
+        }
         <span class="where">@Venue · @District</span>
         <span class="muted">@MatchText.Type(Type) · @MatchText.Size(TeamSize)@* Dilim 34: yazılmadıysa hiçbir şey yazmaz ("ücretsiz" demek değil). *@
             @if (PricePerPlayer is { } price)
             {
                 <span data-price> · @MatchText.Price(price)</span>
+            }
+            @if (Tempo is { } tempo)
+            {
+                <span data-tempo-text> · @SquadText.Tempo(tempo)</span>
             }
             @if (DistanceKm is { } km)
             {
@@ -65,6 +73,13 @@
 
     [Parameter]
     public int? PricePerPlayer { get; set; }
+
+    [Parameter]
+    public Tempo? Tempo { get; set; }
+
+    /// <summary>Karar 42: takım maçıysa takımı.</summary>
+    [Parameter]
+    public SquadBadge? Squad { get; set; }
 
     /// <summary>Dilim 26: bu maçtaki arkadaşların ("Mert bu maçta"); yoksa çizilmez.</summary>
     [Parameter]

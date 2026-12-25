@@ -52,7 +52,8 @@ public sealed record SquadLinkPreviewResult(
 /// <param name="Answer"><c>true</c> varım, <c>false</c> yokum, <c>null</c> cevap yok.</param>
 /// <param name="WasInLastRoster">"Geçen maçın kadrosu" tek dokunuşu için.</param>
 public sealed record SquadCandidateResult(
-    Guid PlayerId, string DisplayName, Position Position, JerseySummary? Jersey, bool? Answer, bool OnRoster, bool IsOrganizer, bool WasInLastRoster);
+    Guid PlayerId, string DisplayName, Position Position, JerseySummary? Jersey, bool? Answer, bool OnRoster, bool IsOrganizer, bool WasInLastRoster,
+    SquadRole Role);
 
 /// <summary>Kadro seçme ekranı; yalnızca yöneticilere. <c>Outsiders</c>: ilandan ya da davetle gelen, takımda olmayanlar; yer tutarlar.</summary>
 public sealed record SquadRosterResult(

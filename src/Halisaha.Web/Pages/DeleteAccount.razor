@@ -43,6 +43,15 @@ else
                     <li class="left"><span class="when">@MatchText.When(match.StartsAt, Clock)</span>
                         <span>@match.VenueName maçındaki yerin <strong>boşalır</strong>.</span></li>
                 }
+                @foreach (var match in preview.HandedOverMatches ?? [])
+                {
+                    <li class="handed-over"><span class="when">@MatchText.When(match.StartsAt, Clock)</span>
+                        <span>@match.VenueName takım maçı iptal olmaz, <strong>başka bir yöneticiye geçer</strong>.</span></li>
+                }
+                @foreach (var team in preview.CaptainOf ?? [])
+                {
+                    <li class="captaincy"><span>@team takımının kaptanlığı <strong>başka bir üyeye geçer</strong>.</span></li>
+                }
                 @if (RequestsLine is { } requests)
                 {
                     <li class="requests"><span>@requests</span></li>
@@ -100,7 +109,8 @@ else
     protected override Task OnInitializedAsync() => LoadAsync();
 
     private bool HasImmediateEffects =>
-        preview!.CancelledMatches.Count + preview.LeftMatches.Count + preview.WithdrawnApplications + preview.DeclinedInvitations > 0;
+        preview!.CancelledMatches.Count + preview.LeftMatches.Count + preview.WithdrawnApplications + preview.DeclinedInvitations
+        + (preview.HandedOverMatches?.Count ?? 0) + (preview.CaptainOf?.Count ?? 0) > 0;
 
     private static string Others(int count) => count == 0 ? "senden başka kimse yok" : $"senden başka {count} kişi var";
 

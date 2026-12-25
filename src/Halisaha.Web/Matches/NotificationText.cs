@@ -43,6 +43,22 @@ public static class NotificationText
             NotificationType.MatchReminder => "Maçın yaklaşıyor",
             NotificationType.MatchChanged => $"{actor} maçın bilgilerini değiştirdi",
             NotificationType.VenueSuggestionApproved => "Önerdiğin saha eklendi, artık orada maç açabilirsin",
+            // Karar 42: kalıcı takım. "Seçilmedin" ya da "yedeksin" denmez.
+            NotificationType.SquadInvitationReceived => $"{actor} seni {notification.SquadName} takımına çağırdı",
+            NotificationType.SquadInvitationAccepted => $"{actor} {notification.SquadName} davetini kabul etti",
+            NotificationType.SquadMemberJoined => $"{actor} {notification.SquadName} takımına katıldı",
+            NotificationType.SquadMemberLeft => $"{actor} {notification.SquadName} takımından ayrıldı",
+            NotificationType.SquadMemberRemoved => $"{notification.SquadName} takımından çıkarıldın",
+            NotificationType.SquadCaptaincyReceived => $"{notification.SquadName} takımının kaptanı artık sensin",
+            NotificationType.SquadDeputyChosen => $"{notification.SquadName} takımında yardımcı kaptan oldun",
+            NotificationType.SquadClosed => $"{notification.SquadName} takımı kapandı",
+            NotificationType.SquadClosedByAdmin => $"{notification.SquadName} takımı kurallara uymadığı için kapatıldı",
+            NotificationType.SquadNameReset => "Takımının adı uygunsuz bulundu ve sıfırlandı. Yeni bir ad ver",
+            NotificationType.SquadMatchCall => $"{notification.SquadName ?? "Takımın"} maç yapıyor, var mısın?",
+            NotificationType.SquadRosterChosen => "Kadrodasın",
+            NotificationType.SquadRosterNotChosen => "Bu maç kadro doldu, yer açılırsa haber veririz",
+            NotificationType.SquadRosterReminder => "Maç yaklaşıyor, kadroyu seçmedin",
+            NotificationType.MatchHandedOver => "Takım maçının organizatörü artık sensin",
             _ => "Maçında bir gelişme var",
         };
     }
@@ -51,12 +67,17 @@ public static class NotificationText
     public static string Tone(NotificationType type) => type switch
     {
         NotificationType.ApplicationAccepted or NotificationType.InvitationAccepted or NotificationType.MvpAwarded
-            or NotificationType.FriendRequestAccepted or NotificationType.FriendLinkJoined or NotificationType.VenueSuggestionApproved => "ok",
+            or NotificationType.FriendRequestAccepted or NotificationType.FriendLinkJoined or NotificationType.VenueSuggestionApproved
+            or NotificationType.SquadInvitationAccepted or NotificationType.SquadMemberJoined or NotificationType.SquadCaptaincyReceived
+            or NotificationType.SquadDeputyChosen or NotificationType.SquadRosterChosen => "ok",
         NotificationType.ApplicationReceived or NotificationType.InvitationReceived or NotificationType.FriendRequestReceived
             or NotificationType.StatsRequested or NotificationType.StatsAwaitingApproval
-            or NotificationType.WeeklyCall or NotificationType.WeeklyOpened or NotificationType.MatchReminder => "info",
+            or NotificationType.WeeklyCall or NotificationType.WeeklyOpened or NotificationType.MatchReminder
+            or NotificationType.SquadInvitationReceived or NotificationType.SquadMatchCall or NotificationType.SquadRosterNotChosen
+            or NotificationType.MatchHandedOver => "info",
         NotificationType.PlayerLeft or NotificationType.StatsCorrected or NotificationType.MatchChanged
-            or NotificationType.WeeklyCallReminder or NotificationType.WeeklyStopped or NotificationType.WeeklyDeclined => "warn",
+            or NotificationType.WeeklyCallReminder or NotificationType.WeeklyStopped or NotificationType.WeeklyDeclined
+            or NotificationType.SquadMemberLeft or NotificationType.SquadNameReset or NotificationType.SquadRosterReminder => "warn",
         _ => "bad",
     };
 
@@ -73,6 +94,12 @@ public static class NotificationText
             NotificationType.FriendRequestReceived => "/friends?tab=requests",
             NotificationType.FriendRequestAccepted or NotificationType.FriendLinkJoined => $"/friends/{notification.ActorId}",
             NotificationType.VenueSuggestionApproved => "/venues/suggest",
+            NotificationType.SquadInvitationReceived or NotificationType.SquadMemberRemoved or NotificationType.SquadClosed
+                or NotificationType.SquadClosedByAdmin => "/teams",
+            NotificationType.SquadNameReset => $"/teams/{notification.SquadId}/edit",
+            NotificationType.SquadInvitationAccepted or NotificationType.SquadMemberJoined or NotificationType.SquadMemberLeft
+                or NotificationType.SquadCaptaincyReceived or NotificationType.SquadDeputyChosen => $"/teams/{notification.SquadId}",
+            NotificationType.SquadRosterReminder => $"/matches/{notification.MatchId}/squad",
             _ => $"/matches/{notification.MatchId}",
         };
     }

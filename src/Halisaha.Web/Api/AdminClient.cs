@@ -98,6 +98,9 @@ public enum AdminActionType
     ReportReviewed = 7,
     SuggestionApproved = 8,
     SuggestionDeclined = 9,
+    SquadNameReset = 10,
+    SquadClosed = 11,
+    SquadReportDismissed = 12,
 }
 
 /// <summary>İşlem kaydının satırı (Dilim 36b).</summary>

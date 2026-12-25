@@ -1,0 +1,326 @@
+@page "/teams"
+@page "/teams/{SquadId:guid}"
+@layout AppLayout
+@using Halisaha.Web.Forms
+@implements IDisposable
+@inject SquadClient SquadApi
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+<PageTitle>Takımım · @Brand.Name</PageTitle>
+
+@* Takımım (Karar 42). Birden çok takımda üstteki düğmeler arasında geçilir; takım adreste durur. Kaptanın ve yardımcının düğmeleri
+   sunucunun verdiği role göre; kural sunucuda. *@
+@if (problem is not null)
+{
+    <h1>Takımım</h1>
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (mine is null)
+{
+    <h1 class="visually-hidden">Takımım</h1>
+    <LoadingSkeleton Rows="3" />
+}
+else if (mine.Squads.Count == 0)
+{
+    <header class="band">
+        <h1>Takımını kur</h1>
+        <p class="band-text">Hep aynı kişilerle mi oynuyorsun? Takımını kur, maç aç, “var mısın?” diye biz soralım.</p>
+        <div class="band-actions">
+            <a class="button band-primary" data-create href="/teams/new">Takım kur</a>
+        </div>
+    </header>
+    @foreach (var invitation in mine.Invitations)
+    {
+        <SquadInvitationCard @key="invitation.Id" Invitation="invitation" OnAnswered="joined => InvitationAnsweredAsync(invitation, joined)" />
+    }
+    <p class="muted">Bir takıma katılmak için kaptanından davet bağlantısını iste.</p>
+}
+else
+{
+    <header class="band squad-head">
+        <div class="band-switch" role="group" aria-label="Takımlarım">
+            @foreach (var other in mine.Squads)
+            {
+                <a class="button" aria-current="@(other.Id == Current ? "page" : null)" href="/teams/@other.Id">@other.Name@(other.UnansweredMatches > 0 && other.Id != Current ? $" ({other.UnansweredMatches})" : "")</a>
+            }
+            <a class="button band-add" href="/teams/new" aria-label="Takım kur"><Icon Name="plus" /></a>
+        </div>
+        @if (squad is not null)
+        {
+            <div class="squad-title">
+                <SquadShirt Name="@squad.Name" Color="squad.Color" Size="large" />
+                <div>
+                    <h1>@squad.Name</h1>
+                    <p class="band-text">@SquadText.Summary(squad.DistrictName, squad.Members.Count, squad.Tempo)</p>
+                </div>
+            </div>
+        }
+    </header>
+
+    @foreach (var invitation in mine.Invitations)
+    {
+        <SquadInvitationCard @key="invitation.Id" Invitation="invitation" OnAnswered="joined => InvitationAnsweredAsync(invitation, joined)" />
+    }
+
+    <div aria-live="polite">
+        @if (done is not null)
+        {
+            <p class="notice" role="status">@done</p>
+        }
+        @if (actionProblem is not null)
+        {
+            <ErrorBox Message="@actionProblem" />
+        }
+    </div>
+
+    @if (squad is null)
+    {
+        <LoadingSkeleton Rows="3" />
+    }
+    else
+    {
+        @if (squad.CanManage)
+        {
+            <div class="actions squad-actions">
+                <a class="button primary" data-open-match href="/matches/new?team=@squad.Id">Takımla maç aç</a>
+                <a class="button secondary strong" data-invite href="/teams/@squad.Id/invite">Üye davet et</a>
+            </div>
+        }
+
+        <div class="home-columns">
+        <section aria-labelledby="upcoming-title">
+            <h2 id="upcoming-title">Sıradaki maçlar</h2>
+            @if (squad.Upcoming.Count == 0)
+            {
+                <p class="muted">Yaklaşan takım maçı yok.@(squad.CanManage ? " Maç açınca bütün takıma “var mısın?” sorulur." : "")</p>
+            }
+            @foreach (var match in squad.Upcoming)
+            {
+                <section class="answer-card" data-squad-match="@match.MatchId" @key="match.MatchId">
+                    <div class="answer-head">
+                        <div>
+                            <strong><a href="/matches/@match.MatchId">@MatchText.When(match.StartsAt, Clock)</a></strong>
+                            <span class="muted">@match.VenueName. @match.Coming kişi varım dedi@(match.Waiting > 0 ? $", {match.Waiting} kişiden cevap yok" : "").</span>
+                        </div>
+                        <span class="badge @(match.OnRoster ? "badge-green" : match.MyAnswer is null ? "badge-need" : "badge-gray")">@SquadText.MyStatus(match)</span>
+                    </div>
+                    @if (!match.IsOrganizer)
+                    {
+                        <ComingButtons MatchId="match.MatchId" Answer="@(match.OnRoster ? true : match.MyAnswer)" OnAnswered="AnsweredAsync" />
+                    }
+                    @if (squad.CanManage)
+                    {
+                        <a class="button @(match.IsAnnounced ? "secondary strong" : "primary") wide" data-choose href="/matches/@match.MatchId/squad">@(match.IsAnnounced ? "Kadroyu değiştir" : "Kadroyu seç")</a>
+                    }
+                </section>
+            }
+            @if (squad.PlayedMatches > 0)
+            {
+                <p class="muted" data-played>Bu takım @squad.PlayedMatches maç oynadı.</p>
+            }
+        </section>
+
+        <section aria-labelledby="members-title">
+            <h2 id="members-title">Üyeler</h2>
+            <ul class="squad-members">
+                @foreach (var member in squad.Members)
+                {
+                    <li>
+                        <Avatar Name="@member.DisplayName" Jersey="member.Jersey" Size="small" />
+                        <strong>@member.DisplayName@(member.IsMe ? " (sen)" : "")</strong>
+                        <span class="muted">@PositionNames.Of(member.Position)@(member.Role == SquadRole.Player ? "" : $", {SquadText.Role(member.Role)}")@(member.IsActive ? "" : ", askıda")</span>
+                        @if (squad.MyRole == SquadRole.Captain && !member.IsMe && member.PlayerId is { } playerId)
+                        {
+                            <button type="button" class="icon-button" data-member="@playerId" aria-label="@($"{member.DisplayName}: seçenekler")" @onclick="() => (chosen, confirm) = (member, null)"><Icon Name="more" /></button>
+                        }
+                    </li>
+                }
+            </ul>
+
+            <div class="squad-footer">
+                @if (squad.MyRole == SquadRole.Captain)
+                {
+                    <a class="link-button" data-edit href="/teams/@squad.Id/edit">Takımı düzenle</a>
+                    <button type="button" class="link-button danger-text" data-close-team @onclick="() => confirm = Confirm.Close">Takımı kapat</button>
+                }
+                else
+                {
+                    <button type="button" class="link-button danger-text" data-leave @onclick="() => confirm = Confirm.Leave">Takımdan ayrıl</button>
+                    <button type="button" class="link-button" data-report @onclick="() => reporting = true">Takım adını bildir</button>
+                }
+            </div>
+        </section>
+        </div>
+    }
+}
+
+@if (chosen is { PlayerId: { } id } target && confirm is null)
+{
+    <div class="sheet-backdrop">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="member-title">
+            <h2 id="member-title">@target.DisplayName</h2>
+            <div class="sheet-list">
+                @if (target.Role == SquadRole.Deputy)
+                {
+                    <button type="button" class="secondary strong" data-deputy disabled="@busy" @onclick='() => RunAsync(() => SquadApi.SetDeputyAsync(squad!.Id, id, false, disposed.Token), $"{target.DisplayName} artık yardımcı değil.")'>Yardımcılıktan al</button>
+                }
+                else
+                {
+                    <button type="button" class="secondary strong" data-deputy disabled="@busy" @onclick='() => RunAsync(() => SquadApi.SetDeputyAsync(squad!.Id, id, true, disposed.Token), $"{target.DisplayName} artık yardımcı kaptan.")'>Yardımcı kaptan yap</button>
+                }
+                <button type="button" class="secondary strong" data-transfer disabled="@busy" @onclick="() => confirm = Confirm.Transfer">Kaptanlığı devret</button>
+                <button type="button" class="danger-outline" data-remove disabled="@busy" @onclick="() => confirm = Confirm.Remove">Takımdan çıkar</button>
+                <button type="button" class="secondary" @onclick="() => chosen = null">Kapat</button>
+            </div>
+            <p class="hint">Yardımcı; maç açar, kadro seçer, üye davet eder. Üye çıkaramaz, takımı düzenleyemez.</p>
+        </div>
+    </div>
+}
+
+@if (confirm is { } asking && squad is not null)
+{
+    var (title, text, button) = ConfirmText(asking);
+    <div class="sheet-backdrop">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+            <h2 id="confirm-title">@title</h2>
+            <p>@text</p>
+            <div class="actions">
+                <button type="button" class="secondary" @onclick="() => (confirm, chosen) = (null, null)">Vazgeç</button>
+                <button type="button" class="@(asking == Confirm.Transfer ? "primary" : "danger")" data-confirm disabled="@busy" @onclick="() => ConfirmedAsync(asking)">@button</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (reporting && squad is not null)
+{
+    <ReportSquadSheet SquadId="squad.Id" SquadName="@squad.Name" OnClose="() => reporting = false" OnDone="ReportedAsync" />
+}
+
+@code {
+    private enum Confirm { Remove, Transfer, Leave, Close }
+
+    private readonly CancellationTokenSource disposed = new();
+    private MySquads? mine;
+    private SquadDetail? squad;
+    private string? problem;
+    private string? actionProblem;
+    private string? done;
+    private SquadMember? chosen;
+    private Confirm? confirm;
+    private bool reporting;
+    private bool busy;
+    private int generation;
+
+    [Parameter]
+    public Guid? SquadId { get; set; }
+
+    private Guid? Current => SquadId ?? (mine is { Squads.Count: > 0 } ? mine.Squads[0].Id : null);
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnParametersSetAsync()
+    {
+        (actionProblem, done, chosen, confirm) = (null, null, null, null);
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var turn = ++generation;
+        (problem, squad) = (null, squad?.Id == SquadId ? squad : null);
+        var result = await SquadApi.MineAsync(disposed.Token);
+        if (turn != generation)
+        {
+            return;
+        }
+
+        mine = result.Value;
+        if (mine is null)
+        {
+            problem = SquadText.Of(result);
+            return;
+        }
+
+        if (Current is not { } id || mine.Squads.Count == 0)
+        {
+            return;
+        }
+
+        var detail = await SquadApi.GetAsync(id, disposed.Token);
+        if (turn == generation)
+        {
+            (squad, problem) = (detail.Value, detail.Value is null ? SquadText.Of(detail) : null);
+        }
+    }
+
+    private Task AnsweredAsync(bool coming)
+    {
+        done = coming ? "Varım dedin. Kadroyu kaptan açıklar." : "Yokum dedin.";
+        return LoadAsync();
+    }
+
+    private Task InvitationAnsweredAsync(MySquadInvitation invitation, bool joined)
+    {
+        if (!joined)
+        {
+            return LoadAsync();
+        }
+
+        Navigation.NavigateTo($"/teams/{invitation.Squad.Id}");
+        return SquadId == invitation.Squad.Id ? LoadAsync() : Task.CompletedTask;
+    }
+
+    private Task ReportedAsync()
+    {
+        (reporting, done) = (false, "Bildirildi. Teşekkürler, inceleyeceğiz.");
+        return Task.CompletedTask;
+    }
+
+    private (string Title, string Text, string Button) ConfirmText(Confirm asking) => asking switch
+    {
+        Confirm.Remove => ($"{chosen!.DisplayName} takımdan çıkarılsın mı?", "Yaklaşan takım maçlarının kadrosundan da çıkar. Davet bağlantısıyla geri giremez; istersen kişisel davet gönderirsin.", "Çıkar"),
+        Confirm.Transfer => ($"Kaptanlık {chosen!.DisplayName} oyuncusuna geçsin mi?", "Sen takımda üye olarak kalırsın. Kaptanlığı yalnızca yeni kaptan geri verebilir.", "Devret"),
+        Confirm.Leave => ($"{squad!.Name} takımından ayrılıyor musun?", "Yaklaşan takım maçlarının kadrosundan da çıkarsın.", "Ayrıl"),
+        _ => ($"{squad!.Name} kapatılsın mı?", "Takım bütün üyelerden kalkar ve geri açılmaz. Oynadığınız maçlar geçmişinizde kalır.", "Takımı kapat"),
+    };
+
+    private Task ConfirmedAsync(Confirm asking) => asking switch
+    {
+        Confirm.Remove => RunAsync(() => SquadApi.RemoveMemberAsync(squad!.Id, chosen!.PlayerId!.Value, disposed.Token), $"{chosen!.DisplayName} takımdan çıkarıldı."),
+        Confirm.Transfer => RunAsync(() => SquadApi.TransferAsync(squad!.Id, chosen!.PlayerId!.Value, disposed.Token), $"Yeni kaptan: {chosen!.DisplayName}."),
+        Confirm.Leave => RunAsync(() => SquadApi.LeaveAsync(squad!.Id, disposed.Token), null),
+        _ => RunAsync(() => SquadApi.CloseAsync(squad!.Id, disposed.Token), null),
+    };
+
+    /// <param name="sentence">Başarı cümlesi; <c>null</c>: takım artık benim değil, takımlarıma dönülür.</param>
+    private async Task RunAsync(Func<Task<ApiResult>> command, string? sentence)
+    {
+        busy = true;
+        var result = await command();
+        (busy, chosen, confirm, done, actionProblem) = (false, null, null, null, null);
+        if (!result.Succeeded)
+        {
+            actionProblem = SquadText.Of(result);
+        }
+        else if (sentence is null)
+        {
+            if (SquadId is not null)
+            {
+                Navigation.NavigateTo("/teams", replace: true);
+                return;
+            }
+        }
+        else
+        {
+            done = sentence;
+        }
+
+        await LoadAsync();
+    }
+}

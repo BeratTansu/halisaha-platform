@@ -1,0 +1,19 @@
+@* Takımın forması (Karar 42): rengi ve adının baş harfleri. Süs: takımın adı hep yanında yazar. *@
+<span class="squad-shirt @Size @JerseyText.Css(Color)" aria-hidden="true">
+    <svg viewBox="0 0 48 48" focusable="false">
+        <JerseyShape />
+        <text class="jersey-number" x="24" y="32" text-anchor="middle">@SquadText.Letters(Name)</text>
+    </svg>
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Name { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public JerseyColor Color { get; set; }
+
+    /// <summary>Boş (40 px), <c>small</c>, <c>large</c>, <c>huge</c>.</summary>
+    [Parameter]
+    public string? Size { get; set; }
+}

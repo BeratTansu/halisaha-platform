@@ -43,6 +43,19 @@ public sealed class DeleteAccountPageTests : PageTestContext
         Assert.Contains("Oynadığın 14 maçın kadrosunda “Silinmiş oyuncu” görünür.", page.Find(".deletion-stays").TextContent);
     }
 
+    /// <summary>Karar 42: takım maçı iptal olmaz, geçer; kaptanlık da.</summary>
+    [Fact]
+    public void TeamMatchesAndCaptaincies_AreHandedOver_NotCancelled()
+    {
+        var page = OpenPage("""
+            {"cancelledMatches":[],"leftMatches":[],"withdrawnApplications":0,"declinedInvitations":0,"playedMatches":0,"captainOf":["Kartallar"],
+             "handedOverMatches":[{"matchId":"7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d","startsAt":"2026-12-05T17:00:00+00:00","venueName":"Kartal Arena","othersOnRoster":6}]}
+            """);
+
+        Assert.Contains("Kartal Arena takım maçı iptal olmaz, başka bir yöneticiye geçer.", page.Find("li.handed-over").TextContent);
+        Assert.Equal("Kartallar takımının kaptanlığı başka bir üyeye geçer.", page.Find("li.captaincy").TextContent);
+    }
+
     [Fact]
     public void NothingUpcoming_NoImmediateSection()
     {

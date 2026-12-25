@@ -29,6 +29,21 @@ public enum NotificationType
     WeeklyDeclined = 22,
     VenueSuggestionApproved = 23,
     MatchChanged = 24,
+    SquadInvitationReceived = 25,
+    SquadInvitationAccepted = 26,
+    SquadMemberJoined = 27,
+    SquadMemberLeft = 28,
+    SquadMemberRemoved = 29,
+    SquadCaptaincyReceived = 30,
+    SquadDeputyChosen = 31,
+    SquadClosed = 32,
+    SquadClosedByAdmin = 33,
+    SquadNameReset = 34,
+    SquadMatchCall = 35,
+    SquadRosterChosen = 36,
+    SquadRosterNotChosen = 37,
+    SquadRosterReminder = 38,
+    MatchHandedOver = 39,
 }
 
 /// <summary>
@@ -37,7 +52,7 @@ public enum NotificationType
 /// </summary>
 public sealed record Notification(
     Guid Id, NotificationType Type, Guid? MatchId, string? ActorName, DateTimeOffset? MatchStartsAt, string? VenueName,
-    DateTimeOffset CreatedAt, bool IsRead, Guid? ActorId = null);
+    DateTimeOffset CreatedAt, bool IsRead, Guid? ActorId = null, Guid? SquadId = null, string? SquadName = null);
 
 public sealed class NotificationClient(HttpClient http)
 {

@@ -16,7 +16,9 @@ public sealed record MatchSummary(
     double? DistanceKm,
     ViewerRelation? MyStatus,
     FriendsInMatch? Friends = null,
-    int? PricePerPlayer = null);
+    int? PricePerPlayer = null,
+    Tempo? Tempo = null,
+    SquadBadge? Squad = null);
 
 /// <summary>Dilim 26 (V5 A): kadrodaki ilk arkadaşın "Ad S." adı ve kaç arkadaşın var.</summary>
 public sealed record FriendsInMatch(string FirstName, int Count);
@@ -87,7 +89,9 @@ public sealed record MatchDetail(
     MatchViewer Viewer,
     MatchMvp? Mvp = null,
     int? PricePerPlayer = null,
-    MatchWeekly? Weekly = null);
+    MatchWeekly? Weekly = null,
+    Tempo? Tempo = null,
+    MatchSquad? Squad = null);
 
 /// <summary>
 /// Haftalık maç (Dilim 35). <see cref="HeldSpots"/>: cevabı beklenen eski kadro için tutulan yer, eksik sayısının içinde.
@@ -263,7 +267,7 @@ public sealed class MatchClient(HttpClient http)
     /// varsayılanı (10 km) kullanılır.
     /// </summary>
     public Task<ApiResult<MatchSearchPage>> SearchAsync(
-        SearchArea area, int page, DateOnly? day = null, CancellationToken cancellationToken = default)
+        SearchArea area, int page, DateOnly? day = null, Tempo? tempo = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(area);
         var body = new Dictionary<string, object> { ["page"] = page };
@@ -275,6 +279,11 @@ public sealed class MatchClient(HttpClient http)
         else if (area.DistrictId is { } districtId)
         {
             body["districtId"] = districtId;
+        }
+
+        if (tempo is { } chosen)
+        {
+            body["tempo"] = chosen;
         }
 
         if (day is { } date)

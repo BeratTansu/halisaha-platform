@@ -4,6 +4,12 @@
      stroke-linejoin="round" aria-hidden="true" focusable="false">
     @switch (Name)
     {
+        case "home":
+            <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"></path>
+            break;
+        case "shirt":
+            <path d="M9 4L4 6.5 2.5 11 6 12.5V20h12v-7.5l3.500-1.500L20 6.500 15 4c-1 2.500-5 2.500-6 0z"></path>
+            break;
         case "search":
             <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path>
             break;
@@ -59,7 +65,7 @@
 </svg>
 
 @code {
-    /// <summary>search, plus, calendar, user, bell, back, phone, pin, balance; route; yönetici: overview, pitch, flag, ban, log, more.</summary>
+    /// <summary>home, shirt, search, plus, calendar, user, bell, back, phone, pin, balance; route; yönetici: overview, pitch, flag, ban, log, more.</summary>
     [Parameter, EditorRequired]
     public string Name { get; set; } = "";
 }

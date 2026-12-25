@@ -90,6 +90,9 @@ else
         </select>
         <FieldError Id="venue-error" Message="@Error(nameof(NewMatchForm.VenueId))" />
 
+        <p class="label">Tempo (isteğe bağlı)</p>
+        <TempoPicker @bind-Value="form.Tempo" />
+
         <label for="price">Kişi başı ücret, TL (isteğe bağlı)</label>
         <input id="price" type="text" inputmode="numeric" autocomplete="off" maxlength="6" @bind="form.Price" aria-invalid="@Invalid(nameof(NewMatchForm.Price))" />
         <FieldError Id="price-error" Message="@Error(nameof(NewMatchForm.Price))" />

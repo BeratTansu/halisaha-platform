@@ -1,0 +1,97 @@
+@page "/t/{Token}"
+@implements IDisposable
+@inject SquadClient SquadApi
+@inject AccessTokenStore Tokens
+@inject NavigationManager Navigation
+
+<PageTitle>Takım daveti · @Brand.Name</PageTitle>
+
+@* Takım bağlantısının açıldığı sayfa (Karar 42-3). Girişsiz de görünür: hangi takım, kaptanı kim. Açmak tek başına katmaz; katılmak bir
+   dokunuş, kaptan onayı yok. Giriş yapmamışsa giriş ya da kayıttan sonra buraya döner. *@
+@if (problem is not null)
+{
+    <div class="auth-card">
+        <h1>Takım daveti</h1>
+        <p class="form-error" role="alert" data-link-problem>@problem</p>
+        <a class="button secondary" href="/">Ana sayfaya dön</a>
+    </div>
+}
+else if (preview is null)
+{
+    <p class="muted">Yükleniyor…</p>
+}
+else
+{
+    <div class="squad-invite">
+        <div class="squad-invite-top">
+            <p>@preview.CaptainName seni takımına çağırıyor</p>
+            <SquadShirt Name="@preview.Name" Color="preview.Color" Size="giant" />
+            <h1>@preview.Name</h1>
+            <p>@SquadText.Summary(preview.DistrictName, preview.MemberCount, preview.Tempo)</p>
+        </div>
+        <div class="squad-invite-bottom">
+            @if (preview.IsMember)
+            {
+                <strong>Zaten bu takımdasın</strong>
+                <a class="button primary wide" data-open-team href="/teams/@preview.SquadId">Takıma git</a>
+            }
+            else
+            {
+                <strong>Aralarına katıl</strong>
+                <p>Katılmak maça söz vermek değil. Her maç ayrıca sorulur, istediğin an ayrılırsın.</p>
+                @if (joinProblem is not null)
+                {
+                    <p class="form-error" role="alert">@joinProblem</p>
+                }
+                @if (Tokens.IsSignedIn)
+                {
+                    <button type="button" class="primary wide" data-join disabled="@busy" @onclick="JoinAsync">@(busy ? "Katılıyorsun…" : "Takıma katıl")</button>
+                }
+                else
+                {
+                    <a class="button primary wide" data-register href="@($"/register?returnUrl={Uri.EscapeDataString(Here)}")">Kaydol ve katıl</a>
+                    <a class="button secondary strong wide" data-login href="@LoginAddress.For(Here)">Hesabım var, giriş yap</a>
+                }
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private SquadLinkPreview? preview;
+    private string? problem;
+    private string? joinProblem;
+    private bool busy;
+
+    [Parameter]
+    public string Token { get; set; } = "";
+
+    private string Here => $"/t/{Token}";
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var result = await SquadApi.PreviewLinkAsync(Token, disposed.Token);
+        (preview, problem) = (result.Value, result.Value is null ? SquadText.Of(result) : null);
+    }
+
+    private async Task JoinAsync()
+    {
+        (busy, joinProblem) = (true, null);
+        var result = await SquadApi.AcceptLinkAsync(Token, disposed.Token);
+        busy = false;
+        if (result.Value is { } joined)
+        {
+            Navigation.NavigateTo($"/teams/{joined.SquadId}");
+            return;
+        }
+
+        joinProblem = SquadText.Of(result);
+    }
+}

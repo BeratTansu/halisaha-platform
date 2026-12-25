@@ -181,7 +181,8 @@ internal sealed class SquadQueries(HalisahaDbContext context) : ISquadQueries
                                      .Select(a => (bool?)a.IsComing).FirstOrDefault(),
                                  context.Set<MatchParticipation>().Any(p => p.MatchId == matchId && p.PlayerId == member.UserId),
                                  member.UserId == match.OrganizerUserId,
-                                 context.Set<MatchParticipation>().Any(p => p.MatchId == lastMatchId && p.PlayerId == member.UserId)))
+                                 context.Set<MatchParticipation>().Any(p => p.MatchId == lastMatchId && p.PlayerId == member.UserId),
+                                 member.Role))
             .ToListAsync(cancellationToken);
 
         return new SquadRosterResult(
@@ -214,6 +215,7 @@ internal sealed class SquadQueries(HalisahaDbContext context) : ISquadQueries
                                {
                                    match.Id, Squad = new SquadBadge(squad.Id, squad.Name, squad.Color), match.Type, match.Capacity, match.StartsAt,
                                    VenueName = match.Venue!.Name, DistrictName = match.Venue.District!.Name,
+                                   Coming = context.SquadAnswers.Count(a => a.MatchId == match.Id && a.IsComing),
                                })
             .Take(MaxOnHome).ToListAsync(cancellationToken);
 
@@ -247,7 +249,7 @@ internal sealed class SquadQueries(HalisahaDbContext context) : ISquadQueries
                     next.IsOrganizer, next.RosterCount, next.Capacity),
             next is null ? 0 : await mine.CountAsync(cancellationToken),
             [.. questions.Select(q => new HomeQuestion(
-                q.Id, q.Squad, q.Type, MatchSizes.TeamSizeOf(q.Type, q.Capacity), q.StartsAt, q.VenueName, q.DistrictName))],
+                q.Id, q.Squad, q.Type, MatchSizes.TeamSizeOf(q.Type, q.Capacity), q.StartsAt, q.VenueName, q.DistrictName, q.Coming))],
             rosters, approvals);
     }
 
