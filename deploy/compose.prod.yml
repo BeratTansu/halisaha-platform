@@ -1,5 +1,6 @@
 # Canlı ortam: Caddy → API → PostgreSQL, tek sunucuda. Geliştirme dosyası kökteki docker-compose.yml; ikisi birbirini kullanmaz.
 # Doğrudan değil ./dc.sh ile çağrılır (ayar ve sürüm dosyalarını o verir). Kurulum ve günlük işler: docs/deploy.md.
+# Ürünün eski adı ve BİLEREK duruyor: volume'ların adı bundan türer. Değişirse sunucu boş bir veritabanıyla açılır.
 name: sahayagel
 
 x-service: &service

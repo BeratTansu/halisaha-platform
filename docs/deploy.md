@@ -16,6 +16,9 @@ tek komuttur. Dosyalar `deploy/` klasöründe.
 
 `<…>` içindekiler yer tutucudur; gerçek adres ve parola repoya yazılmaz.
 
+`sahayagel` geçen klasör, görev, yedek ve compose proje adları ürünün eski adıdır ve **bilerek değişmez**: volume'lar compose adına
+bağlıdır, değişirse sunucu boş bir veritabanıyla açılır. Kullanıcı bunları görmez.
+
 ## İlk kurulum
 
 ### 1. Hazır olması gerekenler
@@ -27,7 +30,7 @@ tek komuttur. Dosyalar `deploy/` klasöründe.
 - GHCR'daki paket herkese açık (GitHub → Packages → halisaha-platform → Package settings → Change visibility). İlk yayımda özeldir;
   imajda sır yok, repo zaten açık.
 
-Sertifika alınmadan önce A kaydının yayıldığını kendi bilgisayarından gör: `nslookup sahayagel.com.tr`
+Sertifika alınmadan önce A kaydının yayıldığını kendi bilgisayarından gör: `nslookup topculazim.com.tr`
 
 ### 2. Yedek anahtarı (kendi bilgisayarında)
 
@@ -106,7 +109,7 @@ haber veren bir şey **yok**; haftada bir bakılır.
 
 ### 7. Canlı saymadan önce
 
-- [ ] `https://sahayagel.com.tr/health` → `Healthy`; `http://` adresi `https://`'e gidiyor
+- [ ] `https://topculazim.com.tr/health` → `Healthy`; `http://` adresi `https://`'e gidiyor
 - [ ] İki farklı ağdan (ev interneti ve telefon hattı) biri giriş sınırını doldurunca öteki etkilenmiyor
 - [ ] "Parolamı unuttum" maili gerçek bir kutuya geliyor ve bağlantısı çalışıyor
 - [ ] `deploy/restore.sh --check` gerçek bir yedekle geçti
@@ -136,6 +139,18 @@ kod kullanmayı bırakır, sonraki sürüm siler).
 **Ayar değişince:** `.env`'i düzenle, çalışan etiketle yeniden kur (`cat deploy/.release`). Veritabanı parolaları istisnadır: `.env`'deki
 değer yalnızca ilk açılışta okunur. Önce rolde değiştir, sonra `.env`'de:
 `deploy/dc.sh exec db psql -U postgres -c '\password halisaha_app'`
+
+## Alan adı değişince
+
+Sıra önemlidir: önce dışarısı hazır olur, en son site geçer.
+
+1. Yeni adın A kaydı `<SUNUCU_IP>`'ye bakar (AAAA yok). `nslookup <yeni-ad>` doğru adresi göstermeden devam etme: sertifika alınamaz.
+2. Google Cloud'da yeni yönlendirme adresi eskisinin **yanına** eklenir: `https://<yeni-ad>/api/auth/google/callback`.
+3. `.env`'de yalnızca `SITE_DOMAIN` değişir, sonra `deploy/deploy.sh <commit-sha>`. Parola yöneticisindeki kopya da yenilenir.
+4. `https://<yeni-ad>/health`, giriş, Google ile giriş ve "parolamı unuttum" denenir; izleme servisinin adresi değişir.
+
+Eski adres o anda çalışmayı bırakır, gönderilmiş bağlantılar açılmaz ve herkes yeniden giriş yapar (çerez adrese bağlıdır). Posta
+ayrı bir iştir: gönderen adres eski adla kalabilir, yeni adın MX, SPF, DKIM ve DMARC kayıtları hazır olunca `.env`'de değişir.
 
 ## Geri yükleme
 
