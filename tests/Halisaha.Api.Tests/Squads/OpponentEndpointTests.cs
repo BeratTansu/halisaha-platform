@@ -191,6 +191,10 @@ public sealed class OpponentEndpointTests(ApiFixture fixture) : IAsyncLifetime
 
         await _s.CreateMatchAsync(_ahmet.Token, _yurt, inHours: 97);
         await _s.FailsAsync(HttpStatusCode.Conflict, "squad.match_too_close", "POST", $"/api/squad-offers/{offer}/accept", _kaan.Token);
+        // Bucak'ın maçı 100. saatte: kendisine gelen teklifi de 2 saatten yakına kabul edemez.
+        await _s.OkAsync("POST", $"/api/squad-offers/{offer}/reject", _kaan.Token);
+        var tooClose = await OfferToAdAsync(await PostAdAsync(_bucak, _kaan.Token), inHours: 101.5);
+        await _s.FailsAsync(HttpStatusCode.Conflict, "squad.match_too_close", "POST", $"/api/squad-offers/{tooClose}/accept", _kaan.Token);
         await _s.FailsAsync(HttpStatusCode.Conflict, "match.cannot_seek_opponent", "POST", "/api/matches", _kaan.Token,
             new { venueId = _s.VenueId, type = "Mixed", startsAt = At(200), teamSize = 2, squadId = _bucak, seekOpponent = true });
     }

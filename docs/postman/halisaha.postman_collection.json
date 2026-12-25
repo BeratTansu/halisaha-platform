@@ -17828,7 +17828,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\"day\": \"{{adDay}}\", \"slot\": 3, \"teamSize\": 5}"
+              "raw": "{\"day\": \"{{adDay}}\", \"slot\": \"Evening, Night\", \"teamSize\": 5}"
             }
           }
         },
