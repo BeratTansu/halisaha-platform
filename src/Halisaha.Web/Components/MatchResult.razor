@@ -1,8 +1,8 @@
 @* Sonuç ve golcüler (Dilim 30): herkese aynı. Onaylanmamış beyan "onay bekliyor" diye görünür; istatistiğe girmedi. *@
-@if (Stats.Score is not null || Stats.Scorers.Count > 0)
+@if ((Stats.Score is not null && !HideScore) || Stats.Scorers.Count > 0)
 {
     <section class="match-result" aria-label="Sonuç" data-result>
-        @if (Stats.Score is { } score)
+        @if (!HideScore && Stats.Score is { } score)
         {
             <p class="result-score" data-score aria-label="@($"{StatsText.Team(Stats.Type, Team.A)} {score.A}, {StatsText.Team(Stats.Type, Team.B)} {score.B}")">
                 <span class="result-team">@StatsText.Team(Stats.Type, Team.A)</span>
@@ -10,7 +10,7 @@
                 <span class="result-team">@StatsText.Team(Stats.Type, Team.B)</span>
             </p>
         }
-        else
+        else if (!HideScore)
         {
             <p class="muted result-none">Skor girilmedi.</p>
         }
@@ -42,6 +42,10 @@
 @code {
     [Parameter, EditorRequired]
     public MatchStats Stats { get; set; } = null!;
+
+    /// <summary>Bağlı maçta skor rakip kutusunda yazar; burada yalnızca golcüler.</summary>
+    [Parameter]
+    public bool HideScore { get; set; }
 
     // Rakipli maçta tek sütun: karşı takımın golcüleri uygulamada yok.
     private IReadOnlyList<Team> Teams => Stats.Type == MatchType.WithOpponent ? [Team.A] : [Team.A, Team.B];
