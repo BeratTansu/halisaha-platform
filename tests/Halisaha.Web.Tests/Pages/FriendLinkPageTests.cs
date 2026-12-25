@@ -27,7 +27,7 @@ public sealed class FriendLinkPageTests : PageTestContext
     {
         var page = OpenLink("tok-1");
 
-        page.WaitForAssertion(() => Assert.Contains("Ahmet Y.", page.Find(".invite-line").TextContent));
+        page.WaitForAssertion(() => Assert.Equal("Ahmet Y. seni Topçu Lazım'da arkadaş olarak ekliyor.", page.Find(".invite-line").TextContent));
         Assert.Equal("/login?returnUrl=%2Ff%2Ftok-1", page.Find("[data-login]").GetAttribute("href"));
         Assert.Equal("/register?returnUrl=%2Ff%2Ftok-1", page.Find("[data-register]").GetAttribute("href"));
         Assert.DoesNotContain("POST api/friend-links/tok-1/accept", Api.Routes);

@@ -15,7 +15,7 @@ public class SuspensionEmailTests
     {
         var mail = SuspensionEmail.Compose("https://halisaha.test", "destek@halisaha.test", Mert, SuspensionMail.Suspended);
 
-        Assert.Equal(("account-suspended", "mert@example.test", "Mert", "Sahaya Gel hesabın askıya alındı"), (mail.Kind, mail.To, mail.ToName, mail.Subject));
+        Assert.Equal(("account-suspended", "mert@example.test", "Mert", "Topçu Lazım hesabın askıya alındı"), (mail.Kind, mail.To, mail.ToName, mail.Subject));
         foreach (var body in new[] { mail.TextBody, mail.HtmlBody })
         {
             Assert.Contains("Merhaba Mert", body, StringComparison.Ordinal);
@@ -32,7 +32,7 @@ public class SuspensionEmailTests
     {
         var mail = SuspensionEmail.Compose("https://halisaha.test/", "destek@halisaha.test", Mert, SuspensionMail.Lifted);
 
-        Assert.Equal(("account-restored", "Sahaya Gel hesabın yeniden açık"), (mail.Kind, mail.Subject));
+        Assert.Equal(("account-restored", "Topçu Lazım hesabın yeniden açık"), (mail.Kind, mail.Subject));
         foreach (var body in new[] { mail.TextBody, mail.HtmlBody })
         {
             Assert.Contains("https://halisaha.test/login", body, StringComparison.Ordinal);

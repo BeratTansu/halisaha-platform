@@ -3151,8 +3151,9 @@ main:has(.landing) {
 
 .landing-hero h1 {
     margin-top: 0;
-    font-size: clamp(3.6rem, 17vw, 6.5rem);
-    line-height: 0.85;
+    /* Ad 320 px'te de tek satır; bölünürse Ç'nin kuyruğu alttaki harfe değmesin diye satır aralığı 1. */
+    font-size: clamp(3.2rem, 17vw, 6.5rem);
+    line-height: 1;
 }
 
 .landing-slogan {
