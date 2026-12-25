@@ -25,6 +25,7 @@ builder.Services.AddScoped<ChatClient>();
 builder.Services.AddScoped<NotificationClient>();
 builder.Services.AddScoped<FriendClient>();
 builder.Services.AddScoped<SquadClient>();
+builder.Services.AddScoped<OpponentClient>();
 builder.Services.AddScoped<AdminClient>();
 builder.Services.AddScoped<AdminState>();
 builder.Services.AddScoped<AvailabilityClient>();

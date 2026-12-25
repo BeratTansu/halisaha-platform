@@ -303,7 +303,7 @@ else
             <ManagePlayedLineup Roster="played" Busy="busy" OnConfirm="ConfirmPlayedAsync" OnSave="CorrectPlayedAsync" />
         }
         @* Dilim 30: yoklamadan sonra, çünkü listede yalnızca "geldi" olanlar var. *@
-        <ManageStats MatchId="MatchId" Version="attendance" />
+        <ManageStats MatchId="MatchId" Version="attendance" IsPaired="@(match.Squad?.OpponentMatchId is not null)" />
         @WeeklyCard
     }
     else
@@ -340,6 +340,10 @@ else
                 <input id="with-score" type="checkbox" checked="@(finalScore is not null)" @onchange="e => finalScore = e.Value is true ? new MatchScore(0, 0) : null" />
                 Skoru şimdi gir (isteğe bağlı)
             </label>
+            @if (finalScore is not null && match?.Squad?.OpponentMatchId is not null)
+            {
+                <p class="hint">Rakip takım onaylayınca kesinleşir; 48 saat cevap gelmezse kabul edilir.</p>
+            }
             @if (finalScore is { } final && match is not null)
             {
                 <div class="score-inputs">

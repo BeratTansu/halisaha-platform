@@ -1,0 +1,157 @@
+@implements IDisposable
+@inject OpponentClient Opponents
+@inject StatsClient StatsApi
+@inject TimeProvider Clock
+
+@* Bağlı maçın ortak işleri (Karar 42, Paket 2): rakip, saha tutuldu mu, değişiklik önerisi, skor. Düğmeler yalnızca takımın yöneticisine
+   (CanManage sunucudan); ötekiler durumu okur. *@
+<section class="card opponent-panel" data-opponent aria-labelledby="opponent-title">
+    <div class="answer-head">
+        <SquadShirt Name="@Pairing.Them.Name" Color="Pairing.Them.Color" />
+        <div>
+            <h2 id="opponent-title">Rakip: @Pairing.Them.Name</h2>
+            <span class="muted"><a href="/matches/@Pairing.OpponentMatchId">Onların maç sayfası</a>, @Pairing.OrganizerName yönetiyor</span>
+        </div>
+        @if (Pairing.OrganizerPhone is { } phone)
+        {
+            <a class="button secondary call" data-call-organizer href="@($"tel:{new string([.. phone.Where((c, i) => char.IsAsciiDigit(c) || (c == '+' && i == 0))])}")" aria-label="@($"Ara: {Pairing.OrganizerName}")"><Icon Name="phone" /></a>
+        }
+    </div>
+
+    @if (problem is not null)
+    {
+        <p class="form-error" role="alert">@problem</p>
+    }
+
+    @if (Match.State is MatchState.Open or MatchState.Full)
+    {
+        <p data-venue-status><strong>@(Pairing.VenueIsBooked ? "Saha tutuldu." : Pairing.WeBook ? "Sahayı sizin takım tutacak." : "Sahayı rakip takım tutacak.")</strong></p>
+        @if (Pairing is { CanManage: true, WeBook: true, VenueIsBooked: false })
+        {
+            <button type="button" class="primary wide" data-venue-booked disabled="@busy" @onclick="() => RunAsync(() => Opponents.ConfirmVenueAsync(Match.Id, disposed.Token))">Sahayı tuttum</button>
+        }
+        @if (Pairing.Change is { } change)
+        {
+            <div class="proposal" data-change>
+                <p><strong>@(change.ByUs ? "Değişiklik önerdiniz" : $"{Pairing.Them.Name} değişiklik öneriyor")</strong><br />@MatchText.When(change.StartsAt, Clock), @change.VenueName</p>
+                @if (Pairing.CanManage && change.ByUs)
+                {
+                    <button type="button" class="secondary strong wide" data-withdraw-change disabled="@busy" @onclick="() => RunAsync(() => Opponents.DropChangeAsync(Match.Id, disposed.Token))">Öneriyi geri çek</button>
+                }
+                else if (Pairing.CanManage)
+                {
+                    <div class="actions">
+                        <button type="button" class="primary" data-accept-change disabled="@busy" @onclick="() => RunAsync(() => Opponents.AcceptChangeAsync(Match.Id, disposed.Token))">Kabul et</button>
+                        <button type="button" class="secondary strong" data-reject-change disabled="@busy" @onclick="() => RunAsync(() => Opponents.DropChangeAsync(Match.Id, disposed.Token))">Reddet</button>
+                    </div>
+                }
+                else
+                {
+                    <p class="muted">Yöneticiler anlaşana kadar maç yerinde.</p>
+                }
+            </div>
+        }
+        else if (Pairing.CanManage)
+        {
+            <a class="link-button" data-propose href="/matches/@Match.Id/change">Saat ya da saha değişikliği öner</a>
+        }
+    }
+    else if (Match.State == MatchState.Completed || Pairing.CanWriteScore || Pairing.Score is not null)
+    {
+        @if (Pairing.Score is { } score)
+        {
+            <div class="proposal @(score.IsAgreed ? "agreed" : "")" data-score>
+                <p class="final-score" aria-label="@($"{Pairing.Us.Name} {score.Us}, {Pairing.Them.Name} {score.Them}")"><span>@Pairing.Us.Name</span><b>@score.Us–@score.Them</b><span>@Pairing.Them.Name</span></p>
+                <p><strong>@(score.IsAgreed ? "Skor kesinleşti" : score.ByUs ? "Rakibin onayı bekleniyor" : "Skor doğru mu?")</strong><br />@ScoreText(score)</p>
+                @if (score is { IsAgreed: false, ByUs: false } && Pairing is { CanManage: true, IsOver: false } && !writing)
+                {
+                    <div class="actions">
+                        <button type="button" class="primary" data-approve-score disabled="@busy" @onclick="() => RunAsync(() => Opponents.ApproveScoreAsync(Match.Id, disposed.Token))">Onayla</button>
+                        @if (Pairing.CanWriteScore)
+                        {
+                            <button type="button" class="secondary strong" data-wrong-score disabled="@busy" @onclick="() => StartWriting(score)">Skor yanlış</button>
+                        }
+                    </div>
+                }
+                else if (score is { IsAgreed: false, ByUs: true } && Pairing.CanWriteScore && !writing)
+                {
+                    <button type="button" class="link-button" data-fix-score @onclick="() => StartWriting(score)">Skoru düzelt</button>
+                }
+            </div>
+        }
+        else if (Pairing.CanWriteScore && !writing)
+        {
+            <button type="button" class="primary wide" data-write-score @onclick="() => StartWriting(null)">Skoru yaz</button>
+        }
+        else if (Pairing.IsOver)
+        {
+            <p class="muted" data-no-score>14 gün içinde skorda uzlaşılmadı; maç skorsuz kaldı.</p>
+        }
+
+        @if (writing)
+        {
+            <div class="score-inputs" data-score-form>
+                <span class="stat-input"><span class="muted">@Pairing.Us.Name</span><NumberStepper Label="@Pairing.Us.Name" Key="pair-us" Value="us" ValueChanged="v => us = v" /></span>
+                <span class="stat-input"><span class="muted">@Pairing.Them.Name</span><NumberStepper Label="@Pairing.Them.Name" Key="pair-them" Value="them" ValueChanged="v => them = v" /></span>
+            </div>
+            <p class="hint">Rakip onaylayınca kesinleşir.</p>
+            <div class="actions">
+                <button type="button" class="secondary" @onclick="() => writing = false">Vazgeç</button>
+                <button type="button" class="primary" data-send-score disabled="@busy" @onclick="() => RunAsync(() => StatsApi.EnterScoreAsync(Match.Id, new MatchScore(us, them), disposed.Token))">Gönder</button>
+            </div>
+        }
+    }
+</section>
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private string? problem;
+    private bool busy;
+    private bool writing;
+    private int us;
+    private int them;
+
+    [Parameter, EditorRequired]
+    public MatchDetail Match { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public MatchPairing Pairing { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    private void StartWriting(PairingScore? current) => (writing, us, them) = (true, current?.Us ?? 0, current?.Them ?? 0);
+
+    private string ScoreText(PairingScore score) => (score, score.AcceptedAt) switch
+    {
+        ({ IsAgreed: true }, _) => "İki takım da onayladı, karneye yazıldı.",
+        (_, { } at) when at > Clock.GetUtcNow() => score.ByUs
+            ? $"{Pairing.Them.Name} {OpponentText.Left(at, Clock.GetUtcNow())} içinde cevap vermezse kabul edilir."
+            : $"{Pairing.Them.Name} yazdı. {OpponentText.Left(at, Clock.GetUtcNow())} içinde cevap verilmezse kabul edilir.",
+        (_, { }) => "Süre doldu, birazdan kesinleşir.",
+        _ => "14 günlük süre dolmadan onaylanmazsa maç skorsuz kalır.",
+    };
+
+    private async Task RunAsync(Func<Task<ApiResult>> command)
+    {
+        (busy, problem) = (true, null);
+        var result = await command();
+        busy = false;
+        if (!result.Succeeded)
+        {
+            problem = OpponentText.Of(result);
+        }
+        else
+        {
+            writing = false;
+        }
+
+        await OnChanged.InvokeAsync();
+    }
+}

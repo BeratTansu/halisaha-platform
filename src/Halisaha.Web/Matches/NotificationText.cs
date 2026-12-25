@@ -59,6 +59,18 @@ public static class NotificationText
             NotificationType.SquadRosterNotChosen => "Bu maç kadro doldu, yer açılırsa haber veririz",
             NotificationType.SquadRosterReminder => "Maç yaklaşıyor, kadroyu seçmedin",
             NotificationType.MatchHandedOver => "Takım maçının organizatörü artık sensin",
+            // Karar 42, Paket 2: rakip teklifi ve bağlı maç.
+            NotificationType.SquadOfferReceived => $"{notification.SquadName} takımına maç teklifi geldi",
+            NotificationType.SquadOfferRejected => $"{notification.SquadName} takımının maç teklifi kabul edilmedi",
+            NotificationType.SquadOfferClosed => $"{notification.SquadName} takımının teklif gönderdiği takım başkasıyla anlaştı",
+            NotificationType.OpponentFound => $"{notification.SquadName} rakibini buldu",
+            NotificationType.OpponentLost => "Rakip takım maçı iptal etti. Maçınız duruyor, yeniden rakip arıyor",
+            NotificationType.VenueBooked => "Rakip takım sahayı tuttu",
+            NotificationType.VenueBookingReminder => "Maça az kaldı, sahayı tuttunuz mu?",
+            NotificationType.MatchChangeProposed => "Rakip takım saat ya da saha değişikliği öneriyor",
+            NotificationType.MatchChangeRejected => "Rakip takım değişiklik önerinizi kabul etmedi",
+            NotificationType.ScoreProposed => "Rakip takım skoru yazdı, doğru mu?",
+            NotificationType.ScoreAgreed => "Maçın skoru kesinleşti",
             _ => "Maçında bir gelişme var",
         };
     }
@@ -69,15 +81,19 @@ public static class NotificationText
         NotificationType.ApplicationAccepted or NotificationType.InvitationAccepted or NotificationType.MvpAwarded
             or NotificationType.FriendRequestAccepted or NotificationType.FriendLinkJoined or NotificationType.VenueSuggestionApproved
             or NotificationType.SquadInvitationAccepted or NotificationType.SquadMemberJoined or NotificationType.SquadCaptaincyReceived
-            or NotificationType.SquadDeputyChosen or NotificationType.SquadRosterChosen => "ok",
+            or NotificationType.SquadDeputyChosen or NotificationType.SquadRosterChosen
+            or NotificationType.OpponentFound or NotificationType.VenueBooked or NotificationType.ScoreAgreed => "ok",
         NotificationType.ApplicationReceived or NotificationType.InvitationReceived or NotificationType.FriendRequestReceived
             or NotificationType.StatsRequested or NotificationType.StatsAwaitingApproval
             or NotificationType.WeeklyCall or NotificationType.WeeklyOpened or NotificationType.MatchReminder
             or NotificationType.SquadInvitationReceived or NotificationType.SquadMatchCall or NotificationType.SquadRosterNotChosen
-            or NotificationType.MatchHandedOver => "info",
+            or NotificationType.MatchHandedOver or NotificationType.SquadOfferReceived or NotificationType.MatchChangeProposed
+            or NotificationType.ScoreProposed => "info",
         NotificationType.PlayerLeft or NotificationType.StatsCorrected or NotificationType.MatchChanged
             or NotificationType.WeeklyCallReminder or NotificationType.WeeklyStopped or NotificationType.WeeklyDeclined
-            or NotificationType.SquadMemberLeft or NotificationType.SquadNameReset or NotificationType.SquadRosterReminder => "warn",
+            or NotificationType.SquadMemberLeft or NotificationType.SquadNameReset or NotificationType.SquadRosterReminder
+            or NotificationType.VenueBookingReminder or NotificationType.OpponentLost or NotificationType.SquadOfferClosed
+            or NotificationType.MatchChangeRejected => "warn",
         _ => "bad",
     };
 
@@ -100,6 +116,8 @@ public static class NotificationText
             NotificationType.SquadInvitationAccepted or NotificationType.SquadMemberJoined or NotificationType.SquadMemberLeft
                 or NotificationType.SquadCaptaincyReceived or NotificationType.SquadDeputyChosen => $"/teams/{notification.SquadId}",
             NotificationType.SquadRosterReminder => $"/matches/{notification.MatchId}/squad",
+            NotificationType.SquadOfferReceived or NotificationType.SquadOfferRejected or NotificationType.SquadOfferClosed =>
+                $"/teams/{notification.SquadId}/opponents",
             _ => $"/matches/{notification.MatchId}",
         };
     }

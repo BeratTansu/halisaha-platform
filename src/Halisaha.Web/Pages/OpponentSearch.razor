@@ -1,0 +1,190 @@
+@page "/search/opponents"
+@layout AppLayout
+@implements IDisposable
+@inject OpponentClient Opponents
+@inject SquadClient SquadApi
+@inject MeClient MeApi
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+<PageTitle>Rakip bul · @Brand.Name</PageTitle>
+
+@* Rakip bul (Karar 42, Paket 2): ilin rakip arayan takımları, seçilen ilçe önce. Gün ve tempo yalnızca listeyi süzer; ikisi de istemcide,
+   çünkü liste bir kerede gelir. Seçilen ilçe adreste durur. *@
+<div class="split search-page">
+<div class="split-side">
+    <h1>Rakip bul</h1>
+    <FindTabs Active="opponent" />
+    <button type="button" class="link-button" data-change-district aria-expanded="@(choosing ? "true" : "false")" @onclick="() => choosing = !choosing">İlçeyi değiştir</button>
+    @if (choosing)
+    {
+        <div class="chooser"><DistrictPicker DistrictId="null" DistrictIdChanged="DistrictChosen" /></div>
+    }
+    @if (loaded)
+    {
+        <section class="card seek-card">
+            @if (manageable.Count > 0)
+            {
+                <p><strong>Siz de rakip mi arıyorsunuz?</strong></p>
+                @foreach (var squad in manageable)
+                {
+                    <a class="button secondary strong wide" data-post-ad="@squad.Id" href="/teams/@squad.Id/opponents">@squad.Name için rakip ara</a>
+                }
+            }
+            else
+            {
+                <p><strong>Teklif göndermek için takımın olmalı.</strong></p>
+                <p class="muted">Kaptanı ya da yardımcı kaptanı olduğun bir takımla teklif gönderirsin.</p>
+                <a class="button secondary strong wide" href="/teams/new">Takım kur</a>
+            }
+        </section>
+    }
+</div>
+<div class="split-main">
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (needsDistrict)
+{
+    <EmptyState Title="Aramak için bir ilçe seç." Text="Oyuncu profilin olmadığı için ilçen bilinmiyor." />
+}
+else if (ads is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else if (ads.Count == 0)
+{
+    <EmptyState Title="Şu an rakip arayan takım yok." Text="İlk ilanı siz verin, görenler teklif göndersin." />
+}
+else
+{
+    <p class="list-note"><strong data-count>@(Shown.Count) takım rakip arıyor</strong></p>
+    @if (Days.Count > 1)
+    {
+        <div class="day-chips" role="group" aria-label="Gün seç">
+            <button type="button" class="day-chip" aria-pressed="@(day is null ? "true" : "false")" @onclick="() => day = null">Hepsi</button>
+            @foreach (var option in Days)
+            {
+                <button type="button" class="day-chip" data-day="@option.ToString("yyyy-MM-dd")" aria-pressed="@(day == option ? "true" : "false")" @key="option"
+                        @onclick="() => day = day == option ? null : option">@DayName(option)</button>
+            }
+        </div>
+    }
+    <TempoPicker @bind-Value="tempo" Label="Tempoya göre süz" />
+    @foreach (var ad in Shown.Where(a => tempo is null || a.Tempo is not null))
+    {
+        @Card(ad)
+    }
+    @if (tempo is not null && Shown.Any(a => a.Tempo is null))
+    {
+        <h2 class="list-title" data-untagged>Temposu yazılmamış</h2>
+        @foreach (var ad in Shown.Where(a => a.Tempo is null))
+        {
+            @Card(ad)
+        }
+    }
+    @if (Shown.Count == 0)
+    {
+        <EmptyState Title="Bu süzgece uyan takım yok." Text="Günü ya da tempoyu değiştir." />
+    }
+}
+</div>
+</div>
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private IReadOnlyList<OpponentAd>? ads;
+    private IReadOnlyList<MySquad> manageable = [];
+    private string? problem;
+    private bool loaded;
+    private bool needsDistrict;
+    private bool choosing;
+    private DateOnly? day;
+    private Tempo? tempo;
+
+    [SupplyParameterFromQuery(Name = "district")]
+    public int? District { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    private DateOnly Today => LocalDay(Clock.GetUtcNow());
+
+    private IReadOnlyList<DateOnly> Days => [.. ads!.Select(DayOf).Distinct().Order()];
+
+    private IReadOnlyList<OpponentAd> Shown => [.. ads!.Where(a => (day is null || DayOf(a) == day) && (tempo is null || a.Tempo is null || a.Tempo == tempo))];
+
+    private DateOnly LocalDay(DateTimeOffset at) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at, Clock.LocalTimeZone).DateTime);
+
+    private DateOnly DayOf(OpponentAd ad) => ad.Day ?? LocalDay(ad.StartsAt!.Value);
+
+    private string DayName(DateOnly option) => option < Today.AddDays(7) ? AvailabilityText.DayChip(option, Today) : MatchText.ShortDate(option);
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        (ads, problem, day) = (null, null, null);
+        var districtId = District;
+        if (districtId is null)
+        {
+            var me = await MeApi.GetAsync(disposed.Token);
+            districtId = me?.Profile?.District.Id;
+            (needsDistrict, problem) = (me is not null && districtId is null, me is null ? "Bilgilerin yüklenemedi. Bağlantını kontrol edip tekrar dene." : null);
+        }
+        else
+        {
+            needsDistrict = false;
+        }
+
+        if (districtId is not { } id)
+        {
+            return;
+        }
+
+        // Takımlar okunamazsa liste yine görünür; teklif düğmesi teklif sayfasında yeniden sorar.
+        manageable = [.. ((await SquadApi.MineAsync(disposed.Token)).Value?.Squads ?? []).Where(s => s.CanManage)];
+        loaded = true;
+        var result = await Opponents.SearchAsync(id, disposed.Token);
+        (ads, problem) = (result.Value, result.Value is null ? OpponentText.Of(result) : null);
+    }
+
+    private void DistrictChosen(int? districtId)
+    {
+        if (districtId is { } id)
+        {
+            choosing = false;
+            Navigation.NavigateTo($"/search/opponents?district={id}");
+        }
+    }
+
+    private RenderFragment Card(OpponentAd ad) =>
+        @<article class="answer-card opponent-card" data-ad="@(ad.AdId ?? ad.MatchId)" @key="ad.AdId ?? ad.MatchId">
+            <div class="answer-head">
+                <SquadShirt Name="@ad.Squad.Name" Color="ad.Squad.Color" />
+                <div><strong>@ad.Squad.Name</strong><span class="muted">@OpponentText.Record(ad.Record), @ad.DistrictName</span></div>
+                @if (ad.Tempo is { } mood)
+                {
+                    <span class="badge badge-gray">@SquadText.Tempo(mood)</span>
+                }
+            </div>
+            <div class="opponent-when">
+                <div>
+                    <strong>@(ad.StartsAt is { } at ? MatchText.When(at, Clock) : OpponentText.When(ad.Day!.Value, ad.Slot!.Value, Today))</strong>
+                    <span class="muted">@MatchText.Size(ad.TeamSize), @(ad.VenueName is { } venue ? $"{venue} hazır" : "sahası yok")@(ad.PricePerPlayer is { } price ? $", {MatchText.Price(price)}" : "")</span>
+                </div>
+                @if (ad.IsMine)
+                {
+                    <span class="badge badge-green">Senin takımın</span>
+                }
+                else if (manageable.Count > 0)
+                {
+                    <a class="button primary" data-offer href="@(ad.AdId is { } adId ? $"/offers/new?adId={adId}" : $"/offers/new?matchId={ad.MatchId}")">@(ad.AdId is null ? "Varız" : "Teklif et")</a>
+                }
+            </div>
+        </article>;
+}

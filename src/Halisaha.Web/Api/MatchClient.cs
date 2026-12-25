@@ -247,10 +247,12 @@ public sealed record AttributeRating(Forms.PlayerAttribute Attribute, int Value,
 /// Maçın oyuncusu oylaması (Dilim 22, N22-8). Adaylar iki takımdan (sen hariç) ve +1'ler; adsız +1'in adı yok,
 /// <see cref="OrganizerName"/> ile yazılır. Yalnızca kendi oyun görünür.
 /// </summary>
-public sealed record MvpSheet(bool CanVote, DateTimeOffset? VotableUntil, MvpChoice? MyVote, string OrganizerName, IReadOnlyList<MvpCandidate> Candidates);
+public sealed record MvpSheet(bool CanVote, DateTimeOffset? VotableUntil, MvpChoice? MyVote, string OrganizerName, IReadOnlyList<MvpCandidate> Candidates,
+    DateTimeOffset? OpensAt = null);
 
 /// <summary>Bir aday: üye (<see cref="PlayerId"/>) ya da +1 (<see cref="GuestId"/>).</summary>
-public sealed record MvpCandidate(Guid? PlayerId, Guid? GuestId, string? DisplayName)
+/// <param name="OpponentName">Rakip takımın adayıysa takımının adı (Karar 42-7).</param>
+public sealed record MvpCandidate(Guid? PlayerId, Guid? GuestId, string? DisplayName, string? OpponentName = null)
 {
     public bool Is(MvpChoice? choice) => choice is { } c && c.PlayerId == PlayerId && c.GuestId == GuestId;
 }

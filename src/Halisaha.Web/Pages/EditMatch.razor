@@ -37,6 +37,12 @@ else
             <p class="form-error" role="alert">@formError</p>
         }
 
+        @if (match.Squad?.OpponentMatchId is not null)
+        {
+            <p class="notice" data-shared>Saat ve saha rakiple ortak. <a href="@($"/matches/{MatchId}/change")">Değişiklik öner</a></p>
+        }
+        else
+        {
         <div class="row">
             <div class="col">
                 <label for="date">Gün</label>
@@ -89,6 +95,7 @@ else
             }
         </select>
         <FieldError Id="venue-error" Message="@Error(nameof(NewMatchForm.VenueId))" />
+        }
 
         <p class="label">Tempo (isteğe bağlı)</p>
         <TempoPicker @bind-Value="form.Tempo" />
