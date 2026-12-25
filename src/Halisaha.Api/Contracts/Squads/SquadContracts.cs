@@ -11,6 +11,15 @@ public sealed record SquadCreatedResponse(Guid Id);
 /// <summary>Kişisel davet: <c>{ playerId }</c> (arkadaşın ya da birlikte oynadığın biri) ya da <c>{ playerCode }</c>, tam olarak biri.</summary>
 public sealed record SquadInvitationRequest(Guid? PlayerId = null, string? PlayerCode = null);
 
+/// <param name="Joined">Kişi zaten başvurmuştu: davet yerine doğrudan takıma girdi, <c>Id</c> boş.</param>
+public sealed record SquadInvitedResponse(Guid? Id, bool Joined);
+
+/// <summary>"Topçu arıyoruz": aranan mevkiler (Goalkeeper, Defender, Midfielder, Forward ya da Any).</summary>
+public sealed record PlayerAdRequest(IReadOnlyList<PositionSet>? Positions);
+
+/// <param name="Joined">Takım zaten davet etmişti: başvuru yerine doğrudan girdi, <c>Id</c> boş.</param>
+public sealed record SquadAppliedResponse(Guid? Id, bool Joined);
+
 public sealed record SquadPlayerRequest(Guid PlayerId);
 
 public sealed record DeputyRequest(bool Enabled);

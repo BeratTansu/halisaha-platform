@@ -48,8 +48,25 @@ public interface ISquadRepository
     /// <summary>Süresi dolmuş ya da beklemesi bitmiş davetleri hemen siler: yenisi unique index'e takılmasın.</summary>
     Task DeleteEndedInvitationsAsync(Guid squadId, Guid playerId, DateTimeOffset now, CancellationToken cancellationToken);
 
-    /// <summary>Kapanan takımın bekleyen davetleri ve bağlantısı.</summary>
+    /// <summary>Kapanan takımın davetleri, başvuruları, bağlantısı, rakip ilanları ve teklifleri.</summary>
     Task DeleteOffersAsync(Guid squadId, CancellationToken cancellationToken);
+
+    /// <summary>Oyuncunun bu takıma bütün başvuru satırları, izlenen.</summary>
+    Task<IReadOnlyList<SquadApplication>> ListApplicationsAsync(Guid squadId, Guid playerId, CancellationToken cancellationToken);
+
+    Task<SquadApplication?> GetApplicationAsync(Guid applicationId, CancellationToken cancellationToken);
+
+    /// <summary>Oyuncunun açık takımlarda cevap bekleyen başvuruları; kapanmış takımınki sayılmaz.</summary>
+    Task<int> CountPendingApplicationsAsync(Guid playerId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Süresi dolmuş ya da beklemesi bitmiş başvuruları hemen siler; Id'ler boşsa hepsini (KVKK temizliği). Silinen satır sayısı.</summary>
+    Task<int> DeleteEndedApplicationsAsync(Guid? squadId, Guid? playerId, DateTimeOffset now, CancellationToken cancellationToken);
+
+    /// <summary>Takıma başka yoldan giren kişinin başvurusu.</summary>
+    Task DeleteApplicationsAsync(Guid squadId, Guid playerId, CancellationToken cancellationToken);
+
+    /// <summary>Kişi, takımın <paramref name="since"/>'ten beri oynanmış bir maçında "geldi" mi.</summary>
+    Task<bool> HasPlayedSinceAsync(Guid squadId, Guid playerId, DateTimeOffset since, CancellationToken cancellationToken);
 
     Task<SquadAnswer?> GetAnswerAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken);
 
@@ -77,5 +94,7 @@ public interface ISquadRepository
     void Add(SquadInvitation invitation);
     void Add(SquadAnswer answer);
     void Add(SquadReport report);
+    void Add(SquadApplication application);
+    void Remove(SquadApplication application);
     void Remove(SquadInvitation invitation);
 }

@@ -30,6 +30,9 @@ public sealed record HomeOffers(SquadBadge Squad, int Count);
 /// <summary>Rakibin yazdığı, onayımı bekleyen skor; bizim gözümüzden (Paket 2).</summary>
 public sealed record HomeScoreToApprove(Guid MatchId, string OpponentName, int Us, int Them, DateTimeOffset StartsAt);
 
+/// <summary>Yöneticisi olduğum takıma gelen, cevap bekleyen başvurular (Paket 3).</summary>
+public sealed record HomeApplications(SquadBadge Squad, int Count);
+
 public sealed record HomeResult(
     HomeNextMatch? Next, int UpcomingMatches, IReadOnlyList<HomeQuestion> Questions, IReadOnlyList<HomeRosterToChoose> RostersToChoose,
     IReadOnlyList<HomeStatsToApprove> StatsToApprove)
@@ -39,6 +42,8 @@ public sealed record HomeResult(
     public IReadOnlyList<HomeOffers> Offers { get; init; } = [];
 
     public IReadOnlyList<HomeScoreToApprove> ScoresToApprove { get; init; } = [];
+
+    public IReadOnlyList<HomeApplications> Applications { get; init; } = [];
 
     /// <summary>Kabul edilebilen maç davetleri; haftalık soru da burada.</summary>
     public IReadOnlyList<MyRequestResult> MatchInvitations { get; init; } = [];

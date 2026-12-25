@@ -415,6 +415,24 @@
 | 407 | Maçı iptal et (Mert) | 204 |
 | 408 | Yurt Spor'u kapat (Ahmet) | 204 |
 | 409 | Bucak United'ı kapat (Mert) | 204 |
+| 410 | Yurt Spor'u kur (Ahmet) | 201 |
+| 411 | Takıma başvur, ilan kapalı (Mert) | 409 squad.not_seeking_players |
+| 412 | Topçu arıyoruz, mevkisiz (Ahmet) | 400 squad.invalid_positions |
+| 413 | Topçu arıyoruz (Ahmet) | 204 |
+| 414 | Takım bul (Mert) | 200 |
+| 415 | Takıma başvur (Mert) | 201 |
+| 416 | Aynı takıma yeniden başvur (Mert) | 409 squad.application_pending |
+| 417 | Başvurular, yönetici değil (Mert) | 404 squad.not_found |
+| 418 | Başvurular (Ahmet) | 200 |
+| 419 | Başvuruyu geri al, başkasının (Ahmet) | 404 squad.application_not_found |
+| 420 | Başvuruyu geri al (Mert) | 204 |
+| 421 | Geri alınmış başvuruyu kabul et (Ahmet) | 404 squad.application_not_found |
+| 422 | Yeniden başvur (Mert) | 201 |
+| 423 | Takıma al (Ahmet) | 204 |
+| 424 | Zaten üyesin (Mert) | 409 squad.already_member |
+| 425 | İlanı kapat, üye (Mert) | 403 squad.not_manager |
+| 426 | İlanı kapat (Ahmet) | 204 |
+| 427 | Yurt Spor'u kapat (Ahmet) | 204 |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -524,3 +542,4 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Karar 42: 359–384 kalıcı takım; açtığı maçı iptal eder, takımı kapatır (satır silinmez). Bağlantı önizlemesi ve kabulü arkadaş
   bağlantısının kotasından 2 istek harcar.
 - Karar 42, Paket 2: 385–409 rakip bulma; Ahmet'in ve Mert'in birer takımıyla. Açtığı maçları iptal eder, takımları kapatır.
+- Karar 42, Paket 3: 410–427 topçu arıyoruz ve takıma başvuru; Ahmet'in takımı, başvuran Mert. Takımı kapatır.

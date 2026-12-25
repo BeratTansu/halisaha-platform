@@ -64,14 +64,9 @@ public sealed class SuggestPoolHandler(
             .Select(x => new PoolSuggestionResult(
                 x.Candidate.Player.PlayerId,
                 x.Candidate.Player.DisplayName,
-                Singles(x.Candidate.Player.Availability.Positions),
+                Squads.PositionSets.Singles(x.Candidate.Player.Availability.Positions),
                 x.Recommended,
                 [.. x.Candidate.Fit.Reasons.Where(MatchFit.VisibleToOrganizer.Contains).Take(MatchFit.ShownReasons)]))
             .ToList();
     }
-
-    private static IReadOnlyList<PositionSet> Singles(PositionSet positions) =>
-        positions == PositionSet.Any
-            ? [PositionSet.Any]
-            : [.. Enum.GetValues<Position>().Select(AvailabilityWindow.Of).Where(p => (positions & p) != 0)];
 }

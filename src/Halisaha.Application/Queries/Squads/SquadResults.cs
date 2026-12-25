@@ -47,6 +47,12 @@ public sealed record SquadDetailResult(
 
     /// <summary>Cevap bekleyen rakip teklifi; yalnızca yöneticilere.</summary>
     public int OffersToAnswer { get; init; }
+
+    /// <summary>Paket 3: cevap bekleyen başvuru; yalnızca yöneticilere.</summary>
+    public int ApplicationsToAnswer { get; init; }
+
+    /// <summary>"Topçu arıyoruz" ilanı açık mı.</summary>
+    public bool SeeksPlayers { get; init; }
 }
 
 public sealed record SquadLastResult(Guid MatchId, SquadBadge Opponent, int Us, int Them, DateTimeOffset StartsAt);

@@ -104,10 +104,45 @@ internal sealed class SquadRepository(HalisahaDbContext context) : ISquadReposit
     public async Task DeleteOffersAsync(Guid squadId, CancellationToken cancellationToken)
     {
         await context.SquadInvitations.Where(i => i.SquadId == squadId).ExecuteDeleteAsync(cancellationToken);
+        await context.SquadApplications.Where(a => a.SquadId == squadId).ExecuteDeleteAsync(cancellationToken);
         await context.SquadLinks.Where(l => l.SquadId == squadId).ExecuteDeleteAsync(cancellationToken);
         await context.SquadOffers.Where(o => o.FromSquadId == squadId || o.ToSquadId == squadId).ExecuteDeleteAsync(cancellationToken);
         await context.SquadAds.Where(a => a.SquadId == squadId).ExecuteDeleteAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<SquadApplication>> ListApplicationsAsync(Guid squadId, Guid playerId, CancellationToken cancellationToken) =>
+        await context.SquadApplications.Where(a => a.SquadId == squadId && a.PlayerId == playerId).ToListAsync(cancellationToken);
+
+    public Task<SquadApplication?> GetApplicationAsync(Guid applicationId, CancellationToken cancellationToken) =>
+        context.SquadApplications.SingleOrDefaultAsync(a => a.Id == applicationId, cancellationToken);
+
+    public Task<int> CountPendingApplicationsAsync(Guid playerId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var oldest = now - SquadApplication.Lifetime;
+        return context.SquadApplications.CountAsync(
+            a => a.PlayerId == playerId && a.Status == SquadApplicationStatus.Pending && a.CreatedAt > oldest
+                 && context.Squads.Any(s => s.Id == a.SquadId && s.ClosedAt == null),
+            cancellationToken);
+    }
+
+    public Task<int> DeleteEndedApplicationsAsync(Guid? squadId, Guid? playerId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var (sentBefore, rejectedBefore) = (now - SquadApplication.Lifetime, now - SquadApplication.WaitAfterRejection);
+        return context.SquadApplications
+            .Where(a => (squadId == null || a.SquadId == squadId) && (playerId == null || a.PlayerId == playerId)
+                        && ((a.Status == SquadApplicationStatus.Pending && a.CreatedAt <= sentBefore)
+                            || (a.Status == SquadApplicationStatus.Rejected && a.RespondedAt <= rejectedBefore)))
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    public Task DeleteApplicationsAsync(Guid squadId, Guid playerId, CancellationToken cancellationToken) =>
+        context.SquadApplications.Where(a => a.SquadId == squadId && a.PlayerId == playerId).ExecuteDeleteAsync(cancellationToken);
+
+    public Task<bool> HasPlayedSinceAsync(Guid squadId, Guid playerId, DateTimeOffset since, CancellationToken cancellationToken) =>
+        context.Matches.AnyAsync(
+            m => m.SquadId == squadId && m.Status == MatchStatus.Completed && m.StartsAt >= since
+                 && m.Participations.Any(p => p.PlayerId == playerId && p.Attendance == Attendance.Present),
+            cancellationToken);
 
     public Task<SquadAnswer?> GetAnswerAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken) =>
         context.SquadAnswers.SingleOrDefaultAsync(a => a.MatchId == matchId && a.PlayerId == playerId, cancellationToken);
@@ -154,6 +189,10 @@ internal sealed class SquadRepository(HalisahaDbContext context) : ISquadReposit
     public void Add(SquadAnswer answer) => context.SquadAnswers.Add(answer);
 
     public void Add(SquadReport report) => context.SquadReports.Add(report);
+
+    public void Add(SquadApplication application) => context.SquadApplications.Add(application);
+
+    public void Remove(SquadApplication application) => context.SquadApplications.Remove(application);
 
     public void Remove(SquadInvitation invitation) => context.SquadInvitations.Remove(invitation);
 

@@ -110,6 +110,47 @@ public class SquadPersistenceTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task Applications_OneOpenPerTeam_AndEndedOnesAreDeleted()
+    {
+        var (squad, ahmet, _, districtId) = await SaveSquadAsync();
+        squad.SeekPlayers(ahmet, PositionSet.Goalkeeper | PositionSet.Forward, T0);
+        var (emre, can) = (await _graph.CreatePlayerAsync(districtId), await _graph.CreatePlayerAsync(districtId));
+        var clean = new ApplicantFacts(0, 0, false, false);
+        var rejected = SquadApplication.Send(squad, can, [], clean, T0);
+        rejected.Reject(squad, ahmet, T0);
+        squad.TakeNotifications();
+        await using (var context = fixture.CreateContext())
+        {
+            context.Update(squad);
+            context.AddRange(SquadApplication.Send(squad, emre, [], clean, T0), rejected);
+            await context.SaveChangesAsync();
+        }
+
+        Assert.Equal("squad.application_pending", (await Assert.ThrowsAsync<DomainException>(SaveSecondAsync)).Code);
+
+        async Task SaveSecondAsync()
+        {
+            await using var context = fixture.CreateContext();
+            await new UnitOfWork(context, _logger).ExecuteInTransactionAsync(_ =>
+            {
+                context.Add(SquadApplication.Send(squad, emre, [], clean, T0));
+                return Task.CompletedTask;
+            }, CancellationToken.None);
+        }
+
+        async Task<int> LeftAsync(DateTimeOffset now)
+        {
+            await using var context = fixture.CreateContext();
+            await new SquadRepository(context).DeleteEndedApplicationsAsync(squad.Id, null, now, CancellationToken.None);
+            return await context.SquadApplications.CountAsync(a => a.SquadId == squad.Id);
+        }
+
+        Assert.Equal((2, 1, 1, 0), (
+            await LeftAsync(T0.AddDays(14).AddMinutes(-1)), await LeftAsync(T0.AddDays(14)), await LeftAsync(T0.AddDays(30).AddMinutes(-1)),
+            await LeftAsync(T0.AddDays(30))));
+    }
+
+    [Fact]
     public async Task Cleanup_DeletesOnlyWhatIsPastItsRetention()
     {
         var (squad, ahmet, mert, districtId) = await SaveSquadAsync();

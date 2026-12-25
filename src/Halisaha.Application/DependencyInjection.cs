@@ -275,6 +275,12 @@ public static class DependencyInjection
         services.AddScoped<Commands.Squads.CleanUpSquadDataHandler>();
         services.AddScoped<Commands.Squads.ReportSquadHandler>();
         services.AddScoped<Commands.Squads.ModerateSquadHandler>();
+        services.AddScoped<Commands.Squads.SeekPlayersHandler>();
+        services.AddScoped<Commands.Squads.ApplyToSquadHandler>();
+        services.AddScoped<Commands.Squads.WithdrawSquadApplicationHandler>();
+        services.AddScoped<Commands.Squads.AnswerSquadApplicationHandler>();
+        services.AddScoped<Queries.Squads.SearchSquadsHandler>();
+        services.AddScoped<Queries.Squads.GetSquadApplicationsHandler>();
         services.AddScoped<Queries.Squads.ListMySquadsHandler>();
         services.AddScoped<Queries.Squads.GetSquadHandler>();
         services.AddScoped<Queries.Squads.GetSquadLinkHandler>();

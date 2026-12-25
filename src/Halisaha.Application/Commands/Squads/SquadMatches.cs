@@ -177,13 +177,14 @@ public sealed class SendRosterRemindersHandler(
     }
 }
 
-/// <summary>Takım verisinin saklama temizliği (KVKK): cevaplar maçtan 30 gün, bitmiş davet ve bağlantılar 30 gün, bildirimler 180 gün sonra.</summary>
+/// <summary>Takım verisinin saklama temizliği (KVKK): cevaplar maçtan 30 gün, bitmiş davet ve bağlantılar 30 gün, cevapsız başvuru 14 gün, reddedilen 30 gün, bildirimler 180 gün sonra.</summary>
 public sealed class CleanUpSquadDataHandler(ISquadRepository squads, TimeProvider timeProvider)
 {
-    public Task<int> HandleAsync(CancellationToken cancellationToken)
+    public async Task<int> HandleAsync(CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
-        return squads.DeleteObsoleteAsync(
-            now - SquadAnswer.Retention, now - SquadInvitation.Lifetime, now - ReportPolicy.Retention, cancellationToken);
+        return await squads.DeleteEndedApplicationsAsync(squadId: null, playerId: null, now, cancellationToken)
+            + await squads.DeleteObsoleteAsync(
+                now - SquadAnswer.Retention, now - SquadInvitation.Lifetime, now - ReportPolicy.Retention, cancellationToken);
     }
 }

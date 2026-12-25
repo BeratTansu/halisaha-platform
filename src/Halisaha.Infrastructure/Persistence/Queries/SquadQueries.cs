@@ -20,6 +20,113 @@ internal sealed class SquadQueries(HalisahaDbContext context) : ISquadQueries
     public Task<Guid?> GetInvitationSquadIdAsync(Guid invitationId, CancellationToken cancellationToken) =>
         context.SquadInvitations.Where(i => i.Id == invitationId).Select(i => (Guid?)i.SquadId).SingleOrDefaultAsync(cancellationToken);
 
+    public async Task<(Guid SquadId, Guid PlayerId)?> GetApplicationEndsAsync(Guid applicationId, CancellationToken cancellationToken) =>
+        await context.SquadApplications.Where(a => a.Id == applicationId).Select(a => new { a.SquadId, a.PlayerId })
+            .SingleOrDefaultAsync(cancellationToken) is { } row ? (row.SquadId, row.PlayerId) : null;
+
+    public async Task<IReadOnlyList<SeekingSquadResult>> SearchSeekingAsync(
+        int districtId, Guid viewerId, DateTimeOffset now, int limit, CancellationToken cancellationToken)
+    {
+        var provinceId = await context.Districts.Where(d => d.Id == districtId).Select(d => d.ProvinceId).SingleOrDefaultAsync(cancellationToken);
+        var (playedSince, sentAfter, rejectedAfter) =
+            (now - SquadApplication.AfterMatch, now - SquadApplication.Lifetime, now - SquadApplication.WaitAfterRejection);
+
+        // Yöneticilerinden biriyle aramda engel olan takım listede yok (başvuru da onlara sorulur); nedeni söylenmez.
+        var rows = await (from squad in context.Squads
+                          join district in context.Districts on squad.DistrictId equals district.Id
+                          where squad.ClosedAt == null
+                                && !context.UserBlocks.Any(b =>
+                                    (b.BlockerId == viewerId && squad.Members.Any(m => m.Role != SquadRole.Player && m.UserId == b.BlockedId))
+                                    || (b.BlockedId == viewerId && squad.Members.Any(m => m.Role != SquadRole.Player && m.UserId == b.BlockerId)))
+                          let isMine = squad.Members.Any(m => m.UserId == viewerId)
+                          let seeks = squad.WantedUntil != null && squad.WantedUntil > now
+                          let played = !isMine && context.Matches.Any(m => m.SquadId == squad.Id && m.Status == MatchStatus.Completed
+                              && m.StartsAt >= playedSince
+                              && m.Participations.Any(p => p.PlayerId == viewerId && p.Attendance == Attendance.Present))
+                          let application = context.SquadApplications
+                              .Where(a => a.SquadId == squad.Id && a.PlayerId == viewerId && a.Status == SquadApplicationStatus.Pending && a.CreatedAt > sentAfter)
+                              .Select(a => (Guid?)a.Id).FirstOrDefault()
+                          where (seeks && district.ProvinceId == provinceId) || application != null || played
+                          orderby played descending, squad.DistrictId == districtId descending, squad.WantedUntil descending, squad.Id
+                          select new
+                          {
+                              Badge = new SquadBadge(squad.Id, squad.Name, squad.Color), District = district.Name, Members = squad.Members.Count(),
+                              Captain = context.Users.Where(u => squad.Members.Any(m => m.UserId == u.Id && m.Role == SquadRole.Captain))
+                                  .Select(u => u.ShortName).FirstOrDefault() ?? "",
+                              squad.Tempo, Positions = seeks ? squad.WantedPositions : null, isMine, played, application,
+                              Waits = squad.Removals.Any(r => r.UserId == viewerId) || context.SquadApplications.Any(a =>
+                                  a.SquadId == squad.Id && a.PlayerId == viewerId && a.Status == SquadApplicationStatus.Rejected
+                                  && a.RespondedAt > rejectedAfter),
+                          })
+            .Take(limit).ToListAsync(cancellationToken);
+
+        return
+        [
+            .. rows.Select(r => new SeekingSquadResult(
+                r.Badge, r.District, r.Members, r.Captain, r.Tempo, PositionSets.Singles(r.Positions ?? PositionSet.None), r.isMine, r.played,
+                r.application, !r.isMine && r.application is null && !r.Waits && r.Members < Squad.MaxMembers)),
+        ];
+    }
+
+    public async Task<SquadApplicationsRow> GetApplicationsAsync(Guid squadId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var squad = await context.Squads.Where(s => s.Id == squadId)
+            .Select(s => new { Badge = new SquadBadge(s.Id, s.Name, s.Color), s.WantedPositions, s.WantedUntil, Members = s.Members.Count() })
+            .SingleAsync(cancellationToken);
+        var (playedSince, sentAfter, invitedAfter) =
+            (now - SquadApplication.AfterMatch, now - SquadApplication.Lifetime, now - SquadInvitation.Lifetime);
+        var managers = context.Squads.Where(s => s.Id == squadId).SelectMany(s => s.Members).Where(m => m.Role != SquadRole.Player).Select(m => m.UserId);
+        var played = from match in context.Matches
+                     where match.SquadId == squadId && match.Status == MatchStatus.Completed
+                     from p in match.Participations
+                     where p.Attendance == Attendance.Present
+                     select new { p.PlayerId, match.StartsAt };
+
+        // Hesabı etkin olan ve yöneticilerden hiçbiriyle engeli olmayanlar.
+        var people = from profile in context.ActivePlayerProfiles
+                     join user in context.Users on profile.UserId equals user.Id
+                     where !context.UserBlocks.Any(b => (b.BlockerId == profile.UserId && managers.Contains(b.BlockedId))
+                         || (b.BlockedId == profile.UserId && managers.Contains(b.BlockerId)))
+                     select new
+                     {
+                         profile.UserId, user.ShortName, profile.PreferredPosition, profile.SkillLevel, profile.ShowProfileToFriends,
+                         Jersey = profile.JerseyColor != null && profile.JerseyNumber != null
+                             ? new JerseySummary(profile.JerseyColor.Value, profile.JerseyNumber.Value)
+                             : null,
+                     };
+
+        var applications = await (from application in context.SquadApplications
+                                  join person in people on application.PlayerId equals person.UserId
+                                  where application.SquadId == squadId && application.Status == SquadApplicationStatus.Pending
+                                        && application.CreatedAt > sentAfter
+                                  orderby application.CreatedAt, application.Id
+                                  select new SquadPersonRow(
+                                      application.Id, person.UserId, person.ShortName, person.PreferredPosition, person.Jersey, person.SkillLevel,
+                                      person.ShowProfileToFriends, played.Any(p => p.PlayerId == person.UserId), application.CreatedAt))
+            .ToListAsync(cancellationToken);
+
+        // Dışarıdan oynayanlar: üye ya da başvurmuş olan burada yok.
+        var guests = await (from person in people
+                            where played.Any(p => p.PlayerId == person.UserId && p.StartsAt >= playedSince)
+                                  && !context.Squads.Any(s => s.Id == squadId && s.Members.Any(m => m.UserId == person.UserId))
+                                  && !context.SquadApplications.Any(a => a.SquadId == squadId && a.PlayerId == person.UserId
+                                      && a.Status == SquadApplicationStatus.Pending && a.CreatedAt > sentAfter)
+                            let last = played.Where(p => p.PlayerId == person.UserId).Max(p => p.StartsAt)
+                            orderby last descending, person.UserId
+                            select new SquadPersonRow(
+                                null, person.UserId, person.ShortName, person.PreferredPosition, person.Jersey, person.SkillLevel,
+                                person.ShowProfileToFriends,
+                                context.SquadInvitations.Any(i => i.SquadId == squadId && i.PlayerId == person.UserId
+                                    && i.Status == SquadInvitationStatus.Pending && i.CreatedAt > invitedAfter),
+                                last))
+            .Take(MaxOnHome * 2).ToListAsync(cancellationToken);
+
+        var isOpen = squad.WantedUntil > now;
+        return new SquadApplicationsRow(
+            squad.Badge, isOpen ? squad.WantedPositions ?? PositionSet.None : PositionSet.None, isOpen ? squad.WantedUntil : null, squad.Members,
+            applications, guests);
+    }
+
     public async Task<IReadOnlyList<MySquadResult>> ListMineAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken) =>
         await (from squad in context.Squads
                join district in context.Districts on squad.DistrictId equals district.Id
@@ -72,7 +179,7 @@ internal sealed class SquadQueries(HalisahaDbContext context) : ISquadQueries
                             where squad.Id == squadId
                             select new
                             {
-                                squad.Name, squad.Color, squad.DistrictId, DistrictName = district.Name, district.ProvinceId, squad.Tempo,
+                                squad.Name, squad.Color, squad.DistrictId, DistrictName = district.Name, district.ProvinceId, squad.Tempo, squad.WantedUntil,
                                 Played = context.Matches.Count(m => m.SquadId == squadId && m.Status == MatchStatus.Completed),
                             }).SingleAsync(cancellationToken);
 
@@ -136,6 +243,8 @@ internal sealed class SquadQueries(HalisahaDbContext context) : ISquadQueries
             LastResults = last,
             OffersToAnswer = !manages ? 0 : await context.SquadOffers.CountAsync(
                 o => o.ToSquadId == squadId && o.Status == SquadOfferStatus.Pending && o.ExpiresAt > now, cancellationToken),
+            ApplicationsToAnswer = !manages ? 0 : await OpenApplications(now).CountAsync(a => a.SquadId == squadId, cancellationToken),
+            SeeksPlayers = header.WantedUntil > now,
         };
     }
 
@@ -279,8 +388,27 @@ internal sealed class SquadQueries(HalisahaDbContext context) : ISquadQueries
             rosters, approvals)
         {
             Offers = await ListOffersAsync(userId, now, cancellationToken),
+            Applications = await ListApplicationsAsync(userId, now, cancellationToken),
             ScoresToApprove = await ListScoresAsync(userId, now - MatchRules.StatsApprovalWindow, cancellationToken),
         };
+    }
+
+    /// <summary>Cevap bekleyen başvurular: süresi dolmamış, sahibinin hesabı etkin.</summary>
+    private IQueryable<SquadApplication> OpenApplications(DateTimeOffset now)
+    {
+        var sentAfter = now - SquadApplication.Lifetime;
+        return context.SquadApplications.Where(a => a.Status == SquadApplicationStatus.Pending && a.CreatedAt > sentAfter
+            && context.ActivePlayerProfiles.Any(p => p.UserId == a.PlayerId));
+    }
+
+    private async Task<IReadOnlyList<HomeApplications>> ListApplicationsAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var open = OpenApplications(now);
+        return await context.Squads
+            .Where(s => s.ClosedAt == null && s.Members.Any(m => m.UserId == userId && m.Role != SquadRole.Player) && open.Any(a => a.SquadId == s.Id))
+            .OrderBy(s => s.Name).ThenBy(s => s.Id)
+            .Select(s => new HomeApplications(new SquadBadge(s.Id, s.Name, s.Color), open.Count(a => a.SquadId == s.Id)))
+            .Take(MaxOnHome).ToListAsync(cancellationToken);
     }
 
     private async Task<IReadOnlyList<HomeOffers>> ListOffersAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken) =>
