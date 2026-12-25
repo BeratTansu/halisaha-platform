@@ -65,10 +65,11 @@ public sealed class GetSquadApplicationsHandler(ISquadQueries squads, IPlayerSta
         ArgumentNullException.ThrowIfNull(query);
         await SquadAccess.EnsureManagerAsync(squads, query.SquadId, query.ActorId, cancellationToken);
         var row = await squads.GetApplicationsAsync(query.SquadId, timeProvider.GetUtcNow(), cancellationToken);
+        // Profili gizli olanın puanı hiç okunmaz, seviyesi de bu yüzden boş kalır.
         var people = row.Applications.Concat(row.Guests).Where(p => p.ShowsLevel).Select(p => p.PlayerId).Distinct().ToList();
         var snapshots = await stats.GetAsync(people, cancellationToken);
 
-        int? LevelOf(SquadPersonRow person) => person.ShowsLevel && snapshots.TryGetValue(person.PlayerId, out var s)
+        int? LevelOf(SquadPersonRow person) => snapshots.TryGetValue(person.PlayerId, out var s)
             ? FriendshipPolicy.VisibleLevel(person.SkillLevel, s.RatingAverage, s.RatingCount)
             : null;
 
