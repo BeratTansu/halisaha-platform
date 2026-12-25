@@ -12,7 +12,7 @@ public sealed class HomePageTests : PageTestContext
     {
         var page = Open<Home>("/");
 
-        Assert.Equal("Sahaya Gel", page.Find(".hero h1").TextContent);
+        Assert.Equal("Topçu Lazım", page.Find(".hero h1").TextContent);
         Assert.Equal("Bir adam mı lazım? Bu akşam tamamla.", page.Find(".hero p").TextContent);
     }
 
@@ -73,7 +73,7 @@ public sealed class HomePageTests : PageTestContext
     {
         var page = Open<Login>("/login");
 
-        Assert.Equal("Sahaya Gel", page.Find(".wordmark").TextContent);
+        Assert.Equal("Topçu Lazım", page.Find(".wordmark").TextContent);
         Assert.Equal("Bir adam mı lazım? Bu akşam tamamla.", page.Find(".slogan").TextContent);
     }
 }

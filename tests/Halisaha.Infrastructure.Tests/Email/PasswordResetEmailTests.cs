@@ -28,7 +28,7 @@ public class PasswordResetEmailTests
     {
         var mail = PasswordResetEmail.Compose("https://halisaha.test", Ticket());
 
-        Assert.Equal(("password-reset", "mert@example.test", "Mert", "Sahaya Gel parolanı sıfırla"), (mail.Kind, mail.To, mail.ToName, mail.Subject));
+        Assert.Equal(("password-reset", "mert@example.test", "Mert", "Topçu Lazım parolanı sıfırla"), (mail.Kind, mail.To, mail.ToName, mail.Subject));
         var link = PasswordResetEmail.Link("https://halisaha.test", Ticket());
         foreach (var (body, expectedLink) in new[] { (mail.TextBody, link), (mail.HtmlBody, System.Net.WebUtility.HtmlEncode(link)) })
         {

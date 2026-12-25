@@ -3943,7 +3943,7 @@
                   "pm.test('200, Blazor uygulamasının sayfası (anonim)', () => {",
                   "    pm.response.to.have.status(200);",
                   "    pm.expect(pm.response.headers.get('Content-Type')).to.include('text/html');",
-                  "    pm.expect(pm.response.text()).to.include('Sahaya Gel yükleniyor');",
+                  "    pm.expect(pm.response.text()).to.include('Topçu Lazım yükleniyor');",
                   "});"
                 ]
               }
@@ -3979,7 +3979,7 @@
                 "exec": [
                   "pm.test('200, aynı sayfa: yönlendirmeyi tarayıcıdaki uygulama yapar', () => {",
                   "    pm.response.to.have.status(200);",
-                  "    pm.expect(pm.response.text()).to.include('Sahaya Gel yükleniyor');",
+                  "    pm.expect(pm.response.text()).to.include('Topçu Lazım yükleniyor');",
                   "});"
                 ]
               }

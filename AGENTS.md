@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Bu repoda çalışan yapay zekâ araçları (Claude, Codex, …) ve yeni gelenler için kısa kurallar. Ürün: Sahaya Gel; halısahada eksik
+Bu repoda çalışan yapay zekâ araçları (Claude, Codex, …) ve yeni gelenler için kısa kurallar. Ürün: Topçu Lazım; halısahada eksik
 oyuncu bulma, takım dengeleme ve ilan çözümleme. .NET 10, ASP.NET Core Web API, EF Core, PostgreSQL 17, Blazor WebAssembly.
 
 ## Komutlar
