@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Components;
 namespace Halisaha.Web.Tests.Pages;
 
 /// <summary>
-/// Giriş gerektiren sayfaların çerçevesi (karar 2 ve 3B): dört sekme (Dilim 21: Bildirimler, zil ve okunmamış sayısı), oturum
+/// Giriş gerektiren sayfaların çerçevesi (karar 2 ve 3B): beş sekme, üstte ad ve zil (okunmamış sayısıyla), oturum
 /// yoksa kaldığın yere dönüşle giriş.
 /// </summary>
 public sealed class AppLayoutTests : PageTestContext
@@ -26,8 +26,8 @@ public sealed class AppLayoutTests : PageTestContext
         var layout = Render<AppLayout>(p => p.Add(x => x.Body, Page));
 
         Assert.NotNull(layout.Find("#page"));
-        Assert.Equal(["Ara", "Maçlarım", "Arkadaşlar", "Bildirimler", "Profil"], layout.FindAll(".tabs a").Select(a => a.TextContent));
-        Assert.Equal(["/search", "/me/matches", "/friends", "/notifications", "/me"], layout.FindAll(".tabs a").Select(a => a.GetAttribute("href")));
+        Assert.Equal(["Maç bul", "Maçlarım", "Maç aç", "Arkadaşlar", "Profil"], layout.FindAll(".tabs a").Select(a => a.TextContent));
+        Assert.Equal(["/search", "/me/matches", "/matches/new", "/friends", "/me"], layout.FindAll(".tabs a").Select(a => a.GetAttribute("href")));
         // "/me" Maçlarım'ın ("/me/matches") öneki: Profil tam eşleşmeyle işaretlenir, iki sekme birden yanmaz.
         Assert.Equal(["Maçlarım"], layout.FindAll(".tabs a.active").Select(a => a.TextContent));
     }
@@ -71,7 +71,7 @@ public sealed class AppLayoutTests : PageTestContext
         var layout = Render<AppLayout>(p => p.Add(x => x.Body, Page));
 
         layout.WaitForAssertion(() => Assert.Equal("3", layout.Find(".bell-count").TextContent));
-        var bell = layout.Find(".tabs a[href='/notifications']");
+        var bell = layout.Find("[data-bell]");
         Assert.Equal("Bildirimler, 3 okunmamış", bell.GetAttribute("aria-label"));
         Assert.Equal("true", layout.Find(".bell-count").GetAttribute("aria-hidden"));
     }
@@ -100,7 +100,7 @@ public sealed class AppLayoutTests : PageTestContext
         layout.WaitForAssertion(() => Assert.Contains(UnreadCount, Api.Routes));
         Assert.Empty(layout.FindAll(".bell-count"));
         Assert.Empty(layout.FindAll("[role=alert]"));
-        Assert.Equal("Bildirimler", layout.Find(".tabs a[href='/notifications']").GetAttribute("aria-label"));
+        Assert.Equal("Bildirimler", layout.Find("[data-bell]").GetAttribute("aria-label"));
     }
 
     [Fact]
@@ -126,7 +126,8 @@ public sealed class AppLayoutTests : PageTestContext
 
         var layout = Render<AppLayout>(p => p.Add(x => x.Body, Page));
 
-        Assert.Equal(["Bildirimler"], layout.FindAll(".tabs a.active").Select(a => a.TextContent));
+        Assert.Empty(layout.FindAll(".tabs a.active"));
+        Assert.Contains("active", layout.Find("[data-bell]").ClassList);
     }
 
     [Fact]
@@ -157,7 +158,6 @@ public sealed class AppLayoutTests : PageTestContext
     [Fact]
     public void MyMatches_HasTheNewMatchButton()
     {
-        // Karar 2: "Maç aç" ayrı sekme değil, Maçlarım'ın içinde.
         var page = Render<MyMatches>();
 
         Assert.Equal("/matches/new", page.Find("a.button").GetAttribute("href"));
@@ -179,7 +179,8 @@ public sealed class AppLayoutTests : PageTestContext
     {
         var page = Render<Home>();
 
-        Assert.Equal(["/register", "/login"], page.FindAll(".actions a").Select(a => a.GetAttribute("href")));
+        Assert.Equal("/login", page.Find(".landing-in").GetAttribute("href"));
+        Assert.Equal(["/register?returnUrl=%2Fsearch", "/register?returnUrl=%2Fmatches%2Fnew"], page.FindAll(".landing-actions a").Select(a => a.GetAttribute("href")));
         Assert.Equal("/", CurrentPath);
     }
 }

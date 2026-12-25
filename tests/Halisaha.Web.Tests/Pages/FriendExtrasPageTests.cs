@@ -26,8 +26,7 @@ public sealed class FriendExtrasPageTests : PageTestContext
             .Add(c => c.Id, Guid.NewGuid()).Add(c => c.StartsAt, Clock.GetUtcNow().AddDays(1))
             .Add(c => c.Venue, "Moda").Add(c => c.District, "Kadıköy").Add(c => c.Friends, new FriendsInMatch("Mert K.", count)));
 
-        Assert.Equal(expected, card.Find("[data-friends-in-match]").TextContent.Trim()[2..].Trim());
-        Assert.Equal("MK", card.Find("[data-friends-in-match] .avatar").TextContent);
+        Assert.Equal(expected, card.Find("[data-friends-in-match]").TextContent);
     }
 
     [Theory]

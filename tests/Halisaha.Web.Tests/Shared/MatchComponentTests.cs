@@ -23,10 +23,10 @@ public sealed class MatchComponentTests : BunitContext
         var link = card.Find("a.match-card");
         Assert.Equal($"/matches/{MatchId}", link.GetAttribute("href"));
         Assert.Equal("Bugün 20:00", card.Find(".when").TextContent);
-        Assert.Equal("1,1 km", card.Find(".match-card-top .muted").TextContent);
+        Assert.Equal(" · 1,1 km", card.Find("[data-distance]").TextContent);
         Assert.Equal("Arena Halısaha · Kadıköy", card.Find(".where").TextContent);
         Assert.Equal(["3 kişi eksik"], card.FindAll(".badge").Select(b => b.TextContent));
-        Assert.Equal("Karma · 7'ye 7", card.Find(".badges .muted").TextContent);
+        Assert.StartsWith("Karma · 7'ye 7", card.Find(".match-card-main .muted").TextContent, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public sealed class MatchComponentTests : BunitContext
     {
         var card = Card(missing: 0, distance: null, status: null);
 
-        Assert.Empty(card.FindAll(".match-card-top .muted"));
+        Assert.Empty(card.FindAll("[data-distance]"));
         Assert.Equal("Dolu", card.Find(".badge").TextContent);
     }
 
@@ -95,12 +95,13 @@ public sealed class MatchComponentTests : BunitContext
     }
 
     [Fact]
-    public void Card_ShowsTheClockOnTheScoreboard_AndHowFullTheMatchIs()
+    public void Card_ShowsTheClock_AndADotForEverySpot()
     {
         var card = Card(missing: 11, distance: null, status: null);
 
         Assert.Equal(("Bugün", "20:00"), (card.Find(".when .day").TextContent, card.Find(".when .clock").TextContent));
-        Assert.Equal("width: 21%", card.Find(".fill > span").GetAttribute("style")); // 14 kişilik, 3 dolu
+        Assert.Equal((3, 11), (card.FindAll(".spots .taken").Count, card.FindAll(".spots .open").Count)); // 14 kişilik, 3 dolu
+        Assert.Equal("true", card.Find(".spots").GetAttribute("aria-hidden")); // sayıyı rozet söyler
     }
 
     private IRenderedComponent<MatchCard> Card(int missing, double? distance, ViewerRelation? status) => Render<MatchCard>(p => p

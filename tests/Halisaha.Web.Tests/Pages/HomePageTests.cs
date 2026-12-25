@@ -8,42 +8,58 @@ namespace Halisaha.Web.Tests.Pages;
 public sealed class HomePageTests : PageTestContext
 {
     [Fact]
-    public void TheFirstScreen_SaysTheNameAndTheSlogan()
+    public void TheFirstScreen_SaysTheName_AndAsksTheQuestion()
     {
         var page = Open<Home>("/");
 
-        Assert.Equal("Topçu Lazım", page.Find(".hero h1").TextContent);
-        Assert.Equal("Bir adam mı lazım? Bu akşam tamamla.", page.Find(".hero p").TextContent);
+        Assert.Equal("Topçu Lazım", page.Find(".landing-brand").TextContent);
+        Assert.Equal("Bir adammı lazım?", page.Find("h1").TextContent); // satır sonu <br>
+        Assert.Contains("Bu akşam tamamla.", page.Find(".landing-hero p").TextContent, StringComparison.Ordinal);
+        Assert.Single(page.FindAll(".landing-hero .open-spot"));
     }
 
     [Fact]
-    public void TheShowcase_ExplainsTheProduct_WithRealScreens_AndTwoWaysToSignUp()
+    public void TheMenu_PointsToSectionsThatExist()
     {
         var page = Open<Home>("/");
 
-        Assert.Equal(
-            ["Ne işe yarar?", "Üç adımda", "İçeriden görüntüler", "Takım dengeleme", "Sık sorulanlar"],
-            page.FindAll(".landing h2").Select(h => h.TextContent));
-        Assert.Equal(3, page.FindAll(".landing-steps li").Count);
-        Assert.Equal(5, page.FindAll(".landing-criteria li").Count);
-        Assert.Equal(2, page.FindAll("a[href='/register']").Count);
-        Assert.All(page.FindAll(".landing-faq details p"), p => Assert.NotEmpty(p.TextContent));
+        var targets = page.FindAll(".landing-jump").Select(a => a.GetAttribute("href")![2..]).ToList();
+
+        Assert.Equal(3, targets.Count);
+        Assert.All(targets, id => Assert.Single(page.FindAll($"#{id}")));
+        Assert.Equal(6, page.FindAll(".landing dt").Count);
+        Assert.All(page.FindAll(".landing dd"), answer => Assert.NotEmpty(answer.TextContent));
+        Assert.Contains("Örnek kadro", page.Find(".landing-balance figcaption").TextContent, StringComparison.Ordinal); // örnek olan örnek der
     }
 
     [Fact]
-    public void EveryScreen_HasAFile_AndADescription()
+    public void ThePickedKit_GoesToSignUp()
     {
         var page = Open<Home>("/");
-        var root = Path.Combine(RepositoryRoot(), "src", "Halisaha.Web", "wwwroot");
+        Assert.Equal("/register?color=White&number=10&position=Midfielder", page.Find("[data-join-with-kit]").GetAttribute("href"));
 
-        var shots = page.FindAll(".landing-shot img");
+        page.Find("[data-color=Red]").Click();
+        page.Find("[data-position=Goalkeeper]").Click();
+        page.Find("[data-less]").Click();
 
-        Assert.Equal(8, shots.Count);
-        Assert.All(shots, img =>
+        var join = page.Find("[data-join-with-kit]");
+        Assert.Equal("/register?color=Red&number=9&position=Goalkeeper", join.GetAttribute("href"));
+        Assert.Equal("9 numara, kaleci: kayıt ol", join.TextContent);
+        Assert.Equal("Kırmızı forma, 9 numara", page.Find("[data-kit-preview]").GetAttribute("aria-label"));
+    }
+
+    [Fact]
+    public void TheNumber_StaysBetweenOneAndNinetyNine()
+    {
+        var page = Open<Home>("/");
+        for (var i = 0; i < 10; i++)
         {
-            Assert.True(File.Exists(Path.Combine(root, img.GetAttribute("src")!)), img.GetAttribute("src"));
-            Assert.NotEmpty(img.GetAttribute("alt")!);
-        });
+            page.Find("[data-less]").Click();
+        }
+
+        Assert.Equal("99", page.Find(".kit-count b").TextContent);
+        page.Find("[data-more]").Click();
+        Assert.Equal("1", page.Find(".kit-count b").TextContent);
     }
 
     [Fact]
@@ -55,17 +71,6 @@ public sealed class HomePageTests : PageTestContext
 
         Assert.Equal("/search", CurrentPath);
         Assert.Empty(page.FindAll(".landing"));
-    }
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Halisaha.slnx")))
-        {
-            directory = directory.Parent;
-        }
-
-        return directory?.FullName ?? throw new InvalidOperationException("Repository root not found.");
     }
 
     [Fact]

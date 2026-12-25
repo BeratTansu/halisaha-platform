@@ -7,6 +7,9 @@
         case "search":
             <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path>
             break;
+        case "plus":
+            <path d="M12 4v16M4 12h16"></path>
+            break;
         case "calendar":
             <rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path>
             break;
@@ -56,7 +59,7 @@
 </svg>
 
 @code {
-    /// <summary>search, calendar, user, bell, back, phone, pin, balance; route; yönetici: overview, pitch, flag, ban, log, more.</summary>
+    /// <summary>search, plus, calendar, user, bell, back, phone, pin, balance; route; yönetici: overview, pitch, flag, ban, log, more.</summary>
     [Parameter, EditorRequired]
     public string Name { get; set; } = "";
 }

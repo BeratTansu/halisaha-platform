@@ -27,15 +27,20 @@ else if (Tokens.IsSignedIn)
         @Body
     </div>
 
+    @* Tek menü, iki yer (yalnızca CSS): dar ekranda sekmeler altta, ad ve zil üstte; geniş ekranda hepsi üst şeritte. *@
+    <header class="app-top">
+    <a class="app-brand" href="/search">@Brand.Name</a>
     <nav class="tabs" aria-label="Ana menü">
-        <NavLink href="/search" Match="NavLinkMatch.Prefix"><Icon Name="search" />Ara</NavLink>
+        <NavLink href="/search" Match="NavLinkMatch.Prefix"><Icon Name="search" />Maç bul</NavLink>
         <NavLink href="/me/matches" Match="NavLinkMatch.Prefix"><Icon Name="calendar" />Maçlarım</NavLink>
+        <NavLink class="open-match" href="/matches/new" Match="NavLinkMatch.All"><Icon Name="plus" />Maç aç</NavLink>
         @* Dilim 26 (V1 B): beşinci sekme, bana gelen açık istek sayısıyla. *@
         <NavLink href="/friends" Match="NavLinkMatch.Prefix" aria-label="@FriendsLabel"><span class="bell"><Icon Name="users" />@if (Badge.FriendRequests > 0) {<span class="bell-count" aria-hidden="true">@NotificationText.Count(Badge.FriendRequests)</span>}</span>Arkadaşlar</NavLink>
-        @* Dilim 21 (21-8 A): dördüncü sekme, zil ve okunmamış sayısı. Sayı yoksa rozet hiç çizilmez. *@
-        <NavLink href="/notifications" Match="NavLinkMatch.All" class="@BellClass" aria-label="@BellLabel"><span class="bell"><Icon Name="bell" />@if (Badge.Unread + Badge.Messages > 0) {<span class="bell-count" aria-hidden="true">@NotificationText.Count(Badge.Unread + Badge.Messages)</span>}</span>Bildirimler</NavLink>
         <NavLink href="/me" Match="NavLinkMatch.All"><Icon Name="user" />Profil</NavLink>
     </nav>
+    @* Dilim 21 (21-8 A): zil ve okunmamış sayısı. Sayı yoksa rozet hiç çizilmez. *@
+    <NavLink data-bell href="/notifications" Match="NavLinkMatch.All" class="@BellClass" aria-label="@BellLabel"><span class="bell"><Icon Name="bell" />@if (Badge.Unread + Badge.Messages > 0) {<span class="bell-count" aria-hidden="true">@NotificationText.Count(Badge.Unread + Badge.Messages)</span>}</span><span class="bell-text">Bildirimler</span></NavLink>
+    </header>
 }
 
 else if (IsPublic)

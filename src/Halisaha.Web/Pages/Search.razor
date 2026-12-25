@@ -14,6 +14,8 @@
 @* Ara (Dilim 13, karar 1A): profil ilçesiyle açılır; konum yalnızca "Yakınımda"ya dokununca istenir. Seçilen bölge
    ve gün (Dilim 34) adreste durur (?near=true ya da ?district=…, &day=…): maça bakıp geri gelince aynı liste. Konumun kendisi adrese yazılmaz. *@
 
+<div class="split search-page">
+<div class="split-side">
 <h1>Maç bul</h1>
 
 <div class="segments" role="group" aria-label="Nerede aranacak">
@@ -61,6 +63,12 @@
 @if (me?.Profile is { } profile)
 {
     <AvailabilityPanel Profile="profile" OnChanged="() => suggestionsVersion++" />
+}
+</div>
+
+<div class="split-main">
+@if (me?.Profile is not null)
+{
     <SuggestionStrip @key="suggestionsVersion" />
 }
 
@@ -125,6 +133,8 @@ else
         </section>
     }
 }
+</div>
+</div>
 
 @code {
     private static RenderFragment<MatchSummary> Card => match => @<MatchCard @key="match.Id" Id="match.Id" StartsAt="match.StartsAt"

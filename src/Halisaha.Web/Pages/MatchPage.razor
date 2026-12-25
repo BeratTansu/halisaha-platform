@@ -35,69 +35,31 @@ else if (match is null)
 }
 else
 {
-    @* Skor tabelası (Dilim 15, Yön 3): durum, saat, kadroda ve eksik. *@
-    <section class="scoreboard">
+    <div class="match-page">
+    <header class="match-head">
+        <h1 class="match-title"><When StartsAt="match.StartsAt" /></h1>
+        <p>@MatchText.Type(match.Type) maç · @MatchText.Size(match.TeamSize)@(ExternalText)</p>
+        <p class="match-venue"><b>@match.Venue.Name</b></p>
         <div class="badges">
             <StateBadge State="match.State" />
-            @* Dolu maçta "Dolu" bir kez: durum rozeti söylüyor (Dilim 15). *@
-            @if (match.State is MatchState.Open)
-            {
-                <span class="badge @(match.MissingPlayers > 0 ? "badge-green" : "badge-gray")">@MatchText.Missing(match.MissingPlayers)</span>
-            }
             @if (match.Weekly is { Repeats: true })
             {
                 <span class="badge badge-blue" data-weekly>Her hafta</span>
             }
         </div>
-        <h1 class="match-title"><When StartsAt="match.StartsAt" /></h1>
-        <p class="muted">@MatchText.Type(match.Type) maç · @MatchText.Size(match.TeamSize)@(ExternalText)</p>
+    </header>
+
+    @* Sarı kutu = eksik yer var. Kişinin düğmeleri de burada: sahaya bakmadan önce ne yapabileceğini görür. *@
+    <section class="viewer@(match is { State: MatchState.Open, MissingPlayers: > 0 } ? " needed" : "")" aria-live="polite">
         @if (match.State is MatchState.Open or MatchState.Full)
         {
-            <div class="tally" aria-hidden="true">
-                <span><b>@(match.Capacity - match.MissingPlayers)</b>kadroda</span>
-                <span class="missing"><b>@match.MissingPlayers</b>eksik</span>
-            </div>
+            <p class="viewer-count" data-count><b>@(match.MissingPlayers > 0 ? $"{match.MissingPlayers} kişi lazım" : "Kadro tamam")</b><span>@(match.Capacity - match.MissingPlayers) kişi hazır</span></p>
             @if (match.Weekly is { HeldSpots: > 0 } weekly)
             {
                 @* Dilim 35: Ara daha az eksik söyler; farkın nedeni burada yazar. *@
-                <p class="muted" data-held>@weekly.HeldSpots yer geçen haftanın kadrosu için tutuluyor.</p>
+                <p class="hint" data-held>@weekly.HeldSpots yer geçen haftanın kadrosu için tutuluyor.</p>
             }
         }
-    </section>
-
-    @if (stats is not null)
-    {
-        <MatchResult Stats="stats" />
-    }
-
-    <section class="card place">
-        <p class="name">@match.Venue.Name</p>
-        <p class="muted">@match.Venue.Address · @match.Venue.District.Name, @match.Venue.Province.Name</p>
-        <VenueChips Features="match.Venue.Features" />
-        <div class="place-actions">
-            <a class="button secondary" data-directions target="_blank" rel="noopener noreferrer"
-               href="@VenueText.DirectionsUrl(match.Venue.Latitude, match.Venue.Longitude)"><Icon Name="route" />Yol tarifi</a>
-            @if (match.Venue.Phone is { } venuePhone)
-            {
-                <a class="button secondary" data-call-venue href="@CallLink(venuePhone)" aria-label="@($"Sahayı ara: {VenueText.Phone(venuePhone)}")"><Icon Name="phone" />Sahayı ara</a>
-            }
-        </div>
-    </section>
-
-    <p>Organizatör: <strong>@match.Organizer.DisplayName</strong></p>
-
-    @if (match.PricePerPlayer is { } price)
-    {
-        <p class="price" data-price><b>@MatchText.Price(price)</b> <span class="muted">· sahada ödenir</span></p>
-    }
-
-    @if (match.Description is not null)
-    {
-        @* Düz metin: Blazor kaçışlar, MarkupString yok (XSS). Satır sonları CSS ile korunur. *@
-        <p class="description">@match.Description</p>
-    }
-
-    <section class="viewer" aria-live="polite">
         @if (ViewerText is { } text)
         {
             <p class="viewer-text">@text</p>
@@ -150,123 +112,162 @@ else
         }
     </section>
 
-    @if (stats is not null)
-    {
-        <MyMatchStatsCard @key="stats" MatchId="MatchId" Stats="stats" OnChanged="LoadStatsAsync" />
-    }
-
-    @if (match.Mvp is { } mvp)
-    {
-        @* Dilim 22 (N22-8): açıklanmış maçın oyuncusu; ad gösterilir, oy sayısı yok. Beraberlikte ortak. *@
-        <section class="card mvp-result" data-mvp>
-            <h2 class="eyebrow">Maçın oyuncusu</h2>
-            @if (mvp.Winners.Count == 0)
-            {
-                <p class="muted">Yeterli oy çıkmadı.</p>
-            }
-            else
-            {
-                <p class="mvp-names"><b>@string.Join(" · ", mvp.Winners.Select(w => MatchText.MvpName(w.DisplayName, w.IsGuest, match.Organizer.DisplayName)))</b>@(mvp.Winners.Count > 1 ? " (ortak)" : "")</p>
-            }
-        </section>
-    }
-
-    <section>
-        <h2 class="section-title">Kadro</h2>
-        @if (roster is null)
+    <div class="match-main">
+        @if (stats is not null)
         {
-            @if (rosterProblem is not null)
-            {
-                <ErrorBox Message="@rosterProblem" OnRetry="LoadRosterAsync" />
-            }
-            else
-            {
-                <LoadingSkeleton Rows="1" />
-            }
+            <MatchResult Stats="stats" />
         }
-        else
+
+        @if (stats is not null)
         {
-            @if (roster.Lineup is { } lineup)
-            {
-                @* Dilim 15 (Formasyon A): Saha varsayılan. Liste gizlenir ama sayfada kalır: adlar ve telefonlar orada. *@
-                <div class="roster-view" role="group" aria-label="Kadro görünümü">
-                    <button type="button" aria-pressed="@(showPitch ? "true" : "false")" data-view="pitch" @onclick="() => showPitch = true">Saha</button>
-                    <button type="button" aria-pressed="@(showPitch ? "false" : "true")" data-view="list" @onclick="() => showPitch = false">Liste</button>
-                </div>
-                @if (showPitch)
+            <MyMatchStatsCard @key="stats" MatchId="MatchId" Stats="stats" OnChanged="LoadStatsAsync" />
+        }
+
+        @if (match.Mvp is { } mvp)
+        {
+            @* Dilim 22 (N22-8): açıklanmış maçın oyuncusu; ad gösterilir, oy sayısı yok. Beraberlikte ortak. *@
+            <section class="card mvp-result" data-mvp>
+                <h2 class="eyebrow">Maçın oyuncusu</h2>
+                @if (mvp.Winners.Count == 0)
                 {
-                    <LineupPitch Lineup="lineup" Players="roster.Players" Guests="roster.GuestList" />
-                    <p class="pitch-note" data-pitch-note>@(roster.PlayedLineup is not null
-                        ? "Maçta böyle oynandı. Sarı sensin."
-                        : lineup.HasOpponent
-                        ? "Üst yarı rakip takımın. Herkes seçtiği pozisyonda; sarı sensin."
-                        : "Takımlar maç günü kurulur; şimdilik herkes seçtiği pozisyonda. Sarı sensin.")</p>
+                    <p class="muted">Yeterli oy çıkmadı.</p>
+                }
+                else
+                {
+                    <p class="mvp-names"><b>@string.Join(" · ", mvp.Winners.Select(w => MatchText.MvpName(w.DisplayName, w.IsGuest, match.Organizer.DisplayName)))</b>@(mvp.Winners.Count > 1 ? " (ortak)" : "")</p>
+                }
+            </section>
+        }
+
+        <section>
+            <h2 class="section-title">Kadro</h2>
+            @if (roster is null)
+            {
+                @if (rosterProblem is not null)
+                {
+                    <ErrorBox Message="@rosterProblem" OnRetry="LoadRosterAsync" />
+                }
+                else
+                {
+                    <LoadingSkeleton Rows="1" />
                 }
             }
-            <ul class="roster" hidden="@(roster.Lineup is not null && showPitch)">
-                @foreach (var player in roster.Players)
+            else
+            {
+                @if (roster.Lineup is { } lineup)
                 {
-                    @* Karar 2A (Dilim 15): ad ve etiketler üstte, pozisyon ve not altta, sağda telefon. Gizli ayraçlar ekran
-                       okuyucuya ve kopyalanan metne "Ahmet Y. · Organizatör" diye okunur. *@
-                    <li class="roster-player with-avatar@(player.IsMe ? " me" : "")">
-                        @if (player.ParticipationId is { } spot)
-                        {
-                            @* Dilim 26 Parti 2 (V3 B): kadrodaki biri başkasının adına dokunur, kısa kart açılır. *@
-                            <span><button type="button" class="roster-name" data-card="@spot" aria-haspopup="dialog" @onclick="() => card = player">@player.DisplayName</button>@if (player.IsOrganizer)
-                                {<span class="tag"><span class="visually-hidden"> · </span>Organizatör</span>}</span>
-                        }
-                        else
-                        {
-                            <span>@player.DisplayName@if (player.IsMe)
-                                {<span class="tag tag-me"><span class="visually-hidden"> (</span>sen<span class="visually-hidden">)</span></span>}@if (player.IsOrganizer)
-                                {<span class="tag"><span class="visually-hidden"> · </span>Organizatör</span>}</span>
-                        }
-                        <span class="roster-end">
-                            <span class="roster-meta">
-                                <span class="muted">@PositionNames.Of(player.Position)</span>
-                                @if (player.Record is { } record)
+                    @* Dilim 15 (Formasyon A): Saha varsayılan. Liste gizlenir ama sayfada kalır: adlar ve telefonlar orada. *@
+                    <div class="roster-view" role="group" aria-label="Kadro görünümü">
+                        <button type="button" aria-pressed="@(showPitch ? "true" : "false")" data-view="pitch" @onclick="() => showPitch = true">Saha</button>
+                        <button type="button" aria-pressed="@(showPitch ? "false" : "true")" data-view="list" @onclick="() => showPitch = false">Liste</button>
+                    </div>
+                    @if (showPitch)
+                    {
+                        <LineupPitch Lineup="lineup" Players="roster.Players" Guests="roster.GuestList" Wide
+                                     CanJoin="match.Viewer.Actions.Contains(ViewerAction.Apply)" />
+                        <p class="pitch-note" data-pitch-note>@(roster.PlayedLineup is not null
+                            ? "Maçta böyle oynandı. Beyaz kutudaki sensin."
+                            : lineup.HasOpponent
+                            ? "Koyu yarı rakip takımın. Herkes seçtiği pozisyonda; beyaz kutudaki sensin."
+                            : "Takımlar maç günü kurulur; şimdilik herkes seçtiği pozisyonda. Beyaz kutudaki sensin.")</p>
+                    }
+                }
+                <ul class="roster" hidden="@(roster.Lineup is not null && showPitch)">
+                    @foreach (var player in roster.Players)
+                    {
+                        @* Karar 2A (Dilim 15): ad ve etiketler üstte, pozisyon ve not altta, sağda telefon. Gizli ayraçlar ekran
+                           okuyucuya ve kopyalanan metne "Ahmet Y. · Organizatör" diye okunur. *@
+                        <li class="roster-player with-avatar@(player.IsMe ? " me" : "")">
+                            @if (player.ParticipationId is { } spot)
+                            {
+                                @* Dilim 26 Parti 2 (V3 B): kadrodaki biri başkasının adına dokunur, kısa kart açılır. *@
+                                <span><button type="button" class="roster-name" data-card="@spot" aria-haspopup="dialog" @onclick="() => card = player">@player.DisplayName</button>@if (player.IsOrganizer)
+                                    {<span class="tag"><span class="visually-hidden"> · </span>Organizatör</span>}</span>
+                            }
+                            else
+                            {
+                                <span>@player.DisplayName@if (player.IsMe)
+                                    {<span class="tag tag-me"><span class="visually-hidden"> (</span>sen<span class="visually-hidden">)</span></span>}@if (player.IsOrganizer)
+                                    {<span class="tag"><span class="visually-hidden"> · </span>Organizatör</span>}</span>
+                            }
+                            <span class="roster-end">
+                                <span class="roster-meta">
+                                    <span class="muted">@PositionNames.Of(player.Position)</span>
+                                    @if (player.Record is { } record)
+                                    {
+                                        <span aria-hidden="true"> · </span><span class="muted" data-record>@MatchText.Record(record.Matches, record.Mvps)</span>
+                                    }
+                                    @if (player.Phone is not null && player.IsMe)
+                                    {
+                                        <span aria-hidden="true"> · </span><span class="muted" data-my-phone>numaran görünüyor</span>
+                                    }
+                                </span>
+                                @* Karar 2B: numara yazılmaz, tek dokunuşla arama. Kendi satırında yalnızca bilgisi. *@
+                                @if (player.Phone is { } phone && !player.IsMe)
                                 {
-                                    <span aria-hidden="true"> · </span><span class="muted" data-record>@MatchText.Record(record.Matches, record.Mvps)</span>
-                                }
-                                @if (player.Phone is not null && player.IsMe)
-                                {
-                                    <span aria-hidden="true"> · </span><span class="muted" data-my-phone>numaran görünüyor</span>
+                                    <a class="button secondary call" href="@CallLink(phone)" aria-label="@($"Ara: {player.DisplayName}")"><Icon Name="phone" /></a>
                                 }
                             </span>
-                            @* Karar 2B: numara yazılmaz, tek dokunuşla arama. Kendi satırında yalnızca bilgisi. *@
-                            @if (player.Phone is { } phone && !player.IsMe)
-                            {
-                                <a class="button secondary call" href="@CallLink(phone)" aria-label="@($"Ara: {player.DisplayName}")"><Icon Name="phone" /></a>
-                            }
-                        </span>
-                        @* Dilim 29: solda; sayfada sonda, çünkü süs (yeri CSS'te). *@
-                        <Avatar Name="@player.DisplayName" Jersey="player.Jersey" Size="small" />
-                    </li>
-                }
-                @* Dilim 17: +1'ler adıyla (organizatör verdiyse) ve pozisyonuyla; platform üyesi değiller, telefon ve puan yok. *@
-                @foreach (var guest in roster.GuestList)
+                            @* Dilim 29: solda; sayfada sonda, çünkü süs (yeri CSS'te). *@
+                            <Avatar Name="@player.DisplayName" Jersey="player.Jersey" Size="small" />
+                        </li>
+                    }
+                    @* Dilim 17: +1'ler adıyla (organizatör verdiyse) ve pozisyonuyla; platform üyesi değiller, telefon ve puan yok. *@
+                    @foreach (var guest in roster.GuestList)
+                    {
+                        <li class="roster-player guest with-avatar" data-guest-row>
+                            <span>@guest.Label<span class="tag"><span class="visually-hidden"> · </span>dışarıdan</span></span>
+                            <span class="roster-end">
+                                <span class="roster-meta"><span class="muted">@(guest.Position is { } position ? PositionNames.Of(position) : "Pozisyonu belli değil")</span></span>
+                            </span>
+                            <Avatar Name="@guest.Label" Size="small" />
+                        </li>
+                    }
+                </ul>
+                @if (roster.Players.Any(p => p.Phone is not null))
                 {
-                    <li class="roster-player guest with-avatar" data-guest-row>
-                        <span>@guest.Label<span class="tag"><span class="visually-hidden"> · </span>dışarıdan</span></span>
-                        <span class="roster-end">
-                            <span class="roster-meta"><span class="muted">@(guest.Position is { } position ? PositionNames.Of(position) : "Pozisyonu belli değil")</span></span>
-                        </span>
-                        <Avatar Name="@guest.Label" Size="small" />
-                    </li>
+                    <p class="hint" data-phone-hint>Numaralar maç başlangıcından 3 saat sonra gizlenir.</p>
                 }
-            </ul>
-            @if (roster.Players.Any(p => p.Phone is not null))
-            {
-                <p class="hint" data-phone-hint>Numaralar maç başlangıcından 3 saat sonra gizlenir.</p>
             }
-        }
-    </section>
+        </section>
 
-    <button type="button" class="secondary wide" @onclick="ShareAsync">Paylaş</button>
-    @if (shareText is not null)
-    {
-        <p class="hint" id="share-status" role="status">@shareText</p>
-    }
+    </div>
+
+    <aside class="match-info" aria-label="Maç bilgisi">
+        <section class="card place">
+            <p class="name">@match.Venue.Name</p>
+            <p class="muted">@match.Venue.Address · @match.Venue.District.Name, @match.Venue.Province.Name</p>
+            <VenueChips Features="match.Venue.Features" />
+            <div class="place-actions">
+                <a class="button secondary" data-directions target="_blank" rel="noopener noreferrer"
+                   href="@VenueText.DirectionsUrl(match.Venue.Latitude, match.Venue.Longitude)"><Icon Name="route" />Yol tarifi</a>
+                @if (match.Venue.Phone is { } venuePhone)
+                {
+                    <a class="button secondary" data-call-venue href="@CallLink(venuePhone)" aria-label="@($"Sahayı ara: {VenueText.Phone(venuePhone)}")"><Icon Name="phone" />Sahayı ara</a>
+                }
+            </div>
+        </section>
+
+        <p>Organizatör: <strong>@match.Organizer.DisplayName</strong></p>
+
+        @if (match.PricePerPlayer is { } price)
+        {
+            <p class="price" data-price><b>@MatchText.Price(price)</b> <span class="muted">· sahada ödenir</span></p>
+        }
+
+        @if (match.Description is not null)
+        {
+            @* Düz metin: Blazor kaçışlar, MarkupString yok (XSS). Satır sonları CSS ile korunur. *@
+            <p class="description">@match.Description</p>
+        }
+
+        <button type="button" class="secondary wide" @onclick="ShareAsync">Paylaş</button>
+        @if (shareText is not null)
+        {
+            <p class="hint" id="share-status" role="status">@shareText</p>
+        }
+    </aside>
+    </div>
 }
 
 @if (positionFor is not null)
