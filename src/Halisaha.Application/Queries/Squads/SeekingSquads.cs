@@ -17,7 +17,7 @@ public sealed record SeekingSquadResult(
     SquadBadge Squad, string DistrictName, int MemberCount, string CaptainName, Tempo? Tempo, IReadOnlyList<PositionSet> Positions, bool IsMine,
     bool PlayedRecently, Guid? ApplicationId, bool CanApply);
 
-/// <param name="Level">3 sayılan puandan sonra (arkadaş profilindeki kural); öncesinde ve profil gizliyse <c>null</c>.</param>
+/// <param name="Level">Maç başvurusunda organizatörün gördüğü seviye; profil gizliyse <c>null</c>.</param>
 public sealed record SquadApplicantResult(
     Guid Id, Guid PlayerId, string DisplayName, Position Position, JerseySummary? Jersey, int? Level, bool PlayedWithUs, DateTimeOffset SentAt);
 
@@ -30,9 +30,9 @@ public sealed record SquadApplicationsResult(
     SquadBadge Squad, IReadOnlyList<PositionSet> Positions, DateTimeOffset? Until, int FreeSpots, IReadOnlyList<SquadApplicantResult> Applications,
     IReadOnlyList<SquadGuestResult> Guests);
 
-/// <summary>Veritabanından gelen hâli: seviye kuralı handler'da.</summary>
+/// <summary>Veritabanından gelen hâli; gizli profilin seviyesi oradan hiç çıkmaz.</summary>
 public sealed record SquadPersonRow(
-    Guid? ApplicationId, Guid PlayerId, string DisplayName, Position Position, JerseySummary? Jersey, int SkillLevel, bool ShowsLevel, bool Flag,
+    Guid? ApplicationId, Guid PlayerId, string DisplayName, Position Position, JerseySummary? Jersey, int? Level, bool Flag,
     DateTimeOffset At);
 
 public sealed record SquadApplicationsRow(
@@ -58,26 +58,18 @@ public sealed class SearchSquadsHandler(ISquadQueries squads, TimeProvider timeP
 public sealed record GetSquadApplicationsQuery(Guid ActorId, Guid SquadId);
 
 /// <summary>403 <c>squad.not_manager</c>, 404 üye değil.</summary>
-public sealed class GetSquadApplicationsHandler(ISquadQueries squads, IPlayerStatsQueries stats, TimeProvider timeProvider)
+public sealed class GetSquadApplicationsHandler(ISquadQueries squads, TimeProvider timeProvider)
 {
     public async Task<SquadApplicationsResult> HandleAsync(GetSquadApplicationsQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
         await SquadAccess.EnsureManagerAsync(squads, query.SquadId, query.ActorId, cancellationToken);
         var row = await squads.GetApplicationsAsync(query.SquadId, timeProvider.GetUtcNow(), cancellationToken);
-        // Profili gizli olanın puanı hiç okunmaz, seviyesi de bu yüzden boş kalır.
-        var people = row.Applications.Concat(row.Guests).Where(p => p.ShowsLevel).Select(p => p.PlayerId).Distinct().ToList();
-        var snapshots = await stats.GetAsync(people, cancellationToken);
-
-        int? LevelOf(SquadPersonRow person) => snapshots.TryGetValue(person.PlayerId, out var s)
-            ? FriendshipPolicy.VisibleLevel(person.SkillLevel, s.RatingAverage, s.RatingCount)
-            : null;
-
         return new SquadApplicationsResult(
             row.Squad, PositionSets.Singles(row.Positions), row.Until, Math.Max(0, Squad.MaxMembers - row.MemberCount),
             [.. row.Applications.Select(p => new SquadApplicantResult(
-                p.ApplicationId!.Value, p.PlayerId, p.DisplayName, p.Position, p.Jersey, LevelOf(p), p.Flag, p.At))],
-            [.. row.Guests.Select(p => new SquadGuestResult(p.PlayerId, p.DisplayName, p.Position, p.Jersey, LevelOf(p), p.At, p.Flag))]);
+                p.ApplicationId!.Value, p.PlayerId, p.DisplayName, p.Position, p.Jersey, p.Level, p.Flag, p.At))],
+            [.. row.Guests.Select(p => new SquadGuestResult(p.PlayerId, p.DisplayName, p.Position, p.Jersey, p.Level, p.At, p.Flag))]);
     }
 }
 

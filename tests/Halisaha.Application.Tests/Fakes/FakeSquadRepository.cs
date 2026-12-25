@@ -108,19 +108,19 @@ public sealed class FakeSquadRepository(CallLog? log = null) : ISquadRepository
 }
 
 /// <summary>Yalnızca DI doğrulaması için: okuma sorguları gerçek veritabanıyla denenir.</summary>
-internal sealed class FakeSquadQueries(SquadApplicationsRow? applications = null) : ISquadQueries
+internal sealed class FakeSquadQueries : ISquadQueries
 {
     public Task<Guid?> GetLinkSquadIdAsync(Guid linkId, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<Guid?> GetInvitationSquadIdAsync(Guid invitationId, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<(Guid SquadId, Guid PlayerId)?> GetApplicationEndsAsync(Guid applicationId, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<IReadOnlyList<SeekingSquadResult>> SearchSeekingAsync(int districtId, Guid viewerId, DateTimeOffset now, int limit, CancellationToken cancellationToken) => throw new NotSupportedException();
-    public Task<SquadApplicationsRow> GetApplicationsAsync(Guid squadId, DateTimeOffset now, CancellationToken cancellationToken) => Task.FromResult(applications!);
+    public Task<SquadApplicationsRow> GetApplicationsAsync(Guid squadId, DateTimeOffset now, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<IReadOnlyList<MySquadResult>> ListMineAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<IReadOnlyList<MySquadInvitationResult>> ListMyInvitationsAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<SquadDetailResult?> GetAsync(Guid squadId, Guid viewerId, DateTimeOffset now, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<(Guid Id, DateTimeOffset ExpiresAt, int JoinedCount)?> GetActiveLinkAsync(Guid squadId, DateTimeOffset now, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<SquadLinkRow?> GetLinkAsync(Guid linkId, Guid? viewerId, DateTimeOffset now, CancellationToken cancellationToken) => throw new NotSupportedException();
-    public Task<SquadRole?> GetRoleAsync(Guid squadId, Guid userId, CancellationToken cancellationToken) => Task.FromResult<SquadRole?>(SquadRole.Captain);
+    public Task<SquadRole?> GetRoleAsync(Guid squadId, Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<SquadRosterResult?> GetRosterAsync(Guid matchId, DateTimeOffset now, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<HomeResult> GetHomeAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<IReadOnlyList<ReportedSquadResult>> ListReportedAsync(DateTimeOffset now, CancellationToken cancellationToken) => throw new NotSupportedException();

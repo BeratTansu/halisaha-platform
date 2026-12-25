@@ -111,8 +111,12 @@ public sealed class SquadApplicationEndpointTests(ApiFixture fixture) : IAsyncLi
         await _s.FailsAsync(HttpStatusCode.Forbidden, "squad.not_manager", "GET", Applications, _emre.Token);
         await _s.FailsAsync(HttpStatusCode.NotFound, "squad.not_found", "GET", Applications, _volkan.Token);
         var row = (await _s.GetAsync(Applications, _mert.Token)).GetProperty("applications")[0];
-        Assert.Equal(("Volkan R.", JsonValueKind.Null, false),
-            (row.GetProperty("displayName").GetString(), row.GetProperty("level").ValueKind, row.GetProperty("playedWithUs").GetBoolean()));
+        Assert.Equal(("Volkan R.", 3, false),
+            (row.GetProperty("displayName").GetString(), row.GetProperty("level").GetInt32(), row.GetProperty("playedWithUs").GetBoolean()));
+
+        // Profilini gizleyenin seviyesi kaptana da çıkmaz.
+        await _s.Scene.QueryAsync(c => c.Database.ExecuteSqlAsync($"UPDATE \"PlayerProfiles\" SET \"ShowProfileToFriends\" = false WHERE \"UserId\" = {_volkan.Id}"));
+        Assert.Equal(JsonValueKind.Null, (await _s.GetAsync(Applications, _mert.Token)).GetProperty("applications")[0].GetProperty("level").ValueKind);
         await _s.FailsAsync(HttpStatusCode.Forbidden, "squad.not_manager", "POST", $"{Applications}/{id}/accept", _emre.Token);
 
         await _s.OkAsync("POST", $"{Applications}/{id}/accept", _mert.Token);

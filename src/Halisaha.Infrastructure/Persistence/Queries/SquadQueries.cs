@@ -89,7 +89,7 @@ internal sealed class SquadQueries(HalisahaDbContext context) : ISquadQueries
                          || (b.BlockedId == profile.UserId && managers.Contains(b.BlockerId)))
                      select new
                      {
-                         profile.UserId, user.ShortName, profile.PreferredPosition, profile.SkillLevel, profile.ShowProfileToFriends,
+                         profile.UserId, user.ShortName, profile.PreferredPosition, Level = profile.ShowProfileToFriends ? (int?)profile.SkillLevel : null,
                          Jersey = profile.JerseyColor != null && profile.JerseyNumber != null
                              ? new JerseySummary(profile.JerseyColor.Value, profile.JerseyNumber.Value)
                              : null,
@@ -101,8 +101,7 @@ internal sealed class SquadQueries(HalisahaDbContext context) : ISquadQueries
                                         && application.CreatedAt > sentAfter
                                   orderby application.CreatedAt, application.Id
                                   select new SquadPersonRow(
-                                      application.Id, person.UserId, person.ShortName, person.PreferredPosition, person.Jersey, person.SkillLevel,
-                                      person.ShowProfileToFriends, played.Any(p => p.PlayerId == person.UserId), application.CreatedAt))
+                                      application.Id, person.UserId, person.ShortName, person.PreferredPosition, person.Jersey, person.Level, played.Any(p => p.PlayerId == person.UserId), application.CreatedAt))
             .ToListAsync(cancellationToken);
 
         // Dışarıdan oynayanlar: üye ya da başvurmuş olan burada yok.
@@ -114,8 +113,7 @@ internal sealed class SquadQueries(HalisahaDbContext context) : ISquadQueries
                             let last = played.Where(p => p.PlayerId == person.UserId).Max(p => p.StartsAt)
                             orderby last descending, person.UserId
                             select new SquadPersonRow(
-                                null, person.UserId, person.ShortName, person.PreferredPosition, person.Jersey, person.SkillLevel,
-                                person.ShowProfileToFriends,
+                                null, person.UserId, person.ShortName, person.PreferredPosition, person.Jersey, person.Level,
                                 context.SquadInvitations.Any(i => i.SquadId == squadId && i.PlayerId == person.UserId
                                     && i.Status == SquadInvitationStatus.Pending && i.CreatedAt > invitedAfter),
                                 last))
