@@ -1,5 +1,6 @@
 @page "/me/jersey"
 @layout AppLayout
+@using Halisaha.Web.Forms
 @inject MeClient MeApi
 @inject NavigationManager Navigation
 
@@ -60,6 +61,13 @@ else
 }
 
 @code {
+    /// <summary>Tanıtım sayfasında seçip Google'la gelen: forma dolu açılır, kaydetmek kendi elinde.</summary>
+    [SupplyParameterFromQuery]
+    public string? Color { get; set; }
+
+    [SupplyParameterFromQuery]
+    public string? Number { get; set; }
+
     private Me? me;
     private bool loadFailed;
     private bool busy;
@@ -83,6 +91,10 @@ else
         if (me?.Profile?.Jersey is { } jersey)
         {
             (color, number) = (jersey.Color, jersey.Number.ToString());
+        }
+        else if (Kit.TryParse(Color, Number, null, out var picked))
+        {
+            (color, number) = (picked.Jersey.Color, picked.Jersey.Number.ToString());
         }
     }
 

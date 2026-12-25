@@ -47,6 +47,19 @@ public sealed class ChooseJerseyPageTests : PageTestContext
         Assert.Single(page.FindAll("[data-remove-jersey]"));
     }
 
+    [Theory]
+    [InlineData("null", "Pink", "8")] // kayıtlı forma yok: tanıtımda seçilen
+    [InlineData("""{"color":"Blue","number":7}""", "Blue", "7")] // kayıtlı forma ezilmez
+    public void AKitInTheAddress_FillsTheForm_OnlyWithoutASavedJersey(string saved, string color, string number)
+    {
+        Api.On("GET api/me", HttpStatusCode.OK, Head + saved + "}}");
+        var page = Open<ChooseJersey>("/me/jersey?color=Pink&number=8");
+
+        page.WaitForAssertion(() => Assert.Equal(number, page.Find("#number").GetAttribute("value")));
+        Assert.Equal("true", page.Find($"[data-color={color}]").GetAttribute("aria-pressed"));
+        Assert.DoesNotContain("PUT api/me/jersey", Api.Routes); // kendiliğinden kaydedilmez
+    }
+
     [Fact]
     public void Saving_SendsBoth_AndGoesBackToTheProfile()
     {
