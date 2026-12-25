@@ -26,6 +26,11 @@ internal sealed class FakeMatchScheduleQueries : IMatchScheduleQueries
     public Task<WeeklyPlan?> GetWeeklyPlanAsync(Guid matchId, CancellationToken cancellationToken) =>
         Task.FromResult(Plans.GetValueOrDefault(matchId));
 
+    public List<Guid> RosterReminderDue { get; } = [];
+
+    public Task<IReadOnlyList<Guid>> ListRosterReminderDueAsync(DateTimeOffset now, DateTimeOffset until, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Guid>>(RosterReminderDue);
+
     public Task<IReadOnlyList<Guid>> ListReminderDueAsync(DateTimeOffset now, DateTimeOffset until, CancellationToken cancellationToken)
     {
         AskedReminders = (now, until);

@@ -26,7 +26,7 @@ public sealed class GetSuspensionPreviewHandler(ISuspensionStore suspensions, IA
         EnsureCanSuspend(subject.IsDeleted, subject.IsSuspended);
 
         var plan = await deletions.GetPreviewAsync(query.UserId, timeProvider.GetUtcNow(), cancellationToken);
-        return new SuspensionPreview(subject.UserId, subject.FullName, subject.OpenReports, plan.Organized.Count, plan.Joined.Count);
+        return new SuspensionPreview(subject.UserId, subject.FullName, subject.OpenReports, plan.Organized.Count, plan.Joined.Count + plan.HandedOver.Count);
     }
 
     internal static void EnsureCanSuspend(bool deleted, bool suspended)
@@ -70,7 +70,8 @@ public sealed class SuspendUserHandler(
     ISuspensionMailer mailer,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
-    IAdminActionLog actions)
+    IAdminActionLog actions,
+    Squads.SquadDepartures departures)
 {
     public async Task<SuspendUserResult> HandleAsync(SuspendUserCommand command, CancellationToken cancellationToken)
     {
@@ -95,9 +96,12 @@ public sealed class SuspendUserHandler(
 
             var now = timeProvider.GetUtcNow();
             var plan = await deletions.GetPreviewAsync(command.UserId, now, ct);
+            var squadIds = await departures.LockAsync(command.UserId, ct);
             var locked = await matches.GetManyForUpdateAsync(plan.MatchIdsToLock, ct);
+            // Karar 42: üyelik kalır (askı kalkınca döner), kaptanlık ve yardımcılık geçer.
+            var squads = await departures.DepartAsync(command.UserId, squadIds, keepMembership: true, now, ct);
             var pending = await requests.GetPendingOfPlayerAsync(command.UserId, plan.MatchIdsToLock, ct);
-            var outcome = AccountDeletion.Apply(command.UserId, locked, pending, now);
+            var outcome = AccountDeletion.Apply(command.UserId, locked, pending, now, squads);
 
             var profile = await profiles.GetAsync(command.UserId, ct) ?? throw PlayerErrors.NotFound();
             var open = await reports.GetOpenAboutAsync(command.UserId, ct);

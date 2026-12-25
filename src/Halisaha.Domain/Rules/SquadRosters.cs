@@ -127,9 +127,9 @@ public static class SquadRosters
         ArgumentNullException.ThrowIfNull(match);
         ArgumentNullException.ThrowIfNull(squad);
         EnsureSameSquad(match, squad);
-        if (!match.IsOrganizer(actorId))
+        if (!match.IsOrganizer(actorId) && (squad.IsClosed || squad.CaptainId != actorId))
         {
-            squad.EnsureCaptain(actorId);
+            throw SquadErrors.NotCaptain();
         }
 
         match.EnsureOpenAndNotStarted(now);

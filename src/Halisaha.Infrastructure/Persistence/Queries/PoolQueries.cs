@@ -39,6 +39,7 @@ internal sealed class PoolQueries(HalisahaDbContext context, SuggestionQueries s
         // Katılınabilir: aramadaki tanım (MatchQueries.SearchAsync, SuggestionQueries.ListCandidatesAsync).
         var open = context.Matches
             .Where(m => m.Status == MatchStatus.Open
+                        && m.IsListed
                         && m.StartsAt > now
                         && m.Capacity > m.Guests.Count() + m.Participations.Count()
                         && m.Venue!.IsActive

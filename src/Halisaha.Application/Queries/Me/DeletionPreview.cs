@@ -19,12 +19,18 @@ public sealed record DeletionPreview(
     IReadOnlyList<DeletionRequest> PendingRequests,
     int PlayedMatches)
 {
+    /// <summary>Karar 42: organizatörü olduğu takım maçları; iptal olmaz, takımın başka bir yöneticisine geçer.</summary>
+    public IReadOnlyList<DeletionMatch> HandedOver { get; init; } = [];
+
+    /// <summary>Başkasına geçecek kaptanlıklar: takımların adları.</summary>
+    public IReadOnlyList<string> CaptainOf { get; init; } = [];
+
     public int PendingApplications => PendingRequests.Count(r => r.IsApplication);
 
     public int PendingInvitations => PendingRequests.Count(r => !r.IsApplication);
 
     public IReadOnlyList<Guid> MatchIdsToLock =>
-        [.. Organized.Select(m => m.MatchId).Concat(Joined.Select(m => m.MatchId)).Concat(PendingRequests.Select(r => r.MatchId)).Distinct().Order()];
+        [.. Organized.Select(m => m.MatchId).Concat(Joined.Select(m => m.MatchId)).Concat(HandedOver.Select(m => m.MatchId)).Concat(PendingRequests.Select(r => r.MatchId)).Distinct().Order()];
 }
 
 public sealed record GetDeletionPreviewQuery(Guid ActorId);

@@ -66,6 +66,14 @@ public sealed class NotificationCleanupService(IServiceScopeFactory scopes, ILog
             {
                 logger.LogInformation("Deleted {Count} venue suggestions and admin actions past their retention.", adminData);
             }
+
+            // Karar 42: "var mısın?" cevapları (maçtan 30 gün), bitmiş takım davetleri ve bağlantılar, incelenmiş takım bildirimleri.
+            var squadData = await scope.ServiceProvider.GetRequiredService<Halisaha.Application.Commands.Squads.CleanUpSquadDataHandler>()
+                .HandleAsync(cancellationToken);
+            if (squadData > 0)
+            {
+                logger.LogInformation("Deleted {Count} team answers, invitations, links and reports past their retention.", squadData);
+            }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

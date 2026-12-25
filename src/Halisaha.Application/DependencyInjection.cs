@@ -228,6 +228,39 @@ public static class DependencyInjection
         services.AddScoped<Queries.Friends.ListReportsHandler>();
         services.AddScoped<Queries.Friends.CountOpenFriendRequestsHandler>();
 
+        // Kalıcı takım (Karar 42).
+        services.AddScoped<Commands.Squads.SquadSteps>();
+        services.AddScoped<Commands.Squads.SquadDepartures>();
+        services.AddScoped<Commands.Squads.CreateSquadHandler>();
+        services.AddScoped<Commands.Squads.EditSquadHandler>();
+        services.AddScoped<Commands.Squads.CloseSquadHandler>();
+        services.AddScoped<Commands.Squads.LeaveSquadHandler>();
+        services.AddScoped<Commands.Squads.RemoveSquadMemberHandler>();
+        services.AddScoped<Commands.Squads.SetDeputyHandler>();
+        services.AddScoped<Commands.Squads.TransferCaptaincyHandler>();
+        services.AddScoped<Commands.Squads.CreateSquadLinkHandler>();
+        services.AddScoped<Commands.Squads.RevokeSquadLinkHandler>();
+        services.AddScoped<Commands.Squads.JoinSquadByLinkHandler>();
+        services.AddScoped<Commands.Squads.InviteToSquadHandler>();
+        services.AddScoped<Commands.Squads.WithdrawSquadInvitationHandler>();
+        services.AddScoped<Commands.Squads.AnswerSquadInvitationHandler>();
+        services.AddScoped<IValidator<Commands.Squads.AnswerSquadMatchCommand>, Commands.Squads.AnswerSquadMatchCommandValidator>();
+        services.AddScoped<Commands.Squads.AnswerSquadMatchHandler>();
+        services.AddScoped<IValidator<Commands.Squads.AnnounceSquadRosterCommand>, Commands.Squads.AnnounceSquadRosterCommandValidator>();
+        services.AddScoped<Commands.Squads.AnnounceSquadRosterHandler>();
+        services.AddScoped<Commands.Squads.HandOverMatchHandler>();
+        services.AddScoped<Commands.Squads.SendRosterRemindersHandler>();
+        services.AddScoped<Commands.Squads.CleanUpSquadDataHandler>();
+        services.AddScoped<Commands.Squads.ReportSquadHandler>();
+        services.AddScoped<Commands.Squads.ModerateSquadHandler>();
+        services.AddScoped<Queries.Squads.ListMySquadsHandler>();
+        services.AddScoped<Queries.Squads.GetSquadHandler>();
+        services.AddScoped<Queries.Squads.GetSquadLinkHandler>();
+        services.AddScoped<Queries.Squads.PreviewSquadLinkHandler>();
+        services.AddScoped<Queries.Squads.GetSquadRosterHandler>();
+        services.AddScoped<Queries.Squads.ListReportedSquadsHandler>();
+        services.AddScoped<Queries.Me.GetHomeHandler>();
+
         return services;
     }
 }

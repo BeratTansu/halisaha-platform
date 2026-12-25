@@ -33,7 +33,7 @@ public class OrganizeMatchHandlerTests
     [Fact]
     public async Task Leave_RemovesThePlayer_InsideTheLockedTransaction()
     {
-        await new LeaveMatchHandler(_matches, _unitOfWork, _clock).HandleAsync(new LeaveMatchCommand(Mert, _match.Id), CancellationToken.None);
+        await new LeaveMatchHandler(_matches, _unitOfWork, _clock, new FakeSquadRepository()).HandleAsync(new LeaveMatchCommand(Mert, _match.Id), CancellationToken.None);
 
         Assert.False(_match.IsParticipant(Mert));
         Assert.Equal(["uow.begin", "matches.lock (in transaction)", "uow.commit"], _log.Calls);
@@ -43,7 +43,7 @@ public class OrganizeMatchHandlerTests
     public async Task Leave_TheOrganizer_Is409_HeCancelsInstead()
     {
         var exception = await Assert.ThrowsAsync<DomainException>(() =>
-            new LeaveMatchHandler(_matches, _unitOfWork, _clock).HandleAsync(new LeaveMatchCommand(Ahmet, _match.Id), CancellationToken.None));
+            new LeaveMatchHandler(_matches, _unitOfWork, _clock, new FakeSquadRepository()).HandleAsync(new LeaveMatchCommand(Ahmet, _match.Id), CancellationToken.None));
 
         Assert.Equal("match.organizer_cannot_withdraw", exception.Code);
     }
@@ -51,7 +51,7 @@ public class OrganizeMatchHandlerTests
     [Fact]
     public async Task Cancel_ByTheOrganizer_CancelsOnce_ASecondTimeIs409()
     {
-        var handler = new CancelMatchHandler(_matches, _unitOfWork, _clock);
+        var handler = new CancelMatchHandler(_matches, _unitOfWork, _clock, new FakeSquadRepository());
 
         await handler.HandleAsync(new CancelMatchCommand(Ahmet, _match.Id), CancellationToken.None);
         var again = await Assert.ThrowsAsync<DomainException>(() => handler.HandleAsync(new CancelMatchCommand(Ahmet, _match.Id), CancellationToken.None));
@@ -63,7 +63,7 @@ public class OrganizeMatchHandlerTests
     [Fact]
     public async Task Cancel_BySomeoneElse_Is403_AndUnknownMatchIs404()
     {
-        var handler = new CancelMatchHandler(_matches, _unitOfWork, _clock);
+        var handler = new CancelMatchHandler(_matches, _unitOfWork, _clock, new FakeSquadRepository());
 
         var byMert = await Assert.ThrowsAsync<DomainException>(() => handler.HandleAsync(new CancelMatchCommand(Mert, _match.Id), CancellationToken.None));
         var unknown = await Assert.ThrowsAsync<DomainException>(() => handler.HandleAsync(new CancelMatchCommand(Ahmet, Guid.NewGuid()), CancellationToken.None));

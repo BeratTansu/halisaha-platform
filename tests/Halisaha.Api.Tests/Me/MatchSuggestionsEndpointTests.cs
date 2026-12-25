@@ -60,7 +60,7 @@ public sealed class MatchSuggestionsEndpointTests(ApiFixture fixture) : IAsyncLi
         // Biçim: arama satırının aynısı + gerekçe; puan yok.
         Assert.Equal(["match", "reasons"], items[0].EnumerateObject().Select(p => p.Name).Order());
         Assert.Equal(
-            ["capacity", "distanceKm", "friends", "id", "missingPlayers", "myStatus", "pricePerPlayer", "startsAt", "teamSize", "type", "venue"],
+            ["capacity", "distanceKm", "friends", "id", "missingPlayers", "myStatus", "pricePerPlayer", "squad", "startsAt", "teamSize", "tempo", "type", "venue"],
             items[0].GetProperty("match").EnumerateObject().Select(p => p.Name).Order());
     }
 

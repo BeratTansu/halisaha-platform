@@ -231,6 +231,9 @@ public class DependencyInjectionTests
         services.AddScoped<ISuspensionStore, FakeSuspensionStore>();
         services.AddScoped<IAvailabilityRepository, FakeAvailabilityRepository>();
         services.AddScoped<IPoolQueries, FakePoolQueries>();
+        services.AddScoped<ISquadRepository>(_ => new FakeSquadRepository());
+        services.AddScoped<ISquadQueries, FakeSquadQueries>();
+        services.AddSingleton<Halisaha.Application.Abstractions.Squads.ISquadLinkTokens, FakeSquadLinkTokens>();
         services.AddScoped<Halisaha.Application.Abstractions.Listings.IListingParser, FakeListingParser>();
         services.AddSingleton<Halisaha.Application.Abstractions.Listings.IListingParseBudget, FakeListingParseBudget>();
         services.AddSingleton<Halisaha.Application.Abstractions.Email.IPasswordResetThrottle, FakePasswordResetThrottle>();

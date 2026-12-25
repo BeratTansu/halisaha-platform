@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Halisaha.Application.Abstractions.Friends;
+using Halisaha.Application.Abstractions.Squads;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.WebUtilities;
 
@@ -10,9 +11,16 @@ namespace Halisaha.Infrastructure.Friends;
 /// belirteciyle aynı anahtar deposu, ayrı amaç). Veritabanında belirteç yok: tabloyu okuyan biri bağlantı adresi üretemez.
 /// Süre ve iptal belirteçte değil satırda: iptal edilen bağlantının eski belirteçleri de geçersiz olur.
 /// </summary>
-internal sealed class FriendLinkTokens(IDataProtectionProvider dataProtection) : IFriendLinkTokens
+internal sealed class FriendLinkTokens(IDataProtectionProvider dataProtection)
+    : LinkTokens(dataProtection, "Halisaha.Friends.InviteLink.v1"), IFriendLinkTokens;
+
+/// <summary>Takım davet bağlantısı (Karar 42-3): aynı yöntem, ayrı amaç.</summary>
+internal sealed class SquadLinkTokens(IDataProtectionProvider dataProtection)
+    : LinkTokens(dataProtection, "Halisaha.Squads.InviteLink.v1"), ISquadLinkTokens;
+
+internal abstract class LinkTokens(IDataProtectionProvider dataProtection, string purpose)
 {
-    private readonly IDataProtector _protector = dataProtection.CreateProtector("Halisaha.Friends.InviteLink.v1");
+    private readonly IDataProtector _protector = dataProtection.CreateProtector(purpose);
 
     public string Issue(Guid linkId) => WebEncoders.Base64UrlEncode(_protector.Protect(linkId.ToByteArray()));
 

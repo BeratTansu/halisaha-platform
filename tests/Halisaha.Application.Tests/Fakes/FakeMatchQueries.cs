@@ -87,7 +87,7 @@ public sealed class FakeMatchQueries : IMatchQueries
     public (SearchArea Area, DateTimeOffset Now, DateTimeOffset Until)? ReceivedCount { get; private set; }
 
     public Task<IReadOnlyList<MatchStartCount>> CountStartsAsync(
-        SearchArea area, DateTimeOffset now, DateTimeOffset until, CancellationToken cancellationToken)
+        SearchArea area, DateTimeOffset now, DateTimeOffset until, Halisaha.Domain.Enums.Tempo? tempo, CancellationToken cancellationToken)
     {
         ReceivedCount = (area, now, until);
         return Task.FromResult<IReadOnlyList<MatchStartCount>>(Starts);

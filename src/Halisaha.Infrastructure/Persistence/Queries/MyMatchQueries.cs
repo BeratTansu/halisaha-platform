@@ -80,7 +80,9 @@ internal sealed class MyMatchQueries(HalisahaDbContext context) : IMyMatchQuerie
                 x.match.OrganizerUserId == playerId
                     ? context.MatchRequests.Count(r => r.MatchId == x.match.Id
                         && r.Type == RequestType.Application && r.Status == RequestStatus.Pending)
-                    : 0));
+                    : 0,
+                context.Squads.Where(s => s.Id == x.match.SquadId)
+                    .Select(s => new Halisaha.Application.Queries.Squads.SquadBadge(s.Id, s.Name, s.Color)).FirstOrDefault()));
     }
 
     // UNION ALL'un iki kolu aynı şekli taşır; maç bilgisi birleşimden sonra bir kez eklenir. Kurucu değil nesne

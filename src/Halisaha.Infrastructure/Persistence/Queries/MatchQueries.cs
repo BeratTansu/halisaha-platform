@@ -60,13 +60,23 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                  context.MatchRequests.Any(r => r.MatchId == match.Id && r.PlayerId == viewerId
                      && r.Type == RequestType.Application && r.Status == RequestStatus.Rejected),
                  match.Participations.Any(p => p.PlayerId == viewerId && p.Attendance == Attendance.Present),
-                 context.MatchRequests.Any(r => r.MatchId == match.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Removed)),
+                 context.MatchRequests.Any(r => r.MatchId == match.Id && r.PlayerId == viewerId && r.Status == RequestStatus.Removed),
+                 match.IsListed),
              context.ActivePlayerProfiles.Any(p => p.UserId == viewerId),
              match.CompletedAt)
          {
              // Dilim 22: açıklanmış MVP'ler; üyenin adı kullanıcı tablosundan (silinmişse anonim), +1'inki maçtan.
              MvpRevealedAt = match.MvpRevealedAt,
              PricePerPlayer = match.PricePerPlayer,
+             Tempo = match.Tempo,
+             Squad = context.Squads.Where(s => s.Id == match.SquadId)
+                 .Select(s => new MatchSquadRow(
+                     s.Id, s.Name, s.Color, match.RosterAnnouncedAt != null, match.IsListed,
+                     s.Members.Where(m => m.UserId == viewerId && s.ClosedAt == null).Select(m => (SquadRole?)m.Role).FirstOrDefault(),
+                     context.SquadAnswers.Where(a => a.MatchId == match.Id && a.PlayerId == viewerId).Select(a => (bool?)a.IsComing).FirstOrDefault(),
+                     context.SquadAnswers.Count(a => a.MatchId == match.Id && a.IsComing),
+                     s.Members.Count() - context.SquadAnswers.Count(a => a.MatchId == match.Id)))
+                 .FirstOrDefault(),
              RepeatsWeekly = match.RepeatsWeekly,
              NextWeekOpened = match.NextOpenedAt != null,
              UnansweredCalls = context.MatchRequests.Count(r => r.MatchId == match.Id
@@ -248,12 +258,14 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
     {
         var viewerId = criteria.ViewerId;
         var heldAfter = criteria.Now + WeeklyMatches.SpotsHeldUntil;
-        var located = Locate(Joinable(criteria.Now, criteria.From, criteria.Until), criteria.Area);
+        var located = Locate(Joinable(criteria.Now, criteria.From, criteria.Until, criteria.Tempo), criteria.Area);
 
-        // Uzaklığı olan arama yakından uzağa, ötekiler en erkenden.
+        // Tempo seçildiyse (Karar 42) önce o tempodakiler, temposu yazılmamışlar en sonda. Uzaklığı olan arama yakından uzağa, ötekiler
+        // en erkenden.
+        var untaggedLast = criteria.Tempo is not null;
         var ordered = criteria.Area is NearPoint or AroundDistrict
-            ? located.OrderBy(x => x.Km).ThenBy(x => x.Match.StartsAt).ThenBy(x => x.Match.Id)
-            : located.OrderBy(x => x.Match.StartsAt).ThenBy(x => x.Match.Id);
+            ? located.OrderBy(x => untaggedLast && x.Match.Tempo == null).ThenBy(x => x.Km).ThenBy(x => x.Match.StartsAt).ThenBy(x => x.Match.Id)
+            : located.OrderBy(x => untaggedLast && x.Match.Tempo == null).ThenBy(x => x.Match.StartsAt).ThenBy(x => x.Match.Id);
 
         // Projeksiyon satır içinde yazılır: bir yardımcı metoda (Row(m)) verilseydi EF onu SQL'e çeviremez, maçı
         // belleğe çekip metodu C#'ta çalıştırırdı; yüklenmemiş kadronun Count()'u sessizce 0 olurdu.
@@ -281,6 +293,9 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
                         && r.Status == RequestStatus.Removed)))
             {
                 PricePerPlayer = x.Match.PricePerPlayer,
+                Tempo = x.Match.Tempo,
+                Squad = context.Squads.Where(s => s.Id == x.Match.SquadId)
+                    .Select(s => new Halisaha.Application.Queries.Squads.SquadBadge(s.Id, s.Name, s.Color)).FirstOrDefault(),
                 HeldSpots = x.Match.StartsAt > heldAfter
                     ? context.MatchRequests.Count(r => r.MatchId == x.Match.Id && r.Source == RequestSource.Weekly && r.Status == RequestStatus.Pending)
                     : 0,
@@ -289,10 +304,10 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
     }
 
     public async Task<IReadOnlyList<MatchStartCount>> CountStartsAsync(
-        SearchArea area, DateTimeOffset now, DateTimeOffset until, CancellationToken cancellationToken)
+        SearchArea area, DateTimeOffset now, DateTimeOffset until, Tempo? tempo, CancellationToken cancellationToken)
     {
         var heldAfter = now + WeeklyMatches.SpotsHeldUntil;
-        return await Locate(Joinable(now, from: null, until), area)
+        return await Locate(Joinable(now, from: null, until, tempo), area)
             .Select(x => new
             {
                 x.Match.StartsAt,
@@ -320,17 +335,23 @@ internal sealed class MatchQueries(HalisahaDbContext context) : IMatchQueries
     /// kimseyi yönlendirmeyiz. Dilim 35: haftalık soruya cevap bekleyenin yeri maça 48 saat kalana dek dolu sayılır
     /// (WeeklyMatches.AreSpotsHeld'in SQL'i). Liste ve gün sayıları (Dilim 34) aynı tanımı kullanır: çipteki sayı listedekiyle aynı.
     /// </summary>
-    private IQueryable<Match> Joinable(DateTimeOffset now, DateTimeOffset? from, DateTimeOffset? until)
+    private IQueryable<Match> Joinable(DateTimeOffset now, DateTimeOffset? from, DateTimeOffset? until, Tempo? tempo)
     {
         var heldAfter = now + WeeklyMatches.SpotsHeldUntil;
         var joinable = context.Matches.Where(m =>
             m.Status == MatchStatus.Open
+            && m.IsListed // Karar 42: takım maçı, yönetici boş yeri ilana çıkarana kadar görünmez
             && m.StartsAt > now
             && m.Capacity > m.Guests.Count() + m.Participations.Count()
                 + (m.StartsAt > heldAfter
                     ? context.MatchRequests.Count(r => r.MatchId == m.Id && r.Source == RequestSource.Weekly && r.Status == RequestStatus.Pending)
                     : 0)
             && m.Venue!.IsActive);
+
+        if (tempo is { } wanted)
+        {
+            joinable = joinable.Where(m => m.Tempo == wanted || m.Tempo == null);
+        }
 
         if (from is { } start)
         {

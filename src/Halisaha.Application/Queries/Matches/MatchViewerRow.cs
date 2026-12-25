@@ -18,7 +18,8 @@ public sealed record MatchViewerRow(
     RequestType? PendingRequestType,
     bool ApplicationRejected,
     bool IsPresent = false,
-    bool RemovedFromRoster = false)
+    bool RemovedFromRoster = false,
+    bool IsListed = true)
 {
     public ViewerFacts ToFacts() => new(
         IsOrganizer,
@@ -26,5 +27,6 @@ public sealed record MatchViewerRow(
         PendingRequestId is { } id && PendingRequestType is { } type ? new PendingRequestFact(id, type) : null,
         ApplicationRejected,
         IsPresent,
-        RemovedFromRoster);
+        RemovedFromRoster,
+        IsListed);
 }

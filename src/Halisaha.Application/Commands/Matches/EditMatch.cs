@@ -8,7 +8,8 @@ namespace Halisaha.Application.Commands.Matches;
 
 /// <summary>Organizatör maçı düzenler (Dilim 38), tam güncelleme: gönderilmeyen açıklama ve ücret boşalır.</summary>
 public sealed record EditMatchCommand(
-    Guid ActorId, Guid MatchId, int VenueId, DateTimeOffset? StartsAt, string? Description, int? PricePerPlayer)
+    Guid ActorId, Guid MatchId, int VenueId, DateTimeOffset? StartsAt, string? Description, int? PricePerPlayer,
+    Domain.Enums.Tempo? Tempo = null)
 {
     private bool PrintMembers(StringBuilder builder)
     {
@@ -36,7 +37,8 @@ public sealed class EditMatchHandler(
     IMatchRepository matches,
     IMatchRequestRepository requests,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ISquadRepository squads)
 {
     public async Task HandleAsync(EditMatchCommand command, CancellationToken cancellationToken)
     {
@@ -55,9 +57,20 @@ public sealed class EditMatchHandler(
                 }
             }
 
+            // Karar 42: takım maçında "varım" diyenler de eski saate göre söz vermişti; takımın öteki maçına da 2 saatten yakın olamaz.
+            var waiting = await requests.GetPendingPlayerIdsAsync(command.MatchId, ct);
+            if (match.SquadId is { } squadId)
+            {
+                waiting = [.. waiting.Union(await squads.ListComingAsync(match.Id, ct))];
+                if (command.StartsAt!.Value != match.StartsAt
+                    && await squads.HasMatchNearAsync(squadId, command.StartsAt.Value, SquadRosters.MinGap, match.Id, ct))
+                {
+                    throw Domain.Errors.SquadErrors.MatchTooClose();
+                }
+            }
+
             match.Edit(
-                command.ActorId, command.VenueId, command.StartsAt!.Value, command.Description, command.PricePerPlayer,
-                await requests.GetPendingPlayerIdsAsync(command.MatchId, ct), now);
+                command.ActorId, command.VenueId, command.StartsAt!.Value, command.Description, command.PricePerPlayer, waiting, now, command.Tempo);
         });
     }
 }

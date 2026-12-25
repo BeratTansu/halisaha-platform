@@ -35,7 +35,8 @@ public sealed class OpenWeeklyMatchesHandler(
     IMatchRequestRepository requests,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider,
-    ILogger<OpenWeeklyMatchesHandler> logger)
+    ILogger<OpenWeeklyMatchesHandler> logger,
+    ISquadRepository squads)
 {
     /// <returns>Açılan maç sayısı.</returns>
     public async Task<int> HandleAsync(CancellationToken cancellationToken)
@@ -60,8 +61,44 @@ public sealed class OpenWeeklyMatchesHandler(
         return opened;
     }
 
+    /// <summary>
+    /// Karar 42: takım maçı. Eski kadroya değil bütün takıma sorulur. Takım kapandıysa ya da organizatör artık yönetici değilse tekrar durur.
+    /// </summary>
+    private async Task<bool> OpenForSquadAsync(Guid matchId, Guid squadId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var opened = false;
+        await unitOfWork.ExecuteInTransactionAsync(async ct =>
+        {
+            var plan = await schedule.GetWeeklyPlanAsync(matchId, ct) ?? throw MatchQueryErrors.NotFound();
+            var organizerIsActive = await profiles.LockAsync(plan.OrganizerId, ct) == ProfileLockState.Active;
+            await squads.LockAsync([squadId], ct);
+            var match = await matches.GetForUpdateAsync(matchId, ct) ?? throw MatchQueryErrors.NotFound();
+            var squad = await squads.GetAsync(squadId, ct);
+            if (!organizerIsActive || !plan.VenueIsActive || squad is null || squad.IsClosed || !squad.IsManager(plan.OrganizerId))
+            {
+                match.StopRepeating(tellOrganizer: organizerIsActive, now);
+                return;
+            }
+
+            if (match.OpenNextWeek(now) is not { } next)
+            {
+                return;
+            }
+
+            SquadRosters.Open(next, squad, [.. await squads.ListActiveMembersAsync(squadId, ct)], now);
+            matches.Add(next);
+            opened = true;
+        }, cancellationToken);
+        return opened;
+    }
+
     private async Task<bool> OpenAsync(Guid matchId, DateTimeOffset now, CancellationToken cancellationToken)
     {
+        if (await squads.GetSquadIdOfMatchAsync(matchId, cancellationToken) is { } squadId)
+        {
+            return await OpenForSquadAsync(matchId, squadId, now, cancellationToken);
+        }
+
         var opened = false;
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {

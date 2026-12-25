@@ -56,6 +56,7 @@ internal sealed class SuggestionQueries(HalisahaDbContext context) : ISuggestion
         var heldAfter = now + Domain.Rules.WeeklyMatches.SpotsHeldUntil;
         var matches = context.Matches
             .Where(m => m.Status == MatchStatus.Open
+                        && m.IsListed
                         && m.StartsAt > now
                         && m.Capacity > m.Guests.Count() + m.Participations.Count()
                             + (m.StartsAt > heldAfter
@@ -118,6 +119,9 @@ internal sealed class SuggestionQueries(HalisahaDbContext context) : ISuggestion
                 DistrictName = m.Venue.District!.Name,
                 m.Venue.District.ProvinceId,
                 m.PricePerPlayer,
+                m.Tempo,
+                Squad = context.Squads.Where(s => s.Id == m.SquadId)
+                    .Select(s => new Halisaha.Application.Queries.Squads.SquadBadge(s.Id, s.Name, s.Color)).FirstOrDefault(),
                 HeldSpots = heldAfter != null && m.StartsAt > heldAfter
                     ? context.MatchRequests.Count(r => r.MatchId == m.Id && r.Source == RequestSource.Weekly && r.Status == RequestStatus.Pending)
                     : 0,
@@ -130,6 +134,8 @@ internal sealed class SuggestionQueries(HalisahaDbContext context) : ISuggestion
             r.VenueId, r.VenueName, r.DistrictId, r.DistrictName, r.ProvinceId)
         {
             PricePerPlayer = r.PricePerPlayer,
+            Tempo = r.Tempo,
+            Squad = r.Squad,
             HeldSpots = r.HeldSpots,
         })];
     }

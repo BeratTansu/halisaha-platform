@@ -110,5 +110,7 @@ public sealed class SuggestMatchesHandler(
         MyStatus: null)
     {
         PricePerPlayer = match.PricePerPlayer,
+        Tempo = match.Tempo,
+        Squad = match.Squad,
     };
 }

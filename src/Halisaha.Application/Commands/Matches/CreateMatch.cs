@@ -23,7 +23,9 @@ public sealed record CreateMatchCommand(
     string? Description,
     IReadOnlyList<GuestInput?>? Guests = null,
     int? PricePerPlayer = null,
-    bool RepeatsWeekly = false)
+    bool RepeatsWeekly = false,
+    Tempo? Tempo = null,
+    Guid? SquadId = null)
 {
     /// <summary>Dilim 17: +1'ler listeyle (sayı yerine). Liste yoksa <see cref="ExternalPlayerCount"/> kadar adsız +1.</summary>
     public IReadOnlyList<GuestEntry> GuestEntries => [.. (Guests ?? []).Select(g => g!.ToEntry())];
@@ -66,7 +68,8 @@ public sealed class CreateMatchHandler(
     IVenueQueries venues,
     IMatchRepository matches,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    ISquadRepository squads)
 {
     /// <returns>Yeni maçın Id'si (domain üretir).</returns>
     public async Task<Guid> HandleAsync(CreateMatchCommand command, CancellationToken cancellationToken)
@@ -114,7 +117,8 @@ public sealed class CreateMatchHandler(
                 command.ExternalPlayerCount,
                 command.Description,
                 timeProvider.GetUtcNow(),
-                command.PricePerPlayer)
+                command.PricePerPlayer,
+                command.Tempo)
             : Match.Create(
                 command.ActorId,
                 command.VenueId,
@@ -124,7 +128,8 @@ public sealed class CreateMatchHandler(
                 command.GuestEntries,
                 command.Description,
                 timeProvider.GetUtcNow(),
-                command.PricePerPlayer);
+                command.PricePerPlayer,
+                command.Tempo);
 
         if (command.RepeatsWeekly)
         {
@@ -133,12 +138,33 @@ public sealed class CreateMatchHandler(
 
         // 5. Kayıt. Yeni maçı henüz kimse göremediği için kilit gerekmez (Karar 10'daki kilit, var olan maçı
         //    değiştiren komutlar için).
-        await unitOfWork.ExecuteInTransactionAsync(_ =>
+        await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
+            if (command.SquadId is { } squadId)
+            {
+                await OpenForSquadAsync(match, squadId, ct);
+            }
+
             matches.Add(match);
-            return Task.CompletedTask;
         }, cancellationToken);
 
         return match.Id;
+    }
+
+    /// <summary>
+    /// Karar 42: takım maçı. Takım kilitlenir: aynı anda açılan iki maç "arada 2 saat" kuralını birlikte aşamaz. 404 <c>squad.not_found</c> (üye
+    /// değil), 403 <c>squad.not_manager</c>, 409 <c>squad.match_too_close</c>.
+    /// </summary>
+    private async Task OpenForSquadAsync(Match match, Guid squadId, CancellationToken cancellationToken)
+    {
+        await squads.LockAsync([squadId], cancellationToken);
+        var squad = await squads.GetAsync(squadId, cancellationToken) ?? throw Domain.Errors.SquadErrors.NotFound();
+        squad.EnsureManager(match.OrganizerUserId);
+        if (await squads.HasMatchNearAsync(squadId, match.StartsAt, SquadRosters.MinGap, exceptMatchId: null, cancellationToken))
+        {
+            throw Domain.Errors.SquadErrors.MatchTooClose();
+        }
+
+        SquadRosters.Open(match, squad, [.. await squads.ListActiveMembersAsync(squadId, cancellationToken)], timeProvider.GetUtcNow());
     }
 }

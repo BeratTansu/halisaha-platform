@@ -261,7 +261,7 @@ public sealed class MatchSearchTests(PostgresFixture fixture) : IAsyncLifetime
     {
         using var scope = _services.CreateScope();
         return await scope.ServiceProvider.GetRequiredService<IMatchQueries>()
-            .CountStartsAsync(area, TestClock.Now, until, CancellationToken.None);
+            .CountStartsAsync(area, TestClock.Now, until, tempo: null, CancellationToken.None);
     }
 
     private async Task<DistrictCentre?> CentreAsync()

@@ -63,9 +63,11 @@ public sealed record MatchStartCount(DateTimeOffset StartsAt, int Matches, int M
 /// <param name="Now">"Başlamamış" bu ana göre; handler TimeProvider'dan verir, SQL'in kendi saati kullanılmaz.</param>
 /// <param name="Take">Bir sayfa + 1: fazladan gelen satır "sonraki sayfa var" demek (ayrı COUNT sorgusu yok).</param>
 /// <param name="ViewerId">Arayan: her satırda onun o maçla ilgili gerçekleri gelir (Dilim 13, rozet).</param>
+/// <param name="Tempo">Karar 42: bu tempodakiler ve temposu yazılmamışlar; yazılmamışlar en sonda.</param>
 /// <param name="From">Dilim 34, seçilen gün: bu andan (dahil) <paramref name="Until"/>'e (hariç) başlayanlar.</param>
 public sealed record MatchSearchCriteria(
-    SearchArea Area, DateTimeOffset Now, int Skip, int Take, Guid ViewerId, DateTimeOffset? From = null, DateTimeOffset? Until = null);
+    SearchArea Area, DateTimeOffset Now, int Skip, int Take, Guid ViewerId, DateTimeOffset? From = null, DateTimeOffset? Until = null,
+    Tempo? Tempo = null);
 
 /// <summary>Bir arama satırı, saklanan hâliyle. Eksik oyuncu handler'da domain formülüyle hesaplanır.</summary>
 /// <param name="DistanceKm">Yalnızca konumla aramada; ilçe aramasında <c>null</c>.</param>
@@ -83,6 +85,8 @@ public sealed record MatchSearchRow(
     MatchViewerRow Viewer)
 {
     public int? PricePerPlayer { get; init; }
+    public Tempo? Tempo { get; init; }
+    public Squads.SquadBadge? Squad { get; init; }
 
     /// <summary>Dilim 35: haftalık soruya cevap bekleyen kadro için tutulan yer; aramada boş sayılmaz.</summary>
     public int HeldSpots { get; init; }
@@ -109,6 +113,10 @@ public sealed record MatchSummaryResult(
 
     /// <summary>Dilim 34: kişi başı ücret, TL; yazılmadıysa <c>null</c>.</summary>
     public int? PricePerPlayer { get; init; }
+
+    /// <summary>Karar 42: maçın havası ve takım maçıysa takımı.</summary>
+    public Tempo? Tempo { get; init; }
+    public Squads.SquadBadge? Squad { get; init; }
 }
 
 /// <summary>
@@ -155,13 +163,14 @@ public sealed record SearchMatchesQuery(
     int? DistrictId,
     int? Page,
     int? PageSize,
-    DateOnly? Day = null)
+    DateOnly? Day = null,
+    Tempo? Tempo = null)
 {
     // Konum kişisel veri (envanter: "arama konumu saklanmaz, loglanmaz"). ToString'de görünmez.
     private bool PrintMembers(StringBuilder builder)
     {
         builder.Append($"ActorId = {ActorId}, Latitude = ***, Longitude = ***, RadiusKm = {RadiusKm}, ");
-        builder.Append($"DistrictId = {DistrictId}, Page = {Page}, PageSize = {PageSize}, Day = {Day:yyyy-MM-dd}");
+        builder.Append($"DistrictId = {DistrictId}, Page = {Page}, PageSize = {PageSize}, Day = {Day:yyyy-MM-dd}, Tempo = {Tempo}");
         return true;
     }
 }
@@ -189,6 +198,7 @@ public sealed class SearchMatchesQueryValidator : AbstractValidator<SearchMatche
             .GreaterThan(0);
 
         RuleFor(q => q.Page).InclusiveBetween(1, MatchSearchLimits.MaxPage);
+        RuleFor(q => q.Tempo).IsInEnum();
         RuleFor(q => q.PageSize).InclusiveBetween(1, MatchSearchLimits.MaxPageSize);
     }
 }
@@ -231,14 +241,15 @@ public sealed class SearchMatchesHandler(
             Take: pageSize + 1,
             ViewerId: query.ActorId,
             From: query.Day is { } first ? StartOf(first) : null,
-            Until: query.Day is { } last ? StartOf(last.AddDays(1)) : null);
+            Until: query.Day is { } last ? StartOf(last.AddDays(1)) : null,
+            Tempo: query.Tempo);
 
         var rows = await matches.SearchAsync(criteria, cancellationToken);
         var hasMore = rows.Count > pageSize;
         var items = rows.Take(pageSize).Select(Summary).ToList();
 
         // Çipler ve yakın ilçeler yalnızca ilk sayfada (Dilim 34): "daha fazla" onları yeniden istemez.
-        var days = page == 1 ? await DaysAsync(area, now, today, cancellationToken) : null;
+        var days = page == 1 ? await DaysAsync(area, now, today, query.Tempo, cancellationToken) : null;
         var nearby = page == 1 && !hasMore && items.Count < MatchSearchLimits.FewMatches && area is InDistrict district
             ? await NearbyAsync(district.DistrictId, criteria, cancellationToken)
             : null;
@@ -257,9 +268,9 @@ public sealed class SearchMatchesHandler(
 
     /// <summary>Seçili günden bağımsız: "Yarın 5" yazan çip, bugün seçiliyken de 5 der.</summary>
     private async Task<IReadOnlyList<MatchDayCount>> DaysAsync(
-        SearchArea area, DateTimeOffset now, DateOnly today, CancellationToken cancellationToken)
+        SearchArea area, DateTimeOffset now, DateOnly today, Tempo? tempo, CancellationToken cancellationToken)
     {
-        var starts = await matches.CountStartsAsync(area, now, StartOf(today.AddDays(MatchSearchLimits.DayChips)), cancellationToken);
+        var starts = await matches.CountStartsAsync(area, now, StartOf(today.AddDays(MatchSearchLimits.DayChips)), tempo, cancellationToken);
 
         return [.. starts
             .GroupBy(s => AvailabilityClock.Today(s.StartsAt))
@@ -309,6 +320,8 @@ public sealed class SearchMatchesHandler(
         MyStatus(row.Viewer))
     {
         PricePerPlayer = row.PricePerPlayer,
+        Tempo = row.Tempo,
+        Squad = row.Squad,
     };
 
     /// <summary>Sıralama kuralı domain'de tek yerde; burada yalnızca rozetsiz ilişkiler <c>null</c>'a çevrilir.</summary>

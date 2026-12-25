@@ -42,9 +42,11 @@ public class DeleteAccountHandlerTests
         _profiles.Stored[Mert] = _mertsProfile;
     }
 
+    private readonly FakeSquadRepository _squads = new();
+
     private DeleteAccountHandler Handler => new(
         new DeleteAccountCommandValidator(), _users, _identity, _deletions, _matches, _requests, _profiles, _accounts, _sessions,
-        _unitOfWork, new FixedTimeProvider(Now));
+        _unitOfWork, new FixedTimeProvider(Now), new Halisaha.Application.Commands.Squads.SquadDepartures(_squads));
 
     private static DeleteAccountCommand Valid(string password = "halisaha1") => new(Mert, password);
 

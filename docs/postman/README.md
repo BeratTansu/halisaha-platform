@@ -1,6 +1,6 @@
 # Postman collection
 
-`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları → maç sonrası: oynanan kadro, özellik puanı, maçın oyuncusu → arkadaşlar, engelle ve bildir → kadro kartı ve askıya alma → müsaitlik ve havuz → forma → skor, gol ve asist → sohbet → sağlık kontrolü) ve hata durumlarını sırayla dener:
+`halisaha.postman_collection.json` API'nin uçtan uca akışını (kayıt → saha → maç → arama → başvuru → maç sonrası → davet ve listelerim → oturum → konumlar ve web uygulaması → maç ekranlarının alanları → organizatör ekranları → kadro düzeni ve +1'ler → profil, parola ve hesap silme → ilan çözümleme → öneri → bildirimler → profil soruları → maç sonrası: oynanan kadro, özellik puanı, maçın oyuncusu → arkadaşlar, engelle ve bildir → kadro kartı ve askıya alma → müsaitlik ve havuz → forma → skor, gol ve asist → sohbet → sağlık kontrolü → … → kalıcı takım) ve hata durumlarını sırayla dener:
 
 | # | İstek | Beklenen |
 |---|---|---|
@@ -364,6 +364,32 @@
 | 356 | Paylaşılan maçta yeni ücret | 250 |
 | 357 | Pozisyon seç, bilinmeyen | 400 |
 | 358 | Maçı iptal et (Ahmet) | 204 |
+| 359 | Takım kur, iki harfli ad (Ahmet) | 400 squad.invalid_name |
+| 360 | Takım kur (Ahmet) | 201 |
+| 361 | Takım, üye değil (Mert) | 404 squad.not_found |
+| 362 | Takım bağlantısı aç (Ahmet) | 201 |
+| 363 | Bağlantının takımı, girişsiz | 200 |
+| 364 | Bağlantıyla katıl (Mert) | 200 |
+| 365 | Takım sayfası (Mert, üye): oyuncu Id'leri yok | 200 |
+| 366 | Bağlantı aç (Mert, yönetici değil) | 403 squad.not_manager |
+| 367 | Takım maçı aç (Ahmet) | 201 |
+| 368 | Takım maçı aç, aynı saatte (Ahmet) | 409 squad.match_too_close |
+| 369 | Ana sayfa (Mert): "var mısın?" bekliyor | 200 |
+| 370 | Varım (Mert) | 204 |
+| 371 | Kadro seçme ekranı (Mert, yönetici değil) | 403 squad.not_manager |
+| 372 | Kadro seçme ekranı (Ahmet) | 200 |
+| 373 | Kadroyu açıkla, boş yerler ilanda (Ahmet) | 204 |
+| 374 | Maç (Mert): kadroda, takım bölümüyle | 200 |
+| 375 | Takımı kapat, yaklaşan maç var (Ahmet) | 409 squad.has_upcoming_match |
+| 376 | Takım adını bildir (Mert) | 204 |
+| 377 | Bildirilen takımlar (Mert, admin değil) | 403 auth.forbidden |
+| 378 | Bildirilen takımlar (admin) | 200 |
+| 379 | Takım adını sıfırla (admin) | 204 |
+| 380 | Takımlarım (Ahmet): ad sıfırlandı | 200 |
+| 381 | Mert'i takımdan çıkar (Ahmet) | 204 |
+| 382 | Kadro: Mert maçtan da çıktı | 200 |
+| 383 | Takım maçını iptal et (Ahmet) | 204 |
+| 384 | Takımı kapat (Ahmet) | 204 |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -470,3 +496,5 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Dilim 36b ve 36c: 332–347; her koşu bir öneri, bir kapalı saha ve işlem kaydı satırları bırakır.
 - Dilim 37 ve 38: 348–358; açtığı maçı iptal eder. Google'a gidiş ve dönüş burada denenmez (tarayıcı ve gerçek hesap ister):
   `GoogleSignInEndpointTests`. 349 kota harcar: bir çalıştırma artık giriş kotasından 20 istek kullanır, **iki çalıştırma arasında bir dakika bekle.**
+- Karar 42: 359–384 kalıcı takım; açtığı maçı iptal eder, takımı kapatır (satır silinmez). Bağlantı önizlemesi ve kabulü arkadaş
+  bağlantısının kotasından 2 istek harcar.

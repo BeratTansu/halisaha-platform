@@ -54,7 +54,7 @@ public interface IMatchQueries
     /// uygulamanın işi (saat dilimi SQL'e girmez); satır sayısı farklı başlama anı kadar. Tek SQL komutu.
     /// </summary>
     Task<IReadOnlyList<MatchStartCount>> CountStartsAsync(
-        SearchArea area, DateTimeOffset now, DateTimeOffset until, CancellationToken cancellationToken);
+        SearchArea area, DateTimeOffset now, DateTimeOffset until, Domain.Enums.Tempo? tempo, CancellationToken cancellationToken);
 
     /// <summary>
     /// Dilim 34 (yakın ilçeler): ilçenin aktif sahalarının ortalaması; ilçelerin kendi koordinatı yok. Aktif sahası yoksa <c>null</c>.

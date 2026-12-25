@@ -44,7 +44,7 @@ public sealed class NotificationsEndpointTests(ApiFixture fixture) : IAsyncLifet
         {
             var only = Assert.Single(list.RootElement.EnumerateArray());
             Assert.Equal(
-                ["actorId", "actorName", "createdAt", "id", "isRead", "matchId", "matchStartsAt", "type", "venueName"],
+                ["actorId", "actorName", "createdAt", "id", "isRead", "matchId", "matchStartsAt", "squadId", "squadName", "type", "venueName"],
                 only.EnumerateObject().Select(p => p.Name).Order());
             Assert.Equal(
                 ("ApplicationReceived", "Mert K.", matchId, false),

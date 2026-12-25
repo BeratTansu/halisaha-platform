@@ -38,6 +38,17 @@ internal sealed class MatchScheduleQueries(HalisahaDbContext context) : IMatchSc
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Guid>> ListRosterReminderDueAsync(DateTimeOffset now, DateTimeOffset until, CancellationToken cancellationToken)
+    {
+        var before = SquadRosters.ReminderBefore;
+        return await context.Matches
+            .Where(m => m.SquadId != null && m.Status == MatchStatus.Open && m.RosterAnnouncedAt == null && m.RosterReminderSentAt == null
+                && m.StartsAt > now && m.StartsAt <= until && m.CreatedAt <= m.StartsAt - before)
+            .OrderBy(m => m.StartsAt).ThenBy(m => m.Id)
+            .Select(m => m.Id)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<Guid>> ListUnansweredAsync(Guid matchId, CancellationToken cancellationToken) =>
         await context.MatchRequests
             .Where(r => r.MatchId == matchId && r.Source == RequestSource.Weekly && r.Status == RequestStatus.Pending)

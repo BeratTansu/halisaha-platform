@@ -31,7 +31,7 @@ public sealed class EditMatchHandlerTests
     }
 
     private Task EditAsync(Guid actor, int venueId = 7, DateTimeOffset? startsAt = null) =>
-        new EditMatchHandler(new EditMatchCommandValidator(), _venues, _matches, _requests, _unitOfWork, new FixedTimeProvider(Now)).HandleAsync(
+        new EditMatchHandler(new EditMatchCommandValidator(), _venues, _matches, _requests, _unitOfWork, new FixedTimeProvider(Now), new FakeSquadRepository()).HandleAsync(
             new EditMatchCommand(actor, _match.Id, venueId, startsAt ?? _match.StartsAt.AddHours(1), null, null), CancellationToken.None);
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class EditMatchHandlerTests
     [Fact]
     public async Task WithoutAStartTime_Is400_BeforeTheLock()
     {
-        var handler = new EditMatchHandler(new EditMatchCommandValidator(), _venues, _matches, _requests, _unitOfWork, new FixedTimeProvider(Now));
+        var handler = new EditMatchHandler(new EditMatchCommandValidator(), _venues, _matches, _requests, _unitOfWork, new FixedTimeProvider(Now), new FakeSquadRepository());
 
         await Assert.ThrowsAsync<ValidationException>(() =>
             handler.HandleAsync(new EditMatchCommand(Ahmet, _match.Id, 7, null, null, null), CancellationToken.None));
