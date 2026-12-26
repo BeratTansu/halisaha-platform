@@ -433,6 +433,11 @@
 | 425 | İlanı kapat, üye (Mert) | 403 squad.not_manager |
 | 426 | İlanı kapat (Ahmet) | 204 |
 | 427 | Yurt Spor'u kapat (Ahmet) | 204 |
+| 428 | Telefonda giriş (Ahmet) | 200 |
+| 429 | Telefonda yenileme | 200 |
+| 430 | Telefonda yenileme, token yok | 401 auth.refresh_invalid |
+| 431 | Telefonda çıkış | 204 |
+| 432 | Çıkıştan sonra yenileme | 401 auth.refresh_invalid |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -543,3 +548,4 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
   bağlantısının kotasından 2 istek harcar.
 - Karar 42, Paket 2: 385–409 rakip bulma; Ahmet'in ve Mert'in birer takımıyla. Açtığı maçları iptal eder, takımları kapatır.
 - Karar 42, Paket 3: 410–427 topçu arıyoruz ve takıma başvuru; Ahmet'in takımı, başvuran Mert. Takımı kapatır.
+- Mobil oturum: 428–432 telefonun oturum uçları; açtığı oturumu kapatır.
