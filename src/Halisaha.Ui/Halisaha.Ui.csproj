@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Ekranlar Halisaha.Web'den taşındı; ad alanı bilerek aynı kaldı, taşıma yalnızca dosya taşıma olsun. -->
+    <RootNamespace>Halisaha.Web</RootNamespace>
+    <!-- Dosyalar /_content/Halisaha.Ui/ altında değil, eskisi gibi kökte: /css/app.css. -->
+    <StaticWebAssetBasePath>/</StaticWebAssetBasePath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.0.16" />
+  </ItemGroup>
+
+</Project>

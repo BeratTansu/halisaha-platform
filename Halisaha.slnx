@@ -4,6 +4,7 @@
     <Project Path="src/Halisaha.Application/Halisaha.Application.csproj" />
     <Project Path="src/Halisaha.Domain/Halisaha.Domain.csproj" />
     <Project Path="src/Halisaha.Infrastructure/Halisaha.Infrastructure.csproj" />
+    <Project Path="src/Halisaha.Ui/Halisaha.Ui.csproj" />
     <Project Path="src/Halisaha.Web/Halisaha.Web.csproj" />
   </Folder>
   <Folder Name="/experiments/">

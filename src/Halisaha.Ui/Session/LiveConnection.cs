@@ -3,6 +3,7 @@ using Halisaha.Web.Api;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Halisaha.Web.Session;
 
