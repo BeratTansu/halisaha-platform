@@ -41,3 +41,8 @@ dağıtılınca Google kendi anahtarıyla imzalar: onun parmak izi virgülle ekl
 
 Visual Studio'da ".NET Multi-platform App UI development" iş yükü kurulu olmalı. `src/Halisaha.Mobile.slnx` açılır; `Halisaha.slnx`'te bilerek
 yok, API üzerinde çalışırken Android araçları gerekmesin. Başka sunucuya bağlamak için `-p:SiteAddress=https://…/`.
+
+## Yayın derlemesi kırpılır
+
+Release'de derleyici, .NET'in kullanılmıyor görünen parçalarını atar; Debug'da çalışan uygulama bu yüzden Release'de hata verebilir. Çerçevenin
+bir bileşeni `typeof(…)` ile değil, bir `.razor` dosyasında etiket olarak kullanılır (`MobileHead.razor`).

@@ -1,5 +1,4 @@
 using Halisaha.Web;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebView.Maui;
 
 namespace Halisaha.Mobile;
@@ -22,7 +21,7 @@ public sealed class MainPage : ContentPage
         BackgroundColor = Turf;
         SafeAreaEdges = SafeAreaEdges.All;
         web.RootComponents.Add(new RootComponent { Selector = "#app", ComponentType = typeof(MobileRoot) });
-        web.RootComponents.Add(new RootComponent { Selector = "head::after", ComponentType = typeof(HeadOutlet) });
+        web.RootComponents.Add(new RootComponent { Selector = "head::after", ComponentType = typeof(MobileHead) });
         Content = web;
     }
 

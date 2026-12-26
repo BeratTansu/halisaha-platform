@@ -46,6 +46,8 @@ public sealed class AndroidAppLinksTests(ApiFixture fixture)
         var project = File.ReadAllText(Path.Combine(folder, "Halisaha.Mobile.csproj"));
         Assert.Contains($"<ApplicationTitle>{Halisaha.Web.Brand.Name}</ApplicationTitle>", project);
         Assert.Contains($"<title>{Halisaha.Web.Brand.Name}</title>", File.ReadAllText(Path.Combine(folder, "wwwroot", "index.html")));
+        // Çerçevenin bileşeni typeof ile verilirse Release'deki kırpma kurucusunu atar ve uygulama açılışta hata verir.
+        Assert.DoesNotContain("typeof(HeadOutlet)", File.ReadAllText(Path.Combine(folder, "MobileApp.cs")), StringComparison.Ordinal);
         Assert.Equal(AndroidAppLinks.PackageName, Regex.Match(project, "<ApplicationId>(.+)</ApplicationId>").Groups[1].Value);
     }
 }

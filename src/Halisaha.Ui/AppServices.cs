@@ -41,7 +41,10 @@ public static class AppServices
 
         // Her istek AuthorizingHandler'dan geçer.
         services.AddScoped(sp => new HttpClient(new AuthorizingHandler(
-            sp.GetRequiredService<AccessTokenStore>(), sp.GetRequiredService<SessionRefresher>()) { InnerHandler = new HttpClientHandler() })
+            sp.GetRequiredService<AccessTokenStore>(), sp.GetRequiredService<SessionRefresher>()) 
+        {
+            InnerHandler = new ConnectionHandler(new HttpClientHandler(), ConnectionHandler.DefaultTimeout),
+        })
         {
             BaseAddress = site.Base,
         });
