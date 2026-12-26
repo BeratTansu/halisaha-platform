@@ -42,6 +42,7 @@ public static class TestApp
             // durduruyordu (Fake yalnızca Development'ta), Ai__ApiKey ise testleri gerçek Groq'a gönderip kotayı harcardı (ölçüldü).
             // Model isteyen testler sahte parser'ı ConfigureTestServices ile koyar.
             builder.UseSetting("Ai:Provider", "Groq");
+            builder.UseSetting("Push:ServiceAccount", ""); // aynı neden: testler gerçek telefonlara sinyal göndermesin
             builder.UseSetting("Ai:ApiKey", "");
             builder.UseSetting("RateLimiting:ListingParse:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
             // Bildirim temizliği (Dilim 21) kapalı: ileri alınmış saatli bir host, paylaşılan veritabanında başka testlerin satırlarını
