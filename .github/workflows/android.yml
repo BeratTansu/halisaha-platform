@@ -46,6 +46,16 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
           dotnet workload install maui-android
 
+      # Firebase ayarı verilmediyse uygulama telefon bildirimi olmadan derlenir.
+      - name: Add the Firebase settings
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > src/Halisaha.Mobile/google-services.json
+            jq -e '.client[].client_info.android_client_info | select(.package_name == "tr.com.topculazim.app")' src/Halisaha.Mobile/google-services.json > /dev/null
+          fi
+
       # Kalıcı imza anahtarı sır olarak verilmediyse geçici bir anahtarla imzalanır: uygulama kurulur ama her yeni APK'dan önce
       # eskisini silmek gerekir ve maç bağlantıları tarayıcıda açılır (docs/mobile.md).
       - name: Build the APK

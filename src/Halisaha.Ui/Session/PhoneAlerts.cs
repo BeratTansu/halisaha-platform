@@ -138,6 +138,19 @@ public sealed class PhoneAlerts : IDisposable
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Uygulama öne geldi: çıkmış bildirimler kalkar (içerik zaten ekranda). Telefon ayarlarından dönülmüş olabilir, ekrandaki ayar yenilenir.
+    /// </summary>
+    public void Resumed()
+    {
+        phone.Clear();
+        Changed?.Invoke();
+        if (synced is null)
+        {
+            Background = SyncAsync();
+        }
+    }
+
     public void OpenSettings() => phone.OpenSettings();
 
     /// <summary>Firebase adresi değiştirdi ya da izin yeniden verildi: telefon yeniden kaydedilir.</summary>

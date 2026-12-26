@@ -3,10 +3,11 @@ using Android.Content;
 using Android.Content.PM;
 using Android.OS;
 using Halisaha.Web.Device;
+using Halisaha.Web.Session;
 
 namespace Halisaha.Mobile;
 
-/// <summary>Paylaşılan bağlantılar (maç, takım, arkadaş, teklif) burada açılır. Doğrulaması sitedeki assetlinks.json'da.</summary>
+/// <summary>Paylaşılan bağlantılar (maç, takım, arkadaş, teklif) ve dokunulan bildirimler burada açılır. Doğrulaması sitedeki assetlinks.json'da.</summary>
 [Activity(
     Theme = "@style/Maui.SplashTheme", MainLauncher = true, Exported = true, LaunchMode = LaunchMode.SingleTask,
     ConfigurationChanges = ConfigChanges.ScreenSize | ConfigChanges.Orientation | ConfigChanges.UiMode | ConfigChanges.ScreenLayout
@@ -29,6 +30,22 @@ public sealed class MainActivity : MauiAppCompatActivity
     {
         base.OnNewIntent(intent);
         OpenLink(intent);
+    }
+
+    /// <summary>Uygulama ekranda mı; ekrandayken telefon bildirimi çıkmaz.</summary>
+    public static bool IsOpen { get; private set; }
+
+    protected override void OnResume()
+    {
+        base.OnResume();
+        IsOpen = true;
+        IPlatformApplication.Current?.Services.GetRequiredService<PhoneAlerts>().Resumed();
+    }
+
+    protected override void OnPause()
+    {
+        IsOpen = false;
+        base.OnPause();
     }
 
     private static void OpenLink(Intent? intent)

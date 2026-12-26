@@ -17,7 +17,7 @@
     <ApplicationTitle>Topçu Lazım</ApplicationTitle>
     <!-- Play Store'a bir kez çıkınca değişmez. AndroidAppLinks.PackageName ile aynı (testi var). -->
     <ApplicationId>tr.com.topculazim.app</ApplicationId>
-    <ApplicationDisplayVersion>0.1.1</ApplicationDisplayVersion>
+    <ApplicationDisplayVersion>0.2.0</ApplicationDisplayVersion>
     <!-- Her yeni kurulumda artmalı; CI koşu numarasını verir. -->
     <ApplicationVersion>1</ApplicationVersion>
 
@@ -34,10 +34,18 @@
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0B6B37" BaseSize="128,128" />
   </ItemGroup>
 
+  <!-- Firebase ayarı; repoda yok (docs/mobile.md). Yoksa uygulama yine derlenir, bildirim özelliği görünmez. -->
+  <ItemGroup Condition="Exists('google-services.json')">
+    <EmbeddedResource Include="google-services.json" LogicalName="google-services.json" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.110" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="10.0.110" />
     <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.16" />
+    <!-- Telefon bildirimi. En yenisi değil: sonrakiler MAUI 10.0.110'un AndroidX sürümlerini kısmen yükseltip NU1608 verir. MAUI ile birlikte
+         yükseltilir. -->
+    <PackageReference Include="Xamarin.Firebase.Messaging" Version="125.0.0.1" />
   </ItemGroup>
 
   <ItemGroup>

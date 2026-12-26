@@ -158,6 +158,25 @@ public sealed class PhoneAlertsTests : IDisposable
         Assert.Equal("selam", _phone.Shown[^1].Text);
     }
 
+    /// <summary>Uygulama öne geldi: içerik zaten ekranda. İzin bu arada telefon ayarlarından verildiyse kayıt da şimdi yapılır.</summary>
+    [Fact]
+    public async Task ComingBackToTheApp_ClearsTheScreen_AndNoticesANewPermission()
+    {
+        await _alerts.TurnOnAsync();
+        _tokens.Clear();
+        _phone.IsAllowed = false;
+        SignIn(_ahmet);
+        await _alerts.Background;
+        Assert.Equal(1, Count(Register));
+
+        _phone.Show(new PhoneAlert("x", PhoneAlertChannel.Matches, "a", "b", "/home", default));
+        _phone.IsAllowed = true;
+        _alerts.Resumed();
+        await _alerts.Background;
+        Assert.Empty(_phone.Shown);
+        Assert.Equal(2, Count(Register));
+    }
+
     [Fact]
     public async Task SigningOut_ForgetsTheKey_AndRemovesWhatIsOnTheScreen()
     {
