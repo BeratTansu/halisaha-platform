@@ -39,6 +39,7 @@ public sealed class OpenApiTests
     [InlineData("/api/auth/login", "post", false)]
     [InlineData("/api/auth/register", "post", false)]
     [InlineData("/api/public/matches/{matchId}", "get", false)]
+    [InlineData("/api/public/matches/search", "post", false)]
     [InlineData("/api/matches/{matchId}", "put", true)]
     public async Task Document_MarksOnlyProtectedOperationsAsRequiringAToken(string path, string method, bool requiresToken)
     {

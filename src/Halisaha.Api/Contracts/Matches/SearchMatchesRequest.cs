@@ -24,7 +24,8 @@ public sealed record SearchMatchesRequest(
     DateOnly? Day = null,
     Tempo? Tempo = null)
 {
-    public SearchMatchesQuery ToQuery(Guid actorId) =>
+    /// <param name="actorId"><c>null</c> = misafir.</param>
+    public SearchMatchesQuery ToQuery(Guid? actorId) =>
         new(actorId, Latitude, Longitude, RadiusKm, DistrictId, Page, PageSize, Day, Tempo);
 
     // Konum kişisel veri: ToString'de görünmez.

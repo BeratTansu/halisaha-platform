@@ -152,11 +152,12 @@ public enum NearbyScope
 }
 
 /// <summary>
-/// Maç arama. <see cref="ActorId"/> yalnızca bölge verilmediğinde profil ilçesini bulmak için (token'dan gelir).
+/// Maç arama. <see cref="ActorId"/> token'dan gelir: bölge verilmediğinde profil ilçesi, rozetler ve arkadaşlar onundur.
+/// <c>null</c> = misafir (giriş yapmamış): bölgeyi kendi verir, kişiye özel hiçbir şey hesaplanmaz.
 /// Değerler nullable: verilmeyen alan varsayılana düşer, 0'a değil.
 /// </summary>
 public sealed record SearchMatchesQuery(
-    Guid ActorId,
+    Guid? ActorId,
     double? Latitude,
     double? Longitude,
     double? RadiusKm,
@@ -239,7 +240,7 @@ public sealed class SearchMatchesHandler(
             now,
             Skip: (page - 1) * pageSize,
             Take: pageSize + 1,
-            ViewerId: query.ActorId,
+            ViewerId: query.ActorId ?? Guid.Empty,
             From: query.Day is { } first ? StartOf(first) : null,
             Until: query.Day is { } last ? StartOf(last.AddDays(1)) : null,
             Tempo: query.Tempo);
@@ -255,9 +256,9 @@ public sealed class SearchMatchesHandler(
             : null;
 
         var ids = items.Concat(nearby?.Items ?? []).Select(i => i.Id).ToList();
-        if (ids.Count > 0)
+        if (query.ActorId is { } actorId && ids.Count > 0)
         {
-            var inMatch = await friends.FriendsInMatchesAsync(query.ActorId, ids, cancellationToken);
+            var inMatch = await friends.FriendsInMatchesAsync(actorId, ids, cancellationToken);
             MatchSummaryResult WithFriends(MatchSummaryResult item) => item with { Friends = inMatch.GetValueOrDefault(item.Id) };
             items = [.. items.Select(WithFriends)];
             nearby = nearby is null ? null : nearby with { Items = [.. nearby.Items.Select(WithFriends)] };
@@ -343,7 +344,7 @@ public sealed class SearchMatchesHandler(
             return new InDistrict(districtId);
         }
 
-        var preferredDistrictId = await users.GetPreferredDistrictIdAsync(query.ActorId, cancellationToken);
+        var preferredDistrictId = query.ActorId is { } actorId ? await users.GetPreferredDistrictIdAsync(actorId, cancellationToken) : null;
 
         return preferredDistrictId is { } profileDistrictId
             ? new InDistrict(profileDistrictId)
