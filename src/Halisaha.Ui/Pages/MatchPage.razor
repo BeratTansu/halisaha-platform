@@ -3,10 +3,11 @@
 @using Halisaha.Web.Forms
 @using Halisaha.Web.Legal
 @implements IDisposable
+@inject SiteAddress Site
+@inject ILinkSharer Sharer
 @inject MatchClient Matches
 @inject StatsClient StatsApi
 @inject OpponentClient Opponents
-@inject IJSRuntime Js
 @inject NavigationManager Navigation
 @inject AccessTokenStore Tokens
 @inject TimeProvider Clock
@@ -647,20 +648,10 @@ else
 
     private async Task ShareAsync()
     {
-        string outcome;
-        try
+        shareText = await Sharer.ShareAsync(Site.Of(Navigation.ToBaseRelativePath(Navigation.Uri)), $"{Brand.Name} maçı") switch
         {
-            outcome = await Js.InvokeAsync<string>("halisahaShare.share", Navigation.Uri, $"{Brand.Name} maçı");
-        }
-        catch (JSException)
-        {
-            outcome = "failed";
-        }
-
-        shareText = outcome switch
-        {
-            "copied" => "Link kopyalandı.",
-            "failed" => "Paylaşılamadı. Adres çubuğundaki linki kopyalayabilirsin.",
+            ShareOutcome.Copied => "Link kopyalandı.",
+            ShareOutcome.Failed => "Paylaşılamadı. Adres çubuğundaki linki kopyalayabilirsin.",
             _ => null,
         };
     }

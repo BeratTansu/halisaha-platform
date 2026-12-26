@@ -1,10 +1,10 @@
 @page "/teams/{SquadId:guid}/invite"
 @layout AppLayout
 @implements IDisposable
+@inject SiteAddress Site
+@inject ILinkSharer Sharer
 @inject SquadClient SquadApi
 @inject FriendClient FriendApi
-@inject NavigationManager Navigation
-@inject IJSRuntime Js
 @inject TimeProvider Clock
 
 <PageTitle>Üye davet et · @Brand.Name</PageTitle>
@@ -159,7 +159,7 @@ else
         squad = found;
     }
 
-    private string LinkUrl(SquadLink active) => $"{Navigation.BaseUri}t/{active.Token}";
+    private string LinkUrl(SquadLink active) => Site.Of($"t/{active.Token}");
 
     private async Task CreateLinkAsync()
     {
@@ -176,20 +176,10 @@ else
 
     private async Task ShareAsync(SquadLink active)
     {
-        string outcome;
-        try
+        done = await Sharer.ShareAsync(LinkUrl(active), $"{squad!.Name} takımına katıl") switch
         {
-            outcome = await Js.InvokeAsync<string>("halisahaShare.share", LinkUrl(active), $"{squad!.Name} takımına katıl");
-        }
-        catch (JSException)
-        {
-            outcome = "failed";
-        }
-
-        done = outcome switch
-        {
-            "copied" => "Bağlantı kopyalandı.",
-            "failed" => "Paylaşılamadı. Bağlantıyı basılı tutup kopyalayabilirsin.",
+            ShareOutcome.Copied => "Bağlantı kopyalandı.",
+            ShareOutcome.Failed => "Paylaşılamadı. Bağlantıyı basılı tutup kopyalayabilirsin.",
             _ => null,
         };
     }

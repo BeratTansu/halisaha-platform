@@ -1,5 +1,6 @@
 using Bunit;
 using Halisaha.Web.Api;
+using Halisaha.Web.Device;
 using Halisaha.Web.Matches;
 using Halisaha.Web.Session;
 using Halisaha.Web.Tests.TestDoubles;
@@ -43,7 +44,10 @@ public abstract class PageTestContext : BunitContext
         Services.AddScoped<AvailabilityClient>();
         Services.AddScoped<NotificationBadge>();
         Services.AddSingleton<ILiveConnection>(Live);
-        Services.AddScoped<DeviceLocation>();
+        Services.AddScoped<IDeviceLocation, BrowserLocation>();
+        Services.AddScoped<ILinkSharer, BrowserLinkSharer>();
+        // Bilerek bUnit'in adresinden (http://localhost) farklı: paylaşılan bağlantı sitenin adresini taşımalı.
+        Services.AddSingleton(new SiteAddress(new Uri("https://halisaha.test/")));
     }
 
     protected FakeApi Api { get; } = new();

@@ -1,12 +1,18 @@
 using Microsoft.JSInterop;
 
-namespace Halisaha.Web.Matches;
+namespace Halisaha.Web.Device;
 
-/// <summary>Tarayıcının konum cevabı; <see cref="Reason"/> "denied", "unavailable", "timeout" ya da "unsupported".</summary>
+/// <summary>Konum cevabı; <see cref="Reason"/> "denied", "unavailable", "timeout" ya da "unsupported".</summary>
 public sealed record DeviceLocationResult(bool Ok, double Latitude, double Longitude, string? Reason);
 
-/// <summary>Cihaz konumu (wwwroot/js/location.js). Tarayıcı izin penceresini ilk çağrıda kendisi açar.</summary>
-public sealed class DeviceLocation(IJSRuntime js)
+/// <summary>Cihazın konumu; izin penceresi ilk çağrıda açılır.</summary>
+public interface IDeviceLocation
+{
+    Task<DeviceLocationResult> CurrentAsync();
+}
+
+/// <summary>wwwroot/js/location.js.</summary>
+public sealed class BrowserLocation(IJSRuntime js) : IDeviceLocation
 {
     public async Task<DeviceLocationResult> CurrentAsync()
     {

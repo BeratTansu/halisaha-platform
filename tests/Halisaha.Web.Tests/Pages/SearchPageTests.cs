@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Bunit;
+using Halisaha.Web.Device;
 using Halisaha.Web.Matches;
 using Halisaha.Web.Pages;
 using Halisaha.Web.Tests.TestDoubles;

@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 using Halisaha.Web.Api;
-using Microsoft.AspNetCore.Components;
+using Halisaha.Web.Device;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
@@ -146,12 +146,12 @@ public sealed class LiveConnection(ILiveTransport transport, AccessTokenStore to
 }
 
 /// <summary>Gerçek bağlantı: yalnızca WebSocket. Tarayıcı başlık koyamadığı için token adreste gider; sunucu onu yalnızca bu adreste kabul eder.</summary>
-public sealed class SignalRTransport(NavigationManager navigation) : ILiveTransport
+public sealed class SignalRTransport(SiteAddress site) : ILiveTransport
 {
     public async Task RunAsync(string token, Action opened, Action<ChatSignal> received, CancellationToken cancellationToken)
     {
         await using var connection = new HubConnectionBuilder()
-            .WithUrl(navigation.ToAbsoluteUri("api/live"), options =>
+            .WithUrl(site.Of("api/live"), options =>
             {
                 options.Transports = HttpTransportType.WebSockets;
                 options.SkipNegotiation = true;

@@ -2,9 +2,9 @@
 @layout AppLayout
 @implements IDisposable
 @using Halisaha.Web.Forms
+@inject SiteAddress Site
 @inject FriendClient FriendApi
 @inject NotificationBadge Badge
-@inject NavigationManager Navigation
 @inject IJSRuntime Js
 
 <PageTitle>Arkadaşlar · @Brand.Name</PageTitle>
@@ -337,7 +337,7 @@ else
         (link, sheetNotice) = (null, "Bağlantı iptal edildi; artık çalışmaz.");
     }
 
-    private string LinkUrl(FriendLink active) => $"{Navigation.BaseUri}f/{active.Token}";
+    private string LinkUrl(FriendLink active) => Site.Of($"f/{active.Token}");
 
     private async Task CopyAsync(string url)
     {
