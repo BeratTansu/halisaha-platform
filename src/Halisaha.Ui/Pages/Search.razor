@@ -7,6 +7,8 @@
 @inject IDeviceLocation Device
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
+@inject AccessTokenStore Tokens
+@inject GuestArea Guest
 @using System.Globalization
 
 <PageTitle>Bul · @Brand.Name</PageTitle>
@@ -44,7 +46,7 @@
             }
         </select>
         <label for="district">İlçe</label>
-        <select id="district" @onchange="DistrictChanged" disabled="@(districts.Count == 0)">
+        <select id="district" @onchange="DistrictChangedAsync" disabled="@(districts.Count == 0)">
             <option value="">İlçe seç</option>
             @foreach (var district in districts)
             {
@@ -78,7 +80,7 @@
 
 @if (needsDistrict)
 {
-    <EmptyState Title="Aramak için bir ilçe seç." Text="Oyuncu profilin olmadığı için ilçen bilinmiyor." />
+    <EmptyState Title="Aramak için bir ilçe seç." Text="@(Tokens.IsSignedIn ? "Oyuncu profilin olmadığı için ilçen bilinmiyor." : "Maçlara bakmak için giriş yapman gerekmez.")" />
 }
 else if (problem is not null)
 {
@@ -177,6 +179,7 @@ else
     private readonly CancellationTokenSource disposed = new();
     private Tempo? tempo;
     private Me? me;
+    private GuestDistrict? guest;
     private SearchArea area = SearchArea.ProfileDistrict;
     private bool showingNear;
     private List<MatchSummary>? items;
@@ -199,7 +202,7 @@ else
 
     private string DistrictLabel => DistrictId is not null && DistrictName is not null
         ? $"İlçe: {DistrictName}"
-        : me?.Profile is { } profile ? $"İlçem: {profile.District.Name}" : "İlçem";
+        : me?.Profile is { } profile ? $"İlçem: {profile.District.Name}" : guest is { } district ? $"İlçe: {district.Name}" : "İlçem";
 
     public void Dispose()
     {
@@ -226,7 +229,15 @@ else
 
         if (DistrictId is null)
         {
-            me ??= await MeApi.GetAsync(disposed.Token);
+            if (Tokens.IsSignedIn)
+            {
+                me ??= await MeApi.GetAsync(disposed.Token);
+            }
+            else
+            {
+                guest = await Guest.ReadAsync();
+            }
+
             if (mine != generation)
             {
                 return;
@@ -250,20 +261,19 @@ else
             {
                 // İzin yoksa ilçede kalınır: kullanıcı bir şey kaybetmez, neden ilçede olduğunu görür.
                 showingNear = false;
-                notice = position.Reason == "denied"
-                    ? "Konum izni verilmedi. İlçende arıyorum."
-                    : "Konum alınamadı. İlçende arıyorum.";
-                area = SearchArea.ProfileDistrict;
+                notice = (position.Reason == "denied" ? "Konum izni verilmedi." : "Konum alınamadı.")
+                    + (Tokens.IsSignedIn || guest is not null ? " İlçende arıyorum." : "");
+                area = MyDistrict;
             }
         }
         else
         {
             showingNear = false;
-            area = DistrictId is { } districtId ? SearchArea.District(districtId) : SearchArea.ProfileDistrict;
+            area = DistrictId is { } districtId ? SearchArea.District(districtId) : MyDistrict;
         }
 
-        // Profilsiz kullanıcı (admin) ve seçilmiş ilçe yok: sunucu 400 verirdi, sormadan ilçe seçtir.
-        if (area == SearchArea.ProfileDistrict && me is not null && me.Profile is null)
+        // Profilsiz kullanıcı (admin, misafir) ve seçilmiş ilçe yok: sunucu 400 verirdi, sormadan ilçe seçtir.
+        if (area == SearchArea.ProfileDistrict && (!Tokens.IsSignedIn || me is not null && me.Profile is null))
         {
             needsDistrict = true;
             await OpenChooserAsync();
@@ -273,6 +283,9 @@ else
         loadedArea = (Near, DistrictId);
         await LoadPageAsync(1, mine);
     }
+
+    /// <summary>Üyede sunucu profil ilçesine bakar; misafirde cihazda duran ilçe.</summary>
+    private SearchArea MyDistrict => guest is { } district && !Tokens.IsSignedIn ? SearchArea.District(district.Id) : SearchArea.ProfileDistrict;
 
     private DateOnly? ParseDay(string? text) =>
         DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
@@ -387,11 +400,16 @@ else
         }
     }
 
-    private void DistrictChanged(ChangeEventArgs e)
+    private async Task DistrictChangedAsync(ChangeEventArgs e)
     {
         if (int.TryParse(e.Value?.ToString(), out var districtId) && districts.FirstOrDefault(d => d.Id == districtId) is { } district)
         {
             chooserOpen = false;
+            if (!Tokens.IsSignedIn)
+            {
+                await Guest.SaveAsync(new GuestDistrict(district.Id, district.Name));
+            }
+
             GoTo($"/search?district={district.Id}&name={Uri.EscapeDataString(district.Name)}");
         }
     }

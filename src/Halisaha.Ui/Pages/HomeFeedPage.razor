@@ -5,11 +5,18 @@
 @inject MatchClient Matches
 @inject NavigationManager Navigation
 @inject TimeProvider Clock
+@inject AccessTokenStore Tokens
 
 <PageTitle>Ana sayfa · @Brand.Name</PageTitle>
 
 @* Ana sayfa (Karar 42-9): sıradaki maçım, benden cevap bekleyenler, bugün yakınımda. Cevap verilen kart yerinde kalır ve ne olacağını
    söyler; sayfa yeniden açılınca listeden iner. "Yakınında bugün" aramanın kendisi: ayrı bir hesap yok. *@
+@if (!Tokens.IsSignedIn)
+{
+    <GuestHome />
+    return;
+}
+
 @if (problem is not null)
 {
     <h1>Ana sayfa</h1>
@@ -161,7 +168,7 @@ else
         disposed.Dispose();
     }
 
-    protected override Task OnInitializedAsync() => Task.WhenAll(LoadAsync(), LoadTodayAsync());
+    protected override Task OnInitializedAsync() => Tokens.IsSignedIn ? Task.WhenAll(LoadAsync(), LoadTodayAsync()) : Task.CompletedTask;
 
     private async Task LoadAsync()
     {

@@ -6088,3 +6088,49 @@ main:has(.admin-shell) {
     background: var(--chosen);
     color: var(--chosen-ink);
 }
+
+/* ---------- Misafir: giriş yapmadan gezen ---------- */
+/* Üst şeritteki "Giriş yap": ikon değil yazı. */
+.top-links [data-guest-sign-in] {
+    padding: 0 14px;
+    font-weight: 700;
+}
+
+/* Sekmeler dar ekranda sayfanın altını örter; metin bağlantıları onların üstünde kalsın. */
+.app-top ~ .legal-links {
+    margin: -48px 0 0;
+}
+
+.guest-gate {
+    margin-top: var(--space-4);
+}
+
+.guest-gate p {
+    font-size: 1.1rem;
+}
+
+.guest-gate .button {
+    margin-top: var(--space-3);
+}
+
+.guest-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--space-3);
+}
+
+.guest-head h2, .guest-district h2 {
+    margin: 0;
+    font-stretch: 100%;
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: 0;
+}
+
+@media (min-width: 900px) {
+    .app-top ~ .legal-links {
+        margin: 0;
+    }
+}

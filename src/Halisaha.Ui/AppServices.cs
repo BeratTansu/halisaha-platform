@@ -23,6 +23,7 @@ public static class AppServices
         services.AddScoped<LocationClient>();
         services.AddScoped<MeClient>();
         services.AddScoped<MatchClient>();
+        services.AddScoped<GuestArea>();
         services.AddScoped<VenueClient>();
         services.AddScoped<StatsClient>();
         services.AddScoped<ChatClient>();

@@ -1,0 +1,8 @@
+@* Misafirin iki yolu; ikisi de bitince ReturnUrl'e döner. *@
+<a class="button primary wide" data-join href="@($"/register?returnUrl={Uri.EscapeDataString(ReturnUrl)}")">Kayıt ol</a>
+<a class="button secondary wide" data-sign-in href="@LoginAddress.For(ReturnUrl)">Hesabım var, giriş yap</a>
+
+@code {
+    [Parameter, EditorRequired]
+    public string ReturnUrl { get; set; } = "/";
+}

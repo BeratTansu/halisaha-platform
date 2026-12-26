@@ -33,22 +33,78 @@ public sealed class AppLayoutTests : PageTestContext
         Assert.Equal(["Takımım"], layout.FindAll(".tabs a.active").Select(a => a.TextContent));
     }
 
-    [Theory] // Dilim 37: girişsiz açılan tek oyuncu sayfası maçın kendisi; altındakiler giriş ister
+    [Theory] // Misafir bu üçünde gezer; maçın altındakiler ve hesap sayfaları giriş ister
+    [InlineData("/home", true)]
+    [InlineData("/search?day=2026-12-05", true)]
     [InlineData("/matches/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f", true)]
     [InlineData("/matches/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f?x=1", true)]
     [InlineData("/matches/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f/manage", false)]
     [InlineData("/matches/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f/chat", false)]
-    [InlineData("/matches/new", false)]
-    [InlineData("/me", false)]
-    public void SignedOut_OnlyASharedMatchOpens(string url, bool opens)
+    [InlineData("/matches/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f/rate", false)]
+    [InlineData("/teams/7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f", false)]
+    [InlineData("/friends", false)]
+    [InlineData("/notifications", false)]
+    [InlineData("/me/edit", false)]
+    public void SignedOut_OnlyTheMatchPagesOpen(string url, bool opens)
     {
         Navigation.NavigateTo(url);
 
         var layout = Render<AppLayout>(p => p.Add(x => x.Body, Page));
 
         Assert.Equal(opens ? 1 : 0, layout.FindAll("#page").Count);
-        Assert.Empty(layout.FindAll(".tabs"));
+        Assert.Equal(opens ? 5 : 0, layout.FindAll(".tabs a").Count);
         Assert.Equal(!opens, CurrentPath.StartsWith("/login?returnUrl=", StringComparison.Ordinal));
+        if (opens)
+        {
+            Assert.Equal(["Giriş yap"], layout.FindAll(".top-links a").Select(a => a.TextContent)); // zil ve arkadaşlar üyenin
+            Assert.Equal("/login?returnUrl=" + Uri.EscapeDataString(url), layout.Find("[data-guest-sign-in]").GetAttribute("href"));
+        }
+
+        Assert.Empty(Api.Routes); // misafir için sayaç, mesaj sorulmaz
+    }
+
+    [Theory]
+    [InlineData("/matches/new", "Maç açmak için giriş yap")]
+    [InlineData("/teams", "Takımın için giriş yap")]
+    [InlineData("/me", "Profilin için giriş yap")]
+    [InlineData("/search/opponents", "Rakip bulmak için giriş yap")]
+    [InlineData("/search/teams?tempo=Casual", "Takım bulmak için giriş yap")]
+    public void ATabThatNeedsAnAccount_SaysWhy_AndComesBackAfterSigningIn(string url, string title)
+    {
+        Navigation.NavigateTo(url);
+
+        var layout = Render<AppLayout>(p => p.Add(x => x.Body, Page));
+
+        Assert.Empty(layout.FindAll("#page"));
+        Assert.Equal(5, layout.FindAll(".tabs a").Count);
+        Assert.Equal(title, layout.Find("h1").TextContent);
+        Assert.Equal("/register?returnUrl=" + Uri.EscapeDataString(url), layout.Find("[data-join]").GetAttribute("href"));
+        Assert.Equal("/login?returnUrl=" + Uri.EscapeDataString(url), layout.Find("[data-sign-in]").GetAttribute("href"));
+        Assert.Equal(url.StartsWith("/search/", StringComparison.Ordinal) ? 1 : 0, layout.FindAll(".find-tabs").Count);
+        Assert.Equal(url, CurrentPath);
+    }
+
+    [Fact]
+    public void AGuestWhoMovesToAClosedPage_GoesToSignIn()
+    {
+        Navigation.NavigateTo("/home");
+        var layout = Render<AppLayout>(p => p.Add(x => x.Body, Page));
+
+        Navigation.NavigateTo("/friends");
+        layout.Render(p => p.Add(x => x.Body, Page));
+
+        Assert.Equal("/login?returnUrl=%2Ffriends", CurrentPath);
+    }
+
+    [Fact]
+    public void AGuestWhoOpensSignIn_IsNotSentToSignInAgain()
+    {
+        Navigation.NavigateTo("/search");
+        Render<AppLayout>(p => p.Add(x => x.Body, Page));
+
+        Navigation.NavigateTo("/login?returnUrl=%2Fsearch");
+
+        Assert.Equal("/login?returnUrl=%2Fsearch", CurrentPath);
     }
 
     [Fact]

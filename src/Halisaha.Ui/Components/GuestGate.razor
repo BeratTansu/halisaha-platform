@@ -1,0 +1,19 @@
+@* Misafirin dokunduğu ama hesap isteyen sekme. Girişten sonra aynı sayfaya dönülür. *@
+@if (Path.StartsWith("search/", StringComparison.Ordinal))
+{
+    <FindTabs Active="@(Path.StartsWith("search/teams", StringComparison.Ordinal) ? "team" : "opponent")" />
+}
+<section class="guest-gate" data-guest-gate>
+    <h1>@Text.Title</h1>
+    <p>@Text.Text</p>
+    <GuestActions ReturnUrl="@("/" + Path)" />
+</section>
+
+@code {
+    /// <summary>Kökün altındaki adres, sorgusuyla ("matches/new").</summary>
+    [Parameter, EditorRequired]
+    public string Path { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public GuestGateText Text { get; set; } = default!;
+}

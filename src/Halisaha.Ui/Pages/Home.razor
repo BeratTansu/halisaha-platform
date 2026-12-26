@@ -23,8 +23,8 @@
         }
         else if (InApp)
         {
-            // Uygulamayı indiren kişiye tanıtım sayfası gerekmez: açılışta da çıkıştan sonra da giriş ekranı.
-            Navigation.NavigateTo("/login", replace: true);
+            // Uygulamayı indiren kişiye tanıtım sayfası gerekmez, giriş ekranı da onu kaçırır: misafir olarak Ana sayfa.
+            Navigation.NavigateTo("/home", replace: true);
         }
     }
 }

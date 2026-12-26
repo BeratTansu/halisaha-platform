@@ -1,0 +1,104 @@
+@implements IDisposable
+@inject MatchClient Matches
+@inject GuestArea Area
+
+@* Misafirin Ana sayfası: uygulamayı ilk açan önce maçları görür, giriş ancak bir şey yapmak isteyince sorulur. İlçe cihazında kalır. *@
+<header class="band" data-guest-home>
+    <h1>Bu akşam maç var mı?</h1>
+    <p class="band-text">Yakınındaki maçlara giriş yapmadan bak. Katılmak ya da maç açmak isteyince giriş yaparsın.</p>
+    <div class="band-actions">
+        <a class="button band-primary" href="/search?near=true">Yakınımda</a>
+        <a class="button band-secondary" href="@LoginAddress.For("/home")">Giriş yap</a>
+    </div>
+</header>
+
+@if (choosing)
+{
+    <section class="guest-district" aria-labelledby="guest-district-title">
+        <h2 id="guest-district-title">Nerede oynuyorsun?</h2>
+        <DistrictPicker DistrictId="chosen" DistrictIdChanged="id => chosen = id" OnPicked="PickedAsync" />
+    </section>
+}
+else if (district is not null)
+{
+    <section aria-labelledby="guest-matches-title">
+        <div class="guest-head">
+            <h2 id="guest-matches-title">Sıradaki maçlar: @district.Name</h2>
+            <button type="button" class="link-button" data-change-district @onclick="Change">İlçeyi değiştir</button>
+        </div>
+        @if (problem is not null)
+        {
+            <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+        }
+        else if (page is null)
+        {
+            <LoadingSkeleton Rows="3" />
+        }
+        else
+        {
+            @if (page.Items.Count == 0 && page.Nearby is null)
+            {
+                <EmptyState Title="Burada açık maç yok." Text="İlk maçı sen açabilirsin." ActionText="Maç aç" ActionHref="/matches/new" />
+            }
+            else if (page.Items.Count == 0)
+            {
+                <p class="muted list-note">Bu ilçede açık maç yok, yakınındakiler:</p>
+            }
+            @foreach (var match in page.Items.Concat(page.Nearby?.Items ?? []).Take(MaxMatches))
+            {
+                <MatchCard @key="match.Id" Id="match.Id" StartsAt="match.StartsAt" Venue="@match.Venue.Name" District="@match.Venue.District"
+                    MissingPlayers="match.MissingPlayers" Type="match.Type" Capacity="match.Capacity" TeamSize="match.TeamSize"
+                    PricePerPlayer="match.PricePerPlayer" Tempo="match.Tempo" From="search" />
+            }
+            <p class="more-link"><a href="/search">Bütün maçlara bak</a></p>
+        }
+    </section>
+}
+
+@code {
+    private const int MaxMatches = 5;
+
+    private readonly CancellationTokenSource disposed = new();
+    private GuestDistrict? district;
+    private MatchSearchPage? page;
+    private string? problem;
+    private int? chosen;
+    private bool choosing;
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        district = await Area.ReadAsync();
+        choosing = district is null;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        if (district is not { } place)
+        {
+            return;
+        }
+
+        (page, problem) = (null, null);
+        var result = await Matches.SearchAsync(SearchArea.District(place.Id), 1, cancellationToken: disposed.Token);
+        if (district == place)
+        {
+            (page, problem) = (result.Value, result.Value is null ? MatchText.Problem(result) : null);
+        }
+    }
+
+    private void Change() => (chosen, choosing) = (null, true);
+
+    private async Task PickedAsync(LocationOption picked)
+    {
+        (district, choosing) = (new GuestDistrict(picked.Id, picked.Name), false);
+        await Area.SaveAsync(district);
+        await LoadAsync();
+    }
+}

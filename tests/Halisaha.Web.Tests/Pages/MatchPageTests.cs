@@ -59,6 +59,7 @@ public sealed class MatchPageTests : PageTestContext
         Assert.Equal($"/register?returnUrl=%2Fmatches%2F{MatchId}", page.Find("[data-join]").GetAttribute("href"));
         Assert.Equal($"/login?returnUrl=%2Fmatches%2F{MatchId}", page.Find("[data-sign-in]").GetAttribute("href"));
         Assert.Equal([$"GET api/public/matches/{MatchId}"], Api.Routes);
+        Assert.Equal("/search", page.Find("a.back").GetAttribute("href")); // paylaşılan bağlantı: geçmişte dönecek sayfa yok
     }
 
     [Fact]

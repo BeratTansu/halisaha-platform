@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Json;
 using Halisaha.Web.Forms;
+using Halisaha.Web.Session;
 
 namespace Halisaha.Web.Api;
 
@@ -262,11 +263,11 @@ public sealed record MvpChoice(Guid? PlayerId, Guid? GuestId);
 public sealed record AttendanceRow(Guid PlayerId, string DisplayName, Position Position, bool IsOrganizer, Attendance Attendance);
 
 /// <summary>Maç çağrıları (Dilim 13). Hepsi <see cref="ApiCall"/> kalıbıyla: değer, kodlu red ya da ulaşılamadı.</summary>
-public sealed class MatchClient(HttpClient http)
+public sealed class MatchClient(HttpClient http, AccessTokenStore tokens)
 {
     /// <summary>
     /// Yalnızca verilen alanlar gönderilir; boş gövde "profil ilçem" demektir. Yarıçap gönderilmez: sunucunun
-    /// varsayılanı (10 km) kullanılır.
+    /// varsayılanı (10 km) kullanılır. Misafir ayrı uca gider: rozet, arkadaş ve takım adı gelmez, bölgeyi kendi vermeli.
     /// </summary>
     public Task<ApiResult<MatchSearchPage>> SearchAsync(
         SearchArea area, int page, DateOnly? day = null, Tempo? tempo = null, CancellationToken cancellationToken = default)
@@ -293,7 +294,8 @@ public sealed class MatchClient(HttpClient http)
             body["day"] = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         }
 
-        return ApiCall.ReadAsync<MatchSearchPage>(ct => http.PostAsJsonAsync("api/matches/search", body, ApiJson.Options, ct), cancellationToken);
+        var address = tokens.IsSignedIn ? "api/matches/search" : "api/public/matches/search";
+        return ApiCall.ReadAsync<MatchSearchPage>(ct => http.PostAsJsonAsync(address, body, ApiJson.Options, ct), cancellationToken);
     }
 
     public Task<ApiResult<MatchDetail>> GetAsync(Guid matchId, CancellationToken cancellationToken = default) =>
