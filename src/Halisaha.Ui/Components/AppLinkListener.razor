@@ -1,0 +1,25 @@
+@implements IDisposable
+@inject AppLinks Links
+@inject NavigationManager Navigation
+
+@* Bağlantıyla açılan uygulamayı o sayfaya götürür. Giriş gerekiyorsa sayfanın kendisi giriş ister ve geri döndürür. *@
+
+@code {
+    protected override void OnInitialized()
+    {
+        Links.Arrived += OnArrived;
+        Go();
+    }
+
+    public void Dispose() => Links.Arrived -= OnArrived;
+
+    private void OnArrived() => _ = InvokeAsync(Go);
+
+    private void Go()
+    {
+        if (Links.Take() is { } page)
+        {
+            Navigation.NavigateTo(page);
+        }
+    }
+}

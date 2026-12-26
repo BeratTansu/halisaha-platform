@@ -1,0 +1,658 @@
+@page "/matches/{MatchId:guid}"
+@layout AppLayout
+@using Halisaha.Web.Forms
+@using Halisaha.Web.Legal
+@implements IDisposable
+@inject SiteAddress Site
+@inject ILinkSharer Sharer
+@inject MatchClient Matches
+@inject StatsClient StatsApi
+@inject OpponentClient Opponents
+@inject NavigationManager Navigation
+@inject AccessTokenStore Tokens
+@inject TimeProvider Clock
+
+<PageTitle>Maç · @Brand.Name</PageTitle>
+
+@* Maç detayı (Dilim 13). Düğmeleri sunucu seçer (viewer.actions); sayfa yalnızca çizer ve her işten sonra maçı yeniden
+   okur: doğru olan sunucudaki durum. Paylaşılan link girişsiz açılırsa kişi bilgisi olmayan hâli (Dilim 37). *@
+
+@if (!Tokens.IsSignedIn)
+{
+    <PublicMatchView MatchId="MatchId" />
+    return;
+}
+
+<BackLink />
+
+@if (notFound)
+{
+    <EmptyState Title="Bu maç bulunamadı." Text="Silinmiş ya da link hatalı olabilir." ActionText="Maç ara" ActionHref="/search" />
+}
+else if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (match is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else
+{
+    <div class="match-page">
+    <header class="match-head">
+        <h1 class="match-title"><When StartsAt="match.StartsAt" /></h1>
+        @if (match.Squad is { } headSquad)
+        {
+            <p class="card-squad" data-squad><SquadShirt Name="@headSquad.Name" Color="headSquad.Color" Size="small" />@headSquad.Name</p>
+        }
+        <p>@MatchText.Type(match.Type) maç · @MatchText.Size(match.TeamSize)@(match.Tempo is { } tempo ? $" · {SquadText.Tempo(tempo)}" : "")@(ExternalText)</p>
+        <p class="match-venue"><b>@match.Venue.Name</b></p>
+        <div class="badges">
+            <StateBadge State="match.State" />
+            @if (match.Weekly is { Repeats: true })
+            {
+                <span class="badge badge-blue" data-weekly>Her hafta</span>
+            }
+        </div>
+    </header>
+
+    @* Sarı kutu = eksik yer var. Kişinin düğmeleri de burada: sahaya bakmadan önce ne yapabileceğini görür. *@
+    <section class="viewer@(match is { State: MatchState.Open, MissingPlayers: > 0 } && match.Squad is null or { IsListed: true } or { IsMember: true } ? " needed" : "")" aria-live="polite">
+        @if (match.State is MatchState.Open or MatchState.Full)
+        {
+            <p class="viewer-count" data-count><b>@(match.MissingPlayers > 0 ? $"{match.MissingPlayers} kişi lazım" : "Kadro tamam")</b><span>@(match.Capacity - match.MissingPlayers) kişi hazır</span></p>
+            @if (match.Weekly is { HeldSpots: > 0 } weekly)
+            {
+                @* Dilim 35: Ara daha az eksik söyler; farkın nedeni burada yazar. *@
+                <p class="hint" data-held>@weekly.HeldSpots yer geçen haftanın kadrosu için tutuluyor.</p>
+            }
+        }
+        @if (ViewerText is { } text && !(AsksMember && match.State is (MatchState.Open or MatchState.Full)))
+        {
+            <p class="viewer-text">@text</p>
+        }
+
+        @if (match is { State: MatchState.Open or MatchState.Full, Squad: { IsMember: true } squad })
+        {
+            @* Karar 42-6: üyenin cevabı. Kadroya seçilen "Yokum" derse çıkar; ayrı bir "Maçtan ayrıl" gerekmez. *@
+            <div class="squad-question" data-squad-question>
+                <p class="viewer-text">@SquadLine(squad)</p>
+                @if (match.Viewer.Relation != ViewerRelation.Organizer)
+                {
+                    <ComingButtons MatchId="MatchId" Answer="@(match.Viewer.Relation == ViewerRelation.Participant ? true : squad.MyAnswer)" OnRoster="match.Viewer.Relation == ViewerRelation.Participant" OnAnswered="_ => AnsweredAsync()" />
+                }
+                @if (squad.CanManage)
+                {
+                    <a class="button @(squad.IsAnnounced ? "secondary strong" : "primary") wide" data-choose href="@($"/matches/{MatchId}/squad")">@(squad.IsAnnounced ? "Kadroyu değiştir" : "Kadroyu seç")</a>
+                }
+            </div>
+        }
+
+        @if (match.Viewer.Actions.Contains(ViewerAction.Manage))
+        {
+            @* Dilim 14: organizatörün düğmeleri kendi ekranında (karar 1A). *@
+            <a class="button primary wide" data-manage href="@($"/matches/{MatchId}/manage")">Maçı yönet</a>
+        }
+
+        @if (match.Viewer.Actions.Contains(ViewerAction.Rate))
+        {
+            <a class="button primary wide" data-rate href="@($"/matches/{MatchId}/rate")">Puan ver</a>
+        }
+        else if (match is { State: MatchState.Completed, Viewer.Relation: ViewerRelation.Participant })
+        {
+            @* Karar 5A: puan yoklamaya bağlı. Neden düğme yok, sayfa bilmez (gelmedi mi, işaretlenmedi mi, süre mi doldu): G3 gereği
+               "gelmedi" kaydı burada yok; cümle üç durumu da doğru anlatır. *@
+            <p class="hint" data-rate-hint>Puan verebilmek için organizatörün seni “geldi” işaretlemesi gerekir. Puanlar maç tamamlandıktan sonra 7 gün verilebilir.</p>
+        }
+
+        @if (match.Viewer.Relation is ViewerRelation.Organizer or ViewerRelation.Participant)
+        {
+            @* Dilim 32: yalnızca kadroya; sunucu da kadrodan olmayana 403 der. *@
+            <a class="button secondary wide" data-chat href="@($"/matches/{MatchId}/chat")">Kadro sohbeti</a>
+        }
+
+        @foreach (var action in match.Viewer.Actions.Where(IsCommand).Where(a => !AsksMember || a is not (ViewerAction.Leave or ViewerAction.Apply)))
+        {
+            <button type="button" class="@ButtonClass(action) wide" data-action="@action" disabled="@busy"
+                    @onclick="() => PressAsync(action)">
+                @ButtonText(action)
+            </button>
+        }
+
+        @if (ActionHint is { } hint && !AsksMember)
+        {
+            <p class="hint">@hint</p>
+        }
+
+        @if (actionProblem is not null)
+        {
+            <ErrorBox Message="@actionProblem" />
+        }
+
+        @if (done is not null)
+        {
+            <p class="notice" role="status">@done</p>
+        }
+    </section>
+
+    <div class="match-main">
+        @if (pairing is not null)
+        {
+            <OpponentPanel Match="match" Pairing="pairing" OnChanged="PairingChangedAsync" />
+        }
+        else if (match is { State: MatchState.Open or MatchState.Full, Type: MatchType.WithOpponent, Squad: { CanManage: true } seeker })
+        {
+            <section class="card" data-seek-card>
+                <h2>@(seeker.SeeksOpponent ? "Rakip aranıyor" : "Rakibiniz belli mi?")</h2>
+                <p class="muted">@(seeker.SeeksOpponent ? "Maç “Rakip bul”da görünüyor. Gelen teklifi takımın “Rakip ara” sayfasından kabul edersin." : "Değilse maçı “Rakip bul”a koy; sahan ve saatin görünür, takımlar “Varız” der.")</p>
+                <button type="button" class="@(seeker.SeeksOpponent ? "secondary" : "primary") wide" data-seek disabled="@busy" @onclick="() => SeekAsync(!seeker.SeeksOpponent)">@(seeker.SeeksOpponent ? "Aramayı bırak" : "Rakip ara")</button>
+            </section>
+        }
+
+        @if (CanJoinTheTeam && match.Squad is { } host)
+        {
+            <section class="card" data-join-team>
+                <h2>@host.Name ile yine oyna</h2>
+                <p class="muted">Organizatör seni “geldi” işaretleyince maçtan sonra 14 gün takıma başvurabilirsin; ilan vermemiş olsalar da.</p>
+                <a class="button secondary strong wide" href="/search/teams">Takım bul</a>
+            </section>
+        }
+
+        @if (stats is not null)
+        {
+            <MatchResult Stats="stats" HideScore="pairing is not null" />
+        }
+
+        @if (stats is not null)
+        {
+            <MyMatchStatsCard @key="stats" MatchId="MatchId" Stats="stats" OnChanged="LoadStatsAsync" />
+        }
+
+        @if (match.Mvp is { } mvp)
+        {
+            @* Dilim 22 (N22-8): açıklanmış maçın oyuncusu; ad gösterilir, oy sayısı yok. Beraberlikte ortak. *@
+            <section class="card mvp-result" data-mvp>
+                <h2 class="eyebrow">Maçın oyuncusu</h2>
+                @if (mvp.Winners.Count == 0)
+                {
+                    <p class="muted">Yeterli oy çıkmadı.</p>
+                }
+                else
+                {
+                    <p class="mvp-names"><b>@string.Join(" · ", mvp.Winners.Select(w => MatchText.MvpName(w.DisplayName, w.IsGuest, match.Organizer.DisplayName)))</b>@(mvp.Winners.Count > 1 ? " (ortak)" : "")</p>
+                }
+            </section>
+        }
+
+        <section>
+            <h2 class="section-title">Kadro</h2>
+            @if (roster is null)
+            {
+                @if (rosterProblem is not null)
+                {
+                    <ErrorBox Message="@rosterProblem" OnRetry="LoadRosterAsync" />
+                }
+                else
+                {
+                    <LoadingSkeleton Rows="1" />
+                }
+            }
+            else
+            {
+                @if (roster.Lineup is { } lineup)
+                {
+                    @* Dilim 15 (Formasyon A): Saha varsayılan. Liste gizlenir ama sayfada kalır: adlar ve telefonlar orada. *@
+                    <div class="roster-view" role="group" aria-label="Kadro görünümü">
+                        <button type="button" aria-pressed="@(showPitch ? "true" : "false")" data-view="pitch" @onclick="() => showPitch = true">Saha</button>
+                        <button type="button" aria-pressed="@(showPitch ? "false" : "true")" data-view="list" @onclick="() => showPitch = false">Liste</button>
+                    </div>
+                    @if (showPitch)
+                    {
+                        var both = pairing is null ? null : PairedLineup.Merge(roster, rivalRoster);
+                        <LineupPitch Lineup="both?.Lineup ?? lineup" Players="both?.Players ?? roster.Players" Guests="both?.Guests ?? roster.GuestList" Wide
+                                     Names="@(both is null ? null : (pairing!.Us.Name, pairing.Them.Name))"
+                                     CanJoin="match.Viewer.Actions.Contains(ViewerAction.Apply)" />
+                        <p class="pitch-note" data-pitch-note>@(both is not null
+                            ? $"Altta {pairing!.Us.Name}, üstte {pairing.Them.Name}. Beyaz kutudaki sensin."
+                            : roster.PlayedLineup is not null
+                            ? "Maçta böyle oynandı. Beyaz kutudaki sensin."
+                            : lineup.HasOpponent
+                            ? "Koyu yarı rakip takımın. Herkes seçtiği pozisyonda; beyaz kutudaki sensin."
+                            : "Takımlar maç günü kurulur; şimdilik herkes seçtiği pozisyonda. Beyaz kutudaki sensin.")</p>
+                    }
+                }
+                <ul class="roster" hidden="@(roster.Lineup is not null && showPitch)">
+                    @foreach (var player in roster.Players)
+                    {
+                        @* Karar 2A (Dilim 15): ad ve etiketler üstte, pozisyon ve not altta, sağda telefon. Gizli ayraçlar ekran
+                           okuyucuya ve kopyalanan metne "Ahmet Y. · Organizatör" diye okunur. *@
+                        <li class="roster-player with-avatar@(player.IsMe ? " me" : "")">
+                            @if (player.ParticipationId is { } spot)
+                            {
+                                @* Dilim 26 Parti 2 (V3 B): kadrodaki biri başkasının adına dokunur, kısa kart açılır. *@
+                                <span><button type="button" class="roster-name" data-card="@spot" aria-haspopup="dialog" @onclick="() => card = player">@player.DisplayName</button>@if (player.IsOrganizer)
+                                    {<span class="tag"><span class="visually-hidden"> · </span>Organizatör</span>}</span>
+                            }
+                            else
+                            {
+                                <span>@player.DisplayName@if (player.IsMe)
+                                    {<span class="tag tag-me"><span class="visually-hidden"> (</span>sen<span class="visually-hidden">)</span></span>}@if (player.IsOrganizer)
+                                    {<span class="tag"><span class="visually-hidden"> · </span>Organizatör</span>}</span>
+                            }
+                            <span class="roster-end">
+                                <span class="roster-meta">
+                                    <span class="muted">@PositionNames.Of(player.Position)</span>
+                                    @if (player.Record is { } record)
+                                    {
+                                        <span aria-hidden="true"> · </span><span class="muted" data-record>@MatchText.Record(record.Matches, record.Mvps)</span>
+                                    }
+                                    @if (player.Phone is not null && player.IsMe)
+                                    {
+                                        <span aria-hidden="true"> · </span><span class="muted" data-my-phone>numaran görünüyor</span>
+                                    }
+                                </span>
+                                @* Karar 2B: numara yazılmaz, tek dokunuşla arama. Kendi satırında yalnızca bilgisi. *@
+                                @if (player.Phone is { } phone && !player.IsMe)
+                                {
+                                    <a class="button secondary call" href="@CallLink(phone)" aria-label="@($"Ara: {player.DisplayName}")"><Icon Name="phone" /></a>
+                                }
+                            </span>
+                            @* Dilim 29: solda; sayfada sonda, çünkü süs (yeri CSS'te). *@
+                            <Avatar Name="@player.DisplayName" Jersey="player.Jersey" Size="small" />
+                        </li>
+                    }
+                    @* Dilim 17: +1'ler adıyla (organizatör verdiyse) ve pozisyonuyla; platform üyesi değiller, telefon ve puan yok. *@
+                    @foreach (var guest in roster.GuestList)
+                    {
+                        <li class="roster-player guest with-avatar" data-guest-row>
+                            <span>@guest.Label<span class="tag"><span class="visually-hidden"> · </span>dışarıdan</span></span>
+                            <span class="roster-end">
+                                <span class="roster-meta"><span class="muted">@(guest.Position is { } position ? PositionNames.Of(position) : "Pozisyonu belli değil")</span></span>
+                            </span>
+                            <Avatar Name="@guest.Label" Size="small" />
+                        </li>
+                    }
+                </ul>
+                @if (roster.Players.Any(p => p.Phone is not null))
+                {
+                    <p class="hint" data-phone-hint>Numaralar maç başlangıcından 3 saat sonra gizlenir.</p>
+                }
+            }
+        </section>
+
+    </div>
+
+    <aside class="match-info" aria-label="Maç bilgisi">
+        <section class="card place">
+            <p class="name">@match.Venue.Name</p>
+            <p class="muted">@match.Venue.Address · @match.Venue.District.Name, @match.Venue.Province.Name</p>
+            <VenueChips Features="match.Venue.Features" />
+            <div class="place-actions">
+                <a class="button secondary" data-directions target="_blank" rel="noopener noreferrer"
+                   href="@VenueText.DirectionsUrl(match.Venue.Latitude, match.Venue.Longitude)"><Icon Name="route" />Yol tarifi</a>
+                @if (match.Venue.Phone is { } venuePhone)
+                {
+                    <a class="button secondary" data-call-venue href="@CallLink(venuePhone)" aria-label="@($"Sahayı ara: {VenueText.Phone(venuePhone)}")"><Icon Name="phone" />Sahayı ara</a>
+                }
+            </div>
+        </section>
+
+        <p>Organizatör: <strong>@match.Organizer.DisplayName</strong></p>
+
+        @if (match.PricePerPlayer is { } price)
+        {
+            <p class="price" data-price><b>@MatchText.Price(price)</b> <span class="muted">· sahada ödenir</span></p>
+        }
+
+        @if (match.Description is not null)
+        {
+            @* Düz metin: Blazor kaçışlar, MarkupString yok (XSS). Satır sonları CSS ile korunur. *@
+            <p class="description">@match.Description</p>
+        }
+
+        <button type="button" class="secondary wide" @onclick="ShareAsync">Paylaş</button>
+        @if (match.Squad is { IsMember: false })
+        {
+            <button type="button" class="link-button" data-report-squad @onclick="() => reportingSquad = true">Takım adını bildir</button>
+        }
+        @if (shareText is not null)
+        {
+            <p class="hint" id="share-status" role="status">@shareText</p>
+        }
+    </aside>
+    </div>
+}
+
+@if (positionFor is not null)
+{
+    <PositionSheet OnClose="() => positionFor = null" OnChosen="PositionChosenAsync" />
+}
+
+@if (reportingSquad && match?.Squad is { } reported)
+{
+    <ReportSquadSheet SquadId="reported.Id" SquadName="@reported.Name" OnClose="() => reportingSquad = false"
+                      OnDone='() => (reportingSquad, done) = (false, "Bildirildi. Teşekkürler, inceleyeceğiz.")' />
+}
+
+@if (confirmingLeave)
+{
+    <div class="sheet-backdrop">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="leave-title">
+            <h2 id="leave-title">Maçtan ayrılmak istiyor musun?</h2>
+            <p>Yerin boşalır. Geri dönmek için yeniden başvurman ve organizatörün kabul etmesi gerekir.</p>
+            <div class="actions">
+                <button type="button" class="secondary" @onclick="() => confirmingLeave = false">Vazgeç</button>
+                <button type="button" class="danger" @onclick="ConfirmLeaveAsync">Ayrıl</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (card is { ParticipationId: { } cardSpot } cardPlayer)
+{
+    <RosterCard MatchId="MatchId" Player="cardPlayer" Team="@TeamOf(cardPlayer)" OnClose="() => card = null"
+                OnBlockOrReport="() => (blocking, card) = ((cardSpot, cardPlayer.DisplayName), null)" OnBecameFriends="LoadRosterAsync" />
+}
+
+@if (blocking is { } spotToBlock)
+{
+    <BlockOrReportSheet Roster="(MatchId, spotToBlock.Spot)" PlayerName="@spotToBlock.Name" OnClose="() => blocking = null" OnDone="BlockedFromRosterAsync" />
+}
+
+@code {
+    [Parameter]
+    public Guid MatchId { get; set; }
+
+    /// <summary>Dilim 20: sayfaya nereden gelindi (<c>?from=suggestion</c> ya da <c>search</c>); başvuruya ölçüm için eklenir.</summary>
+    [SupplyParameterFromQuery(Name = "from")]
+    public string? From { get; set; }
+
+    private RequestSource? Source => From switch
+    {
+        "suggestion" => RequestSource.Suggestion,
+        "search" => RequestSource.Search,
+        _ => null,
+    };
+
+    private readonly CancellationTokenSource disposed = new();
+    private MatchDetail? match;
+    private MatchRoster? roster;
+    private MatchPairing? pairing;
+    private MatchRoster? rivalRoster;
+    private MatchStats? stats;
+    private bool notFound;
+    private string? problem;
+    private string? rosterProblem;
+    private string? actionProblem;
+    private string? done;
+    private string? shareText;
+    private bool busy;
+    private bool confirmingLeave;
+    private bool reportingSquad;
+
+    /// <summary>Karar 42: takımın üyesiyim, cevabım "Varım / Yokum" düğmelerinde.</summary>
+    private bool AsksMember => match?.Squad?.IsMember == true;
+
+    /// <summary>Paket 3: takımın maçında dışarıdan oynadım, son 14 gün. "Geldi" mi, sunucu bilir; cümle onu da söyler.</summary>
+    private bool CanJoinTheTeam =>
+        match is { State: MatchState.Completed, Viewer.Relation: ViewerRelation.Participant, Squad.IsMember: false }
+        && Clock.GetUtcNow() < match.StartsAt.AddDays(LegalText.AfterSquadMatchDays);
+
+    private string SquadLine(MatchSquad squad) => (match!.Viewer.Relation, squad) switch
+    {
+        (ViewerRelation.Organizer, { IsAnnounced: false }) => $"{squad.Coming} kişi varım dedi, {squad.Waiting} kişiden cevap yok.",
+        (ViewerRelation.Organizer, _) => "Kadro açıklandı.",
+        (ViewerRelation.Participant, _) => "Kadrodasın.",
+        (_, { MyAnswer: null }) => $"{squad.Name} maç yapıyor, var mısın?",
+        (_, { MyAnswer: true, IsAnnounced: true }) => "Bu maç kadro doldu, yer açılırsa haber veririz.",
+        (_, { MyAnswer: true }) => "Varım dedin. Kadroyu kaptan açıklar.",
+        _ => "Yokum dedin. Fikrini değiştirebilirsin.",
+    };
+
+    private Task AnsweredAsync() => Task.WhenAll(LoadAsync(), LoadRosterAsync());
+    private ViewerAction? positionFor;
+    private bool showPitch = true;
+    private RosterPlayer? card;
+    private (Guid Spot, string Name)? blocking;
+
+    // Kart: dizilişte rakip takım varsa "bu maçta A takımı"; yoksa (tek takım, takımlar maç günü) yalnızca pozisyon.
+    private string? TeamOf(RosterPlayer player)
+    {
+        if (roster is not { Lineup: { HasOpponent: true } lineup } current)
+        {
+            return null;
+        }
+
+        var index = current.Players.ToList().IndexOf(player);
+        return lineup.Teams.FirstOrDefault(t => t.Slots.Any(s => s.Player == index))?.Team switch
+        {
+            Team.A => "A",
+            Team.B => "B",
+            _ => null,
+        };
+    }
+
+    private async Task BlockedFromRosterAsync(string sentence)
+    {
+        blocking = null;
+        done = sentence;
+        await LoadRosterAsync();
+    }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Tokens.IsSignedIn)
+        {
+            return;
+        }
+
+        (pairing, rivalRoster) = (null, null);
+        (match, roster, stats, notFound, problem, rosterProblem, actionProblem, done, shareText) = (null, null, null, false, null, null, null, null, null);
+        await Task.WhenAll(LoadAsync(), LoadRosterAsync());
+    }
+
+    private async Task LoadAsync()
+    {
+        problem = null;
+        var result = await Matches.GetAsync(MatchId, disposed.Token);
+        if (result.Value is { } found)
+        {
+            match = found;
+            await LoadPairingAsync(found);
+            if (found.State == MatchState.Completed)
+            {
+                await LoadStatsAsync();
+            }
+
+            return;
+        }
+
+        notFound = result.Error?.Code == "match.not_found";
+        problem = notFound ? null : MatchText.Problem(result);
+    }
+
+    // Karar 42, Paket 2: rakibin bölümü ve kadrosu. Okunamazsa sayfa rakipsiz çizilir, geri kalanı çalışır.
+    private async Task LoadPairingAsync(MatchDetail found)
+    {
+        if (found.Squad?.OpponentMatchId is not { } opponentMatchId)
+        {
+            (pairing, rivalRoster) = (null, null);
+            return;
+        }
+
+        var opponent = Opponents.PairingAsync(found.Id, disposed.Token);
+        var rival = Matches.GetRosterAsync(opponentMatchId, disposed.Token);
+        (pairing, rivalRoster) = ((await opponent).Value?.Pairing, (await rival).Value);
+    }
+
+    private Task PairingChangedAsync() => Task.WhenAll(LoadAsync(), LoadRosterAsync());
+
+    private async Task SeekAsync(bool seek)
+    {
+        (busy, actionProblem, done) = (true, null, null);
+        var result = await Opponents.SeekAsync(MatchId, seek, disposed.Token);
+        busy = false;
+        done = !result.Succeeded ? null : seek ? "Maçın “Rakip bul”da. Teklif gelince haber veririz." : "Rakip araması durdu.";
+        actionProblem = result.Succeeded ? null : OpponentText.Of(result);
+        await LoadAsync();
+    }
+
+    // Dilim 30: yalnızca tamamlanmış maçta. Okunamazsa sonuç bölümü çizilmez, sayfanın geri kalanı çalışır.
+    private async Task LoadStatsAsync() => stats = (await StatsApi.MatchAsync(MatchId, disposed.Token)).Value ?? stats;
+
+    private async Task LoadRosterAsync()
+    {
+        rosterProblem = null;
+        var result = await Matches.GetRosterAsync(MatchId, disposed.Token);
+        roster = result.Value;
+        rosterProblem = result.Value is null && result.Error?.Code != "match.not_found" ? MatchText.Problem(result) : null;
+    }
+
+    /// <summary><c>tel:</c> bağlantısı yalnızca rakam ve baştaki +: numaradaki boşluklar bağlantıya girmez.</summary>
+    internal static string CallLink(string phone) =>
+        "tel:" + new string([.. phone.Where((c, i) => char.IsAsciiDigit(c) || (c == '+' && i == 0))]);
+
+    private string? ExternalText => roster is { ExternalPlayerCount: > 0 } r
+        ? $" · {r.ExternalPlayerCount} kişi dışarıdan"
+        : null;
+
+    /// <summary>Düğmelerin üstündeki cümle: Mert maçla nasıl bir ilişkide.</summary>
+    private string? ViewerText => match?.Viewer.Relation switch
+    {
+        ViewerRelation.Organizer => "Senin maçın.",
+        ViewerRelation.Participant => "Kadrodasın.",
+        ViewerRelation.Applicant => "Başvurun organizatörde bekliyor.",
+        ViewerRelation.Invited when AskedWeekly => $"{match.Organizer.DisplayName} soruyor: bu hafta var mısın?",
+        ViewerRelation.Invited => $"{match.Organizer.DisplayName} seni bu maça çağırdı.",
+        ViewerRelation.Rejected => "Bu maça başvurun kabul edilmedi.",
+        // Dilim 16 (karar D1): neden yazılmaz; yeniden başvuru kapalı, organizatör davet edebilir.
+        ViewerRelation.None when match.Squad is { IsListed: false } && match.State is MatchState.Open or MatchState.Full =>
+            "Bu maçın kadrosunu takım kendi kuruyor, başvuruya kapalı.",
+        ViewerRelation.Removed => "Organizatör seni bu maçın kadrosundan çıkardı.",
+        _ => null,
+    };
+
+    /// <summary>Dilim 35: haftalık soru, sıradan davetten başka kelimelerle; kural ve uçlar aynı.</summary>
+    private bool AskedWeekly => match?.Weekly?.AskedMe == true;
+
+    /// <summary>Düğmenin altındaki açıklama: basınca ne olacak.</summary>
+    private string? ActionHint => match switch
+    {
+        { Viewer.Actions: var a } when a.Contains(ViewerAction.Apply) && match.State == MatchState.Full =>
+            "Maç dolu. Başvurun bekler; yer açılırsa organizatör kabul eder.",
+        { Viewer.Actions: var a } when a.Contains(ViewerAction.Apply) => "Başvurun organizatörün listesine düşer.",
+        { Viewer.Relation: ViewerRelation.Invited, Viewer.Actions: var a } when !a.Contains(ViewerAction.AcceptInvitation) && a.Count > 0 =>
+            "Maç doldu. Yer açılırsa daveti kabul edebilirsin.",
+        { Weekly.AskedMe: true, Viewer.Actions.Count: > 0 } => "Gelemezsen \"Bu hafta yokum\" de: yerin başkasına açılır.",
+        _ => null,
+    };
+
+    // Manage ve Rate başka sayfaya götürür: komut düğmesi değil, bağlantı (yukarıda).
+    private static bool IsCommand(ViewerAction action) => action is not (ViewerAction.Manage or ViewerAction.Rate);
+
+    private string ButtonText(ViewerAction action) => action switch
+    {
+        ViewerAction.AcceptInvitation when AskedWeekly => "Varım",
+        ViewerAction.DeclineInvitation when AskedWeekly => "Bu hafta yokum",
+        ViewerAction.Apply => "Başvur",
+        ViewerAction.Withdraw => "Başvuruyu geri çek",
+        ViewerAction.Leave => "Maçtan ayrıl",
+        ViewerAction.AcceptInvitation => "Daveti kabul et",
+        ViewerAction.DeclineInvitation => "Daveti reddet",
+        _ => action.ToString(),
+    };
+
+    private static string ButtonClass(ViewerAction action) => action switch
+    {
+        ViewerAction.Apply or ViewerAction.AcceptInvitation => "primary",
+        ViewerAction.Leave => "danger-outline",
+        _ => "secondary",
+    };
+
+    private string DoneText(ViewerAction action) => action switch
+    {
+        ViewerAction.DeclineInvitation when AskedWeekly => "Tamam, bu hafta yoksun. Fikrin değişirse başvurabilirsin.",
+        ViewerAction.Apply => "Başvurun gönderildi.",
+        ViewerAction.Withdraw => "Başvurun geri çekildi.",
+        ViewerAction.Leave => "Maçtan ayrıldın.",
+        ViewerAction.AcceptInvitation => "Kadroya katıldın.",
+        ViewerAction.DeclineInvitation => "Daveti reddettin.",
+        _ => "Tamam.",
+    };
+
+    private async Task PressAsync(ViewerAction action)
+    {
+        // Ayrılmak geri alınamaz (geri dönmek organizatörün onayına bağlı): önce sor.
+        if (action == ViewerAction.Leave)
+        {
+            confirmingLeave = true;
+            return;
+        }
+
+        await PerformAsync(action);
+    }
+
+    private Task PositionChosenAsync()
+    {
+        var action = positionFor!.Value;
+        positionFor = null;
+        return PerformAsync(action);
+    }
+
+    private async Task ConfirmLeaveAsync()
+    {
+        confirmingLeave = false;
+        await PerformAsync(ViewerAction.Leave);
+    }
+
+    private async Task PerformAsync(ViewerAction action)
+    {
+        if (match is null || busy)
+        {
+            return;
+        }
+
+        busy = true;
+        (actionProblem, done) = (null, null);
+        var result = await Matches.PerformAsync(MatchId, action, match.Viewer.RequestId, disposed.Token, Source);
+        if (result.Error?.Code == "profile.position_required")
+        {
+            (busy, positionFor) = (false, action); // Dilim 37: önce pozisyon, sonra aynı iş
+            return;
+        }
+
+        if (result.Succeeded)
+        {
+            done = DoneText(action);
+        }
+        else
+        {
+            actionProblem = MatchText.Problem(result);
+        }
+
+        // Başarıda da redde de durum değişmiş olabilir (ör. 409 match.full): düğmeleri sunucudan yeniden al.
+        if (!result.Unreachable)
+        {
+            await Task.WhenAll(LoadAsync(), LoadRosterAsync());
+        }
+
+        busy = false;
+    }
+
+    private async Task ShareAsync()
+    {
+        shareText = await Sharer.ShareAsync(Site.Of(Navigation.ToBaseRelativePath(Navigation.Uri)), $"{Brand.Name} maçı") switch
+        {
+            ShareOutcome.Copied => "Link kopyalandı.",
+            ShareOutcome.Failed => "Paylaşılamadı. Adres çubuğundaki linki kopyalayabilirsin.",
+            _ => null,
+        };
+    }
+}

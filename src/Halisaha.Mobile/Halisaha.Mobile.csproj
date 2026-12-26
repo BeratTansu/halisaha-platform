@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- Android uygulaması. Halisaha.slnx'te bilerek yok: derlemek Android araçlarını ister, API'yi ve testleri çalıştırmak istemesin.
+       Visual Studio'da Halisaha.Mobile.slnx açılır. Anlatımı: docs/mobile.md. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>26.0</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCssItems>false</EnableDefaultCssItems>
+    <!-- Dosyalar telefonun içinden okunur; sıkıştırılmış kopyaları paketi boşuna büyütür. -->
+    <CompressionEnabled>false</CompressionEnabled>
+
+    <ApplicationTitle>Topçu Lazım</ApplicationTitle>
+    <!-- Play Store'a bir kez çıkınca değişmez. AndroidAppLinks.PackageName ile aynı (testi var). -->
+    <ApplicationId>tr.com.topculazim.app</ApplicationId>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <!-- Her yeni kurulumda artmalı; CI koşu numarasını verir. -->
+    <ApplicationVersion>1</ApplicationVersion>
+
+    <!-- API'nin ve paylaşılan bağlantıların adresi. Başka sunucuyla denemek için: -p:SiteAddress=https://… -->
+    <SiteAddress>https://topculazim.com.tr/</SiteAddress>
+
+    <!-- API sınıfları yansımayla okunur; Release'deki kırpma bunu kapatırsa her istek çalışma anında patlar. -->
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="SiteAddress" Value="$(SiteAddress)" />
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#0B6B37" />
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0B6B37" BaseSize="128,128" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.110" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="10.0.110" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Halisaha.Ui\Halisaha.Ui.csproj" />
+  </ItemGroup>
+
+</Project>

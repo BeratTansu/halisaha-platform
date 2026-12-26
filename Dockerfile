@@ -9,6 +9,7 @@ WORKDIR /source
 COPY src/Halisaha.Domain/Halisaha.Domain.csproj src/Halisaha.Domain/
 COPY src/Halisaha.Application/Halisaha.Application.csproj src/Halisaha.Application/
 COPY src/Halisaha.Infrastructure/Halisaha.Infrastructure.csproj src/Halisaha.Infrastructure/
+COPY src/Halisaha.Ui/Halisaha.Ui.csproj src/Halisaha.Ui/
 COPY src/Halisaha.Web/Halisaha.Web.csproj src/Halisaha.Web/
 COPY src/Halisaha.Api/Halisaha.Api.csproj src/Halisaha.Api/
 RUN dotnet restore src/Halisaha.Api/Halisaha.Api.csproj

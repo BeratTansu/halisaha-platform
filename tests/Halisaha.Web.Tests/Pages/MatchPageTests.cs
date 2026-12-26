@@ -372,7 +372,7 @@ public sealed class MatchPageTests : PageTestContext
     [InlineData("failed", "Paylaşılamadı. Adres çubuğundaki linki kopyalayabilirsin.")]
     [InlineData("shared", null)] // paylaşım menüsü kendisi söyledi
     [InlineData("cancelled", null)]
-    public void Share_SendsThePagesOwnAddress(string outcome, string? text)
+    public void Share_SendsTheSitesAddress_NotTheAppsOwn(string outcome, string? text)
     {
         Api.On(Detail, HttpStatusCode.OK, DetailJson("None", null, "Apply"));
         var share = JSInterop.Setup<string>("halisahaShare.share", _ => true);
@@ -382,7 +382,7 @@ public sealed class MatchPageTests : PageTestContext
 
         page.FindAll("button").Single(b => b.TextContent == "Paylaş").Click();
 
-        Assert.Equal($"http://localhost/matches/{MatchId}", share.Invocations.Single().Arguments[0]);
+        Assert.Equal($"https://halisaha.test/matches/{MatchId}", share.Invocations.Single().Arguments[0]);
         Assert.Equal(text, page.FindAll("#share-status").SingleOrDefault()?.TextContent);
     }
 

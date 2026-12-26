@@ -1,0 +1,36 @@
+@inject SessionRefresher Refresher
+
+@* Telefon uygulamasının açılışı. Oturum geri yüklenene kadar sayfa çizilmez: yoksa Ahmet her açılışta bir an giriş ekranı görür.
+   İnternet yoksa oturumun kapandığını sanmasın: tarayıcıdaki gibi anonim açılmaz, yeniden dener. *@
+@if (ready)
+{
+    @ChildContent
+}
+else if (offline)
+{
+    <main class="device-start">
+        <h1>Bağlantı yok</h1>
+        <ErrorBox Message="Sunucuya ulaşılamadı. İnternetini kontrol edip tekrar dene." OnRetry="StartAsync" />
+    </main>
+}
+else
+{
+    <p class="loading">@Brand.Name açılıyor…</p>
+}
+
+@code {
+    private bool ready;
+    private bool offline;
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    protected override Task OnInitializedAsync() => StartAsync();
+
+    private async Task StartAsync()
+    {
+        offline = false;
+        offline = await Refresher.RefreshAsync() == RefreshOutcome.Unavailable;
+        ready = !offline;
+    }
+}

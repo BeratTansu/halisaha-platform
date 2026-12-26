@@ -1,0 +1,79 @@
+@page "/aydinlatma"
+@using Halisaha.Web.Legal
+
+@* KVKK md. 10 aydınlatması, taslak (Dilim 28). Satırların kaynağı Güvenlik ve KVKK dokümanındaki dilim bölümleri; yeni kişisel veri
+   ekleyen dilim burayı da günceller. Aydınlatma bir bilgilendirmedir, onay istemez. *@
+
+<PageTitle>Aydınlatma metni · @Brand.Name</PageTitle>
+
+<BackLink Href="/" Text="Ana sayfa" />
+
+<article class="legal">
+    <h1>Aydınlatma metni</h1>
+    <LegalDraftNotice />
+
+    <h2>Veri sorumlusu</h2>
+    <p>@LegalText.Product (@LegalText.Website) üzerindeki kişisel verilerin sorumlusu: @LegalText.Controller. İletişim: @LegalText.Contact.</p>
+
+    <h2>Hangi verileri, ne için kullanıyoruz?</h2>
+    <ul>
+        <li><strong>Hesap:</strong> ad, soyad, e-posta ve parolanın özeti; giriş yapman ve hesabını koruman için. Diğer oyuncular adını "Mert K." biçiminde görür.</li>
+        <li><strong>18 yaş onayı:</strong> platform 18 yaş ve üstü içindir. Kayıtta bunu onaylarsın ve onayın tarihi saklanır; doğum tarihin sorulmaz.</li>
+        <li><strong>Oyuncu profili:</strong> pozisyon, ikinci mevki, taraf, il ve ilçe. Profil sorularına verdiğin cevaplardan başlangıç seviyen ve oyuncu özelliklerin hesaplanır; maç önerisi ve takım dengelemede kullanılır, özelliklerini yalnızca sen görürsün.</li>
+        <li><strong>Forma (isteğe bağlı):</strong> avatarın için seçtiğin renk ve numara; maç kadrosunda ve arkadaş listelerinde adının yanında görünür. Fotoğraf istenmez.</li>
+        <li><strong>Telefon (isteğe bağlı):</strong> maç günü haberleşmek için. Sen açarsan yalnızca aynı maçın organizatörü ve kadrosu görür; maç başladıktan @LegalText.PhoneHoursAfterStart saat sonra gizlenir.</li>
+        <li><strong>Maçlar:</strong> açtığın ve katıldığın maçlar, başvurular, davetler, oynanan kadro ve yoklama. "Gelmedi" kaydını yalnızca organizatör ve sen görürsün.</li>
+        <li><strong>Skor, gol ve asist:</strong> maçtan sonra kendi golünü ve asistini sen yazarsın, organizatör onaylar ya da düzeltir. Maç sayfasını açan herkes sonucu ve golcüleri görür; onaylanmamış olan “onay bekliyor” diye yazar. Ne yazdığın ile ne onaylandığı ayrı saklanır, farkı yalnızca sen ve organizatör görürsünüz.</li>
+        <li><strong>Puanlar ve maçın oyuncusu oyu:</strong> takım arkadaşlarının verdiği puanlar ve özellik puanları. Kimin kaç verdiği gösterilmez; ortalama en az @LegalText.MinimumRatings puandan sonra görünür.</li>
+        <li><strong>Öneriler:</strong> profilin ve maç geçmişin, sana uygun maçları ve organizatörlere davet sırasını önermek için kullanılır. Öneriler saklanmaz.</li>
+        <li><strong>Müsaitlik:</strong> müsait olduğunu söylersen seçtiğin günler, saat dilimi, en çok 3 ilçe ve pozisyon eşleştirme için en çok @LegalText.AvailabilityWeeks hafta saklanır. Organizatörler yalnızca adının kısaltmasını, pozisyonunu ve müsait olduğunu görür.</li>
+        <li><strong>Arkadaşlar:</strong> arkadaşların profilini (pozisyon, taraf, maç, MVP, gol ve asist sayısı, yeterli puandan sonra seviye) ve sıralamadaki yerini görür. "Profilimi arkadaşlarıma gösterme" ile kapatabilirsin.</li>
+        <li><strong>Takım:</strong> bir takıma girersen adının kısaltmasını, pozisyonunu, formanı ve takımdaki rolünü öteki üyeler görür. Takım bağlantısını açan herkes takımın adını, ilçesini, üye sayısını ve kaptanın adının kısaltmasını görür; üyelerin adını görmez. "Var mısın?" cevabını yalnızca kaptan ve yardımcıları görür, takım yalnızca kaç kişinin geleceğini görür.</li>
+        <li><strong>Rakip bulma:</strong> takımın rakip arıyorsa takımın adını, rengini, ilçesini ve karnesini giriş yapan herkes görür. İki takım anlaşınca maçı yürüten yöneticinin adının kısaltması ve maçın kadrosu karşı takıma da görünür. Maçı yürütüyorsan telefonunu, kadroda göstermeyi açtıysan, rakip takımın maçını yürüten kişi de aynı süre boyunca görür. Kimin iki takımda birden olduğu ada göre gösterilmez, yalnızca sayısı yazılır.</li>
+        <li><strong>Takım arama:</strong> takımın topçu arıyorsa adını, rengini, ilçesini, temposunu, üye sayısını ve kaptanın adının kısaltmasını giriş yapan herkes görür; üyeler listelenmez. Bir takıma başvurursan ya da takımla oynadıktan sonraki @LegalText.AfterSquadMatchDays gün içinde kaptan ve yardımcıları adının kısaltmasını, pozisyonunu, formanı ve seviyeni görür. "Profilimi arkadaşlarıma gösterme" açıksa seviyen görünmez.</li>
+        <li><strong>Bildirimler:</strong> maçlarınla ilgili gelişmeler uygulama içinde yalnızca sana gösterilir.</li>
+        <li><strong>Mesajlar:</strong> maç sohbetine yazdığını o maçın kadrosu, arkadaşına yazdığını yalnızca o görür. Yalnızca metin gönderilir. Mesajlar iletilmek ve gösterilmek için saklanır, reklam ya da öneri için okunmaz. Yönetici sohbetlere bakamaz; bir mesaj bildirilirse yalnızca o mesajın metnini görür. Kendi mesajını istediğin zaman silebilirsin: metni kayıttan çıkar, yerinde "Bu mesaj silindi" kalır; önceden bildirilmişse bildirimdeki kopya şikâyet kaydıyla birlikte saklanır.</li>
+        <li><strong>"Görüldü" bilgisi:</strong> bir mesajı gördüğün, gönderenine gösterilir: arkadaşında mavi tik, kadro sohbetinde yalnızca kaç kişinin gördüğü. Profilini düzenlerken kapatabilirsin; o zaman sen de başkalarınınkini görmezsin. Kapalıyken de en son nereye kadar okuduğun, okunmamış sayını gösterebilmek için saklanır.</li>
+        <li><strong>"Ulaştı" bilgisi:</strong> uygulaman bir mesajı alınca gönderende iki gri tik çıkar; "Görüldü" ayarından bağımsızdır. Bunun için uygulamanın mesajları en son ne zaman aldığı tek bir zaman olarak saklanır ve kimseye gösterilmez.</li>
+        <li><strong>Şikâyet ve askıya alma:</strong> bir oyuncuyu bildirirsen ya da hakkında bildirim yapılırsa sebep, not ve bildirilen mesaj yalnızca yöneticiye görünür. Koşullara aykırı davranışta hesap askıya alınabilir; kararı otomatik sistem değil yönetici verir. İtiraz: @LegalText.Contact.</li>
+        <li><strong>Google ile giriş:</strong> bu yolu seçersen Google bize adını, e-postanı ve hesabının değişmeyen numarasını verir; parolanı vermez. Google'daki başka hiçbir verine erişmeyiz.</li>
+        <li><strong>Paylaşılan maç:</strong> maç bağlantısını açan herkes giriş yapmadan saati, sahayı, eksik kişi sayısını ve ücreti görür. Adlar, kadro ve açıklama yalnızca giriş yapanlara görünür.</li>
+        <li><strong>Saha önerisi:</strong> listede olmayan bir sahayı önerirsen yazdıkların ve adın yalnızca yöneticiye görünür. "Yol tarifi" Google Haritalar'ı açar: Google'a yalnızca sahanın yeri gider, senin konumun bize gelmez.</li>
+        <li><strong>Yönetici ne görür:</strong> adını, ilçeni, pozisyonunu, maçlarını, hakkındaki şikâyetleri ve askı geçmişini. Telefonunu ve sohbetlerini göremez. Hesabınla ilgili yaptığı işlemler (askı, şikâyet incelemesi) kaydedilir.</li>
+        <li><strong>Konum:</strong> "Yakınımda ara" dersen konumun yalnızca o aramada kullanılır, saklanmaz.</li>
+        <li><strong>IP adresi:</strong> kötüye kullanımı sınırlamak için kısa süre bellekte tutulur, uygulama kaydına yazılmaz.</li>
+        <li><strong>Üye olmayan oyuncular (+1):</strong> organizatör isterse adını yazar; soyadın yalnızca ilk harfi saklanır ve kadroyu görenlere gösterilir.</li>
+    </ul>
+
+    <h2>Hukuki sebep</h2>
+    <p>Hesap, maç ve eşleştirme verileri hizmeti sana sunabilmek için (KVKK md. 5/2-c), güvenlik ve şikâyet kayıtları meşru menfaat kapsamında (md. 5/2-f) işlenir. <em>Bu bölümü hukukçu kesinleştirecek.</em></p>
+
+    <h2>Kimlere aktarılır?</h2>
+    <ul>
+        <li>Sunucu: @LegalText.HostingProvider</li>
+        <li>E-posta gönderimi: @LegalText.EmailProvider. Parolanı sıfırlamak istediğinde ya da hesabın askıya alınınca e-posta adresin ve adın, mesajı göndermek için aktarılır.</li>
+        <li>Şifreli yedek: @LegalText.BackupProvider</li>
+        <li>İlanı otomatik çözme: @LegalText.ListingAiProvider. Yapıştırdığın ilan metni, telefon numaraları, e-posta adresleri ve yaygın adlar gizlenerek gönderilir. Bu özellik kapalı olabilir; kullanmak zorunda değilsin.</li>
+    </ul>
+    <p>Verilerin satılmaz, reklam için kullanılmaz.</p>
+
+    <h2>Ne kadar saklanır?</h2>
+    <ul>
+        <li>Oturum: en çok @LegalText.SessionDays gün. Parola sıfırlama bağlantısı: @LegalText.ResetLinkMinutes dakika.</li>
+        <li>Uygulama içi bildirimler: @LegalText.NotificationDays gün.</li>
+        <li>Reddedilen ya da cevapsız arkadaşlık isteği: sonuçlandıktan sonra @LegalText.FriendRequestDays gün.</li>
+        <li>Takım daveti: cevapsız kalırsa @LegalText.SquadInvitationDays gün sonra geçersiz olur ve silinir. "Var mısın?" cevabı: maçtan @LegalText.SquadAnswerDays gün sonra silinir.</li>
+        <li>Takıma başvurun: cevapsız kalırsa @LegalText.SquadApplicationDays gün, reddedilirse @LegalText.SquadApplicationRejectedDays gün sonra silinir. Rakip teklifi gönderildikten, rakip ilanı bittikten @LegalText.OpponentDays gün sonra silinir.</li>
+        <li>Maç sohbeti: maçtan @LegalText.MatchChatDays gün sonra silinir. Arkadaşınla mesajlar: gönderildikten @LegalText.DirectMessageDays gün sonra.</li>
+        <li>Şikâyet kayıtları: @LegalText.ReportDays gün. Bir askının dayanağıysa askı kaydıyla birlikte.</li>
+        <li>Askı kaydı: askı kaldırıldıktan sonra @LegalText.SuspensionDaysAfterLift gün.</li>
+        <li>Saha önerin: karar verildikten sonra @LegalText.VenueSuggestionDays gün. Yönetici işlem kaydı: @LegalText.AdminActionDays gün.</li>
+        <li>Hesap ve profil: hesabını silene kadar. Silince adın, e-postan, telefonun, forman ve yazdığın mesajlar silinir; maç, gol ve puan geçmişi "Silinmiş oyuncu" olarak kalır.</li>
+    </ul>
+
+    <h2>Çerez</h2>
+    <p>Yalnızca oturumunu açık tutan zorunlu bir çerez kullanılır (@LegalText.SessionDays gün). Android uygulaması çerez yerine telefonun şifreli deposunda bir oturum anahtarı saklar; çıkış yapınca silinir. Reklam ya da izleme çerezi yoktur.</p>
+
+    <h2>Hakların</h2>
+    <p>KVKK md. 11'e göre verilerinin işlenip işlenmediğini öğrenebilir, bilgi ve kopya isteyebilir, yanlışın düzeltilmesini, silinmesini, aktarıldığı yerlere bildirilmesini isteyebilir, otomatik değerlendirmenin aleyhine sonucuna itiraz edebilir ve zararının giderilmesini talep edebilirsin. Başvuru: @LegalText.Contact. Hesabını Profil sayfasından kendin silebilirsin.</p>
+</article>

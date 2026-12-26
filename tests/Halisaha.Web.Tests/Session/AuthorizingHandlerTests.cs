@@ -143,6 +143,9 @@ public sealed class AuthorizingHandlerTests
     [InlineData("api/auth/register")]
     [InlineData("api/auth/refresh")]
     [InlineData("api/auth/logout")]
+    [InlineData("api/mobile/auth/login")]
+    [InlineData("api/mobile/auth/refresh")]
+    [InlineData("api/mobile/auth/logout")]
     public async Task AuthEndpoints_AreNeverRefreshed(string url)
     {
         // Login'deki 401 "parola yanlış", refresh'teki 401 "oturum bitti": yenilemek bir şey çözmez.

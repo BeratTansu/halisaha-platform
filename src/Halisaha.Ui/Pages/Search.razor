@@ -1,0 +1,398 @@
+@page "/search"
+@layout AppLayout
+@implements IDisposable
+@inject MatchClient Matches
+@inject MeClient MeApi
+@inject LocationClient Locations
+@inject IDeviceLocation Device
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+@using System.Globalization
+
+<PageTitle>Bul · @Brand.Name</PageTitle>
+
+@* Ara (Dilim 13, karar 1A): profil ilçesiyle açılır; konum yalnızca "Yakınımda"ya dokununca istenir. Seçilen bölge
+   ve gün (Dilim 34) adreste durur (?near=true ya da ?district=…, &day=…): maça bakıp geri gelince aynı liste. Konumun kendisi adrese yazılmaz. *@
+
+<div class="split search-page">
+<div class="split-side">
+<h1>Maç bul</h1>
+<FindTabs Active="match" />
+
+<div class="segments" role="group" aria-label="Nerede aranacak">
+    <button type="button" class="segment" aria-pressed="@(!showingNear ? "true" : "false")" @onclick="UseDistrict">
+        @DistrictLabel
+    </button>
+    <button type="button" class="segment" aria-pressed="@(showingNear ? "true" : "false")" @onclick="UseNear">
+        Yakınımda
+    </button>
+</div>
+
+<button type="button" class="link-button" @onclick="ToggleChooser" aria-expanded="@(chooserOpen ? "true" : "false")">
+    İlçeyi değiştir
+</button>
+
+@if (chooserOpen)
+{
+    <div class="chooser">
+        <label for="province">İl</label>
+        <select id="province" @onchange="ProvinceChangedAsync">
+            <option value="">İl seç</option>
+            @foreach (var province in provinces)
+            {
+                <option value="@province.Id">@province.Name</option>
+            }
+        </select>
+        <label for="district">İlçe</label>
+        <select id="district" @onchange="DistrictChanged" disabled="@(districts.Count == 0)">
+            <option value="">İlçe seç</option>
+            @foreach (var district in districts)
+            {
+                <option value="@district.Id">@district.Name</option>
+            }
+        </select>
+    </div>
+}
+
+@if (notice is not null)
+{
+    <p class="notice" role="status">@notice</p>
+}
+
+@* Öneri (Dilim 20): yalnızca oyuncu profili olana; bölge değişince yeniden istenmez (il çapında, bölgeden bağımsız).
+   Dilim 27: üstünde "Müsaitim" kartı ya da durum şeridi; müsaitlik değişince şerit yeniden okunur ("Müsait olduğun saatte"). *@
+@if (me?.Profile is { } profile)
+{
+    <AvailabilityPanel Profile="profile" OnChanged="() => suggestionsVersion++" />
+}
+</div>
+
+<div class="split-main">
+@if (me?.Profile is not null)
+{
+    <SuggestionStrip @key="suggestionsVersion" />
+}
+
+<DayChips Days="days" Selected="day" OnSelect="SelectDay" />
+<TempoPicker Value="tempo" ValueChanged="SelectTempo" Label="Tempoya göre süz" />
+
+@if (needsDistrict)
+{
+    <EmptyState Title="Aramak için bir ilçe seç." Text="Oyuncu profilin olmadığı için ilçen bilinmiyor." />
+}
+else if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="RetryAsync" />
+}
+else if (items is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else
+{
+    @if (items.Count > 0)
+    {
+        <p class="muted list-note">@(showingNear ? "10 km içinde · yakından uzağa" : "En erken üstte")</p>
+        @foreach (var match in tempo is null ? items : items.Where(m => m.Tempo is not null))
+        {
+            @Card(match)
+        }
+        @* Karar 42: süzünce temposu yazılmamış maç kaybolmaz, en altta ayrı durur. *@
+        @if (tempo is not null && items.Any(m => m.Tempo is null))
+        {
+            <h2 class="list-title" data-untagged>Temposu yazılmamış</h2>
+            @foreach (var match in items.Where(m => m.Tempo is null))
+            {
+                @Card(match)
+            }
+        }
+    }
+    else if (nearby is not null)
+    {
+        @* Aşağıda gösterecek maç varken büyük "maç yok" kutusu onları gölgelemesin. *@
+        <p class="muted list-note">@(day is null ? "Bu ilçede katılabileceğin maç yok." : "Bu ilçede o gün maç yok.")</p>
+    }
+    else if (tempo is { } filtered)
+    {
+        <EmptyState Title="@($"{SquadText.Tempo(filtered)} maç yok.")" Text="Tempo süzgecini kaldır ya da maçı sen aç." ActionText="Sen aç?" ActionHref="/matches/new" />
+    }
+    else if (day is not null)
+    {
+        <EmptyState Title="O gün maç yok." Text="Başka bir gün seç ya da maçı sen aç." ActionText="Sen aç?" ActionHref="/matches/new" />
+    }
+    else
+    {
+        <EmptyState Title="Yakında maç yok." Text="Bu bölgede katılabileceğin maç yok." ActionText="Sen aç?" ActionHref="/matches/new" />
+    }
+
+    @if (moreProblem is not null)
+    {
+        <ErrorBox Message="@moreProblem" OnRetry="LoadMoreAsync" />
+    }
+    else if (hasMore)
+    {
+        <button type="button" class="secondary wide" @onclick="LoadMoreAsync" disabled="@loadingMore">
+            @(loadingMore ? "Yükleniyor…" : "Daha fazla göster")
+        </button>
+    }
+
+    @* Dilim 34: ilçede az maç varsa çevresi de. Uzaklık yazmaz (ilçenin ortasına göre ölçülür, sana göre değil). *@
+    @if (nearby is not null)
+    {
+        <section class="nearby" aria-labelledby="nearby-title">
+            <h2 id="nearby-title" class="list-title">@(nearby.Scope == NearbyScope.Near ? "Yakın ilçelerden" : "İlin öteki ilçelerinden")</h2>
+            @foreach (var match in nearby.Items)
+            {
+                @Card(match)
+            }
+        </section>
+    }
+}
+</div>
+</div>
+
+@code {
+    private static RenderFragment<MatchSummary> Card => match => @<MatchCard @key="match.Id" Id="match.Id" StartsAt="match.StartsAt"
+        Venue="@match.Venue.Name" District="@match.Venue.District" MissingPlayers="match.MissingPlayers" Type="match.Type"
+        Capacity="match.Capacity" TeamSize="match.TeamSize" DistanceKm="match.DistanceKm" PricePerPlayer="match.PricePerPlayer"
+        MyStatus="match.MyStatus" Tempo="match.Tempo" Squad="match.Squad" Friends="match.Friends" From="search" />;
+
+    [SupplyParameterFromQuery]
+    public bool Near { get; set; }
+
+    [SupplyParameterFromQuery(Name = "district")]
+    public int? DistrictId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "name")]
+    public string? DistrictName { get; set; }
+
+    /// <summary>"2026-12-25". Metin: bozuk ya da geçmiş bir gün (eski sekme, kaydedilmiş adres) hata değil, "hepsi" demek.</summary>
+    [SupplyParameterFromQuery(Name = "day")]
+    public string? DayText { get; set; }
+
+    /// <summary>Karar 42: Casual, Balanced, Competitive; bilinmeyen değer "hepsi" demek.</summary>
+    [SupplyParameterFromQuery(Name = "tempo")]
+    public string? TempoText { get; set; }
+
+    private readonly CancellationTokenSource disposed = new();
+    private Tempo? tempo;
+    private Me? me;
+    private SearchArea area = SearchArea.ProfileDistrict;
+    private bool showingNear;
+    private List<MatchSummary>? items;
+    private int page;
+    private bool hasMore;
+    private bool loadingMore;
+    private string? problem;
+    private string? moreProblem;
+    private string? notice;
+    private bool needsDistrict;
+    private bool chooserOpen;
+    private IReadOnlyList<LocationOption> provinces = [];
+    private IReadOnlyList<LocationOption> districts = [];
+    private int generation;
+    private int suggestionsVersion;
+    private DateOnly? day;
+    private IReadOnlyList<MatchDayCount> days = [];
+    private NearbyMatches? nearby;
+    private (bool Near, int? DistrictId)? loadedArea;
+
+    private string DistrictLabel => DistrictId is not null && DistrictName is not null
+        ? $"İlçe: {DistrictName}"
+        : me?.Profile is { } profile ? $"İlçem: {profile.District.Name}" : "İlçem";
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    // Adres değişince (bölge ya da gün seçimi, geri tuşu) arama baştan yapılır.
+    protected override async Task OnParametersSetAsync()
+    {
+        var mine = ++generation;
+        (items, problem, moreProblem, nearby, page, hasMore) = (null, null, null, null, 0, false);
+        day = ParseDay(DayText);
+        tempo = Enum.TryParse<Tempo>(TempoText, out var parsed) && Enum.IsDefined(parsed) ? parsed : null;
+
+        // Yalnızca gün değiştiyse bölge aynı: konum yeniden istenmez, çipler yerinde kalır.
+        if (loadedArea == (Near, DistrictId))
+        {
+            await LoadPageAsync(1, mine);
+            return;
+        }
+
+        (notice, needsDistrict, days, loadedArea) = (null, false, [], null);
+
+        if (DistrictId is null)
+        {
+            me ??= await MeApi.GetAsync(disposed.Token);
+            if (mine != generation)
+            {
+                return;
+            }
+        }
+
+        if (Near)
+        {
+            showingNear = true;
+            var position = await Device.CurrentAsync();
+            if (mine != generation)
+            {
+                return;
+            }
+
+            if (position.Ok)
+            {
+                area = SearchArea.Near(position.Latitude, position.Longitude);
+            }
+            else
+            {
+                // İzin yoksa ilçede kalınır: kullanıcı bir şey kaybetmez, neden ilçede olduğunu görür.
+                showingNear = false;
+                notice = position.Reason == "denied"
+                    ? "Konum izni verilmedi. İlçende arıyorum."
+                    : "Konum alınamadı. İlçende arıyorum.";
+                area = SearchArea.ProfileDistrict;
+            }
+        }
+        else
+        {
+            showingNear = false;
+            area = DistrictId is { } districtId ? SearchArea.District(districtId) : SearchArea.ProfileDistrict;
+        }
+
+        // Profilsiz kullanıcı (admin) ve seçilmiş ilçe yok: sunucu 400 verirdi, sormadan ilçe seçtir.
+        if (area == SearchArea.ProfileDistrict && me is not null && me.Profile is null)
+        {
+            needsDistrict = true;
+            await OpenChooserAsync();
+            return;
+        }
+
+        loadedArea = (Near, DistrictId);
+        await LoadPageAsync(1, mine);
+    }
+
+    private DateOnly? ParseDay(string? text) =>
+        DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
+        && parsed >= DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Clock.GetUtcNow(), Clock.LocalTimeZone).DateTime)
+            ? parsed
+            : null;
+
+    private void SelectDay(DateOnly? chosen) => Navigation.NavigateTo(
+        Navigation.GetUriWithQueryParameter("day", chosen is { } date ? Format(date) : null), replace: true);
+
+    private void SelectTempo(Tempo? chosen) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("tempo", chosen?.ToString()), replace: true);
+
+    private async Task LoadPageAsync(int number, int mine)
+    {
+        var result = await Matches.SearchAsync(area, number, day, tempo, disposed.Token);
+
+        // Bu arada bölge değiştiyse eski cevap yeni listenin üstüne yazılmaz.
+        if (mine != generation)
+        {
+            return;
+        }
+
+        if (result.Value is not { } found)
+        {
+            if (number == 1)
+            {
+                problem = MatchText.Problem(result);
+            }
+            else
+            {
+                moreProblem = MatchText.Problem(result);
+            }
+
+            return;
+        }
+
+        items = number == 1 ? [.. found.Items] : [.. items ?? [], .. found.Items];
+        page = number;
+        if (number == 1)
+        {
+            (days, nearby) = (found.Days ?? [], found.Nearby);
+        }
+
+        hasMore = found.HasMore;
+        moreProblem = null;
+    }
+
+    private Task RetryAsync()
+    {
+        loadedArea = null; // konum da yeniden alınsın: tekrar denemenin nedeni o olabilir
+        return OnParametersSetAsync();
+    }
+
+    private async Task LoadMoreAsync()
+    {
+        loadingMore = true;
+        await LoadPageAsync(page + 1, generation);
+        loadingMore = false;
+    }
+
+    private void UseDistrict() => GoTo("/search");
+
+    private void UseNear() => GoTo("/search?near=true");
+
+    /// <summary>Bölge değişince seçili gün ve tempo kalır ("bugün" → "bugün, yakınımda"). Aynı bölgeye dokunmak da konumu yeniden sorar.</summary>
+    private void GoTo(string address)
+    {
+        loadedArea = null;
+        var kept = new List<string>();
+        if (day is { } chosen)
+        {
+            kept.Add($"day={Format(chosen)}");
+        }
+
+        if (tempo is { } filtered)
+        {
+            kept.Add($"tempo={filtered}");
+        }
+
+        Navigation.NavigateTo(
+            kept.Count == 0 ? address : $"{address}{(address.Contains('?') ? '&' : '?')}{string.Join('&', kept)}", replace: true);
+    }
+
+    private static string Format(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private async Task ToggleChooser()
+    {
+        if (chooserOpen)
+        {
+            chooserOpen = false;
+            return;
+        }
+
+        await OpenChooserAsync();
+    }
+
+    private async Task OpenChooserAsync()
+    {
+        chooserOpen = true;
+        if (provinces.Count == 0)
+        {
+            provinces = await Locations.ProvincesAsync(disposed.Token) ?? [];
+        }
+    }
+
+    private async Task ProvinceChangedAsync(ChangeEventArgs e)
+    {
+        districts = [];
+        if (int.TryParse(e.Value?.ToString(), out var provinceId))
+        {
+            districts = await Locations.DistrictsAsync(provinceId, disposed.Token) ?? [];
+        }
+    }
+
+    private void DistrictChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var districtId) && districts.FirstOrDefault(d => d.Id == districtId) is { } district)
+        {
+            chooserOpen = false;
+            GoTo($"/search?district={district.Id}&name={Uri.EscapeDataString(district.Name)}");
+        }
+    }
+}
