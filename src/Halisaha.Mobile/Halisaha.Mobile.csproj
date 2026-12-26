@@ -17,7 +17,7 @@
     <ApplicationTitle>Topçu Lazım</ApplicationTitle>
     <!-- Play Store'a bir kez çıkınca değişmez. AndroidAppLinks.PackageName ile aynı (testi var). -->
     <ApplicationId>tr.com.topculazim.app</ApplicationId>
-    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <ApplicationDisplayVersion>0.1.1</ApplicationDisplayVersion>
     <!-- Her yeni kurulumda artmalı; CI koşu numarasını verir. -->
     <ApplicationVersion>1</ApplicationVersion>
 

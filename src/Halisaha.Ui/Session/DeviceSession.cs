@@ -35,7 +35,7 @@ public sealed class DeviceRefreshCoordinator(HttpClient http, IRefreshTokenVault
     public static HttpClient CreateHttp(SiteAddress site)
     {
         ArgumentNullException.ThrowIfNull(site);
-        return new HttpClient { BaseAddress = site.Base, Timeout = TimeSpan.FromSeconds(20) };
+        return new HttpClient(new ConnectionHandler(new HttpClientHandler(), TimeSpan.FromSeconds(20))) { BaseAddress = site.Base };
     }
 
     public async Task<(RefreshOutcome Outcome, AuthResponse? Response)> RefreshAsync()
@@ -63,7 +63,7 @@ public sealed class DeviceRefreshCoordinator(HttpClient http, IRefreshTokenVault
             await vault.WriteAsync(next);
             return (RefreshOutcome.Refreshed, session);
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        catch (Exception exception) when (exception is HttpRequestException or System.Text.Json.JsonException)
         {
             // Ağ yok, zaman aşımı ya da araya giren bir sayfa (otel Wi-Fi'ı): oturum hakkında bir şey bilmiyoruz.
             return (RefreshOutcome.Unavailable, null);
