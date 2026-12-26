@@ -61,7 +61,20 @@ public sealed class SessionRefresher(IRefreshCoordinator coordinator, AccessToke
     {
         lock (_gate)
         {
-            return _inFlight ??= RunAsync();
+            if (_inFlight is not null)
+            {
+                return _inFlight;
+            }
+
+            // Hemen biten yenileme saklanmaz: RunAsync alanı bu atamadan önce boşaltmış olur, biten görev sonsuza kadar "sürüyor"
+            // sayılırdı. Telefonda depo boşsa böyle biter; sonraki her yenileme de o eski reddi alırdı.
+            var run = RunAsync();
+            if (!run.IsCompleted)
+            {
+                _inFlight = run;
+            }
+
+            return run;
         }
     }
 
