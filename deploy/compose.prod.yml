@@ -59,6 +59,8 @@ services:
       # İkisi de boşsa Google düğmesi görünmez; yalnızca biri doluysa uygulama açılmaz.
       Google__ClientId: ${GOOGLE_CLIENT_ID:-}
       Google__ClientSecret: ${GOOGLE_CLIENT_SECRET:-}
+      # Boşsa maç bağlantıları uygulamayı değil tarayıcıyı açar.
+      Android__CertificateFingerprints: ${ANDROID_CERT_SHA256:-}
       # 3 GB'lık sunucu veritabanıyla ortak: iki çekirdekte varsayılan olan sunucu GC'si bellek biriktirir.
       DOTNET_gcServer: "0"
     volumes:

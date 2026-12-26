@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Halisaha.Mobile/Halisaha.Mobile.csproj" />
+  <Project Path="Halisaha.Ui/Halisaha.Ui.csproj" />
+</Solution>

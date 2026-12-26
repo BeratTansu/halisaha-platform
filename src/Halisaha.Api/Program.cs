@@ -216,6 +216,7 @@ app.MapLiveConnection();
 
 // Anonim: izleme servisi giriş yapamaz. Cevap tek kelime (Healthy / Unhealthy, 200 / 503); nedeni yalnızca log'da.
 app.MapHealthChecks("/health").AllowAnonymous();
+app.MapAndroidAppLinks();
 
 // Uygulama (Blazor WebAssembly, Dilim 12) aynı adresten: CORS gerekmez, SameSite=Strict refresh çerezi kendiliğinden
 // gider. Statik dosyalar herkese açık (giriş ekranı da bir dosya). Bilinmeyen sayfa adresi (/matches/…) uygulamanın

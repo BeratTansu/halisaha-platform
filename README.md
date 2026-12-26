@@ -81,7 +81,8 @@ flowchart LR
 ```
 
 - İş kuralları `Domain`'dedir; veritabanını, HTTP'yi ve ekranı bilmez. `Application` akışı yönetir, `Infrastructure` dış dünyayı bağlar.
-- Ekran (`Halisaha.Web`) ayrı bir istemcidir ve kural taşımaz. Planlanan mobil uygulama aynı API'yi kullanacak.
+- Ekranlar (`Halisaha.Ui`) ayrı bir istemcidir ve kural taşımaz: aynı ekranları tarayıcıda `Halisaha.Web`, Android'de `Halisaha.Mobile` açar
+  ([docs/mobile.md](docs/mobile.md)).
 - Aynı maça aynı anda gelen iki istek satır kilidiyle sıraya girer; son yer iki kişiye verilmez.
 - Gizlilik kuralları (kısaltılmış ad, telefon, az sayıda puan) sorgunun içindedir: veri sunucudan hiç çıkmaz.
 

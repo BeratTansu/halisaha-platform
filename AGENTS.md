@@ -12,6 +12,7 @@ oyuncu bulma, takım dengeleme ve ilan çözümleme. .NET 10, ASP.NET Core Web A
 | Çalıştır | `dotnet run --project src/Halisaha.Api --launch-profile https` (https://localhost:7219) |
 | Derle | `dotnet build Halisaha.slnx -warnaserror` |
 | Test | `dotnet test Halisaha.slnx` (Docker açık olmalı: Testcontainers) |
+| Android uygulaması | `dotnet build src/Halisaha.Mobile` (`maui-android` iş yükü ve Android SDK) |
 | Demo verisi (oynanmış ve yaklaşan maçlar, dengeleme) | `dotnet run --project src/Halisaha.Api -- seed-demo` (yalnızca Development) |
 | Canlı imajı ve betikleri dene | `docker build -t ghcr.io/berattansu/halisaha-platform:local .`, sonra `deploy/test/smoke.sh local` ve `deploy/test/ops.sh local` (Linux; CI da koşar) |
 
@@ -19,7 +20,10 @@ oyuncu bulma, takım dengeleme ve ilan çözümleme. .NET 10, ASP.NET Core Web A
 
 - `Api → Application ← Infrastructure`, hepsi `→ Domain`. Domain hiçbir projeye, EF'e ya da HTTP'ye bağımlı değildir.
 - **İş kuralı API tarafındadır**: durum geçişi ve koşullar `Domain`'de, akış `Application` handler'ında. Controller yalnızca çevirir.
-- `Halisaha.Web` ayrı bir istemcidir; diğer projelere referans vermez, iş kuralı taşımaz. Mobil de aynı API'yi kullanacak.
+- Ekranlar `Halisaha.Ui`'da; onu tarayıcıda `Halisaha.Web`, Android'de `Halisaha.Mobile` açar. Üçü de API projelerine referans vermez, iş
+  kuralı taşımaz. Cihaza göre değişen her şey (`IRefreshTokenVault`, `ILinkSharer`, `IDeviceLocation`, `SiteAddress`) `Device/` ve `Session/`'daki
+  arayüzden geçer; paylaşılan adres `NavigationManager`'dan alınmaz, telefonda o uygulamanın iç adresidir.
+- `Halisaha.Mobile` `Halisaha.slnx`'te değildir (Android araçları ister): kendi CI işi var, anlatımı `docs/mobile.md`.
 - Kullanıcının gördüğü ad `Brand` (Web) ve `ProductName` (mailler) sabitlerinden gelir; metne elle yazılmaz.
 - Handler'lar somut sınıftır; MediatR ve AutoMapper yok. Yeni soyutlama ancak ikinci gerçek kullanımda.
 - Yazma `IUnitOfWork.ExecuteInTransactionAsync` içinde. Maçı değiştiren komut önce maç satırını kilitler (`LockedMatch`).

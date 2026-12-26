@@ -14,3 +14,7 @@ deploy/.release
 deploy/.lock
 deploy/backups/
 deploy/.check.log
+
+# Android imza anahtarı: kaybolursa uygulama güncellenemez, sızarsa başkası bizim adımıza imzalar. Repoya hiç girmez.
+*.keystore
+*.jks
