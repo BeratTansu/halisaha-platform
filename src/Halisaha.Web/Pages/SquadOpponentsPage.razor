@@ -1,0 +1,315 @@
+@page "/teams/{SquadId:guid}/opponents"
+@layout AppLayout
+@using System.Globalization
+@using Halisaha.Web.Forms
+@implements IDisposable
+@inject OpponentClient Opponents
+@inject NavigationManager Navigation
+@inject IJSRuntime Js
+@inject TimeProvider Clock
+
+<PageTitle>Rakip ara · @Brand.Name</PageTitle>
+
+@* Takımın rakip işleri (Karar 42, Paket 2), yalnızca kaptana ve yardımcılara: gelen teklifler en üstte, çünkü cevap bekleyen onlar. *@
+<BackLink Href="@($"/teams/{SquadId}")" Text="Takıma dön" />
+<h1>Rakip ara</h1>
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (board is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else
+{
+    <div aria-live="polite">
+        @if (done is not null)
+        {
+            <p class="notice" role="status">@done</p>
+        }
+        @if (actionProblem is not null)
+        {
+            <ErrorBox Message="@actionProblem" />
+        }
+    </div>
+
+    <div class="home-columns">
+    <section aria-labelledby="incoming-title">
+        <h2 id="incoming-title">Gelen teklifler</h2>
+        @if (board.Incoming.Count == 0)
+        {
+            <p class="muted">Cevap bekleyen teklif yok.</p>
+        }
+        @foreach (var offer in board.Incoming)
+        {
+            <article class="answer-card" data-incoming="@offer.Id" @key="offer.Id">
+                @OfferBody(offer)
+                <div class="actions">
+                    <button type="button" class="primary" data-accept disabled="@busy" @onclick="() => AcceptAsync(offer)">Kabul et</button>
+                    <button type="button" class="secondary strong" data-reject disabled="@busy" @onclick='() => RunAsync(() => Opponents.RejectAsync(offer.Id, disposed.Token), "Teklif reddedildi.")'>Reddet</button>
+                </div>
+                @if (offer.CanCounter)
+                {
+                    <a class="link-button" data-counter href="/offers/new?team=@SquadId&counter=@offer.Id">Başka saat öner</a>
+                }
+            </article>
+        }
+
+        @if (board.Outgoing.Count > 0)
+        {
+            <h2>Gönderdiklerin</h2>
+            @foreach (var offer in board.Outgoing)
+            {
+                <article class="answer-card" data-outgoing="@offer.Id" @key="offer.Id">
+                    @OfferBody(offer)
+                    <button type="button" class="secondary strong wide" data-withdraw disabled="@busy" @onclick='() => RunAsync(() => Opponents.WithdrawAsync(offer.Id, disposed.Token), "Teklif geri çekildi.")'>Geri çek</button>
+                </article>
+            }
+        }
+
+        @if (board.PastOpponents.Count > 0)
+        {
+            <h2>Daha önce oynadıklarınız</h2>
+            @foreach (var past in board.PastOpponents)
+            {
+                <div class="todo-row" data-past="@past.Squad.Id" @key="past.Squad.Id">
+                    <SquadShirt Name="@past.Squad.Name" Color="past.Squad.Color" />
+                    <span><strong>@past.Squad.Name</strong><span class="muted">@MatchText.When(past.LastPlayedAt, Clock)@(past.Us is { } us ? $", {us}–{past.Them}" : "")</span></span>
+                    @if (past.CanOffer)
+                    {
+                        <a class="button secondary strong" href="/offers/new?to=@past.Squad.Id&team=@SquadId">Teklif et</a>
+                    }
+                </div>
+            }
+        }
+    </section>
+
+    <section aria-labelledby="ad-title">
+        <h2 id="ad-title">İlan ver</h2>
+        <div class="card squad-opponents">
+            <fieldset class="types">
+                <legend>Sahanız var mı?</legend>
+                <label><input type="radio" name="venue" data-no-venue checked="@(!hasVenue)" @onchange="() => hasVenue = false" /> Sahamız yok</label>
+                <label><input type="radio" name="venue" data-has-venue checked="@hasVenue" @onchange="() => hasVenue = true" /> Sahamız ve saatimiz hazır</label>
+            </fieldset>
+            @if (hasVenue)
+            {
+                <p>Maçı aç, “Rakip arıyoruz”u işaretle. İlanda sahan ve saatin görünür, takımlar “Varız” der.</p>
+                <a class="button primary wide" data-open-match href="/matches/new?team=@SquadId&seek=true">Maçı aç</a>
+            }
+            else
+            {
+                <form @onsubmit="PostAsync" novalidate>
+                    <div class="row">
+                        <div class="col">
+                            <label for="ad-day">Gün</label>
+                            <input id="ad-day" type="date" @bind="day" min="@Iso(Today)" max="@Iso(Today.AddDays(30))" />
+                        </div>
+                        <div class="col">
+                            <label for="ad-size">Kaça kaç?</label>
+                            <select id="ad-size" @bind="teamSize">
+                                @for (var size = NewMatchForm.MinTeamSize; size <= NewMatchForm.MaxTeamSize; size++)
+                                {
+                                    <option value="@size">@MatchText.Size(size)</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <p class="label">Saat</p>
+                    <div class="tempo-picker" role="group" aria-label="Saat">
+                        @foreach (var option in Slots)
+                        {
+                            <button type="button" data-slot="@option" aria-pressed="@(slot == option ? "true" : "false")" @onclick="() => slot = option">@AvailabilityText.Slot(option)</button>
+                        }
+                    </div>
+                    <p class="label">Tempo (isteğe bağlı)</p>
+                    <TempoPicker @bind-Value="tempo" />
+                    <FieldError Id="ad-error" Message="@adProblem" />
+                    <p class="hint">İlan il genelinde görünür. Sahayı teklif gönderen takım tutar.</p>
+                    <button type="submit" class="primary wide" data-post disabled="@busy">İlanı yayınla</button>
+                </form>
+            }
+        </div>
+
+        @foreach (var ad in board.Ads)
+        {
+            <div class="todo-row" data-my-ad="@ad.Id" @key="ad.Id">
+                <span><strong>@OpponentText.When(ad.Day, ad.Slot, Today)</strong><span class="muted">@MatchText.Size(ad.TeamSize)@(ad.Tempo is { } mood ? $", {SquadText.Tempo(mood)}" : ""), yayında</span></span>
+                <button type="button" class="secondary" data-close-ad disabled="@busy" @onclick='() => RunAsync(() => Opponents.CloseAdAsync(SquadId, ad.Id, disposed.Token), "İlan kapandı.")'>Kapat</button>
+            </div>
+        }
+
+        <h2>Bize maç teklif et</h2>
+        <div class="card">
+            @if (board.OfferCode is { } code)
+            {
+                <p class="muted">Bu bağlantıyı alan kaptan size doğrudan teklif gönderir.</p>
+                <input class="link-url" readonly value="@LinkUrl(code)" aria-label="Teklif bağlantısı" data-offer-link />
+                <div class="actions link-actions">
+                    <button type="button" class="primary" data-share @onclick="() => ShareAsync(code)">Paylaş</button>
+                    <button type="button" class="secondary" data-renew disabled="@busy" @onclick='() => RunAsync(RenewAsync, "Yeni bağlantı hazır, eskisi artık çalışmaz.")'>Yenile</button>
+                    <button type="button" class="secondary" data-close-link disabled="@busy" @onclick='() => RunAsync(() => Opponents.CloseCodeAsync(SquadId, disposed.Token), "Bağlantı kapandı.")'>Kapat</button>
+                </div>
+            }
+            else
+            {
+                <p class="muted">Tanıdığınız takımlara atacağınız bir bağlantı. Dokunan kaptan size doğrudan teklif gönderir.</p>
+                <button type="button" class="secondary strong wide" data-create-offer-link disabled="@busy" @onclick='() => RunAsync(RenewAsync, "Bağlantı hazır.")'>Bağlantı oluştur</button>
+            }
+        </div>
+    </section>
+    </div>
+}
+
+@if (askingPosition is { } waiting)
+{
+    <PositionSheet OnClose="() => askingPosition = null" OnChosen="() => { askingPosition = null; return AcceptAsync(waiting); }" />
+}
+
+@code {
+    private static readonly AvailabilitySlot[] Slots = [AvailabilitySlot.Any, AvailabilitySlot.Day, AvailabilitySlot.Evening, AvailabilitySlot.Night];
+
+    private readonly CancellationTokenSource disposed = new();
+    private SquadBoard? board;
+    private string? problem;
+    private string? actionProblem;
+    private string? adProblem;
+    private string? done;
+    private bool busy;
+    private bool hasVenue;
+    private DateOnly? day;
+    private AvailabilitySlot slot = AvailabilitySlot.Any;
+    private int teamSize = 7;
+    private Tempo? tempo;
+    private SquadOffer? askingPosition;
+
+    [Parameter]
+    public Guid SquadId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "sent")]
+    public bool Sent { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    private DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Clock.GetUtcNow(), Clock.LocalTimeZone).DateTime);
+
+    private static string Iso(DateOnly value) => value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private string LinkUrl(Guid code) => Navigation.ToAbsoluteUri($"/o/{code}").ToString();
+
+    protected override Task OnParametersSetAsync()
+    {
+        done = Sent ? "Teklif gönderildi. Cevap gelince haber veririz." : null;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        problem = null;
+        var result = await Opponents.BoardAsync(SquadId, disposed.Token);
+        if (board is null)
+        {
+            tempo = result.Value?.Tempo;
+        }
+
+        (board, problem) = (result.Value, result.Value is null ? OpponentText.Of(result) : null);
+    }
+
+    private async Task<ApiResult> RenewAsync()
+    {
+        var result = await Opponents.RenewCodeAsync(SquadId, disposed.Token);
+        return result.Value is not null ? ApiResult.Success : result.Error is { } error ? ApiResult.Failed(error) : ApiResult.NoConnection;
+    }
+
+    private async Task RunAsync(Func<Task<ApiResult>> command, string sentence)
+    {
+        (busy, done, actionProblem) = (true, null, null);
+        var result = await command();
+        busy = false;
+        done = result.Succeeded ? sentence : null;
+        actionProblem = result.Succeeded ? null : OpponentText.Of(result);
+        await LoadAsync();
+    }
+
+    private async Task AcceptAsync(SquadOffer offer)
+    {
+        (busy, done, actionProblem) = (true, null, null);
+        var result = await Opponents.AcceptAsync(offer.Id, disposed.Token);
+        busy = false;
+        if (result.Value is { } accepted)
+        {
+            Navigation.NavigateTo($"/matches/{accepted.MatchId}");
+            return;
+        }
+
+        if (result.Error?.Code == "profile.position_required")
+        {
+            askingPosition = offer;
+            return;
+        }
+
+        actionProblem = OpponentText.Of(result);
+        await LoadAsync();
+    }
+
+    private async Task PostAsync()
+    {
+        adProblem = day is null ? "Gün seç." : null;
+        if (busy || adProblem is not null)
+        {
+            return;
+        }
+
+        (busy, done, actionProblem) = (true, null, null);
+        var result = await Opponents.PostAdAsync(SquadId, day, slot, teamSize, tempo, disposed.Token);
+        busy = false;
+        if (result.Value is null)
+        {
+            adProblem = OpponentText.Of(result);
+            return;
+        }
+
+        (done, day) = ("İlan yayında. Teklif gelince haber veririz.", null);
+        await LoadAsync();
+    }
+
+    private async Task ShareAsync(Guid code)
+    {
+        string outcome;
+        try
+        {
+            outcome = await Js.InvokeAsync<string>("halisahaShare.share", LinkUrl(code), $"{board!.Squad.Name} takımına maç teklif et");
+        }
+        catch (JSException)
+        {
+            outcome = "failed";
+        }
+
+        done = outcome switch
+        {
+            "copied" => "Bağlantı kopyalandı.",
+            "failed" => "Paylaşılamadı. Bağlantıyı basılı tutup kopyalayabilirsin.",
+            _ => null,
+        };
+    }
+
+    private RenderFragment OfferBody(SquadOffer offer) =>
+        @<div>
+            <div class="answer-head">
+                <SquadShirt Name="@offer.Other.Name" Color="offer.Other.Color" />
+                <div><strong>@offer.Other.Name</strong><span class="muted">@OpponentText.Record(offer.Record)</span></div>
+                @if (offer.Tempo is { } mood)
+                {
+                    <span class="badge badge-gray">@SquadText.Tempo(mood)</span>
+                }
+            </div>
+            <p class="offer-terms"><strong>@MatchText.When(offer.StartsAt, Clock)</strong><br />@offer.VenueName, @offer.DistrictName. @MatchText.Size(offer.TeamSize)@(offer.PricePerPlayer is { } price ? $", {MatchText.Price(price)}" : "")</p>
+            <p class="muted">Cevap için @OpponentText.Left(offer.ExpiresAt, Clock.GetUtcNow()) var.@(offer.CommonPlayers > 0 ? $" {OpponentText.Common(offer.CommonPlayers)}" : "")</p>
+        </div>;
+}

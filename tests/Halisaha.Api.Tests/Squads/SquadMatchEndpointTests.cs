@@ -109,9 +109,10 @@ public sealed class SquadMatchEndpointTests(ApiFixture fixture) : IAsyncLifetime
         async Task<string> SquadAsync(string token) => (await _s.GetAsync($"/api/matches/{match}", token)).GetProperty("squad").GetRawText()
             .Replace(_squad.ToString(), "S", StringComparison.Ordinal);
 
+        const string None = "\"opponentMatchId\":null,\"seeksOpponent\":false";
         const string Same = "\"id\":\"S\",\"name\":\"Kartallar\",\"color\":\"Blue\",\"isAnnounced\":false,\"isListed\":false,";
-        Assert.Equal($"{{{Same}\"isMember\":false,\"canManage\":false,\"myAnswer\":null,\"coming\":null,\"waiting\":null}}", await SquadAsync(_selin.Token));
-        Assert.StartsWith($"{{{Same}\"isMember\":true,\"canManage\":false,\"myAnswer\":true,\"coming\":2,\"waiting\":2}}", await SquadAsync(_emre.Token), StringComparison.Ordinal);
+        Assert.Equal($"{{{Same}\"isMember\":false,\"canManage\":false,\"myAnswer\":null,\"coming\":null,\"waiting\":null,{None}}}", await SquadAsync(_selin.Token));
+        Assert.StartsWith($"{{{Same}\"isMember\":true,\"canManage\":false,\"myAnswer\":true,\"coming\":2,\"waiting\":2,{None}}}", await SquadAsync(_emre.Token), StringComparison.Ordinal);
         Assert.Contains("\"canManage\":true", await SquadAsync(_mert.Token), StringComparison.Ordinal);
         Assert.Equal("Competitive", (await _s.GetAsync($"/api/matches/{match}", _selin.Token)).GetProperty("tempo").GetString());
     }

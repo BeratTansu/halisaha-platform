@@ -24,11 +24,21 @@ public sealed record HomeNextMatch(
     Guid MatchId, MatchType Type, int TeamSize, DateTimeOffset StartsAt, string VenueName, string DistrictName, SquadBadge? Squad, bool IsOrganizer,
     int RosterCount, int Capacity);
 
+/// <summary>Yöneticisi olduğum takıma gelen, cevap bekleyen rakip teklifleri (Paket 2).</summary>
+public sealed record HomeOffers(SquadBadge Squad, int Count);
+
+/// <summary>Rakibin yazdığı, onayımı bekleyen skor; bizim gözümüzden (Paket 2).</summary>
+public sealed record HomeScoreToApprove(Guid MatchId, string OpponentName, int Us, int Them, DateTimeOffset StartsAt);
+
 public sealed record HomeResult(
     HomeNextMatch? Next, int UpcomingMatches, IReadOnlyList<HomeQuestion> Questions, IReadOnlyList<HomeRosterToChoose> RostersToChoose,
     IReadOnlyList<HomeStatsToApprove> StatsToApprove)
 {
     public IReadOnlyList<MySquadInvitationResult> SquadInvitations { get; init; } = [];
+
+    public IReadOnlyList<HomeOffers> Offers { get; init; } = [];
+
+    public IReadOnlyList<HomeScoreToApprove> ScoresToApprove { get; init; } = [];
 
     /// <summary>Kabul edilebilen maç davetleri; haftalık soru da burada.</summary>
     public IReadOnlyList<MyRequestResult> MatchInvitations { get; init; } = [];

@@ -93,7 +93,25 @@ public enum NotificationType
     SquadRosterNotChosen = 37,
     SquadRosterReminder = 38,
     MatchHandedOver = 39,
+
+    // Karar 42, Paket 2: rakip teklifi. Takım olayları (maçı yok): yöneticilere "teklif geldi", gönderene "olmadı" ve "başkasıyla anlaştılar".
+    SquadOfferReceived = 40,
+    SquadOfferRejected = 41,
+    SquadOfferClosed = 42,
+
+    // Karar 42, Paket 2: bağlı maç. Hepsi alıcının kendi takımının maçına bağlı.
+    OpponentFound = 43,
+    OpponentLost = 44,
+    VenueBooked = 45,
+    VenueBookingReminder = 46,
+    MatchChangeProposed = 47,
+    MatchChangeRejected = 48,
+    ScoreProposed = 49,
+    ScoreAgreed = 50,
 }
+
+/// <summary>Rakip teklifinin durumu (Karar 42). "Süresi doldu" saklanmaz, hesaplanır. Sayı olarak saklanır: yalnızca sona eklenir.</summary>
+public enum SquadOfferStatus { Pending = 1, Accepted = 2, Rejected = 3, Withdrawn = 4, Countered = 5, Closed = 6 }
 
 /// <summary>Takımdaki rol (Karar 42). Sayının sırası yetkinin sırasıdır: kaptan önce. Sayı olarak saklanır: yalnızca sona eklenir.</summary>
 public enum SquadRole { Captain = 1, Deputy = 2, Player = 3 }

@@ -4,6 +4,7 @@
 @implements IDisposable
 @inject MatchClient Matches
 @inject StatsClient StatsApi
+@inject OpponentClient Opponents
 @inject IJSRuntime Js
 @inject NavigationManager Navigation
 @inject AccessTokenStore Tokens
@@ -133,9 +134,22 @@ else
     </section>
 
     <div class="match-main">
+        @if (pairing is not null)
+        {
+            <OpponentPanel Match="match" Pairing="pairing" OnChanged="PairingChangedAsync" />
+        }
+        else if (match is { State: MatchState.Open or MatchState.Full, Type: MatchType.WithOpponent, Squad: { CanManage: true } seeker })
+        {
+            <section class="card" data-seek-card>
+                <h2>@(seeker.SeeksOpponent ? "Rakip aranıyor" : "Rakibiniz belli mi?")</h2>
+                <p class="muted">@(seeker.SeeksOpponent ? "Maç “Rakip bul”da görünüyor. Gelen teklifi takımın “Rakip ara” sayfasından kabul edersin." : "Değilse maçı “Rakip bul”a koy; sahan ve saatin görünür, takımlar “Varız” der.")</p>
+                <button type="button" class="@(seeker.SeeksOpponent ? "secondary" : "primary") wide" data-seek disabled="@busy" @onclick="() => SeekAsync(!seeker.SeeksOpponent)">@(seeker.SeeksOpponent ? "Aramayı bırak" : "Rakip ara")</button>
+            </section>
+        }
+
         @if (stats is not null)
         {
-            <MatchResult Stats="stats" />
+            <MatchResult Stats="stats" HideScore="pairing is not null" />
         }
 
         @if (stats is not null)
@@ -183,9 +197,13 @@ else
                     </div>
                     @if (showPitch)
                     {
-                        <LineupPitch Lineup="lineup" Players="roster.Players" Guests="roster.GuestList" Wide
+                        var both = pairing is null ? null : PairedLineup.Merge(roster, rivalRoster);
+                        <LineupPitch Lineup="both?.Lineup ?? lineup" Players="both?.Players ?? roster.Players" Guests="both?.Guests ?? roster.GuestList" Wide
+                                     Names="@(both is null ? null : (pairing!.Us.Name, pairing.Them.Name))"
                                      CanJoin="match.Viewer.Actions.Contains(ViewerAction.Apply)" />
-                        <p class="pitch-note" data-pitch-note>@(roster.PlayedLineup is not null
+                        <p class="pitch-note" data-pitch-note>@(both is not null
+                            ? $"Altta {pairing!.Us.Name}, üstte {pairing.Them.Name}. Beyaz kutudaki sensin."
+                            : roster.PlayedLineup is not null
                             ? "Maçta böyle oynandı. Beyaz kutudaki sensin."
                             : lineup.HasOpponent
                             ? "Koyu yarı rakip takımın. Herkes seçtiği pozisyonda; beyaz kutudaki sensin."
@@ -348,6 +366,8 @@ else
     private readonly CancellationTokenSource disposed = new();
     private MatchDetail? match;
     private MatchRoster? roster;
+    private MatchPairing? pairing;
+    private MatchRoster? rivalRoster;
     private MatchStats? stats;
     private bool notFound;
     private string? problem;
@@ -416,6 +436,7 @@ else
             return;
         }
 
+        (pairing, rivalRoster) = (null, null);
         (match, roster, stats, notFound, problem, rosterProblem, actionProblem, done, shareText) = (null, null, null, false, null, null, null, null, null);
         await Task.WhenAll(LoadAsync(), LoadRosterAsync());
     }
@@ -427,6 +448,7 @@ else
         if (result.Value is { } found)
         {
             match = found;
+            await LoadPairingAsync(found);
             if (found.State == MatchState.Completed)
             {
                 await LoadStatsAsync();
@@ -437,6 +459,32 @@ else
 
         notFound = result.Error?.Code == "match.not_found";
         problem = notFound ? null : MatchText.Problem(result);
+    }
+
+    // Karar 42, Paket 2: rakibin bölümü ve kadrosu. Okunamazsa sayfa rakipsiz çizilir, geri kalanı çalışır.
+    private async Task LoadPairingAsync(MatchDetail found)
+    {
+        if (found.Squad?.OpponentMatchId is not { } opponentMatchId)
+        {
+            (pairing, rivalRoster) = (null, null);
+            return;
+        }
+
+        var opponent = Opponents.PairingAsync(found.Id, disposed.Token);
+        var rival = Matches.GetRosterAsync(opponentMatchId, disposed.Token);
+        (pairing, rivalRoster) = ((await opponent).Value?.Pairing, (await rival).Value);
+    }
+
+    private Task PairingChangedAsync() => Task.WhenAll(LoadAsync(), LoadRosterAsync());
+
+    private async Task SeekAsync(bool seek)
+    {
+        (busy, actionProblem, done) = (true, null, null);
+        var result = await Opponents.SeekAsync(MatchId, seek, disposed.Token);
+        busy = false;
+        done = !result.Succeeded ? null : seek ? "Maçın “Rakip bul”da. Teklif gelince haber veririz." : "Rakip araması durdu.";
+        actionProblem = result.Succeeded ? null : OpponentText.Of(result);
+        await LoadAsync();
     }
 
     // Dilim 30: yalnızca tamamlanmış maçta. Okunamazsa sonuç bölümü çizilmez, sayfanın geri kalanı çalışır.

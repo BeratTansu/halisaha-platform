@@ -390,6 +390,31 @@
 | 382 | Kadro: Mert maçtan da çıktı | 200 |
 | 383 | Takım maçını iptal et (Ahmet) | 204 |
 | 384 | Takımı kapat (Ahmet) | 204 |
+| 385 | Yurt Spor'u kur (Ahmet) | 201 |
+| 386 | Bucak United'ı kur (Mert) | 201 |
+| 387 | Rakip ilanı, iki parça birden (Mert) | 400 squad_ad.invalid_slot |
+| 388 | Rakip ilanı ver, sahamız yok (Mert) | 201 |
+| 389 | Rakip bul (Ahmet) | 200 |
+| 390 | Teklif, tanımadığın takıma doğrudan (Ahmet) | 403 squad_offer.not_reachable |
+| 391 | Teklif gönder (Ahmet) | 201 |
+| 392 | Kendi teklifini kabul et (Ahmet) | 404 squad_offer.not_found |
+| 393 | Teklifler (Mert) | 200 |
+| 394 | Teklifi kabul et (Mert) | 200 |
+| 395 | Maçın rakibi (Mert) | 200 |
+| 396 | Sahayı tuttum, tutacak takım değil (Mert) | 403 match.not_venue_booker |
+| 397 | Sahayı tuttum (Ahmet) | 204 |
+| 398 | Bağlı maçın saatini tek başına değiştir (Ahmet) | 409 match.change_needs_agreement |
+| 399 | Saat değişikliği öner (Ahmet) | 204 |
+| 400 | Değişikliği kabul et (Mert) | 204 |
+| 401 | Maçın rakibi (Ahmet): saha yeniden tutulacak | 200 |
+| 402 | Skoru onayla, maç bitmedi (Mert) | 409 stats.match_not_completed |
+| 403 | Maçı iptal et (Ahmet) | 204 |
+| 404 | Maçın rakibi (Mert): kalmadı | 204 |
+| 405 | Rakip bul (Ahmet): Mert'in maçı arıyor | 200 |
+| 406 | Rakip aramayı bırak (Mert) | 204 |
+| 407 | Maçı iptal et (Mert) | 204 |
+| 408 | Yurt Spor'u kapat (Ahmet) | 204 |
+| 409 | Bucak United'ı kapat (Mert) | 204 |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -498,3 +523,4 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
   `GoogleSignInEndpointTests`. 349 kota harcar: bir çalıştırma artık giriş kotasından 20 istek kullanır, **iki çalıştırma arasında bir dakika bekle.**
 - Karar 42: 359–384 kalıcı takım; açtığı maçı iptal eder, takımı kapatır (satır silinmez). Bağlantı önizlemesi ve kabulü arkadaş
   bağlantısının kotasından 2 istek harcar.
+- Karar 42, Paket 2: 385–409 rakip bulma; Ahmet'in ve Mert'in birer takımıyla. Açtığı maçları iptal eder, takımları kapatır.

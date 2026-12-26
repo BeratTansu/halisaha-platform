@@ -105,6 +105,8 @@ internal sealed class SquadRepository(HalisahaDbContext context) : ISquadReposit
     {
         await context.SquadInvitations.Where(i => i.SquadId == squadId).ExecuteDeleteAsync(cancellationToken);
         await context.SquadLinks.Where(l => l.SquadId == squadId).ExecuteDeleteAsync(cancellationToken);
+        await context.SquadOffers.Where(o => o.FromSquadId == squadId || o.ToSquadId == squadId).ExecuteDeleteAsync(cancellationToken);
+        await context.SquadAds.Where(a => a.SquadId == squadId).ExecuteDeleteAsync(cancellationToken);
     }
 
     public Task<SquadAnswer?> GetAnswerAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken) =>

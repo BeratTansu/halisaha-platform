@@ -5447,6 +5447,167 @@ main:has(.admin-shell) {
     font-weight: 600;
 }
 
+/* ---------- Karar 42, Paket 2: rakip bulma ---------- */
+.find-tabs {
+    display: flex;
+    gap: var(--space-1);
+    margin: 0 0 var(--space-3);
+    padding: var(--space-1);
+    border-radius: 8px;
+    background: var(--turf);
+}
+
+.find-tab {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--touch);
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-control);
+    color: #FFFFFF;
+    font-weight: 800;
+    text-align: center;
+    text-decoration: none;
+}
+
+.find-tab[aria-current="page"] {
+    background: #FFFFFF;
+    color: var(--ink);
+}
+
+.find-tab:focus-visible {
+    outline-color: #FFFFFF;
+    outline-offset: -4px;
+}
+
+.seek-card p {
+    margin: 0 0 var(--space-2);
+}
+
+.opponent-when {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.opponent-when > div {
+    min-width: 0;
+}
+
+.opponent-when strong {
+    display: block;
+    font-stretch: 112%;
+    font-size: 1.15rem;
+    font-weight: 900;
+    line-height: 1.25;
+}
+
+.opponent-when .button {
+    flex: none;
+}
+
+.offer-terms {
+    margin: 10px 0 4px;
+}
+
+/* Üç düğme dar telefonda tek satırda dursun. */
+@media (max-width: 899px) {
+    .squad-actions .button {
+        padding: 0 6px;
+        font-stretch: 100%;
+        font-size: 0.9rem;
+    }
+}
+
+.search-page .tempo-picker {
+    margin-bottom: var(--space-3);
+}
+
+.squad-opponents .tempo-picker {
+    margin-bottom: var(--space-3);
+}
+
+/* İki takım karşı karşıya: teklif formunun başı. */
+.versus {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    margin: 0 0 var(--space-4);
+    padding: var(--space-4);
+    border-radius: var(--radius-card);
+    background: var(--turf);
+    color: #FFFFFF;
+    text-align: center;
+}
+
+.versus > div {
+    min-width: 0;
+}
+
+.versus .squad-shirt {
+    margin: 0 auto;
+}
+
+.versus strong, .versus small {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.versus > span {
+    font-size: 1.8rem;
+    font-weight: 900;
+}
+
+.opponent-panel h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+
+.proposal {
+    margin: 10px 0;
+    padding: 14px;
+    border-radius: 8px;
+    background: var(--need);
+    color: var(--ink);
+}
+
+.proposal.agreed {
+    background: var(--turf-soft);
+}
+
+.proposal p {
+    margin: 0 0 10px;
+}
+
+.proposal > :last-child {
+    margin-bottom: 0;
+}
+
+.proposal .secondary {
+    background: transparent;
+}
+
+.final-score {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.final-score b {
+    font-stretch: 125%;
+    font-size: 2.2rem;
+    font-weight: 900;
+    line-height: 1;
+    white-space: nowrap;
+}
+
 /* Varım / Yokum: seçilen koyu dolu. */
 .coming {
     display: flex;

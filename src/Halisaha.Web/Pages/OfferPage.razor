@@ -1,0 +1,259 @@
+@page "/offers/new"
+@page "/o/{Code:guid}"
+@layout AppLayout
+@using Halisaha.Web.Forms
+@implements IDisposable
+@inject OpponentClient Opponents
+@inject SquadClient SquadApi
+@inject MeClient MeApi
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+<PageTitle>Teklif gönder · @Brand.Name</PageTitle>
+
+@* Teklif (Karar 42-4). Dört yoldan açılır: ilan, sahası hazır maç, "bize maç teklif et" bağlantısı (/o/…) ve eski rakip. "Başka saat öner"
+   de burası: gelen teklifin Id'siyle. Kime gidebileceğine sunucu karar verir. *@
+<BackLink Href="@(Counter is null ? "/search/opponents" : $"/teams/{SquadId}/opponents")" Text="@(Counter is null ? "Rakiplere dön" : "Tekliflere dön")" />
+<h1>@(Counter is null ? "Teklif gönder" : "Başka saat öner")</h1>
+
+@if (squads is { Count: 0 })
+{
+    <EmptyState Title="Teklif göndermek için takımın olmalı." Text="Kaptanı ya da yardımcı kaptanı olduğun bir takımla teklif gönderirsin." ActionText="Takım kur" ActionHref="/teams/new" />
+}
+else if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (target is null || mine is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else
+{
+    <section class="versus" aria-label="@($"{mine.Name} ve {target.Squad.Name}")">
+        <div><SquadShirt Name="@mine.Name" Color="mine.Color" Size="large" /><strong>@mine.Name</strong></div>
+        <span aria-hidden="true">–</span>
+        <div><SquadShirt Name="@target.Squad.Name" Color="target.Squad.Color" Size="large" /><strong>@target.Squad.Name</strong><small>@OpponentText.Record(target.Record)</small></div>
+    </section>
+    @if (Counter is null && squads!.Count > 1)
+    {
+        <label for="squad">Hangi takımınla?</label>
+        <select id="squad" value="@mine.Id" @onchange="SquadChangedAsync">
+            @foreach (var squad in squads)
+            {
+                <option value="@squad.Id">@squad.Name</option>
+            }
+        </select>
+    }
+    @if (target.CommonPlayers > 0)
+    {
+        <p class="notice" data-common>@OpponentText.Common(target.CommonPlayers)</p>
+    }
+
+    <form @onsubmit="SendAsync" novalidate>
+        @if (errors.GetValueOrDefault("") is { } formError)
+        {
+            <p class="form-error" role="alert">@formError</p>
+        }
+        @if (target.StartsAt is { } fixedStart)
+        {
+            <section class="card" data-ready>
+                <p><strong>@MatchText.When(fixedStart, Clock)</strong></p>
+                <p>@target.VenueName, @MatchText.Size(target.TeamSize ?? form.TeamSize)@(target.Tempo is { } mood ? $", {SquadText.Tempo(mood)}" : "")</p>
+                <p class="muted">Sahayı onlar tuttu.</p>
+            </section>
+        }
+        else
+        {
+            @if (target.Day is { } day)
+            {
+                <p class="hint" data-wanted>Onlar yazdı: @OpponentText.When(day, target.Slot!.Value, Today), @MatchText.Size(target.TeamSize!.Value).</p>
+            }
+            <WhenAndWhere @key="mine.Id" Form="form" Errors="errors" />
+            <label for="team-size">Kaça kaç?</label>
+            <select id="team-size" @bind="form.TeamSize">
+                @for (var size = NewMatchForm.MinTeamSize; size <= NewMatchForm.MaxTeamSize; size++)
+                {
+                    <option value="@size">@MatchText.Size(size)</option>
+                }
+            </select>
+            <p class="label">Tempo (isteğe bağlı)</p>
+            <TempoPicker @bind-Value="form.Tempo" />
+        }
+        <label for="price">Kişi başı ücret, TL (isteğe bağlı)</label>
+        <input id="price" type="text" inputmode="numeric" autocomplete="off" maxlength="6" @bind="form.Price" />
+        <FieldError Id="price-error" Message="@errors.GetValueOrDefault(nameof(NewMatchForm.Price))" />
+        <p class="hint" data-booking>@(target.StartsAt is null ? "Kabul edilirse sahayı siz tutarsınız; uygulama saha ayırtmaz. " : "")Teklif 48 saat geçerli. Kabul edilirse bütün takımına “var mısın?” sorulur ve maçı sen yürütürsün.</p>
+        <button type="submit" class="primary wide" data-send disabled="@busy">@(busy ? "Gönderiliyor…" : target.StartsAt is null ? "Teklifi gönder" : "Varız, teklif gönder")</button>
+    </form>
+}
+
+@if (askingPosition)
+{
+    <PositionSheet OnClose="() => askingPosition = false" OnChosen="PositionChosenAsync" />
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private NewMatchForm form = new() { Type = MatchType.WithOpponent };
+    private Dictionary<string, string> errors = [];
+    private IReadOnlyList<MySquad>? squads;
+    private SquadBadge? mine;
+    private OfferTarget? target;
+    private string? problem;
+    private bool busy;
+    private bool askingPosition;
+
+    [Parameter]
+    public Guid? Code { get; set; }
+
+    [SupplyParameterFromQuery(Name = "adId")]
+    public Guid? AdId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "matchId")]
+    public Guid? MatchId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "to")]
+    public Guid? ToSquadId { get; set; }
+
+    /// <summary>Cevap verilen teklif ("Başka saat öner").</summary>
+    [SupplyParameterFromQuery(Name = "counter")]
+    public Guid? Counter { get; set; }
+
+    [SupplyParameterFromQuery(Name = "team")]
+    public Guid? SquadId { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    private DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Clock.GetUtcNow(), Clock.LocalTimeZone).DateTime);
+
+    private string TargetQuery => Code is { } code ? $"code={code}" : AdId is { } ad ? $"adId={ad}" : MatchId is { } match ? $"matchId={match}" : $"toSquadId={ToSquadId}";
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        (problem, target) = (null, null);
+        var result = await SquadApi.MineAsync(disposed.Token);
+        if (result.Value is null)
+        {
+            problem = SquadText.Of(result);
+            return;
+        }
+
+        squads = [.. result.Value.Squads.Where(s => s.CanManage)];
+        var chosen = squads.FirstOrDefault(s => s.Id == (mine?.Id ?? SquadId)) ?? squads.FirstOrDefault();
+        if (chosen is null)
+        {
+            return;
+        }
+
+        mine = new SquadBadge(chosen.Id, chosen.Name, chosen.Color);
+        if (Counter is not null)
+        {
+            await LoadCounterAsync();
+            return;
+        }
+
+        var found = await Opponents.TargetAsync(mine.Id, TargetQuery, disposed.Token);
+        if (found.Value is not { } value)
+        {
+            problem = OpponentText.Of(found);
+            return;
+        }
+
+        // Saha genelde teklifi gönderenin ilçesinde: il ve ilçe profilden seçili gelir.
+        if (form.ProvinceId is null && (await MeApi.GetAsync(disposed.Token))?.Profile is { } profile)
+        {
+            (form.ProvinceId, form.DistrictId) = (profile.Province.Id, profile.District.Id);
+        }
+
+        (form.TeamSize, form.Tempo, form.Date) = (value.TeamSize ?? form.TeamSize, value.Tempo ?? chosen.Tempo, form.Date ?? value.Day);
+        form.Price = value.PricePerPlayer?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? form.Price;
+        target = value;
+    }
+
+    private async Task LoadCounterAsync()
+    {
+        var board = await Opponents.BoardAsync(mine!.Id, disposed.Token);
+        if (board.Value is null || board.Value.Incoming.FirstOrDefault(o => o.Id == Counter) is not { } offer)
+        {
+            problem = board.Value is null ? OpponentText.Of(board) : OpponentText.Problem("squad_offer.not_open");
+            return;
+        }
+
+        var local = TimeZoneInfo.ConvertTime(offer.StartsAt, Clock.LocalTimeZone);
+        if ((await MeApi.GetAsync(disposed.Token))?.Profile is { } profile)
+        {
+            (form.ProvinceId, form.DistrictId) = (profile.Province.Id, profile.District.Id);
+        }
+
+        (form.Date, form.Time, form.TeamSize, form.Tempo) = (DateOnly.FromDateTime(local.DateTime), TimeOnly.FromDateTime(local.DateTime), offer.TeamSize, offer.Tempo);
+        form.Price = offer.PricePerPlayer?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+        target = new OfferTarget(offer.Other, offer.DistrictName, 0, offer.Record, 0, offer.CommonPlayers, null, null, null, null, offer.TeamSize, offer.Tempo, null);
+    }
+
+    private Task SquadChangedAsync(ChangeEventArgs e)
+    {
+        if (squads!.FirstOrDefault(s => s.Id.ToString() == e.Value?.ToString()) is { } chosen)
+        {
+            mine = new SquadBadge(chosen.Id, chosen.Name, chosen.Color);
+        }
+
+        return LoadAsync();
+    }
+
+    private Task PositionChosenAsync()
+    {
+        askingPosition = false;
+        return SendAsync();
+    }
+
+    private async Task SendAsync()
+    {
+        if (busy || target is null || mine is null)
+        {
+            return;
+        }
+
+        errors = form.Validate(Clock);
+        if (target.StartsAt is not null)
+        {
+            // Saha, gün ve saat o maçın: yalnızca ücret bizim.
+            errors = errors.Where(e => e.Key == nameof(NewMatchForm.Price)).ToDictionary();
+        }
+
+        if (errors.Count > 0)
+        {
+            return;
+        }
+
+        var terms = new { venueId = form.VenueId, startsAt = form.StartsAt(Clock.LocalTimeZone), form.TeamSize, form.PricePerPlayer, form.Tempo };
+        busy = true;
+        var result = Counter is { } counter
+            ? await Opponents.CounterAsync(counter, terms, disposed.Token)
+            : await Opponents.SendAsync(
+                mine.Id,
+                target.StartsAt is null
+                    ? new { AdId, MatchId, Code, ToSquadId, terms.venueId, terms.startsAt, terms.TeamSize, terms.PricePerPlayer, terms.Tempo }
+                    : new { AdId, MatchId, Code, ToSquadId, venueId = (int?)null, startsAt = (DateTimeOffset?)null, terms.TeamSize, terms.PricePerPlayer, terms.Tempo },
+                disposed.Token);
+        busy = false;
+        if (result.Value is not null)
+        {
+            Navigation.NavigateTo($"/teams/{mine.Id}/opponents?sent=true", replace: true);
+        }
+        else if (result.Error?.Code == "profile.position_required")
+        {
+            askingPosition = true;
+        }
+        else
+        {
+            errors = new Dictionary<string, string> { [result.Error?.Code == "squad.match_too_close" && target.StartsAt is null ? nameof(NewMatchForm.Time) : ""] = OpponentText.Of(result) };
+        }
+    }
+}

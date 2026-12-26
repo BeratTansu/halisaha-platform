@@ -76,6 +76,20 @@ else
             {
                 <SquadInvitationCard @key="invitation.Id" Invitation="invitation" OnAnswered="joined => InvitationAnsweredAsync(invitation, joined)" />
             }
+            @foreach (var offers in home.Offers ?? [])
+            {
+                <a class="todo-row" data-offers="@offers.Squad.Id" href="/teams/@offers.Squad.Id/opponents">
+                    <span><strong>@(offers.Count == 1 ? "Maç teklifi geldi" : $"{offers.Count} maç teklifi geldi")</strong><span class="muted">@offers.Squad.Name cevabını bekliyor.</span></span>
+                    <span class="badge badge-solid">Bak</span>
+                </a>
+            }
+            @foreach (var score in home.ScoresToApprove ?? [])
+            {
+                <a class="todo-row" data-score="@score.MatchId" href="/matches/@score.MatchId">
+                    <span><strong>Skor doğru mu? @score.Us–@score.Them</strong><span class="muted">@score.OpponentName yazdı, @MatchText.When(score.StartsAt, Clock)</span></span>
+                    <span class="badge badge-solid">Onayla</span>
+                </a>
+            }
             @foreach (var roster in home.RostersToChoose)
             {
                 <a class="todo-row" data-choose="@roster.MatchId" href="/matches/@roster.MatchId/squad">

@@ -17,6 +17,7 @@ public class SquadConfiguration : IEntityTypeConfiguration<Squad>
         builder.Property(s => s.Id).ValueGeneratedNever();
         builder.Property(s => s.Name).HasMaxLength(Squad.MaxNameLength);
         builder.HasOne<District>().WithMany().HasForeignKey(s => s.DistrictId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(s => s.OfferCode, "IX_Squads_OfferCode").IsUnique();
         builder.HasMany(s => s.Members).WithOne().HasForeignKey(m => m.SquadId).OnDelete(DeleteBehavior.Cascade);
         builder.HasMany(s => s.Removals).WithOne().HasForeignKey(r => r.SquadId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(s => s.Members).HasField("_members").UsePropertyAccessMode(PropertyAccessMode.Field);

@@ -68,7 +68,7 @@ public sealed record CompleteMatchCommand(Guid ActorId, Guid MatchId, Stats.Scor
 /// kaydedilir; kural tercih edilen pozisyonları ister, onlar kilitten sonra okunur (kadro artık değişmez).
 /// </summary>
 public sealed class CompleteMatchHandler(
-    IMatchRepository matches, IMatchQueries queries, IUnitOfWork unitOfWork, TimeProvider timeProvider)
+    IMatchRepository matches, IMatchQueries queries, ISquadRepository squads, IUnitOfWork unitOfWork, TimeProvider timeProvider)
 {
     public Task HandleAsync(CompleteMatchCommand command, CancellationToken cancellationToken)
     {
@@ -80,9 +80,11 @@ public sealed class CompleteMatchHandler(
                 var positions = await queries.GetPreferredPositionsAsync(command.MatchId, ct);
                 var now = timeProvider.GetUtcNow();
                 match.Complete(command.ActorId, positions, now);
-                if (score is { } value)
+
+                // Karar 42-7: iki takım bu arada uzlaştıysa skor bellidir; maçı kapatmak yine olur.
+                if (score is { } value && match.Pairing?.ScoreAgreedAt is null)
                 {
-                    Domain.Rules.StatsPolicy.EnterScore(match, command.ActorId, value, now);
+                    await Stats.ScoreEntry.WriteAsync(squads, match, command.ActorId, value, now, ct);
                 }
             });
     }

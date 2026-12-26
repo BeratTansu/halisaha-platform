@@ -84,6 +84,7 @@ else
         {
             <div class="actions squad-actions">
                 <a class="button primary" data-open-match href="/matches/new?team=@squad.Id">Maç aç</a>
+                <a class="button secondary strong" data-seek href="/teams/@squad.Id/opponents">Rakip ara@(squad.OffersToAnswer > 0 ? $" ({squad.OffersToAnswer} teklif)" : "")</a>
                 <a class="button secondary strong" data-invite href="/teams/@squad.Id/invite">Üye davet et</a>
             </div>
         }
@@ -101,6 +102,14 @@ else
                     <div class="answer-head">
                         <div>
                             <strong><a href="/matches/@match.MatchId">@MatchText.When(match.StartsAt, Clock)</a></strong>
+                            @if (match.Opponent is { } rival)
+                            {
+                                <span data-rival>Rakip: @rival.Name</span>
+                            }
+                            else if (match.SeeksOpponent)
+                            {
+                                <span data-seeking>Rakip aranıyor</span>
+                            }
                             <span class="muted">@match.VenueName. @match.Coming kişi varım dedi@(match.Waiting > 0 ? $", {match.Waiting} kişiden cevap yok" : "").</span>
                         </div>
                         <span class="badge @(match.OnRoster ? "badge-green" : match.MyAnswer is null ? "badge-need" : "badge-gray")">@SquadText.MyStatus(match)</span>
@@ -117,7 +126,19 @@ else
             }
             @if (squad.PlayedMatches > 0)
             {
-                <p class="muted" data-played>Bu takım @squad.PlayedMatches maç oynadı.</p>
+                <p class="muted" data-played>Bu takım @squad.PlayedMatches maç oynadı.@(squad.Record is { } record && OpponentText.Results(record) is { } results ? $" {results}." : "")</p>
+            }
+            @if (squad.LastResults is { Count: > 0 } last)
+            {
+                <h2>Son maçlar</h2>
+                @foreach (var result in last)
+                {
+                    <a class="todo-row" data-result="@result.MatchId" href="/matches/@result.MatchId">
+                        <SquadShirt Name="@result.Opponent.Name" Color="result.Opponent.Color" />
+                        <span><strong>@result.Opponent.Name</strong><span class="muted">@MatchText.When(result.StartsAt, Clock)</span></span>
+                        <span class="badge @(result.Us > result.Them ? "badge-green" : "badge-gray")">@result.Us–@result.Them</span>
+                    </a>
+                }
             }
         </section>
 

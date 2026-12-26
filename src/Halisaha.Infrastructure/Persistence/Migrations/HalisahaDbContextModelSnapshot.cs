@@ -266,6 +266,12 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OrganizerUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("PairingId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("PairingSide")
+                        .HasColumnType("integer");
+
                     b.Property<string>("PlayedFormationA")
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
@@ -301,6 +307,9 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Property<int?>("ScoreB")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("SeeksOpponentSince")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("SquadId")
                         .HasColumnType("uuid");
 
@@ -325,6 +334,9 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("VenueId");
 
+                    b.HasIndex(new[] { "PairingId", "PairingSide" }, "IX_Matches_PairingId_PairingSide")
+                        .IsUnique();
+
                     b.HasIndex(new[] { "PreviousMatchId" }, "IX_Matches_PreviousMatchId")
                         .IsUnique();
 
@@ -333,6 +345,9 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
                     b.HasIndex(new[] { "StartsAt" }, "IX_Matches_StartsAt_RepeatsWeekly")
                         .HasFilter("\"RepeatsWeekly\"");
+
+                    b.HasIndex(new[] { "StartsAt" }, "IX_Matches_StartsAt_SeeksOpponent")
+                        .HasFilter("\"SeeksOpponentSince\" IS NOT NULL");
 
                     b.ToTable("Matches", null, t =>
                         {
@@ -410,6 +425,65 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.ToTable("MatchGuests", null, t =>
                         {
                             t.HasCheckConstraint("CK_MatchGuests_Stats", "(\"Goals\" IS NULL) = (\"Assists\" IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.MatchPairing", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("BookedBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("BookingReminderSentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ChangeBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ChangeProposedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ChangeStartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ChangeVenueId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ScoreA")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ScoreAgreedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ScoreB")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ScoreBy")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("ScoreProposedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("VenueBookedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangeVenueId");
+
+                    b.HasIndex(new[] { "ScoreProposedAt" }, "IX_MatchPairings_ScoreProposedAt_Pending")
+                        .HasFilter("\"ScoreBy\" IS NOT NULL AND \"ScoreAgreedAt\" IS NULL");
+
+                    b.ToTable("MatchPairings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MatchPairings_Change", "(\"ChangeBy\" IS NULL) = (\"ChangeStartsAt\" IS NULL) AND (\"ChangeBy\" IS NULL) = (\"ChangeVenueId\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_MatchPairings_Score", "(\"ScoreA\" IS NULL) = (\"ScoreB\" IS NULL) AND (\"ScoreA\" IS NULL) = (\"ScoreBy\" IS NULL)");
                         });
                 });
 
@@ -825,6 +899,9 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .HasMaxLength(24)
                         .HasColumnType("character varying(24)");
 
+                    b.Property<Guid?>("OfferCode")
+                        .HasColumnType("uuid");
+
                     b.Property<int?>("Tempo")
                         .HasColumnType("integer");
 
@@ -832,7 +909,54 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("DistrictId");
 
+                    b.HasIndex(new[] { "OfferCode" }, "IX_Squads_OfferCode")
+                        .IsUnique();
+
                     b.ToTable("Squads", (string)null);
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.SquadAd", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date");
+
+                    b.Property<int>("DistrictId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Slot")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SquadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("TeamSize")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Tempo")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DistrictId");
+
+                    b.HasIndex(new[] { "ExpiresAt" }, "IX_SquadAds_ExpiresAt_Open")
+                        .HasFilter("\"ClosedAt\" IS NULL");
+
+                    b.HasIndex(new[] { "SquadId" }, "IX_SquadAds_SquadId");
+
+                    b.ToTable("SquadAds", (string)null);
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.SquadAnswer", b =>
@@ -942,6 +1066,74 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "UserId" }, "IX_SquadMembers_UserId");
 
                     b.ToTable("SquadMembers", (string)null);
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.SquadOffer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AdId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("FromSquadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("MatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("PricePerPlayer")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("RespondedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SentById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TeamSize")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Tempo")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ToSquadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("VenueId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AdId");
+
+                    b.HasIndex("MatchId");
+
+                    b.HasIndex("SentById");
+
+                    b.HasIndex("VenueId");
+
+                    b.HasIndex(new[] { "CreatedAt" }, "IX_SquadOffers_CreatedAt");
+
+                    b.HasIndex(new[] { "FromSquadId", "ToSquadId" }, "IX_SquadOffers_FromSquadId_ToSquadId_Pending")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 1");
+
+                    b.HasIndex(new[] { "ToSquadId" }, "IX_SquadOffers_ToSquadId");
+
+                    b.ToTable("SquadOffers", (string)null);
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.SquadRemoval", b =>
@@ -1551,6 +1743,11 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Halisaha.Domain.Entities.MatchPairing", "Pairing")
+                        .WithMany("Matches")
+                        .HasForeignKey("PairingId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Halisaha.Domain.Entities.Match", null)
                         .WithMany()
                         .HasForeignKey("PreviousMatchId")
@@ -1610,6 +1807,8 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Mvps");
 
+                    b.Navigation("Pairing");
+
                     b.Navigation("Venue");
                 });
 
@@ -1635,6 +1834,14 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .HasForeignKey("MatchId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.MatchPairing", b =>
+                {
+                    b.HasOne("Halisaha.Domain.Entities.Venue", null)
+                        .WithMany()
+                        .HasForeignKey("ChangeVenueId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.MatchParticipation", b =>
@@ -1836,6 +2043,21 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Halisaha.Domain.Entities.SquadAd", b =>
+                {
+                    b.HasOne("Halisaha.Domain.Entities.District", null)
+                        .WithMany()
+                        .HasForeignKey("DistrictId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Halisaha.Domain.Entities.Squad", null)
+                        .WithMany()
+                        .HasForeignKey("SquadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Halisaha.Domain.Entities.SquadAnswer", b =>
                 {
                     b.HasOne("Halisaha.Domain.Entities.Match", null)
@@ -1893,6 +2115,43 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.SquadOffer", b =>
+                {
+                    b.HasOne("Halisaha.Domain.Entities.SquadAd", null)
+                        .WithMany()
+                        .HasForeignKey("AdId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Halisaha.Domain.Entities.Squad", null)
+                        .WithMany()
+                        .HasForeignKey("FromSquadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Halisaha.Domain.Entities.Match", null)
+                        .WithMany()
+                        .HasForeignKey("MatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Halisaha.Domain.Entities.PlayerProfile", null)
+                        .WithMany()
+                        .HasForeignKey("SentById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Halisaha.Domain.Entities.Squad", null)
+                        .WithMany()
+                        .HasForeignKey("ToSquadId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Halisaha.Domain.Entities.Venue", null)
+                        .WithMany()
+                        .HasForeignKey("VenueId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
@@ -2067,6 +2326,11 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Navigation("Guests");
 
                     b.Navigation("Participations");
+                });
+
+            modelBuilder.Entity("Halisaha.Domain.Entities.MatchPairing", b =>
+                {
+                    b.Navigation("Matches");
                 });
 
             modelBuilder.Entity("Halisaha.Domain.Entities.Province", b =>

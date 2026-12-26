@@ -1,0 +1,90 @@
+@page "/matches/{MatchId:guid}/change"
+@layout AppLayout
+@using Halisaha.Web.Forms
+@implements IDisposable
+@inject MatchClient Matches
+@inject OpponentClient Opponents
+@inject NavigationManager Navigation
+@inject TimeProvider Clock
+
+<PageTitle>Değişiklik öner · @Brand.Name</PageTitle>
+
+@* Bağlı maçın saati ve sahası (Karar 42-5): tek taraflı değişmez, rakip kabul edince iki maçta birden değişir. *@
+<BackLink Href="@($"/matches/{MatchId}")" Text="Maça dön" />
+<h1>Değişiklik öner</h1>
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (match is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else
+{
+    <p>Şu an <strong>@MatchText.When(match.StartsAt, Clock)</strong>, @match.Venue.Name. Rakip takım kabul edene kadar böyle kalır.</p>
+    <form @onsubmit="SendAsync" novalidate>
+        @if (errors.GetValueOrDefault("") is { } formError)
+        {
+            <p class="form-error" role="alert">@formError</p>
+        }
+        <WhenAndWhere Form="form" Errors="errors" />
+        <p class="hint">Kabul edilirse iki takımın kadrosuna haber gider ve saha yeniden tutulur.</p>
+        <button type="submit" class="primary wide" data-send disabled="@busy">@(busy ? "Gönderiliyor…" : "Öneriyi gönder")</button>
+    </form>
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private readonly NewMatchForm form = new();
+    private Dictionary<string, string> errors = [];
+    private MatchDetail? match;
+    private string? problem;
+    private bool busy;
+
+    [Parameter]
+    public Guid MatchId { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        problem = null;
+        var result = await Matches.GetAsync(MatchId, disposed.Token);
+        if (result.Value is not { } found)
+        {
+            problem = MatchText.Problem(result);
+            return;
+        }
+
+        form.Fill(found, Clock.LocalTimeZone);
+        match = found;
+    }
+
+    private async Task SendAsync()
+    {
+        errors = form.Validate(Clock);
+        if (busy || errors.Count > 0)
+        {
+            return;
+        }
+
+        busy = true;
+        var result = await Opponents.ProposeChangeAsync(MatchId, form.VenueId!.Value, form.StartsAt(Clock.LocalTimeZone)!.Value, disposed.Token);
+        busy = false;
+        if (result.Succeeded)
+        {
+            Navigation.NavigateTo($"/matches/{MatchId}");
+            return;
+        }
+
+        errors = new Dictionary<string, string> { [""] = OpponentText.Of(result) };
+    }
+}

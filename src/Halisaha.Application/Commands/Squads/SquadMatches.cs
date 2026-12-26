@@ -48,6 +48,13 @@ public sealed class AnswerSquadMatchHandler(
             {
                 squads.Add(answer);
             }
+
+            // Karar 42-1: iki takımı karşılaşan oyuncu tarafını seçti; öteki takıma verdiği "varım" düşer.
+            if (command.Coming.Value && match.Opponent is { } opponent
+                && await squads.GetAnswerAsync(opponent.Id, command.ActorId, ct) is { IsComing: true } other)
+            {
+                SquadRosters.Answer(opponent, await SquadOf(opponent, squads, ct), command.ActorId, other, isComing: false, timeProvider.GetUtcNow());
+            }
         }, cancellationToken);
     }
 

@@ -1,0 +1,10 @@
+@* "Bul"un bölümleri (Karar 42): maç, rakip. *@
+<nav class="find-tabs" aria-label="Ne arıyorsun?">
+    <a class="find-tab" href="/search" aria-current="@(Active == "match" ? "page" : null)">Maç bul</a>
+    <a class="find-tab" href="/search/opponents" aria-current="@(Active == "opponent" ? "page" : null)">Rakip bul</a>
+</nav>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Active { get; set; } = "match";
+}

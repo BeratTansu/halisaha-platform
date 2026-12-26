@@ -63,7 +63,7 @@ else
             }
             else
             {
-                <p class="muted" data-mvp-closed>Oylama kapandı.</p>
+                <p class="muted" data-mvp-closed>@(mvp.OpensAt is null ? "Oylama kapandı." : "Oylama, rakip takım da maçı tamamlayınca açılır; en geç iki gün sonra.")</p>
             }
             <p class="hint">İki takımdan da seçebilirsin · oy değişmez · sonuç herkes oy verince ya da en geç 48 saatte</p>
         </section>
@@ -214,7 +214,9 @@ else
     };
 
     private static string CandidateName(MvpSheet mvp, MvpCandidate candidate) =>
-        MatchText.MvpName(candidate.DisplayName, candidate.GuestId is not null, mvp.OrganizerName);
+        candidate.OpponentName is { } team
+            ? $"{candidate.DisplayName ?? "+1"} ({team})"
+            : MatchText.MvpName(candidate.DisplayName, candidate.GuestId is not null, mvp.OrganizerName);
 
     private static string VotedName(MvpSheet mvp, MvpChoice vote) =>
         mvp.Candidates.FirstOrDefault(c => c.Is(vote)) is { } candidate ? CandidateName(mvp, candidate) : "verildi";

@@ -90,6 +90,12 @@ public sealed class NewMatchForm
     /// <summary>Takımın adına açılan maç; boşsa benim maçım.</summary>
     public Guid? SquadId { get; set; }
 
+    /// <summary>Sahası hazır takım maçı "Rakip bul"a da çıksın (Karar 42, Paket 2).</summary>
+    public bool SeekOpponent { get; set; }
+
+    /// <summary>Yalnızca rakipli takım maçı rakip arar.</summary>
+    public bool SeeksOpponentAllowed => SquadId is not null && Type == MatchType.WithOpponent;
+
     /// <summary>Seçilen gün ve saat, kullanıcının saat diliminde; o günün saat farkıyla (20:00+03:00).</summary>
     public DateTimeOffset? StartsAt(TimeZoneInfo zone)
     {
@@ -210,6 +216,7 @@ public sealed class NewMatchForm
         repeatsWeekly = RepeatsWeekly,
         tempo = Tempo,
         squadId = SquadId,
+        seekOpponent = SeeksOpponentAllowed && SeekOpponent,
     };
 
     /// <summary>Düzenleme (Dilim 38): var olan maçın bilgileri, kullanıcının saat diliminde.</summary>

@@ -25,13 +25,15 @@ public sealed record SquadMember(
 /// <summary><see cref="MyAnswer"/>: varım, yokum ya da (null) cevap vermedim.</summary>
 public sealed record SquadMatch(
     Guid MatchId, MatchType Type, DateTimeOffset StartsAt, int Capacity, int RosterCount, string VenueName, string DistrictName,
-    bool? MyAnswer, bool OnRoster, bool IsOrganizer, bool IsAnnounced, int Coming, int Waiting);
+    bool? MyAnswer, bool OnRoster, bool IsOrganizer, bool IsAnnounced, int Coming, int Waiting, SquadBadge? Opponent = null,
+    bool SeeksOpponent = false);
 
 public sealed record SquadPendingInvitation(Guid Id, string DisplayName, DateTimeOffset ExpiresAt);
 
 public sealed record SquadDetail(
     Guid Id, string Name, JerseyColor Color, int DistrictId, string DistrictName, int ProvinceId, Tempo? Tempo, SquadRole MyRole, int PlayedMatches,
-    IReadOnlyList<SquadMember> Members, IReadOnlyList<SquadMatch> Upcoming, IReadOnlyList<SquadPendingInvitation> Invitations)
+    IReadOnlyList<SquadMember> Members, IReadOnlyList<SquadMatch> Upcoming, IReadOnlyList<SquadPendingInvitation> Invitations,
+    SquadRecord? Record = null, IReadOnlyList<SquadLastResult>? LastResults = null, int OffersToAnswer = 0)
 {
     public bool CanManage => MyRole != SquadRole.Player;
 }
@@ -60,7 +62,8 @@ public sealed record SquadRoster(
 
 /// <summary>Maç sayfasındaki takım bölümü; sayılar ve cevabım yalnızca üyeye.</summary>
 public sealed record MatchSquad(
-    Guid Id, string Name, JerseyColor Color, bool IsAnnounced, bool IsListed, bool IsMember, bool CanManage, bool? MyAnswer, int? Coming, int? Waiting);
+    Guid Id, string Name, JerseyColor Color, bool IsAnnounced, bool IsListed, bool IsMember, bool CanManage, bool? MyAnswer, int? Coming, int? Waiting,
+    Guid? OpponentMatchId = null, bool SeeksOpponent = false);
 
 public sealed record HomeQuestion(
     Guid MatchId, SquadBadge Squad, MatchType Type, int TeamSize, DateTimeOffset StartsAt, string VenueName, string DistrictName, int Coming = 0);
@@ -73,6 +76,12 @@ public sealed record HomeNextMatch(
     Guid MatchId, MatchType Type, int TeamSize, DateTimeOffset StartsAt, string VenueName, string DistrictName, SquadBadge? Squad, bool IsOrganizer,
     int RosterCount, int Capacity);
 
+/// <summary>Yöneticisi olduğum takıma gelen rakip teklifleri.</summary>
+public sealed record HomeOffers(SquadBadge Squad, int Count);
+
+/// <summary>Rakibin yazdığı, onayımı bekleyen skor.</summary>
+public sealed record HomeScoreToApprove(Guid MatchId, string OpponentName, int Us, int Them, DateTimeOffset StartsAt);
+
 /// <summary>Maç davetindeki maç; haftalık soru da böyle gelir.</summary>
 public sealed record HomeMatchInvitation(
     Guid MatchId, DateTimeOffset StartsAt, string VenueName, string DistrictName, string OrganizerDisplayName, bool IsWeekly = false);
@@ -81,10 +90,12 @@ public sealed record HomeMatchInvitation(
 public sealed record HomeFeed(
     HomeNextMatch? Next, int UpcomingMatches, IReadOnlyList<HomeQuestion> Questions, IReadOnlyList<HomeRosterToChoose> RostersToChoose,
     IReadOnlyList<HomeStatsToApprove> StatsToApprove, IReadOnlyList<MySquadInvitation> SquadInvitations,
-    IReadOnlyList<HomeMatchInvitation> MatchInvitations)
+    IReadOnlyList<HomeMatchInvitation> MatchInvitations, IReadOnlyList<HomeOffers>? Offers = null,
+    IReadOnlyList<HomeScoreToApprove>? ScoresToApprove = null)
 {
     public bool NothingWaits =>
-        Questions.Count + RostersToChoose.Count + StatsToApprove.Count + SquadInvitations.Count + MatchInvitations.Count == 0;
+        Questions.Count + RostersToChoose.Count + StatsToApprove.Count + SquadInvitations.Count + MatchInvitations.Count
+        + (Offers?.Count ?? 0) + (ScoresToApprove?.Count ?? 0) == 0;
 }
 
 /// <summary>Site yöneticisine: adı bildirilmiş takım.</summary>

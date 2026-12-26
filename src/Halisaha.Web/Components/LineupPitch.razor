@@ -205,7 +205,13 @@
         }
     }
 
-    private string TeamName(Team team) => Lineup.HasOpponent ? "Bizim takım" : team == Team.A ? "Takım 1" : "Takım 2";
+    /// <summary>Kalıcı takımların adları (Karar 42, Paket 2): A altta, B üstte. Boşsa "Takım 1" ve "Takım 2".</summary>
+    [Parameter]
+    public (string A, string B)? Names { get; set; }
+
+    private string TeamName(Team team) => Lineup.HasOpponent ? "Bizim takım"
+        : Names is { } names ? (team == Team.A ? names.A : names.B)
+        : team == Team.A ? "Takım 1" : "Takım 2";
 
     /// <summary>Yerlerin konumu: hat sırası kaleden ileri; üst yarıdaki takım aynalanır.</summary>
     private static IEnumerable<(LineupSlot Slot, int Index, double X, double Y, bool Crowded)> Place(TeamLineup team, bool bottom)

@@ -25,6 +25,11 @@ public sealed record MatchRatingSnapshot(
 
     public DateTimeOffset? MvpRevealedAt { get; init; }
 
+    public bool IsPaired { get; init; }
+
+    /// <summary>Rakip takımın adayları (Karar 42-7); platformda rakip yoksa <c>null</c>.</summary>
+    public OpponentMvpRow? Opponent { get; init; }
+
     /// <summary>Puanlayanın oyu, ham hâliyle (iki sütun); <see cref="MyVote"/> ikisinden kurulur.</summary>
     public Guid? MyVotePlayerId { get; init; }
 
@@ -37,18 +42,26 @@ public sealed record MatchRatingSnapshot(
 /// <summary>Maçtaki bir +1, MVP adayı olarak: kısa adı (yoksa <c>null</c>).</summary>
 public sealed record MvpGuestRow(Guid Id, string? DisplayName);
 
+/// <summary>Rakip maçtaki "geldi" olan üyeler ve +1'ler, takımın adıyla.</summary>
+public sealed record OpponentMvpRow(DateTimeOffset? CompletedAt, string SquadName, IReadOnlyList<MvpGuestRow> Players, IReadOnlyList<MvpGuestRow> Guests);
+
 /// <summary>
 /// MVP adayı (Dilim 22): bir üye ya da bir +1. <c>DisplayName</c> "Ad S." ya da +1'in kısa adı; adsız +1'de <c>null</c> (istemci
 /// "Ahmet Y.'nin +1'i" yazar, <see cref="MvpSheetResult.OrganizerName"/> ile).
 /// </summary>
-public sealed record MvpCandidateResult(Guid? PlayerId, Guid? GuestId, string? DisplayName);
+/// <param name="OpponentName">Rakip takımın adayıysa takımının adı; kendi takımımda <c>null</c>.</param>
+public sealed record MvpCandidateResult(Guid? PlayerId, Guid? GuestId, string? DisplayName, string? OpponentName = null);
 
 /// <summary>
 /// MVP oylaması (Dilim 22, N22-8): şu an oy verebilir misin, ne zamana kadar, kime, ve verdiğin oy. Adaylar iki takımdan da:
 /// "geldi" olan üyeler (sen hariç) ve +1'ler. Kimin kime oy verdiği ve oy sayıları burada yok; yalnızca senin oyun.
 /// </summary>
 public sealed record MvpSheetResult(
-    bool CanVote, DateTimeOffset? VotableUntil, MvpCandidate? MyVote, string OrganizerName, IReadOnlyList<MvpCandidateResult> Candidates);
+    bool CanVote, DateTimeOffset? VotableUntil, MvpCandidate? MyVote, string OrganizerName, IReadOnlyList<MvpCandidateResult> Candidates)
+{
+    /// <summary>Oylama henüz açılmadıysa en geç açılacağı an: bağlı maçta rakibin de maçı tamamlaması beklenir.</summary>
+    public DateTimeOffset? OpensAt { get; init; }
+}
 
 /// <summary>
 /// Puanlayabileceğin oyuncu ve ona verdiğin puan. Yoklaması gösterilmez: listede olmak zaten "geldi" demek. Dilim 22: bu maçtaki
@@ -117,10 +130,10 @@ public sealed class GetRatingSheetHandler(IMatchQueries matches, TimeProvider ti
 
     private static MvpSheetResult MvpSheet(MatchRatingSnapshot snapshot, Guid actorId, bool present, DateTimeOffset now)
     {
-        var votableUntil = snapshot is { Status: MatchStatus.Completed, CompletedAt: { } completedAt }
-            ? completedAt + MatchRules.MvpVotingWindow
-            : (DateTimeOffset?)null;
-        var open = present && snapshot.MvpRevealedAt is null && votableUntil is { } until && now <= until;
+        var window = snapshot is { Status: MatchStatus.Completed, CompletedAt: { } completedAt }
+            ? MvpWindow.Of(completedAt, snapshot.IsPaired, snapshot.Opponent?.CompletedAt)
+            : null;
+        var open = present && snapshot.MvpRevealedAt is null && window?.IsOpenAt(now) == true;
         var organizer = snapshot.Players.FirstOrDefault(p => p.IsOrganizer)?.DisplayName ?? "";
         IReadOnlyList<MvpCandidateResult> candidates = !present ? [] :
         [
@@ -128,9 +141,16 @@ public sealed class GetRatingSheetHandler(IMatchQueries matches, TimeProvider ti
                 .Where(p => p.PlayerId != actorId && p.Attendance == Attendance.Present)
                 .Select(p => new MvpCandidateResult(p.PlayerId, null, p.DisplayName)),
             .. snapshot.Guests.Select(g => new MvpCandidateResult(null, g.Id, g.DisplayName)),
+            .. snapshot.Opponent is not { } opponent ? [] : opponent.Players
+                .Where(p => p.Id != actorId)
+                .Select(p => new MvpCandidateResult(p.Id, null, p.DisplayName, opponent.SquadName))
+                .Concat(opponent.Guests.Select(g => new MvpCandidateResult(null, g.Id, g.DisplayName, opponent.SquadName))),
         ];
 
-        return new MvpSheetResult(open && snapshot.MyVote is null, votableUntil, snapshot.MyVote, organizer, candidates);
+        return new MvpSheetResult(open && snapshot.MyVote is null, window?.ClosesAt, snapshot.MyVote, organizer, candidates)
+        {
+            OpensAt = present && snapshot.MvpRevealedAt is null && window is { } later && now < later.OpensAt ? later.OpensAt : null,
+        };
     }
 
     private static RateablePlayerResult Rateable(MatchRatingSnapshot snapshot, RatingSheetRowResult p)

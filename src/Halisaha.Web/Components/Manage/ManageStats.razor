@@ -8,6 +8,13 @@
     <section class="card manage-stats manage-section" aria-labelledby="manage-stats-title" data-manage-stats>
         <h2 id="manage-stats-title" class="section-title">Skor, gol ve asist</h2>
 
+        @if (IsPaired)
+        {
+            @* Karar 42-7: skoru iki takım birlikte belirler, maç sayfasındaki rakip bölümünde. *@
+            <p data-paired-score>@(stats.Score is { } agreed ? $"Skor kesinleşti: {agreed.A}–{agreed.B}." : "Skoru rakiple birlikte belirlersiniz; goller skor kesinleşince onaylanır.") <a href="/matches/@MatchId">Maç sayfasına git</a></p>
+        }
+        else
+        {
         <div class="score-inputs">
             <span class="stat-input"><span class="muted">@StatsText.Team(stats.Type, Team.A)</span><NumberStepper Label="@StatsText.Team(stats.Type, Team.A)" Key="score-a" Value="score.A" Disabled="@(busy || !sheet.IsOpen)" ValueChanged="a => score = score with { A = a }" /></span>
             <span class="stat-input"><span class="muted">@StatsText.Team(stats.Type, Team.B)</span><NumberStepper Label="@StatsText.Team(stats.Type, Team.B)" Key="score-b" Value="score.B" Disabled="@(busy || !sheet.IsOpen)" ValueChanged="b => score = score with { B = b }" /></span>
@@ -15,6 +22,7 @@
         @if (sheet.IsOpen && stats.Score != score)
         {
             <button type="button" class="primary wide" data-save-score disabled="@busy" @onclick="SaveScoreAsync">Skoru kaydet</button>
+        }
         }
 
         @if (problem is not null)
@@ -106,6 +114,10 @@
 
     private MatchStats? stats;
     private object? loadedVersion;
+    /// <summary>Rakibi platformda olan takım maçı.</summary>
+    [Parameter]
+    public bool IsPaired { get; set; }
+
     private MatchScore score = new(0, 0);
     private Guid? editing;
     private StatLine line = new(0, 0);

@@ -77,6 +77,11 @@ public class MatchConfiguration : IEntityTypeConfiguration<Match>
                .HasForeignKey(m => m.SquadId)
                .OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(m => new { m.SquadId, m.StartsAt }, "IX_Matches_SquadId_StartsAt").HasFilter("\"SquadId\" IS NOT NULL");
+
+        // Karar 42, Paket 2: bağın iki ucu farklı yarıda; aynı bağa üçüncü maç giremez. "Rakip bul" yalnızca arayanları okur.
+        builder.Ignore(m => m.Opponent);
+        builder.HasIndex(m => new { m.PairingId, m.PairingSide }, "IX_Matches_PairingId_PairingSide").IsUnique();
+        builder.HasIndex(m => m.StartsAt, "IX_Matches_StartsAt_SeeksOpponent").HasFilter("\"SeeksOpponentSince\" IS NOT NULL");
         builder.Property(m => m.IsListed).HasDefaultValue(true).HasSentinel(true);
 
         builder.HasMany(m => m.Participations)

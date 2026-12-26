@@ -29,14 +29,34 @@ public sealed record EnterScoreCommand(Guid ActorId, Guid MatchId, ScoreInput Sc
 /// 400 <c>stats.score_incomplete</c>, <c>stats.invalid_value</c>; 403 <c>match.not_organizer</c>; 404; 409 <c>stats.match_not_completed</c>,
 /// <c>stats.window_closed</c> (14 gün), <c>stats.no_lineup</c>, <c>stats.exceeds_score</c> (onaylı gollerin altına inemez).
 /// </summary>
-public sealed class EnterScoreHandler(IMatchRepository matches, IUnitOfWork unitOfWork, TimeProvider timeProvider)
+/// <remarks>
+/// Karar 42-7: rakibi platformda olan maçta takımın her yöneticisi yazar ve skor öteki takımın onayını bekler; aynı skor onay sayılır. 403
+/// <c>squad.not_manager</c>, 409 <c>score.already_agreed</c>.
+/// </remarks>
+public sealed class EnterScoreHandler(IMatchRepository matches, ISquadRepository squads, IUnitOfWork unitOfWork, TimeProvider timeProvider)
 {
     public Task HandleAsync(EnterScoreCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
         var score = command.Score.ToScore();
         return LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
-            match => StatsPolicy.EnterScore(match, command.ActorId, score, timeProvider.GetUtcNow()));
+            (match, ct) => ScoreEntry.WriteAsync(squads, match, command.ActorId, score, timeProvider.GetUtcNow(), ct));
+    }
+}
+
+internal static class ScoreEntry
+{
+    public static async Task WriteAsync(
+        ISquadRepository squads, Domain.Entities.Match match, Guid actorId, MatchScore score, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (match.Pairing is not { } pairing)
+        {
+            StatsPolicy.EnterScore(match, actorId, score, now);
+            return;
+        }
+
+        var game = await Opponents.GameSteps.LoadAsync(squads, match, actorId, now, cancellationToken);
+        pairing.ProposeScore(match, actorId, score.A, score.B, game.TheirManagers, now);
     }
 }
 

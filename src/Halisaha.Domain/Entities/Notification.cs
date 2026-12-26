@@ -85,10 +85,14 @@ public class Notification
     private static bool HasNoActor(NotificationType type) =>
         type is NotificationType.MvpAwarded or NotificationType.WeeklyOpened or NotificationType.WeeklyStopped or NotificationType.MatchReminder
             or NotificationType.VenueSuggestionApproved or NotificationType.SquadCaptaincyReceived or NotificationType.SquadClosedByAdmin
-            or NotificationType.SquadNameReset or NotificationType.SquadRosterReminder or NotificationType.MatchHandedOver;
+            or NotificationType.SquadNameReset or NotificationType.SquadRosterReminder or NotificationType.MatchHandedOver
+            or NotificationType.SquadOfferClosed or NotificationType.OpponentLost or NotificationType.VenueBookingReminder
+            or NotificationType.ScoreAgreed;
 
     /// <summary>Karar 42: takım olayı mı (takımı var, maçı yok). Takım maçının olayları maça bağlıdır.</summary>
-    public static bool IsAboutSquad(NotificationType type) => type is >= NotificationType.SquadInvitationReceived and <= NotificationType.SquadNameReset;
+    public static bool IsAboutSquad(NotificationType type) => type is
+        (>= NotificationType.SquadInvitationReceived and <= NotificationType.SquadNameReset)
+        or (>= NotificationType.SquadOfferReceived and <= NotificationType.SquadOfferClosed);
 
     /// <summary>Dilim 26: arkadaşlık olayı mı (maça bağlı olmayan).</summary>
     public static bool IsAboutFriendship(NotificationType type) =>

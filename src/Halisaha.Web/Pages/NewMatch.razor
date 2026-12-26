@@ -148,8 +148,16 @@ else
         <fieldset class="types">
             <legend>Tür <FromListing Fill="fill" Field="@ListingFill.Type" /></legend>
             <label><input type="radio" name="type" checked="@(form.Type == MatchType.Mixed)" @onchange="() => form.Type = MatchType.Mixed" /> Karma (iki takım platformdan)</label>
-            <label><input type="radio" name="type" checked="@(form.Type == MatchType.WithOpponent)" @onchange="() => form.Type = MatchType.WithOpponent" /> Rakipli (rakip takım dışarıdan)</label>
+            <label><input type="radio" name="type" checked="@(form.Type == MatchType.WithOpponent)" @onchange="() => form.Type = MatchType.WithOpponent" /> Rakipli (@(form.SquadId is null ? "rakip takım dışarıdan" : "rakip başka bir takım"))</label>
         </fieldset>
+        @if (form.SeeksOpponentAllowed)
+        {
+            <label class="check">
+                <input id="seek-opponent" type="checkbox" @bind="form.SeekOpponent" aria-describedby="seek-hint" />
+                Rakip arıyoruz
+            </label>
+            <p id="seek-hint" class="hint">Maç “Rakip bul”da sahası ve saatiyle görünür, takımlar “Varız” der. Rakibi sen seçersin.</p>
+        }
 
         <label for="team-size">Kaça kaç? <FromListing Fill="fill" Field="@ListingFill.TeamSize" /></label>
         <select id="team-size" @bind="form.TeamSize" aria-invalid="@Invalid(nameof(NewMatchForm.TeamSize))">
@@ -203,6 +211,10 @@ else
     /// <summary>Takım sayfasındaki "Takımla maç aç"tan gelince o takım seçili.</summary>
     [SupplyParameterFromQuery(Name = "team")]
     public Guid? Team { get; set; }
+
+    /// <summary>"Rakip ara"dan gelince rakip arama da işaretli.</summary>
+    [SupplyParameterFromQuery(Name = "seek")]
+    public bool Seek { get; set; }
 
     private IReadOnlyList<MySquad> squads = [];
 
@@ -293,6 +305,7 @@ else
         if (squads.FirstOrDefault(s => s.Id == Team) is { } mine)
         {
             ChooseSquad(mine);
+            form.SeekOpponent = Seek;
         }
 
         provinces = await provincesTask ?? [];

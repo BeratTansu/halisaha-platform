@@ -44,6 +44,17 @@ public enum NotificationType
     SquadRosterNotChosen = 37,
     SquadRosterReminder = 38,
     MatchHandedOver = 39,
+    SquadOfferReceived = 40,
+    SquadOfferRejected = 41,
+    SquadOfferClosed = 42,
+    OpponentFound = 43,
+    OpponentLost = 44,
+    VenueBooked = 45,
+    VenueBookingReminder = 46,
+    MatchChangeProposed = 47,
+    MatchChangeRejected = 48,
+    ScoreProposed = 49,
+    ScoreAgreed = 50,
 }
 
 /// <summary>

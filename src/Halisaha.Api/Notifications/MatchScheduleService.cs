@@ -28,6 +28,10 @@ public sealed class MatchScheduleService(IServiceScopeFactory scopes, ILogger<Ma
         await TryAsync<OpenWeeklyMatchesHandler>(h => h.HandleAsync(cancellationToken), "Opened {Count} weekly matches.");
         await TryAsync<Halisaha.Application.Commands.Squads.SendRosterRemindersHandler>(
             h => h.HandleAsync(cancellationToken), "Reminded the managers of {Count} team matches to choose the roster.");
+        await TryAsync<Halisaha.Application.Commands.Opponents.SendBookingRemindersHandler>(
+            h => h.HandleAsync(cancellationToken), "Reminded the managers of {Count} matches to book the venue.");
+        await TryAsync<Halisaha.Application.Commands.Opponents.AcceptSilentScoresHandler>(
+            h => h.HandleAsync(cancellationToken), "Accepted {Count} scores nobody objected to.");
         await TryAsync<SendMatchRemindersHandler>(h => h.HandleAsync(cancellationToken), "Sent reminders for {Count} matches.");
     }
 

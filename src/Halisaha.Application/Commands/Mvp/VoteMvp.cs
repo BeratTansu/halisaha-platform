@@ -48,12 +48,21 @@ public sealed class VoteMvpHandler(
         await LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken, async (match, ct) =>
         {
             var now = timeProvider.GetUtcNow();
-            var existing = await votes.GetForMatchAsync(match.Id, ct);
+            var existing = await MvpVotes.OfGameAsync(votes, match, ct);
             var vote = MvpPolicy.Vote(match, command.ActorId, new MvpCandidate(command.PlayerId, command.GuestId), existing, now);
             votes.Add(vote);
             match.RevealMvp([.. existing, vote], now);
         });
     }
+}
+
+internal static class MvpVotes
+{
+    /// <summary>Maçın bütün oyları; bağlı maçta iki takımınki (Karar 42-7).</summary>
+    public static async Task<IReadOnlyList<MvpVote>> OfGameAsync(IMvpVoteRepository votes, Match match, CancellationToken cancellationToken) =>
+        match.Opponent is { } opponent
+            ? [.. await votes.GetForMatchAsync(match.Id, cancellationToken), .. await votes.GetForMatchAsync(opponent.Id, cancellationToken)]
+            : await votes.GetForMatchAsync(match.Id, cancellationToken);
 }
 
 /// <summary>
@@ -82,7 +91,7 @@ public sealed class RevealDueMvpsHandler(
                 await unitOfWork.ExecuteInTransactionAsync(async ct =>
                 {
                     var match = await matches.GetForUpdateAsync(matchId, ct) ?? throw MatchQueryErrors.NotFound();
-                    if (match.RevealMvp(await votes.GetForMatchAsync(matchId, ct), now))
+                    if (match.RevealMvp(await MvpVotes.OfGameAsync(votes, match, ct), now))
                     {
                         revealed++;
                     }

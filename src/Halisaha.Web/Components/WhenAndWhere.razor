@@ -1,0 +1,138 @@
+@using System.Globalization
+@using Halisaha.Web.Forms
+@implements IDisposable
+@inject LocationClient Locations
+@inject MatchClient Matches
+
+@* Saha, gün ve saat (Karar 42, Paket 2): teklif, "başka saat öner" ve değişiklik önerisi aynı alanları sorar. Kuralları maç açma formunun. *@
+<div class="row">
+    <div class="col">
+        <label for="province">İl</label>
+        <select id="province" value="@Form.ProvinceId" @onchange="ProvinceChangedAsync">
+            <option value="">İl seç</option>
+            @foreach (var province in provinces)
+            {
+                <option value="@province.Id">@province.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col">
+        <label for="district">İlçe</label>
+        <select id="district" value="@Form.DistrictId" @onchange="DistrictChangedAsync" disabled="@(districts.Count == 0)">
+            <option value="">İlçe seç</option>
+            @foreach (var district in districts)
+            {
+                <option value="@district.Id">@district.Name</option>
+            }
+        </select>
+    </div>
+</div>
+<label for="venue">Saha</label>
+<select id="venue" value="@Form.VenueId" @onchange="e => Form.VenueId = Number(e)" disabled="@(venues.Count == 0)" aria-invalid="@Invalid(nameof(NewMatchForm.VenueId))">
+    <option value="">Saha seç</option>
+    @foreach (var venue in venues)
+    {
+        <option value="@venue.Id">@venue.Name</option>
+    }
+</select>
+@if (Form.DistrictId is not null && loaded && venues.Count == 0)
+{
+    <p class="hint">Bu ilçede kayıtlı saha yok. <a href="/venues/suggest?provinceId=@Form.ProvinceId&districtId=@Form.DistrictId">Sahanı öner</a></p>
+}
+<FieldError Id="venue-error" Message="@Error(nameof(NewMatchForm.VenueId))" />
+<div class="row">
+    <div class="col">
+        <label for="date">Gün</label>
+        <input id="date" type="date" @bind="Form.Date" aria-invalid="@Invalid(nameof(NewMatchForm.Date))" />
+        <FieldError Id="date-error" Message="@Error(nameof(NewMatchForm.Date))" />
+    </div>
+    <div class="col">
+        <label for="time">Saat</label>
+        <select id="time" @bind="TimeText" aria-invalid="@Invalid(nameof(NewMatchForm.Time))">
+            <option value="">Saat seç</option>
+            @foreach (var time in Times)
+            {
+                <option value="@Format(time)">@Format(time)</option>
+            }
+        </select>
+        <FieldError Id="time-error" Message="@Error(nameof(NewMatchForm.Time))" />
+    </div>
+</div>
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private IReadOnlyList<LocationOption> provinces = [];
+    private IReadOnlyList<LocationOption> districts = [];
+    private IReadOnlyList<VenueOption> venues = [];
+    private bool loaded;
+
+    [Parameter, EditorRequired]
+    public NewMatchForm Form { get; set; } = new();
+
+    [Parameter]
+    public IReadOnlyDictionary<string, string> Errors { get; set; } = new Dictionary<string, string>();
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    // Yarım saatlik adımlara uymayan saat de listede görünsün, sessizce değişmesin.
+    private IEnumerable<TimeOnly> Times => Form.Time is { } chosen ? NewMatchForm.Times.Append(chosen).Distinct().Order() : NewMatchForm.Times;
+
+    private string TimeText
+    {
+        get => Form.Time is { } time ? Format(time) : "";
+        set => Form.Time = TimeOnly.TryParseExact(value, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? time : null;
+    }
+
+    private static string Format(TimeOnly time) => time.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+    private static int? Number(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), out var id) ? id : null;
+
+    private string? Error(string field) => Errors.GetValueOrDefault(field);
+
+    private string? Invalid(string field) => Errors.ContainsKey(field) ? "true" : null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        provinces = await Locations.ProvincesAsync(disposed.Token) ?? [];
+        if (Form.ProvinceId is { } province)
+        {
+            districts = await Locations.DistrictsAsync(province, disposed.Token) ?? [];
+        }
+
+        await LoadVenuesAsync();
+    }
+
+    private async Task ProvinceChangedAsync(ChangeEventArgs e)
+    {
+        (Form.ProvinceId, Form.DistrictId, Form.VenueId, districts, venues) = (Number(e), null, null, [], []);
+        if (Form.ProvinceId is { } province)
+        {
+            districts = await Locations.DistrictsAsync(province, disposed.Token) ?? [];
+        }
+    }
+
+    private Task DistrictChangedAsync(ChangeEventArgs e)
+    {
+        (Form.DistrictId, Form.VenueId, venues) = (Number(e), null, []);
+        return LoadVenuesAsync();
+    }
+
+    private async Task LoadVenuesAsync()
+    {
+        loaded = false;
+        if (Form.DistrictId is not { } district)
+        {
+            return;
+        }
+
+        var found = (await Matches.VenuesAsync(district, disposed.Token)).Value ?? [];
+        if (Form.DistrictId == district)
+        {
+            (venues, loaded) = (found, true);
+        }
+    }
+}

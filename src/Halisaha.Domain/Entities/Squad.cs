@@ -42,6 +42,9 @@ public class Squad : INotificationSource
     /// <summary>Çıkarılanlar: davet bağlantısıyla geri giremez, yalnızca kişisel davetle.</summary>
     public IReadOnlyCollection<SquadRemoval> Removals => _removals;
 
+    /// <summary>"Bize maç teklif et" bağlantısının kodu (Karar 42, Paket 2); boşsa bağlantı kapalı. Yenilenince eskisi çalışmaz.</summary>
+    public Guid? OfferCode { get; private set; }
+
     public bool IsClosed => ClosedAt is not null;
     public bool IsFull => _members.Count >= MaxMembers;
     public Guid CaptainId => _members.Single(m => m.Role == SquadRole.Captain).UserId;
@@ -98,6 +101,13 @@ public class Squad : INotificationSource
     {
         EnsureCaptain(actorId);
         Describe(name, districtId, color, tempo);
+    }
+
+    /// <summary>Teklif bağlantısını açar ya da yeniler; <paramref name="open"/> yanlışsa kapatır. Yöneticiler yapar.</summary>
+    public Guid? RenewOfferCode(Guid actorId, bool open)
+    {
+        EnsureManager(actorId);
+        return OfferCode = open ? Guid.NewGuid() : null;
     }
 
     /// <summary>Bağlantıyla katılır; kaptan ve yardımcılar haber alır. Zaten üyeyse <c>false</c> (bağlantıya ikinci dokunuş).</summary>
