@@ -223,7 +223,7 @@ app.MapAndroidAppLinks();
 // gider. Statik dosyalar herkese açık (giriş ekranı da bir dosya). Bilinmeyen sayfa adresi (/matches/…) uygulamanın
 // index.html'ine düşer, istemci yönlendirir; /api ile başlayan bilinmeyen adres düşmez, eskisi gibi JSON 401/404 alır.
 app.MapStaticAssets().AllowAnonymous();
-app.MapFallbackToFile("index.html").AllowAnonymous();
+app.MapAppPages();
 // /api altında eşleşmeyen adres uygulamanın sayfasına düşmesin: daha özel kalıp olduğu için bu kazanır. Giriş ister
 // (fallback policy): anonim 401, giriş yapmış 404; Dilim 3'te ölçülen davranışla aynı.
 app.MapFallback("api/{**rest}", () => Results.NotFound());
