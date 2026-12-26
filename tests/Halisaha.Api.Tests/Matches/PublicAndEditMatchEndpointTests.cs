@@ -44,7 +44,8 @@ public sealed class PublicAndEditMatchEndpointTests(ApiFixture fixture) : IAsync
         // Alan listesi birebir: yeni bir alan buraya bilerek eklenmeli. Kişi, kadro, açıklama ve telefon yok.
         Assert.Equal(["type", "state", "startsAt", "capacity", "teamSize", "missingPlayers", "pricePerPlayer", "venue"], match.EnumerateObject().Select(p => p.Name));
         Assert.Equal(["name", "address", "district", "province", "latitude", "longitude", "features"], match.GetProperty("venue").EnumerateObject().Select(p => p.Name));
-        foreach (var secret in new[] { "Ahmetcan", "Mertcan", "Yılmazoğlu", "555", _ahmet.Id.ToString(), _mert.Id.ToString() })
+        // Numaranın tamamı aranır: rastgele saha adında "555" kendiliğinden geçebiliyor.
+        foreach (var secret in new[] { "Ahmetcan", "Mertcan", "Yılmazoğlu", Phone, "111 22 33", _ahmet.Id.ToString(), _mert.Id.ToString() })
         {
             Assert.DoesNotContain(secret, System.Text.RegularExpressions.Regex.Unescape(text), StringComparison.OrdinalIgnoreCase);
         }
