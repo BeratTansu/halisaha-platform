@@ -1,0 +1,64 @@
+@implements IDisposable
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+
+@* Bildirim teklifi: uygulama açılır açılmaz değil, işe yarayacağı yerde (maçın varken, Bildirimler sayfasında). "Şimdi değil" 14 gün susturur.
+   Telefonun izin penceresi ancak "Bildirimleri aç"tan sonra çıkar. Sitede hiç görünmez. *@
+@if (offered)
+{
+    <section class="card alerts-card" data-alerts-card>
+        <h2>@Title</h2>
+        <p class="muted">Davet, kadro, mesaj ve maç hatırlatması telefonuna gelsin. İstediğin zaman Profil’den kapatırsın.</p>
+        @if (problem is not null)
+        {
+            <p class="form-error" role="alert">@problem</p>
+        }
+        <div class="alerts-actions">
+            <button type="button" class="primary" data-alerts-on disabled="@busy" @onclick="TurnOnAsync">@(busy ? "Açılıyor…" : "Bildirimleri aç")</button>
+            <button type="button" class="secondary" data-alerts-later disabled="@busy" @onclick="NotNowAsync">Şimdi değil</button>
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter]
+    public string Title { get; set; } = "Maçtan haberin olsun";
+
+    private PhoneAlerts? alerts;
+    private bool offered;
+    private bool busy;
+    private string? problem;
+
+    protected override async Task OnInitializedAsync()
+    {
+        alerts = Services.GetService<PhoneAlerts>();
+        if (alerts is not null)
+        {
+            alerts.Changed += OnChanged;
+            offered = await alerts.ShouldOfferAsync();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (alerts is not null)
+        {
+            alerts.Changed -= OnChanged;
+        }
+    }
+
+    private void OnChanged() => _ = InvokeAsync(async () =>
+    {
+        offered = await alerts!.ShouldOfferAsync();
+        StateHasChanged();
+    });
+
+    private async Task TurnOnAsync()
+    {
+        (busy, problem) = (true, null);
+        problem = PhoneAlertSettings.Problem(await alerts!.TurnOnAsync());
+        busy = false;
+    }
+
+    private Task NotNowAsync() => alerts!.NotNowAsync();
+}

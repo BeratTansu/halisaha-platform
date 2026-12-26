@@ -152,7 +152,7 @@ public sealed class AuthClient(HttpClient http, AccessTokenStore tokens, IRefres
     }
 }
 
-internal sealed record SignInOptions(bool Google);
+internal sealed record SignInOptions(bool Google, bool PhoneAlerts = false);
 
 /// <summary>Google'dan dönen kişi (Dilim 37). <see cref="NeedsPassword"/>: aynı e-postalı bir hesap var, parolası sorulur.</summary>
 public sealed record GoogleTicket(string Email, string? FirstName, string? LastName, bool NeedsPassword);

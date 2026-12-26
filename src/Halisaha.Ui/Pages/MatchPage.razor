@@ -136,6 +136,11 @@ else
         }
     </section>
 
+    @if (match is { State: MatchState.Open or MatchState.Full, Viewer.Relation: ViewerRelation.Organizer or ViewerRelation.Participant or ViewerRelation.Invited or ViewerRelation.Applicant })
+    {
+        <PhoneAlertsCard Title="Bu maçtan haberin olsun" />
+    }
+
     <div class="match-main">
         @if (pairing is not null)
         {

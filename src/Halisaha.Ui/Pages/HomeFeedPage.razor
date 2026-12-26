@@ -53,6 +53,11 @@ else
         }
     </header>
 
+    @if (home.Next is not null)
+    {
+        <PhoneAlertsCard />
+    }
+
     <div class="home-columns">
         <section aria-labelledby="waiting-title">
             <h2 id="waiting-title">Cevap bekleyenler</h2>

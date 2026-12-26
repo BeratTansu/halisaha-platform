@@ -6134,3 +6134,22 @@ main:has(.admin-shell) {
         margin: 0;
     }
 }
+
+/* Telefon bildirimi: teklif kartı ve Profil'deki ayar (yalnızca uygulamada çizilir). */
+.alerts-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: var(--space-3);
+}
+
+.alerts-actions button {
+    flex: 1 1 auto;
+    margin: 0;
+    padding: 0 14px;
+    white-space: nowrap;
+}
+
+.alerts-actions + .hint, .alerts-actions + .form-error {
+    margin-top: var(--space-3);
+}
