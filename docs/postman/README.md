@@ -440,6 +440,10 @@
 | 432 | Çıkıştan sonra yenileme | 401 auth.refresh_invalid |
 | 433 | Misafir araması, ilçeyle | 200 |
 | 434 | Misafir araması, bölgesiz | 400 match.search_area_required |
+| 435 | Telefon kaydı, sunucuda Firebase ayarı yok | 503 phone.alerts_unavailable |
+| 436 | Telefon kaydı, boş gövde | 400 phone.invalid |
+| 437 | Telefonun bildirimleri, bilinmeyen anahtar | 401 phone.unknown |
+| 438 | Telefonu unut, bilinmeyen anahtar | 204 |
 
 Otomatik testlerin yerine geçmez (onlar `tests/` altında); demo, sunum ve elle deneme içindir.
 
@@ -552,3 +556,4 @@ DELETE FROM "AspNetUsers" WHERE "Email" LIKE 'newman+%@test.local';
 - Karar 42, Paket 3: 410–427 topçu arıyoruz ve takıma başvuru; Ahmet'in takımı, başvuran Mert. Takımı kapatır.
 - Mobil oturum: 428–432 telefonun oturum uçları; açtığı oturumu kapatır.
 - Misafir araması: 433–434 girişsiz; kişi bilgisi gelmediğini de denetler.
+- Telefon bildirimi: 435–438 girişsiz. Yerelde Firebase ayarı olmadığı için kayıt 503 verir; olumlu yol `PhoneAlertEndpointTests`'te.

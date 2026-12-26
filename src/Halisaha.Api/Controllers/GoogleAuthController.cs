@@ -19,11 +19,13 @@ namespace Halisaha.Api.Controllers;
 [EnableRateLimiting(AuthRateLimiting.PolicyName)]
 public sealed class GoogleAuthController : ControllerBase
 {
-    /// <summary>200 <c>{ google }</c>: sunucuda Google ayarı var mı.</summary>
+    /// <summary>200 <c>{ google, phoneAlerts }</c>: sunucuda Google ve Firebase ayarı var mı.</summary>
     [HttpGet("api/auth/options")]
     [DisableRateLimiting]
     [ProducesResponseType<SignInOptionsResponse>(StatusCodes.Status200OK)]
-    public ActionResult<SignInOptionsResponse> SignInOptions([FromServices] GoogleAvailability google) => Ok(new SignInOptionsResponse(google.Enabled));
+    public ActionResult<SignInOptionsResponse> SignInOptions(
+        [FromServices] GoogleAvailability google, [FromServices] Halisaha.Application.Abstractions.Phones.IPhoneSignals phones) =>
+        Ok(new SignInOptionsResponse(google.Enabled, phones.Enabled));
 
     /// <summary>302 Google'a. Tarayıcı bu adrese gider (fetch değil). <c>returnUrl</c> yalnızca kendi sayfamız olabilir. 404 Google kapalı.</summary>
     [HttpGet("api/auth/google/start")]

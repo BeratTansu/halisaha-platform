@@ -152,6 +152,7 @@ public static class DependencyInjection
                 $"{RefreshTokenOptions.SectionName}:SessionLifetimeDays must be between {RefreshTokenOptions.MinSessionLifetimeDays} and {RefreshTokenOptions.MaxSessionLifetimeDays}.")
             .ValidateOnStart();
         services.AddScoped<IRefreshTokenStore, RefreshTokenStore>();
+        services.AddScoped<Halisaha.Application.Abstractions.Phones.IPhoneDevices, PhoneDeviceStore>();
 
         return services;
     }

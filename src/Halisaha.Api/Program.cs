@@ -12,6 +12,7 @@ using Halisaha.Infrastructure.Authentication;
 using Halisaha.Infrastructure.Authentication.RefreshTokens;
 using Halisaha.Infrastructure.Email;
 using Halisaha.Infrastructure.Listings;
+using Halisaha.Infrastructure.Push;
 using Halisaha.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -61,6 +62,9 @@ builder.Services.AddListingParsing(
 builder.Services.AddEmail(
     email => builder.Configuration.GetSection(EmailOptions.SectionName).Bind(email),
     allowInsecure: builder.Environment.IsDevelopment());
+
+// Telefon bildirimi: ayar boşsa kapalı. Sinyal Google'dan geçer ama içerik taşımaz (IPhoneSignals).
+builder.Services.AddPhoneAlerts(push => builder.Configuration.GetSection(PushOptions.SectionName).Bind(push));
 
 // Canlı ortamın iki şartı (Dilim 28): gerçek istemci adresini proxy'den almak ve bağlantıları imzalayan anahtarları yeni
 // sürümde kaybetmemek. İkisi de Production'da zorunlu; eksikse uygulama açılmaz.
@@ -119,6 +123,7 @@ builder.Services.AddPlayerCodeRateLimiting();
 // Arkadaş davet bağlantısı (Dilim 26): önizleme girişsiz; IP başına ayrı kota.
 builder.Services.AddFriendLinkRateLimiting();
 builder.Services.AddPublicMatchRateLimiting();
+builder.Services.AddPhoneAlertRateLimiting();
 // Müsaitlik ve havuz uçları (Dilim 27).
 builder.Services.AddAvailabilityRateLimiting();
 // Oturum yenileme ve çıkış (Dilim 11): IP başına ayrı kota.

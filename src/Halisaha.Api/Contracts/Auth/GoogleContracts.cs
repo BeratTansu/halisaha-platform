@@ -3,7 +3,7 @@ using Halisaha.Api.Authentication;
 namespace Halisaha.Api.Contracts.Auth;
 
 /// <summary><c>GET /api/auth/options</c>: <c>{ google }</c>, Google düğmesi gösterilsin mi.</summary>
-public sealed record SignInOptionsResponse(bool Google);
+public sealed record SignInOptionsResponse(bool Google, bool PhoneAlerts);
 
 /// <summary>Google'dan dönen kişi: <c>needsPassword</c> ise aynı e-postalı hesabın parolası sorulur, değilse kısa kayıt.</summary>
 public sealed record GoogleTicketResponse(string Email, string? FirstName, string? LastName, bool NeedsPassword)
