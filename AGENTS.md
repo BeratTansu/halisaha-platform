@@ -21,7 +21,7 @@ oyuncu bulma, takım dengeleme ve ilan çözümleme. .NET 10, ASP.NET Core Web A
 - `Api → Application ← Infrastructure`, hepsi `→ Domain`. Domain hiçbir projeye, EF'e ya da HTTP'ye bağımlı değildir.
 - **İş kuralı API tarafındadır**: durum geçişi ve koşullar `Domain`'de, akış `Application` handler'ında. Controller yalnızca çevirir.
 - Ekranlar `Halisaha.Ui`'da; onu tarayıcıda `Halisaha.Web`, Android'de `Halisaha.Mobile` açar. Üçü de API projelerine referans vermez, iş
-  kuralı taşımaz. Cihaza göre değişen her şey (`IRefreshTokenVault`, `ILinkSharer`, `IDeviceLocation`, `SiteAddress`) `Device/` ve `Session/`'daki
+  kuralı taşımaz. Cihaza göre değişen her şey (`IRefreshTokenVault`, `ILinkSharer`, `IDeviceLocation`, `IPhoneAlertPlatform`, `SiteAddress`) `Device/` ve `Session/`'daki
   arayüzden geçer; paylaşılan adres `NavigationManager`'dan alınmaz, telefonda o uygulamanın iç adresidir.
 - Misafir (girişsiz) hangi sayfada ne görür: yalnızca `Layout/GuestPages.cs`; orada adı geçmeyen sayfa kapalıdır. Verisi `/api/public/…`'ten
   gelir, cevabı ayrı tiptir ve kişi bilgisi, takım adı, açıklama taşımaz.
@@ -36,6 +36,8 @@ oyuncu bulma, takım dengeleme ve ilan çözümleme. .NET 10, ASP.NET Core Web A
 - Şimdiki zaman `TimeProvider`'dan; saklanan zaman UTC. Hesaplanabilen değer saklanmaz.
 - Canlı bağlantı (`/api/live`, SignalR) yalnızca "şu sohbet değişti" der; metin ve ad taşımaz, istemci her zamanki uçtan okur. Alıcılar
   her sinyalde veritabanından. Bağlantılar tek sürecin belleğinde: ikinci API sunucusu ortak kanal ister.
+- Telefon bildirimi de öyle: Google'dan (Firebase) geçen sinyal boştur, içeriğe alan eklenmez. Telefon ne olduğunu `/api/mobile/phone/alerts`'ten
+  kendi anahtarıyla okur, cümleyi istemci kurar. Zile eklenen her bildirim türü telefona da gider; kanalı `PhoneAlertText`'te.
 - Hata cevabı ProblemDetails + `code` + `traceId`. Kontrol sırası 400 → 403 → 409.
 - Okuma sorguları SQL'de DTO'ya projekte edilir; gizlilik filtresi (ad kısaltma, puan eşiği, telefon) de SQL'dedir.
 

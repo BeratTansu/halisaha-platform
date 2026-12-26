@@ -1,4 +1,5 @@
 ﻿using Halisaha.Application.Abstractions.Persistence;
+using Halisaha.Application.Abstractions.Phones;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
@@ -10,7 +11,7 @@ namespace Halisaha.Infrastructure.Persistence;
 /// üzerinde çalışır; aynı scope'tan context alan her şey (repository'ler, Identity'nin UserStore'u) bu
 /// transaction'a katılır.
 /// </summary>
-internal sealed class UnitOfWork(HalisahaDbContext context, ILogger<UnitOfWork> logger) : IUnitOfWork
+internal sealed class UnitOfWork(HalisahaDbContext context, ILogger<UnitOfWork> logger, IPhoneSignals? phones = null) : IUnitOfWork
 {
     // Rollback request'in token'ını kullanmaz (istek iptal edilse de denenmeli), ama sınırsız da beklemez:
     // Npgsql RollbackAsync kendi timeout'unu ayarlamaz, bağlantının o anki okuma timeout'una kalır.
@@ -38,6 +39,9 @@ internal sealed class UnitOfWork(HalisahaDbContext context, ILogger<UnitOfWork> 
             await work(cancellationToken);
             await context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+
+            // Ancak şimdi: geri alınan bir olayın sinyali telefona gitmesin, giden sinyali alan telefon da satırı bulsun.
+            phones?.Notify(context.TakeNotified());
         }
         catch (Exception exception)
         {
@@ -62,6 +66,7 @@ internal sealed class UnitOfWork(HalisahaDbContext context, ILogger<UnitOfWork> 
             // İş bitti ya da geri alındı: izlenenler sonraki işe kalmasın. Kalsaydı aynı scope'ta sırayla çalışan işler (MVP açıklama)
             // birinciden sonra "kilit ilk okuma olmalı" hatası alır, geri alınan bir değişiklik de sonraki SaveChanges'la yazılırdı.
             context.ChangeTracker.Clear();
+            context.TakeNotified();
         }
     }
 

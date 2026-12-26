@@ -33,6 +33,7 @@ public static class TestApp
             // Kod araması da aynı tek kovaya düşer (Dilim 10); limitin kendisi PlayerCodeEndpointTests'te düşük limitle denenir.
             builder.UseSetting("RateLimiting:PlayerCode:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
             builder.UseSetting("RateLimiting:FriendLink:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            builder.UseSetting("RateLimiting:PhoneAlert:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
             builder.UseSetting("RateLimiting:PublicMatch:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
             // Oturum yenileme de (Dilim 11); limitin kendisi RefreshEndpointTests'te düşük limitle denenir.
             builder.UseSetting("RateLimiting:Refresh:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -41,6 +42,7 @@ public static class TestApp
             // durduruyordu (Fake yalnızca Development'ta), Ai__ApiKey ise testleri gerçek Groq'a gönderip kotayı harcardı (ölçüldü).
             // Model isteyen testler sahte parser'ı ConfigureTestServices ile koyar.
             builder.UseSetting("Ai:Provider", "Groq");
+            builder.UseSetting("Push:ServiceAccount", ""); // aynı neden: testler gerçek telefonlara sinyal göndermesin
             builder.UseSetting("Ai:ApiKey", "");
             builder.UseSetting("RateLimiting:ListingParse:PermitLimit", int.MaxValue.ToString(System.Globalization.CultureInfo.InvariantCulture));
             // Bildirim temizliği (Dilim 21) kapalı: ileri alınmış saatli bir host, paylaşılan veritabanında başka testlerin satırlarını

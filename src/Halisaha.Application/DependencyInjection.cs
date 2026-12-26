@@ -169,6 +169,8 @@ public static class DependencyInjection
         services.AddScoped<Queries.Notifications.CountUnreadNotificationsHandler>();
         services.AddScoped<Commands.Notifications.MarkNotificationsReadHandler>();
         services.AddScoped<Commands.Notifications.CleanUpNotificationsHandler>();
+        services.AddScoped<Commands.Phones.RegisterPhoneHandler>();
+        services.AddScoped<Commands.Phones.ReadPhoneAlertsHandler>();
 
         // Arkadaşlar (Dilim 26).
         services.AddScoped<Queries.Friends.ListFriendsHandler>();

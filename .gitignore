@@ -18,3 +18,7 @@ deploy/.check.log
 # Android imza anahtarı: kaybolursa uygulama güncellenemez, sızarsa başkası bizim adımıza imzalar. Repoya hiç girmez.
 *.keystore
 *.jks
+
+# Firebase ayarları: hizmet hesabı dosyası gizlidir; google-services.json değildir ama CI'daki sır taraması onu da yakalar.
+google-services.json
+*firebase-adminsdk*.json

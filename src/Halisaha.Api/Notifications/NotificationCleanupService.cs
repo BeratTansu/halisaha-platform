@@ -82,6 +82,13 @@ public sealed class NotificationCleanupService(IServiceScopeFactory scopes, ILog
             {
                 logger.LogInformation("Deleted {Count} opponent ads, offers and dissolved pairings past their retention.", opponentData);
             }
+
+            // Oturumu bitmiş telefonlar: bir daha kullanılmayacak adres saklanmaz.
+            var phones = await scope.ServiceProvider.GetRequiredService<Halisaha.Application.Abstractions.Phones.IPhoneDevices>().DeleteEndedAsync(cancellationToken);
+            if (phones > 0)
+            {
+                logger.LogInformation("Deleted {Count} phones whose session has ended.", phones);
+            }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

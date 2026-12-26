@@ -1,0 +1,96 @@
+@implements IDisposable
+@using Microsoft.Extensions.DependencyInjection
+@inject IServiceProvider Services
+
+@* Profil'deki bildirim ayarı; yalnızca uygulamada. Türleri tek tek kapatmak Android'in kendi ekranında: sesi ve titreşimi de orada seçilir. *@
+@if (state != PhoneAlertState.Unavailable)
+{
+    <section class="card" data-alert-settings="@state">
+        <h2>Telefon bildirimleri</h2>
+        @switch (state)
+        {
+            case PhoneAlertState.On:
+                <p class="muted">Açık. Maç, takım, arkadaşlık ve mesaj bildirimlerini ayrı ayrı kapatabilirsin.</p>
+                <div class="alerts-actions">
+                    <button type="button" class="secondary strong" data-alerts-settings @onclick="alerts!.OpenSettings">Hangileri gelsin</button>
+                    <button type="button" class="secondary" data-alerts-off disabled="@busy" @onclick="TurnOffAsync">Hepsini kapat</button>
+                </div>
+                break;
+            case PhoneAlertState.Blocked:
+                <p class="muted">Telefonunun ayarlarında bu uygulamanın bildirimleri kapalı.</p>
+                <div class="alerts-actions">
+                    <button type="button" class="primary" data-alerts-settings @onclick="alerts!.OpenSettings">Telefon ayarlarını aç</button>
+                </div>
+                break;
+            default:
+                <p class="muted">Kapalı. Açarsan davet, kadro, mesaj ve maç hatırlatması telefonuna gelir.</p>
+                <div class="alerts-actions">
+                    <button type="button" class="primary" data-alerts-on disabled="@busy" @onclick="TurnOnAsync">@(busy ? "Açılıyor…" : "Bildirimleri aç")</button>
+                    @if (denied)
+                    {
+                        <button type="button" class="secondary" data-alerts-settings @onclick="alerts!.OpenSettings">Telefon ayarlarını aç</button>
+                    }
+                </div>
+                break;
+        }
+        @if (problem is not null)
+        {
+            <p class="form-error" role="alert">@problem</p>
+        }
+        <p class="hint">Haber telefonuna Google üzerinden ulaşır; Google yalnızca “yeni bir şey var” sinyalini görür, ad ve mesaj görmez.</p>
+    </section>
+}
+
+@code {
+    private PhoneAlerts? alerts;
+    private PhoneAlertState state;
+    private bool busy;
+    private bool denied;
+    private string? problem;
+
+    /// <summary>Açılamadıysa ne denir; açıldıysa <c>null</c>.</summary>
+    public static string? Problem(TurnOnOutcome outcome) => outcome switch
+    {
+        TurnOnOutcome.Denied => "Telefonun izin vermedi. Telefon ayarlarından bu uygulamanın bildirimlerini açabilirsin.",
+        TurnOnOutcome.Failed => "Bildirimler açılamadı. İnternetini kontrol edip tekrar dene.",
+        _ => null,
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        alerts = Services.GetService<PhoneAlerts>();
+        if (alerts is not null)
+        {
+            alerts.Changed += OnChanged;
+            state = await alerts.StateAsync();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (alerts is not null)
+        {
+            alerts.Changed -= OnChanged;
+        }
+    }
+
+    private void OnChanged() => _ = InvokeAsync(async () =>
+    {
+        state = await alerts!.StateAsync();
+        StateHasChanged();
+    });
+
+    private async Task TurnOnAsync()
+    {
+        (busy, problem) = (true, null);
+        var outcome = await alerts!.TurnOnAsync();
+        (busy, denied, problem) = (false, outcome == TurnOnOutcome.Denied, Problem(outcome));
+    }
+
+    private async Task TurnOffAsync()
+    {
+        (busy, problem) = (true, null);
+        await alerts!.TurnOffAsync();
+        busy = false;
+    }
+}

@@ -50,3 +50,20 @@ internal sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refre
         builder.Ignore(t => t.IsConsumed);
     }
 }
+
+/// <summary>Bildirim isteyen telefon: anahtarı oturumun Id'si, oturum silinince o da gider.</summary>
+internal sealed class PhoneDeviceConfiguration : IEntityTypeConfiguration<PhoneDevice>
+{
+    public void Configure(EntityTypeBuilder<PhoneDevice> builder)
+    {
+        builder.ToTable("PhoneDevices");
+        builder.HasKey(d => d.FamilyId);
+        builder.Property(d => d.FamilyId).ValueGeneratedNever();
+        builder.HasOne<RefreshTokenFamily>().WithOne().HasForeignKey<PhoneDevice>(d => d.FamilyId).OnDelete(DeleteBehavior.Cascade);
+        builder.Property(d => d.Address).HasMaxLength(Halisaha.Application.Commands.Phones.PhoneLimits.MaxAddressLength);
+
+        // Bir telefon tek kişiye çalar.
+        builder.HasIndex(d => d.Address).IsUnique();
+        builder.HasIndex(d => d.KeyHash).IsUnique();
+    }
+}

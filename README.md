@@ -24,6 +24,8 @@ Burdur Mehmet Akif Ersoy Üniversitesi, Yazılım Mühendisliği bitirme projesi
 - Skor, gol ve asist (oyuncu yazar, organizatör onaylar), istatistikler, arkadaşlar arasında sıralama
 - Kadro sohbeti ve arkadaşlar arası mesaj: anında iletim (SignalR), gönderildi / ulaştı / görüldü tikleri, mesaj silme (yalnızca metin;
   süresi dolunca silinir)
+- **Telefon bildirimi** (Android, isteğe bağlı): zildeki her olay ve yeni mesaj. Google'dan geçen sinyal boştur, uygulama içeriği bizim
+  sunucudan okur; ayarı [docs/mobile.md](docs/mobile.md)'de
 - **Kalıcı takım:** davet bağlantısı, kaptan ve yardımcılar; takım maçında üyelere "var mısın?" sorulur, kadroyu kaptan seçer, boş yer
   istenirse ilana çıkar
 - Ana sayfa (sıradaki maç, cevap bekleyenler) ve tempo: Keyfine, Dengeli, Rekabetçi
@@ -79,6 +81,7 @@ flowchart LR
     end
     INF --> DB[("PostgreSQL 17")]
     INF -.-> LLM["Groq"]
+    INF -.->|"boş sinyal"| FCM["Firebase"]
 ```
 
 - İş kuralları `Domain`'dedir; veritabanını, HTTP'yi ve ekranı bilmez. `Application` akışı yönetir, `Infrastructure` dış dünyayı bağlar.

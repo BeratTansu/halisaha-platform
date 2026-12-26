@@ -7,6 +7,7 @@ site gibi aynı API'yi kullanır.
 |---|---|---|
 | Ekranlar | `Halisaha.Ui` | `Halisaha.Ui` |
 | Oturum anahtarı | HttpOnly çerez, `/api/auth` | Android'in şifreli deposu, `/api/mobile/auth` |
+| Bildirim | Zil sekmesi | Zil sekmesi ve telefonun kendisi |
 | Paylaşma, konum | Tarayıcı | Telefonun kendisi |
 | Google ile giriş | Var | Yok: Google, uygulama içindeki sayfada girişe izin vermiyor |
 
@@ -36,6 +37,28 @@ Repo herkese açık; anahtar dosyası repo klasörünün dışında durur.
 Android, `https://topculazim.com.tr/.well-known/assetlinks.json` uygulamanın imzasını doğrularsa maç, takım, arkadaş ve teklif bağlantılarını
 uygulamada açar. Sunucudaki `.env`'e yukarıdaki SHA256 değeri `ANDROID_CERT_SHA256` olarak yazılır ve sürüm yeniden kurulur. Play Store'dan
 dağıtılınca Google kendi anahtarıyla imzalar: onun parmak izi virgülle eklenir.
+
+## Telefon bildirimi
+
+Yol: sunucu Firebase'e "bu telefona haber ver" der, sinyalin içi boştur; uyanan uygulama ne olduğunu bizim sunucudan okur ve gösterir. Google
+ad, mesaj ya da maç görmez. Kişi Profil'den ya da teklif kartından açar; türleri Android'in kendi ayarından tek tek kapatır.
+
+Ayar iki parçadır ve ikisi aynı Firebase projesinden gelir. Yoksa özellik görünmez, gerisi çalışır.
+
+1. [console.firebase.google.com](https://console.firebase.google.com) → yeni proje. Google Analytics **kapalı**: açılırsa aydınlatma metni yanlış kalır.
+2. Projeye Android uygulaması eklenir, paket adı `tr.com.topculazim.app`. İnen `google-services.json`'ın içeriği GitHub sırrı
+   `GOOGLE_SERVICES_JSON` olur; CI pakete o koyar. Bilgisayarda denemek için dosya `src/Halisaha.Mobile/`'a konur (git görmez).
+3. Proje ayarları → Hizmet hesapları → yeni özel anahtar. İnen dosya **gizlidir**: onu bilen herkes uygulamanın telefonlarına sinyal
+   gönderebilir. Base64 hâli sunucudaki `.env`'e `FIREBASE_SERVICE_ACCOUNT_BASE64` olarak yazılır, dosyanın kendisi parola kasasına girer.
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\Downloads\<inen dosya>.json")) | Set-Clipboard
+```
+
+Önce sunucu, sonra APK: eski sunucuda uygulama özelliği hiç göstermez.
+
+Gelmiyorsa: Profil'deki durum, telefonun ayarlarında uygulamanın bildirimleri ve pil kısıtlaması; sonra sunucu kaydında `phone signals`.
+Uygulama telefon ayarlarından "zorla durdur"ulduysa Android, yeniden açılana kadar hiçbir sinyali vermez.
 
 ## Bilgisayarda derlemek
 

@@ -23,6 +23,11 @@ public static class MauiProgram
         builder.Services.AddSingleton<ILinkSharer, PhoneLinkSharer>();
         builder.Services.AddSingleton<IDeviceLocation, PhoneLocation>();
         builder.Services.AddSingleton<AppLinks>();
+        builder.Services.AddSingleton<IPhoneAlertPlatform, PhoneAlertPlatform>();
+        // 8 saniye: Android'in bir sinyale verdiği 20 saniyeye iki deneme sığsın.
+        builder.Services.AddSingleton(sp => new PhoneAlerts(
+            DeviceRefreshCoordinator.CreateHttp(site, TimeSpan.FromSeconds(8)), sp.GetRequiredService<IPhoneAlertPlatform>(),
+            sp.GetRequiredService<IRefreshTokenVault>(), sp.GetRequiredService<AccessTokenStore>(), sp.GetRequiredService<TimeProvider>()));
 
 #if DEBUG
         builder.Services.AddBlazorWebViewDeveloperTools();

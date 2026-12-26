@@ -32,10 +32,10 @@ public static class AuthRoutes
 /// <param name="http">Yetki başlığı eklemeyen istemci: yenileme isteği kendini yenilemeye çalışmasın.</param>
 public sealed class DeviceRefreshCoordinator(HttpClient http, IRefreshTokenVault vault) : IRefreshCoordinator
 {
-    public static HttpClient CreateHttp(SiteAddress site)
+    public static HttpClient CreateHttp(SiteAddress site, TimeSpan? timeout = null)
     {
         ArgumentNullException.ThrowIfNull(site);
-        return new HttpClient(new ConnectionHandler(new HttpClientHandler(), TimeSpan.FromSeconds(20))) { BaseAddress = site.Base };
+        return new HttpClient(new ConnectionHandler(new HttpClientHandler(), timeout ?? TimeSpan.FromSeconds(20))) { BaseAddress = site.Base };
     }
 
     public async Task<(RefreshOutcome Outcome, AuthResponse? Response)> RefreshAsync()

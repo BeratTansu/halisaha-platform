@@ -3,9 +3,14 @@
     <!-- allowBackup kapalı: oturum anahtarı başka telefona taşınmasın. enableOnBackInvokedCallback kapalı: geri tuşunu MainPage yönetir. -->
     <application android:allowBackup="false" android:fullBackupContent="false" android:usesCleartextTraffic="false"
                  android:enableOnBackInvokedCallback="false"
-                 android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true"></application>
+                 android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true">
+        <!-- Kişi bildirimi açana kadar Firebase telefona adres vermez, Google'a bir şey gitmez. -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+    </application>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Telefon bildirimi; izin penceresi ancak "Bildirimleri aç"tan sonra çıkar. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- "Yakınımda" için. MAUI ikisinin de yazılmasını ister; kişi izin penceresinde "yaklaşık"ı seçebilir, o da yeter. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

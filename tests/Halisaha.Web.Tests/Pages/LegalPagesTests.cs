@@ -42,6 +42,7 @@ public sealed class LegalPagesTests : PageTestContext
         var markup = Open<PrivacyNotice>("/aydinlatma").Markup;
 
         Assert.All(LegalText.ToBeDecided, value => Assert.Contains(value, markup, StringComparison.Ordinal));
+        Assert.Contains(LegalText.PhoneAlertProvider, markup, StringComparison.Ordinal);
     }
 
     [Fact]

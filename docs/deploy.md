@@ -74,6 +74,9 @@ Doldurduktan sonra bir kopyasını parola yöneticisine koy. `.env` yedekte yokt
 `GOOGLE_CLIENT_ID` ve `GOOGLE_CLIENT_SECRET` isteğe bağlıdır: ikisi de boşken Google düğmesi görünmez, yalnızca biri doluysa uygulama
 açılmaz. Google Cloud'daki yönlendirme adresi harfi harfine `https://<SITE_DOMAIN>/api/auth/google/callback` olmalı.
 
+`FIREBASE_SERVICE_ACCOUNT_BASE64` isteğe bağlıdır: boşken telefon bildirimi kapalıdır, bozuksa uygulama açılmaz. Nasıl alınacağı
+[mobile.md](mobile.md)'de. Sunucu dışarıya `oauth2.googleapis.com` ve `fcm.googleapis.com` adreslerine çıkar.
+
 ### 5. Kur ve yöneticiyi oluştur
 
 Etiket, `main`'deki commit'in tam SHA'sı. CI koşusunun özetinde hazır komut olarak yazar.

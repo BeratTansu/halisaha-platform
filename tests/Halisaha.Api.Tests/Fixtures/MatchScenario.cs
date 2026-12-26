@@ -18,11 +18,14 @@ public sealed class MatchScenario : IAsyncDisposable
     private readonly ApiFixture _fixture;
     private readonly WebApplicationFactory<Program> _factory;
 
-    public MatchScenario(ApiFixture fixture)
+    public MatchScenario(ApiFixture fixture, Action<Microsoft.AspNetCore.Hosting.IWebHostBuilder>? configure = null)
     {
         _fixture = fixture;
         _factory = fixture.CreateFactory(builder =>
-            builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock)));
+        {
+            builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock));
+            configure?.Invoke(builder);
+        });
         Client = _factory.CreateClient();
     }
 
