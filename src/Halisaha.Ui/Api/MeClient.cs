@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using Halisaha.Web.Forms;
+using Halisaha.Web.Session;
 
 namespace Halisaha.Web.Api;
 
@@ -89,7 +90,8 @@ public sealed record DeletionPreview(
     IReadOnlyList<DeletionMatch>? HandedOverMatches = null,
     IReadOnlyList<string>? CaptainOf = null);
 
-public sealed class MeClient(HttpClient http)
+/// <param name="vault">Telefonda refresh token'ın yeri; tarayıcıda yok.</param>
+public sealed class MeClient(HttpClient http, IRefreshTokenVault? vault = null)
 {
     /// <summary>Profil; API'ye ulaşılamaz ya da reddederse null (oturum düştüyse SessionWatcher girişe götürür).</summary>
     public async Task<Me?> GetAsync(CancellationToken cancellationToken = default)
@@ -150,10 +152,17 @@ public sealed class MeClient(HttpClient http)
 
     /// <summary>
     /// <c>POST /api/auth/password</c> (Dilim 17). Adres /api/auth: tarayıcı bu cihazın oturum çerezini gönderir, sunucu bu
-    /// oturumu açık bırakıp diğerlerini kapatır.
+    /// oturumu açık bırakıp diğerlerini kapatır. Telefonda aynı işi gövdedeki token görür.
     /// </summary>
     public Task<ApiResult> ChangePasswordAsync(string currentPassword, string newPassword, CancellationToken cancellationToken = default) =>
-        ApiCall.SendAsync(ct => http.PostAsJsonAsync("api/auth/password", new { currentPassword, newPassword }, ApiJson.Options, ct), cancellationToken);
+        ApiCall.SendAsync(
+            async ct => await http.PostAsJsonAsync(
+                AuthRoutes.Of("password", vault),
+                vault is null
+                    ? new { currentPassword, newPassword }
+                    : (object)new { currentPassword, newPassword, refreshToken = await vault.ReadAsync() },
+                ApiJson.Options, ct),
+            cancellationToken);
 
     public Task<ApiResult<DeletionPreview>> DeletionPreviewAsync(CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<DeletionPreview>(ct => http.GetAsync("api/me/deletion-preview", ct), cancellationToken);

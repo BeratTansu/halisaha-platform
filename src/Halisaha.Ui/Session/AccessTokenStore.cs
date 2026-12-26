@@ -1,12 +1,13 @@
 namespace Halisaha.Web.Session;
 
 /// <summary>API'nin giriş, kayıt ve yenilemede döndürdüğü gövde (Karar 11, L7).</summary>
-public sealed record AuthResponse(Guid UserId, string AccessToken, int ExpiresIn)
+/// <param name="RefreshToken">Yalnızca telefonda dolu; sitede token çerezdedir.</param>
+public sealed record AuthResponse(Guid UserId, string AccessToken, int ExpiresIn, string? RefreshToken = null)
 {
     // API'deki AuthResponse ile aynı kalıp: loglanırsa token görünmesin.
     private bool PrintMembers(System.Text.StringBuilder builder)
     {
-        builder.Append($"UserId = {UserId}, AccessToken = ***, ExpiresIn = {ExpiresIn}");
+        builder.Append($"UserId = {UserId}, AccessToken = ***, ExpiresIn = {ExpiresIn}, RefreshToken = ***");
         return true;
     }
 }

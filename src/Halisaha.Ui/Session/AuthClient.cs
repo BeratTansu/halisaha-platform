@@ -9,20 +9,22 @@ namespace Halisaha.Web.Session;
 /// Giriş ve kayıt (Dilim 12). Başarıda access token belleğe yazılır; refresh çerezini sunucu koyar, bu kod onu
 /// görmez. Bu iki istek AuthorizingHandler'da yenilenmez: buradaki 401 "parola yanlış" demektir.
 /// </summary>
-public sealed class AuthClient(HttpClient http, AccessTokenStore tokens)
+/// <param name="vault">Telefonda refresh token'ın yeri; tarayıcıda yok.</param>
+public sealed class AuthClient(HttpClient http, AccessTokenStore tokens, IRefreshTokenVault? vault = null)
 {
     public Task<ApiResult> SignInAsync(string email, string password, CancellationToken cancellationToken = default) =>
-        SendAsync("api/auth/login", new { email = email.Trim(), password }, cancellationToken);
+        SendAsync(AuthRoutes.Of("login", vault), new { email = email.Trim(), password }, cancellationToken);
 
     public Task<ApiResult> SignUpAsync(SignUpForm form, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(form);
-        return SendAsync("api/auth/register", form.ToRequest(), cancellationToken);
+        return SendAsync(AuthRoutes.Of("register", vault), form.ToRequest(), cancellationToken);
     }
 
     /// <summary>Google düğmesi gösterilsin mi (Dilim 37); okunamazsa gösterilmez, e-postayla giriş yine çalışır.</summary>
+    /// <remarks>Telefonda da gösterilmez: Google, uygulama içindeki sayfada girişe izin vermiyor.</remarks>
     public async Task<bool> IsGoogleEnabledAsync(CancellationToken cancellationToken = default) =>
-        (await ApiCall.ReadAsync<SignInOptions>(ct => http.GetAsync("api/auth/options", ct), cancellationToken)).Value?.Google ?? false;
+        vault is null && (await ApiCall.ReadAsync<SignInOptions>(ct => http.GetAsync("api/auth/options", ct), cancellationToken)).Value?.Google == true;
 
     /// <summary>Google'dan dönen kişi; 15 dakika geçtiyse <c>null</c>.</summary>
     public async Task<GoogleTicket?> GoogleTicketAsync(CancellationToken cancellationToken = default) =>
@@ -72,7 +74,10 @@ public sealed class AuthClient(HttpClient http, AccessTokenStore tokens)
         HttpResponseMessage response;
         try
         {
-            response = await http.PostAsync("api/auth/logout", content: null, cancellationToken);
+            response = vault is null
+                ? await http.PostAsync(AuthRoutes.Of("logout", vault), content: null, cancellationToken)
+                : await http.PostAsJsonAsync(
+                    AuthRoutes.Of("logout", vault), new { refreshToken = await vault.ReadAsync() }, ApiJson.Options, cancellationToken);
         }
         catch (HttpRequestException)
         {
@@ -83,6 +88,11 @@ public sealed class AuthClient(HttpClient http, AccessTokenStore tokens)
         {
             if (response.StatusCode == HttpStatusCode.NoContent)
             {
+                if (vault is not null)
+                {
+                    await vault.ClearAsync();
+                }
+
                 tokens.Clear();
                 return ApiResult.Success;
             }
@@ -128,6 +138,11 @@ public sealed class AuthClient(HttpClient http, AccessTokenStore tokens)
             if (response.StatusCode is HttpStatusCode.OK or HttpStatusCode.Created)
             {
                 var auth = await response.Content.ReadFromJsonAsync<AuthResponse>(ApiJson.Options, cancellationToken);
+                if (vault is not null && auth?.RefreshToken is { } refreshToken)
+                {
+                    await vault.WriteAsync(refreshToken);
+                }
+
                 tokens.Set(auth!);
                 return ApiResult.Success;
             }

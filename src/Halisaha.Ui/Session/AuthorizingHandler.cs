@@ -17,7 +17,8 @@ public sealed class AuthorizingHandler(AccessTokenStore tokens, SessionRefresher
 {
     private static readonly string[] AuthPaths =
         ["/api/auth/login", "/api/auth/register", "/api/auth/refresh", "/api/auth/logout",
-         "/api/auth/google/register", "/api/auth/google/link"];
+         "/api/auth/google/register", "/api/auth/google/link",
+         "/api/mobile/auth/login", "/api/mobile/auth/register", "/api/mobile/auth/refresh", "/api/mobile/auth/logout"];
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {

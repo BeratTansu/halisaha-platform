@@ -1,21 +1,30 @@
 @page "/"
+@using Microsoft.Extensions.DependencyInjection
 @inject AccessTokenStore Tokens
 @inject NavigationManager Navigation
+@inject IServiceProvider Services
 
 <PageTitle>@Brand.Name</PageTitle>
 
-@if (!Tokens.IsSignedIn)
+@if (!Tokens.IsSignedIn && !InApp)
 {
     <Landing />
 }
 
 @code {
+    private bool InApp => Services.GetService<IRefreshTokenVault>() is not null;
+
     // Giriş yapmış biri için uygulamanın kapısı Ana sayfa (Karar 42); yöneticinin kapısı Bildirimler (Dilim 26 Parti 2).
     protected override void OnInitialized()
     {
         if (Tokens.IsSignedIn)
         {
             Navigation.NavigateTo(Tokens.IsAdmin ? "/admin" : "/home", replace: true);
+        }
+        else if (InApp)
+        {
+            // Uygulamayı indiren kişiye tanıtım sayfası gerekmez: açılışta da çıkıştan sonra da giriş ekranı.
+            Navigation.NavigateTo("/login", replace: true);
         }
     }
 }
