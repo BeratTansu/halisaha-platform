@@ -9,7 +9,7 @@
 @inject TimeProvider Clock
 @using System.Globalization
 
-<PageTitle>Ara · @Brand.Name</PageTitle>
+<PageTitle>Bul · @Brand.Name</PageTitle>
 
 @* Ara (Dilim 13, karar 1A): profil ilçesiyle açılır; konum yalnızca "Yakınımda"ya dokununca istenir. Seçilen bölge
    ve gün (Dilim 34) adreste durur (?near=true ya da ?district=…, &day=…): maça bakıp geri gelince aynı liste. Konumun kendisi adrese yazılmaz. *@
@@ -73,6 +73,7 @@
 }
 
 <DayChips Days="days" Selected="day" OnSelect="SelectDay" />
+<TempoPicker Value="tempo" ValueChanged="SelectTempo" Label="Tempoya göre süz" />
 
 @if (needsDistrict)
 {
@@ -91,15 +92,28 @@ else
     @if (items.Count > 0)
     {
         <p class="muted list-note">@(showingNear ? "10 km içinde · yakından uzağa" : "En erken üstte")</p>
-        @foreach (var match in items)
+        @foreach (var match in tempo is null ? items : items.Where(m => m.Tempo is not null))
         {
             @Card(match)
+        }
+        @* Karar 42: süzünce temposu yazılmamış maç kaybolmaz, en altta ayrı durur. *@
+        @if (tempo is not null && items.Any(m => m.Tempo is null))
+        {
+            <h2 class="list-title" data-untagged>Temposu yazılmamış</h2>
+            @foreach (var match in items.Where(m => m.Tempo is null))
+            {
+                @Card(match)
+            }
         }
     }
     else if (nearby is not null)
     {
         @* Aşağıda gösterecek maç varken büyük "maç yok" kutusu onları gölgelemesin. *@
         <p class="muted list-note">@(day is null ? "Bu ilçede katılabileceğin maç yok." : "Bu ilçede o gün maç yok.")</p>
+    }
+    else if (tempo is { } filtered)
+    {
+        <EmptyState Title="@($"{SquadText.Tempo(filtered)} maç yok.")" Text="Tempo süzgecini kaldır ya da maçı sen aç." ActionText="Sen aç?" ActionHref="/matches/new" />
     }
     else if (day is not null)
     {
@@ -140,7 +154,7 @@ else
     private static RenderFragment<MatchSummary> Card => match => @<MatchCard @key="match.Id" Id="match.Id" StartsAt="match.StartsAt"
         Venue="@match.Venue.Name" District="@match.Venue.District" MissingPlayers="match.MissingPlayers" Type="match.Type"
         Capacity="match.Capacity" TeamSize="match.TeamSize" DistanceKm="match.DistanceKm" PricePerPlayer="match.PricePerPlayer"
-        MyStatus="match.MyStatus" Friends="match.Friends" From="search" />;
+        MyStatus="match.MyStatus" Tempo="match.Tempo" Squad="match.Squad" Friends="match.Friends" From="search" />;
 
     [SupplyParameterFromQuery]
     public bool Near { get; set; }
@@ -155,7 +169,12 @@ else
     [SupplyParameterFromQuery(Name = "day")]
     public string? DayText { get; set; }
 
+    /// <summary>Karar 42: Casual, Balanced, Competitive; bilinmeyen değer "hepsi" demek.</summary>
+    [SupplyParameterFromQuery(Name = "tempo")]
+    public string? TempoText { get; set; }
+
     private readonly CancellationTokenSource disposed = new();
+    private Tempo? tempo;
     private Me? me;
     private SearchArea area = SearchArea.ProfileDistrict;
     private bool showingNear;
@@ -193,6 +212,7 @@ else
         var mine = ++generation;
         (items, problem, moreProblem, nearby, page, hasMore) = (null, null, null, null, 0, false);
         day = ParseDay(DayText);
+        tempo = Enum.TryParse<Tempo>(TempoText, out var parsed) && Enum.IsDefined(parsed) ? parsed : null;
 
         // Yalnızca gün değiştiyse bölge aynı: konum yeniden istenmez, çipler yerinde kalır.
         if (loadedArea == (Near, DistrictId))
@@ -262,9 +282,11 @@ else
     private void SelectDay(DateOnly? chosen) => Navigation.NavigateTo(
         Navigation.GetUriWithQueryParameter("day", chosen is { } date ? Format(date) : null), replace: true);
 
+    private void SelectTempo(Tempo? chosen) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("tempo", chosen?.ToString()), replace: true);
+
     private async Task LoadPageAsync(int number, int mine)
     {
-        var result = await Matches.SearchAsync(area, number, day, disposed.Token);
+        var result = await Matches.SearchAsync(area, number, day, tempo, disposed.Token);
 
         // Bu arada bölge değiştiyse eski cevap yeni listenin üstüne yazılmaz.
         if (mine != generation)
@@ -314,12 +336,23 @@ else
 
     private void UseNear() => GoTo("/search?near=true");
 
-    /// <summary>Bölge değişince seçili gün kalır ("bugün" → "bugün, yakınımda"). Aynı bölgeye dokunmak da konumu yeniden sorar.</summary>
+    /// <summary>Bölge değişince seçili gün ve tempo kalır ("bugün" → "bugün, yakınımda"). Aynı bölgeye dokunmak da konumu yeniden sorar.</summary>
     private void GoTo(string address)
     {
         loadedArea = null;
+        var kept = new List<string>();
+        if (day is { } chosen)
+        {
+            kept.Add($"day={Format(chosen)}");
+        }
+
+        if (tempo is { } filtered)
+        {
+            kept.Add($"tempo={filtered}");
+        }
+
         Navigation.NavigateTo(
-            day is { } chosen ? $"{address}{(address.Contains('?') ? '&' : '?')}day={Format(chosen)}" : address, replace: true);
+            kept.Count == 0 ? address : $"{address}{(address.Contains('?') ? '&' : '?')}{string.Join('&', kept)}", replace: true);
     }
 
     private static string Format(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

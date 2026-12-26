@@ -42,7 +42,8 @@ public sealed class DeleteAccountHandler(
     IAccountStore accounts,
     IRefreshTokenStore sessions,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    Squads.SquadDepartures departures)
 {
     public async Task HandleAsync(DeleteAccountCommand command, CancellationToken cancellationToken)
     {
@@ -106,9 +107,12 @@ public sealed class DeleteAccountHandler(
                 throw ProfileErrors.Required();
             }
 
+            // Karar 42: profil → takım → maç. Kişi önce takımlarından çıkar (kaptanlık geçer), sonra maçlarından.
+            var squadIds = await departures.LockAsync(normalized.ActorId, ct);
             var locked = await matches.GetManyForUpdateAsync(plan.MatchIdsToLock, ct);
+            var squads = await departures.DepartAsync(normalized.ActorId, squadIds, keepMembership: false, now, ct);
             var pending = await requests.GetPendingOfPlayerAsync(normalized.ActorId, plan.MatchIdsToLock, ct);
-            AccountDeletion.Apply(normalized.ActorId, locked, pending, now);
+            AccountDeletion.Apply(normalized.ActorId, locked, pending, now, squads);
 
             var profile = await profiles.GetAsync(normalized.ActorId, ct) ?? throw ProfileErrors.Required();
             profile.MarkDeleted(now);

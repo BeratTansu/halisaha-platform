@@ -13,7 +13,8 @@ public enum AdminActionGroup
 public static class AdminActionGroups
 {
     private static readonly AdminActionType[] Members =
-        [AdminActionType.MemberSuspended, AdminActionType.SuspensionLifted, AdminActionType.ReportReviewed];
+        [AdminActionType.MemberSuspended, AdminActionType.SuspensionLifted, AdminActionType.ReportReviewed,
+            AdminActionType.SquadNameReset, AdminActionType.SquadClosed, AdminActionType.SquadReportDismissed];
 
     public static AdminActionType[] TypesOf(AdminActionGroup group) =>
         group == AdminActionGroup.Members ? Members : [.. Enum.GetValues<AdminActionType>().Except(Members)];

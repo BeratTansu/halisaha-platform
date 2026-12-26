@@ -1,0 +1,96 @@
+@implements IDisposable
+@inject SquadClient SquadApi
+
+@* "Var mısın?" (Karar 42-6): iki düğme, cevap değiştirilebilir. "Varım" kadro demek değil; kadroyu yönetici seçer. Pozisyonu olmayana
+   önce o sorulur (sunucu söyler), sonra cevap yeniden gider. *@
+<div class="coming" role="group" aria-label="Var mısın?">
+    <button type="button" data-coming="yes" aria-pressed="@(Answer == true ? "true" : "false")" disabled="@busy" @onclick="() => SendAsync(true)">Varım</button>
+    <button type="button" data-coming="no" aria-pressed="@(Answer == false ? "true" : "false")" disabled="@busy" @onclick="DeclineAsync">Yokum</button>
+</div>
+@if (problem is not null)
+{
+    <p class="form-error" role="alert">@problem</p>
+}
+
+@if (confirming)
+{
+    <div class="sheet-backdrop">
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="decline-title">
+            <h2 id="decline-title">Kadrodan çıkıyor musun?</h2>
+            <p>Yerin boşalır. Fikrini değiştirirsen yeniden “Varım” dersin ama kadroyu yine kaptan seçer.</p>
+            <div class="actions">
+                <button type="button" class="secondary" @onclick="() => confirming = false">Vazgeç</button>
+                <button type="button" class="danger" data-confirm-decline disabled="@busy" @onclick="() => SendAsync(false)">Yokum</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (askingPosition)
+{
+    <PositionSheet OnClose="() => askingPosition = false" OnChosen="PositionChosenAsync" />
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private bool busy;
+    private bool askingPosition;
+    private bool confirming;
+    private string? problem;
+
+    [Parameter, EditorRequired]
+    public Guid MatchId { get; set; }
+
+    [Parameter]
+    public bool? Answer { get; set; }
+
+    /// <summary>Kadroya seçilmiş: "Yokum" yerini bırakır, önce sorulur.</summary>
+    [Parameter]
+    public bool OnRoster { get; set; }
+
+    /// <summary>Cevap kaydedildi: true varım, false yokum.</summary>
+    [Parameter]
+    public EventCallback<bool> OnAnswered { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    private Task DeclineAsync()
+    {
+        confirming = OnRoster;
+        return OnRoster ? Task.CompletedTask : SendAsync(false);
+    }
+
+    private Task PositionChosenAsync()
+    {
+        askingPosition = false;
+        return SendAsync(true);
+    }
+
+    private async Task SendAsync(bool coming)
+    {
+        if (busy || Answer == coming)
+        {
+            return;
+        }
+
+        (busy, problem) = (true, null);
+        var result = await SquadApi.AnswerMatchAsync(MatchId, coming, disposed.Token);
+        (busy, confirming) = (false, false);
+        if (result.Succeeded)
+        {
+            await OnAnswered.InvokeAsync(coming);
+        }
+        else if (result.Error?.Code == "profile.position_required")
+        {
+            askingPosition = true;
+        }
+        else
+        {
+            problem = SquadText.Of(result);
+        }
+    }
+}

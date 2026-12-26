@@ -25,6 +25,8 @@ public class LegalTextTests
         Assert.Equal(ChatPolicy.DirectRetention, TimeSpan.FromDays(LegalText.DirectMessageDays));
         Assert.Equal(Halisaha.Domain.Entities.VenueSuggestion.Retention, TimeSpan.FromDays(LegalText.VenueSuggestionDays));
         Assert.Equal(Halisaha.Domain.Entities.AdminAction.Retention, TimeSpan.FromDays(LegalText.AdminActionDays));
+        Assert.Equal(Halisaha.Domain.Entities.SquadInvitation.Lifetime, TimeSpan.FromDays(LegalText.SquadInvitationDays));
+        Assert.Equal(Halisaha.Domain.Entities.SquadAnswer.Retention, TimeSpan.FromDays(LegalText.SquadAnswerDays));
         Assert.Equal(ChatPolicy.MaxLength, Halisaha.Web.Matches.ChatText.MaxLength);
         Assert.Equal(RosterPhones.VisibleAfterStart, TimeSpan.FromHours(LegalText.PhoneHoursAfterStart));
     }

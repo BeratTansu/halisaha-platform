@@ -13,8 +13,10 @@ namespace Halisaha.Infrastructure.Persistence.Queries;
 /// <inheritdoc cref="IAdminQueries"/>
 internal sealed class AdminQueries(HalisahaDbContext context) : IAdminQueries
 {
-    public Task<int> CountOpenReportsAsync(CancellationToken cancellationToken) =>
-        context.Reports.CountAsync(r => r.ReviewedAt == null, cancellationToken);
+    /// <summary>Kişi bildirimleri ve (Karar 42) adı bildirilmiş takımlar: ikisi aynı sayfada incelenir.</summary>
+    public async Task<int> CountOpenReportsAsync(CancellationToken cancellationToken) =>
+        await context.Reports.CountAsync(r => r.ReviewedAt == null, cancellationToken)
+        + await context.SquadReports.Where(r => r.ReviewedAt == null).Select(r => r.SquadId).Distinct().CountAsync(cancellationToken);
 
     public async Task<AdminOverviewResult> GetOverviewAsync(DateTimeOffset now, DateTimeOffset firstWeek, CancellationToken cancellationToken)
     {
@@ -28,7 +30,9 @@ internal sealed class AdminQueries(HalisahaDbContext context) : IAdminQueries
 
         return new AdminOverviewResult(
             OpenReports: await CountOpenReportsAsync(cancellationToken),
-            OldestOpenReportAt: await context.Reports.Where(r => r.ReviewedAt == null).MinAsync(r => (DateTimeOffset?)r.CreatedAt, cancellationToken),
+            OldestOpenReportAt: await context.Reports.Where(r => r.ReviewedAt == null).Select(r => (DateTimeOffset?)r.CreatedAt)
+                .Concat(context.SquadReports.Where(r => r.ReviewedAt == null).Select(r => (DateTimeOffset?)r.CreatedAt))
+                .MinAsync(cancellationToken),
             MatchesAtClosedVenues: await upcoming.CountAsync(m => !m.Venue!.IsActive, cancellationToken),
             Members: await context.ActivePlayerProfiles.CountAsync(cancellationToken),
             NewMembers: await joined.CountAsync(at => at > newSince, cancellationToken),

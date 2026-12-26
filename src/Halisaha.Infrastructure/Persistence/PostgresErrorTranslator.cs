@@ -33,6 +33,10 @@ internal static class PostgresErrorTranslator
             DomainException.Conflict("report.already_open", "You have already reported this player; it is waiting for review."),
         // Parti 2: askı komutu profil satırını kilitler; kilitsiz bir yol (ya da hata) olursa yine doğru hata dönsün.
         ["IX_Suspensions_UserId_Active"] = Halisaha.Domain.Rules.SuspensionPolicy.AlreadyActive,
+        // Karar 42: takım satırının kilidi varken tetiklenmesi beklenmez; yine de doğru hata dönsün.
+        ["PK_SquadMembers"] = SquadErrors.AlreadyMember,
+        ["IX_SquadInvitations_SquadId_PlayerId_Pending"] = SquadErrors.InvitationPending,
+        ["IX_SquadReports_ReporterId_SquadId_Open"] = Halisaha.Domain.Entities.SquadReport.AlreadyOpen,
         // Dilim 27: kişinin ilk müsaitliği iki istekle aynı anda yazılırsa ikincisi; yeniden denemesi doğru sonucu verir.
         ["PK_PlayerAvailabilities"] = SystemErrors.ConcurrencyConflict,
     };

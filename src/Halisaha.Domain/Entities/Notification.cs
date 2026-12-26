@@ -22,6 +22,9 @@ public class Notification
     /// <summary>The match it is about; <c>null</c> exactly for the events that belong to no match: friendship (Dilim 26), venue suggestion (Dilim 36).</summary>
     public Guid? MatchId { get; private set; }
 
+    /// <summary>Karar 42: the team, exactly for the events that belong to a team and no match.</summary>
+    public Guid? SquadId { get; private set; }
+
     /// <summary>
     /// Who caused it (organizer or player). Never the recipient. Dilim 22: <c>null</c> for an event nobody caused, the MVP
     /// result (the votes decided it, and who voted for whom is never told); Dilim 35: the reminder and the weekly match opened by the clock.
@@ -35,7 +38,7 @@ public class Notification
 
     private Notification() { } // EF Core
 
-    internal Notification(Guid recipientUserId, NotificationType type, Guid? matchId, Guid? actorUserId, DateTimeOffset now)
+    internal Notification(Guid recipientUserId, NotificationType type, Guid? matchId, Guid? actorUserId, DateTimeOffset now, Guid? squadId = null)
     {
         if (!Enum.IsDefined(type))
         {
@@ -47,10 +50,15 @@ public class Notification
             throw new ArgumentException("Recipient, actor and match are required.");
         }
 
-        if ((matchId is null) != (IsAboutFriendship(type) || type == NotificationType.VenueSuggestionApproved))
+        if ((matchId is null) != (IsAboutFriendship(type) || IsAboutSquad(type) || type == NotificationType.VenueSuggestionApproved))
         {
             // Dilim 26: arkadaşlık olayları maça bağlı değil; diğer her olay bir maçta oldu.
             throw new ArgumentException($"A {type} notification {(matchId is null ? "needs" : "has no")} match.", nameof(matchId));
+        }
+
+        if ((squadId is not null) != IsAboutSquad(type))
+        {
+            throw new ArgumentException($"A {type} notification {(squadId is null ? "needs" : "has no")} team.", nameof(squadId));
         }
 
         if ((actorUserId is null) != HasNoActor(type))
@@ -69,13 +77,18 @@ public class Notification
         RecipientUserId = recipientUserId;
         Type = type;
         MatchId = matchId;
+        SquadId = squadId;
         ActorUserId = actorUserId;
         CreatedAt = now;
     }
 
     private static bool HasNoActor(NotificationType type) =>
         type is NotificationType.MvpAwarded or NotificationType.WeeklyOpened or NotificationType.WeeklyStopped or NotificationType.MatchReminder
-            or NotificationType.VenueSuggestionApproved;
+            or NotificationType.VenueSuggestionApproved or NotificationType.SquadCaptaincyReceived or NotificationType.SquadClosedByAdmin
+            or NotificationType.SquadNameReset or NotificationType.SquadRosterReminder or NotificationType.MatchHandedOver;
+
+    /// <summary>Karar 42: takım olayı mı (takımı var, maçı yok). Takım maçının olayları maça bağlıdır.</summary>
+    public static bool IsAboutSquad(NotificationType type) => type is >= NotificationType.SquadInvitationReceived and <= NotificationType.SquadNameReset;
 
     /// <summary>Dilim 26: arkadaşlık olayı mı (maça bağlı olmayan).</summary>
     public static bool IsAboutFriendship(NotificationType type) =>

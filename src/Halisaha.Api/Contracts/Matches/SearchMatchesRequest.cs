@@ -1,5 +1,6 @@
 using System.Text;
 using Halisaha.Application.Queries.Matches;
+using Halisaha.Application.Queries.Squads;
 using Halisaha.Domain.Enums;
 using Halisaha.Domain.Rules;
 using MatchType = Halisaha.Domain.Enums.MatchType;
@@ -10,7 +11,8 @@ namespace Halisaha.Api.Contracts.Matches;
 /// <c>POST /api/matches/search</c> gövdesi. Hepsi isteğe bağlı: konum (<c>latitude</c> + <c>longitude</c>, isteğe
 /// bağlı <c>radiusKm</c>) ya da <c>districtId</c>; hiçbiri yoksa profil ilçesi. Konum URL'de değil gövdede taşınır:
 /// URL'ler erişim loglarına, tarayıcı geçmişine ve proxy'lere yazılır, gövde yazılmaz. <c>day</c> (Dilim 34): yalnızca o gün
-/// başlayanlar ("2026-12-25", Türkiye saatiyle; bugünden en çok 30 gün sonrası).
+/// başlayanlar ("2026-12-25", Türkiye saatiyle; bugünden en çok 30 gün sonrası). <c>tempo</c> (Karar 42): Casual, Balanced, Competitive; o
+/// tempodakiler önce, temposu yazılmamışlar en sonda gelir, ötekiler gelmez.
 /// </summary>
 public sealed record SearchMatchesRequest(
     double? Latitude = null,
@@ -19,10 +21,11 @@ public sealed record SearchMatchesRequest(
     int? DistrictId = null,
     int? Page = null,
     int? PageSize = null,
-    DateOnly? Day = null)
+    DateOnly? Day = null,
+    Tempo? Tempo = null)
 {
     public SearchMatchesQuery ToQuery(Guid actorId) =>
-        new(actorId, Latitude, Longitude, RadiusKm, DistrictId, Page, PageSize, Day);
+        new(actorId, Latitude, Longitude, RadiusKm, DistrictId, Page, PageSize, Day, Tempo);
 
     // Konum kişisel veri: ToString'de görünmez.
     private bool PrintMembers(StringBuilder builder)
@@ -66,6 +69,7 @@ public sealed record NearbyMatchesResponse(NearbyScope Scope, IReadOnlyList<Matc
 /// Listedeki bir maç: detaydan ince. Durum yok (listede yalnızca katılınabilir maçlar var), organizatör yok (detayda).
 /// <c>distanceKm</c> yalnızca konumla aramada dolu, 0,1 km'ye yuvarlı. <c>myStatus</c> (Dilim 13, karar 2B): arayanın bu
 /// maçla ilişkisi (Organizer, Participant, Invited, Applicant) ya da <c>null</c>; kartta rozet olur. <c>pricePerPlayer</c> (Dilim 34): TL, yazılmadıysa <c>null</c>.
+/// <c>tempo</c> ve takım maçıysa <c>squad: { id, name, color }</c> (Karar 42).
 /// </summary>
 public sealed record MatchSummaryResponse(
     Guid Id,
@@ -78,7 +82,9 @@ public sealed record MatchSummaryResponse(
     double? DistanceKm,
     ViewerRelation? MyStatus,
     FriendsInMatchResponse? Friends,
-    int? PricePerPlayer)
+    int? PricePerPlayer,
+    Tempo? Tempo,
+    SquadBadge? Squad)
 {
     public static MatchSummaryResponse From(MatchSummaryResult match) => new(
         match.Id,
@@ -91,7 +97,9 @@ public sealed record MatchSummaryResponse(
         match.DistanceKm,
         match.MyStatus,
         match.Friends is { } friends ? new FriendsInMatchResponse(friends.FirstName, friends.Count) : null,
-        match.PricePerPlayer);
+        match.PricePerPlayer,
+        match.Tempo,
+        match.Squad);
 }
 
 public sealed record MatchVenueSummaryResponse(int Id, string Name, string District);

@@ -17,8 +17,10 @@ public sealed record PendingRequestFact(Guid Id, RequestType Type);
 /// The search list leaves it false: it only asks for the relation.
 /// </param>
 /// <param name="RemovedFromRoster">The organizer once removed this user from the roster (Dilim 16): no new application.</param>
+/// <param name="IsListed">Karar 42: false for a team match whose open spots are not offered to outsiders; nobody can apply.</param>
 public sealed record ViewerFacts(
-    bool IsOrganizer, bool IsParticipant, PendingRequestFact? Pending, bool ApplicationRejected, bool IsPresent = false, bool RemovedFromRoster = false);
+    bool IsOrganizer, bool IsParticipant, PendingRequestFact? Pending, bool ApplicationRejected, bool IsPresent = false, bool RemovedFromRoster = false,
+    bool IsListed = true);
 
 /// <summary>The viewer block of the match page: how I stand, which request is mine, what I may press.</summary>
 public sealed record MatchViewer(ViewerRelation Relation, Guid? RequestId, IReadOnlyList<ViewerAction> Actions);
@@ -69,7 +71,7 @@ public static class ViewerActions
         var relation = RelationOf(facts);
         var requestId = relation is ViewerRelation.Invited or ViewerRelation.Applicant ? facts.Pending!.Id : (Guid?)null;
 
-        var actions = new List<ViewerAction>(RequestActions(state, relation, hasProfile));
+        var actions = new List<ViewerAction>(RequestActions(state, relation, hasProfile && facts.IsListed));
 
         // Dilim 14: the organizer's screen is offered while one of its commands can still run there: requests, invitations,
         // capacity and cancel before the start; complete once started; after completion attendance, and (Dilim 30) the score and the

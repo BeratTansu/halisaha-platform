@@ -1,0 +1,59 @@
+@implements IDisposable
+@inject SquadClient SquadApi
+
+@* Uygunsuz takım adını bildir (Karar 42-8). Takıma ve kaptanına söylenmez. *@
+<div class="sheet-backdrop">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="report-title">
+        <h2 id="report-title">“@SquadName” adını bildir</h2>
+        <p>Takımın adı küfür, hakaret ya da başkasını hedef alıyorsa bildir. Kimin bildirdiği takıma söylenmez.</p>
+        <label for="squad-report-note">Not (isteğe bağlı)</label>
+        <textarea id="squad-report-note" rows="2" maxlength="280" @bind="note"></textarea>
+        @if (problem is not null)
+        {
+            <p class="form-error" role="alert">@problem</p>
+        }
+        <div class="actions">
+            <button type="button" class="secondary" @onclick="() => OnClose.InvokeAsync()">Vazgeç</button>
+            <button type="button" class="danger" data-send-report disabled="@busy" @onclick="SendAsync">Bildir</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private string? note;
+    private string? problem;
+    private bool busy;
+
+    [Parameter, EditorRequired]
+    public Guid SquadId { get; set; }
+
+    [Parameter, EditorRequired]
+    public string SquadName { get; set; } = "";
+
+    [Parameter]
+    public EventCallback OnClose { get; set; }
+
+    [Parameter]
+    public EventCallback OnDone { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    private async Task SendAsync()
+    {
+        (busy, problem) = (true, null);
+        var result = await SquadApi.ReportAsync(SquadId, string.IsNullOrWhiteSpace(note) ? null : note, disposed.Token);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            problem = SquadText.Of(result);
+            return;
+        }
+
+        await OnDone.InvokeAsync();
+    }
+}

@@ -40,6 +40,10 @@ public sealed record SuggestionMatchRow(
 {
     public int? PricePerPlayer { get; init; }
 
+    /// <summary>Karar 42: kartta görünür, öneriyi etkilemez.</summary>
+    public Halisaha.Domain.Enums.Tempo? Tempo { get; init; }
+    public Halisaha.Application.Queries.Squads.SquadBadge? Squad { get; init; }
+
     /// <summary>Dilim 35: haftalık kadro için tutulan yer; yalnızca oyuncuya önerilen maçlarda dolu (organizatör kendi maçında hepsini görür).</summary>
     public int HeldSpots { get; init; }
 }

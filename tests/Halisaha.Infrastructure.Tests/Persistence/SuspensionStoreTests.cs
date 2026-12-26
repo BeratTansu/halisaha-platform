@@ -1,6 +1,7 @@
 using Halisaha.Application.Abstractions.Identity;
 using Halisaha.Application.Abstractions.Persistence;
 using Halisaha.Application.Commands.Admin;
+using Halisaha.Application.Commands.Squads;
 using Halisaha.Domain.Common;
 using Halisaha.Domain.Enums;
 using Halisaha.Domain.Rules;
@@ -128,7 +129,7 @@ public sealed class SuspensionStoreTests(PostgresFixture fixture) : IDisposable
                     sp.GetRequiredService<IMatchRepository>(), sp.GetRequiredService<IMatchRequestRepository>(),
                     sp.GetRequiredService<IReportStore>(), sp.GetRequiredService<ISuspensionStore>(),
                     sp.GetRequiredService<IRefreshTokenStore>(), _mailer, sp.GetRequiredService<IUnitOfWork>(), sp.GetRequiredService<TimeProvider>(),
-                    sp.GetRequiredService<IAdminActionLog>())
+                    sp.GetRequiredService<IAdminActionLog>(), new SquadDepartures(sp.GetRequiredService<ISquadRepository>()))
                 .HandleAsync(new SuspendUserCommand(admin, mert, "Küfür, bir bildirim."), CancellationToken.None);
         }
 
@@ -259,7 +260,7 @@ public sealed class SuspensionStoreTests(PostgresFixture fixture) : IDisposable
                     sp.GetRequiredService<IMatchRepository>(), sp.GetRequiredService<IMatchRequestRepository>(),
                     sp.GetRequiredService<IReportStore>(), sp.GetRequiredService<ISuspensionStore>(),
                     sp.GetRequiredService<IRefreshTokenStore>(), _mailer, sp.GetRequiredService<IUnitOfWork>(), sp.GetRequiredService<TimeProvider>(),
-                    sp.GetRequiredService<IAdminActionLog>())
+                    sp.GetRequiredService<IAdminActionLog>(), new SquadDepartures(sp.GetRequiredService<ISquadRepository>()))
                 .HandleAsync(new SuspendUserCommand(admin, mert, "x"), CancellationToken.None);
         }
 

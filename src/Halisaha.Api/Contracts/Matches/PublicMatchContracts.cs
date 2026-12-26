@@ -27,9 +27,9 @@ public sealed record PublicMatchResponse(
 }
 
 /// <summary><c>PUT /api/matches/{id}</c> gövdesi (Dilim 38), tam güncelleme: gelmeyen açıklama ve ücret boşalır.</summary>
-public sealed record EditMatchRequest(int VenueId, DateTimeOffset? StartsAt, string? Description = null, int? PricePerPlayer = null)
+public sealed record EditMatchRequest(int VenueId, DateTimeOffset? StartsAt, string? Description = null, int? PricePerPlayer = null, Tempo? Tempo = null)
 {
-    public EditMatchCommand ToCommand(Guid actorId, Guid matchId) => new(actorId, matchId, VenueId, StartsAt, Description, PricePerPlayer);
+    public EditMatchCommand ToCommand(Guid actorId, Guid matchId) => new(actorId, matchId, VenueId, StartsAt, Description, PricePerPlayer, Tempo);
 
     private bool PrintMembers(System.Text.StringBuilder builder)
     {

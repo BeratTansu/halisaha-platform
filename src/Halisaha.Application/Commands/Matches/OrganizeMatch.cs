@@ -10,13 +10,31 @@ public sealed record LeaveMatchCommand(Guid ActorId, Guid MatchId);
 /// 404 maç yok; 409 <c>match.organizer_cannot_withdraw</c>, <c>match.not_participant</c>, <c>match.not_open</c>,
 /// <c>match.started</c>. Ayrılınca yer açılır: bekleyen bir başvuru artık kabul edilebilir (Dilim 8 kararı A).
 /// </summary>
-public sealed class LeaveMatchHandler(IMatchRepository matches, IUnitOfWork unitOfWork, TimeProvider timeProvider)
+/// <remarks>Karar 42: takım maçından çıkan üyenin cevabı da "yokum" olur; kaptan onu yeniden seçemesin.</remarks>
+public sealed class LeaveMatchHandler(IMatchRepository matches, IUnitOfWork unitOfWork, TimeProvider timeProvider, ISquadRepository squads)
 {
     public Task HandleAsync(LeaveMatchCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
         return LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
-            match => match.Withdraw(command.ActorId, timeProvider.GetUtcNow()));
+            async (match, ct) =>
+            {
+                var now = timeProvider.GetUtcNow();
+                if (match.SquadId is { } squadId && match.IsParticipant(command.ActorId)
+                    && await squads.GetAsync(squadId, ct) is { IsClosed: false } squad && squad.MemberOf(command.ActorId) is not null)
+                {
+                    var existing = await squads.GetAnswerAsync(match.Id, command.ActorId, ct);
+                    var answer = Domain.Rules.SquadRosters.Answer(match, squad, command.ActorId, existing, isComing: false, now);
+                    if (existing is null)
+                    {
+                        squads.Add(answer);
+                    }
+
+                    return;
+                }
+
+                match.Withdraw(command.ActorId, now);
+            });
     }
 }
 
@@ -27,13 +45,14 @@ public sealed record CancelMatchCommand(Guid ActorId, Guid MatchId);
 /// 404 maç yok; 403 <c>match.not_organizer</c>; 409 <c>match.not_open</c> (zaten iptal ya da bitmiş: iptal bir olaydır,
 /// iki kez olmaz), <c>match.started</c>.
 /// </summary>
-public sealed class CancelMatchHandler(IMatchRepository matches, IUnitOfWork unitOfWork, TimeProvider timeProvider)
+public sealed class CancelMatchHandler(IMatchRepository matches, IUnitOfWork unitOfWork, TimeProvider timeProvider, ISquadRepository squads)
 {
     public Task HandleAsync(CancelMatchCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
         return LockedMatch.RunAsync(matches, unitOfWork, command.ActorId, command.MatchId, cancellationToken,
-            match => match.Cancel(command.ActorId, timeProvider.GetUtcNow()));
+            async (match, ct) => match.Cancel(
+                command.ActorId, timeProvider.GetUtcNow(), match.SquadId is null ? null : await squads.ListComingAsync(match.Id, ct)));
     }
 }
 

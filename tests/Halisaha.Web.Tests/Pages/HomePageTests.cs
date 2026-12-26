@@ -63,13 +63,13 @@ public sealed class HomePageTests : PageTestContext
     }
 
     [Fact]
-    public void SomeoneSignedIn_GoesStraightToTheSearch()
+    public void SomeoneSignedIn_GoesStraightToHisHomePage()
     {
         SignIn();
 
         var page = Open<Home>("/");
 
-        Assert.Equal("/search", CurrentPath);
+        Assert.Equal("/home", CurrentPath);
         Assert.Empty(page.FindAll(".landing"));
     }
 

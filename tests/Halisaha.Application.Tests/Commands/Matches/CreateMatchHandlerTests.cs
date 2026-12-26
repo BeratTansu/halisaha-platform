@@ -4,6 +4,7 @@ using Halisaha.Application.Queries.GetMe;
 using Halisaha.Application.Queries.Venues;
 using Halisaha.Application.Tests.Fakes;
 using Halisaha.Domain.Common;
+using Halisaha.Domain.Entities;
 using Halisaha.Domain.Enums;
 using Halisaha.Domain.Rules;
 using MatchType = Halisaha.Domain.Enums.MatchType;
@@ -24,14 +25,65 @@ public class CreateMatchHandlerTests
     private readonly FakeUserQueries _users = new();
     private readonly FakeVenueQueries _venues = new() { Single = Venue(active: true) };
     private readonly FakeMatchRepository _matches;
+    private readonly FakeSquadRepository _squads;
     private readonly CreateMatchHandler _handler;
 
     public CreateMatchHandlerTests()
     {
         _unitOfWork = new FakeUnitOfWork(_log);
         _matches = new FakeMatchRepository(_log, _unitOfWork);
+        _squads = new FakeSquadRepository(_log);
         _handler = new CreateMatchHandler(
-            new CreateMatchCommandValidator(), _users, _venues, _matches, _unitOfWork, new FixedTimeProvider(Now));
+            new CreateMatchCommandValidator(), _users, _venues, _matches, _unitOfWork, new FixedTimeProvider(Now), _squads);
+    }
+
+    /// <summary>Karar 42: takım kilitlenir (iki maç "arada 2 saat" kuralını birlikte aşamaz), öteki üyelere sorulur, maç ilanda değil.</summary>
+    [Fact]
+    public async Task ForATeam_LocksTheTeam_AsksTheMembers_AndIsNotListed()
+    {
+        var squad = AddSquad(captain: Mert);
+
+        await _handler.HandleAsync(Valid() with { SquadId = squad.Id, Tempo = Tempo.Balanced }, CancellationToken.None);
+
+        Assert.Equal(["uow.begin", "squads.lock", "matches.add (in transaction)", "uow.commit"], _log.Calls);
+        var match = Assert.Single(_matches.Added);
+        Assert.Equal((squad.Id, false, Tempo.Balanced), (match.SquadId!.Value, match.IsListed, match.Tempo!.Value));
+        Assert.Equal(NotificationType.SquadMatchCall, Assert.Single(match.TakeNotifications()).Type);
+    }
+
+    [Fact]
+    public async Task ForATeam_WhenItAlreadyPlaysNearby_IsAConflict()
+    {
+        var squad = AddSquad(captain: Mert);
+        _squads.MatchNear = true;
+
+        var error = await Assert.ThrowsAsync<DomainException>(() =>
+            _handler.HandleAsync(Valid() with { SquadId = squad.Id }, CancellationToken.None));
+
+        Assert.Equal("squad.match_too_close", error.Code);
+        Assert.Empty(_matches.Added);
+    }
+
+    [Fact]
+    public async Task ForATeam_APlainMemberIsForbidden_AStrangerGetsNotFound()
+    {
+        var squad = AddSquad(captain: Guid.NewGuid(), Mert);
+        var strangers = AddSquad(captain: Guid.NewGuid());
+
+        async Task<string> CodeAsync(Guid squadId) => (await Assert.ThrowsAsync<DomainException>(() =>
+            _handler.HandleAsync(Valid() with { SquadId = squadId }, CancellationToken.None))).Code;
+
+        Assert.Equal("squad.not_manager", await CodeAsync(squad.Id));
+        Assert.Equal("squad.not_found", await CodeAsync(strangers.Id));
+        Assert.Empty(_matches.Added);
+    }
+
+    private Squad AddSquad(Guid captain, Guid? member = null)
+    {
+        var squad = Squad.Create(captain, "Kartallar", 1, JerseyColor.Blue, tempo: null, 0, 0, Now);
+        squad.JoinByLink(new SquadLink(squad.Id, Now), member ?? Guid.NewGuid(), 0, blocked: false, Now);
+        _squads.Squads.Add(squad);
+        return squad;
     }
 
     [Fact]

@@ -1,11 +1,14 @@
 using Halisaha.Api.Authentication;
 using Halisaha.Api.Contracts.Matches;
+using Halisaha.Api.Contracts.Squads;
 using Halisaha.Application.Commands.Matches;
 using Halisaha.Api.RateLimiting;
 using Halisaha.Application.Commands.Ratings;
+using Halisaha.Application.Commands.Squads;
 using Halisaha.Application.Commands.Stats;
 using Halisaha.Application.Queries.Listings;
 using Halisaha.Application.Queries.Matches;
+using Halisaha.Application.Queries.Squads;
 using Halisaha.Application.Queries.Stats;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
@@ -460,6 +463,67 @@ public sealed class MatchesController : ControllerBase
         Guid matchId, EditMatchRequest request, [FromServices] EditMatchHandler handler, CancellationToken cancellationToken)
     {
         await handler.HandleAsync(request.ToCommand(User.GetActorId(), matchId), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// "Var mısın?" (Karar 42-6): takımın üyesi <c>{ "coming": true }</c>. 204. "Varım" kadroya girmek değildir, kadroyu yönetici seçer;
+    /// "yokum" kadrodaysa çıkarır. 400 alan yok; 403 <c>match.not_squad_member</c>; 404; 409 takım maçı değil, başlamış ya da organizatör "yokum" diyemez.
+    /// </summary>
+    [HttpPut("{matchId:guid}/answer")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Answer(
+        Guid matchId, AnswerRequest request, [FromServices] AnswerSquadMatchHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new AnswerSquadMatchCommand(User.GetActorId(), matchId, request.Coming), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Kadro seçme ekranı: kim "varım" dedi, geçen maçta kim vardı. Yalnızca kaptan ve yardımcıları (403); takım maçı değilse 404.</summary>
+    [HttpGet("{matchId:guid}/squad-roster")]
+    [ProducesResponseType<SquadRosterResult>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<SquadRosterResult>> GetSquadRoster(
+        Guid matchId, [FromServices] GetSquadRosterHandler handler, CancellationToken cancellationToken) =>
+        Ok(await handler.HandleAsync(new GetSquadRosterQuery(User.GetActorId(), matchId), cancellationToken));
+
+    /// <summary>
+    /// Kadroyu açıklar ya da değiştirir (Karar 42-6): <c>{ playerIds, listOpenSpots }</c>. 204. Organizatör listede olmasa da kadroda kalır.
+    /// <c>listOpenSpots</c>: boş yerler aramada görünür. 403 yönetici değil; 409 <c>match.player_not_coming</c>, <c>match.full</c>.
+    /// </summary>
+    [HttpPut("{matchId:guid}/squad-roster")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AnnounceSquadRoster(
+        Guid matchId, AnnounceRosterRequest request, [FromServices] AnnounceSquadRosterHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(
+            new AnnounceSquadRosterCommand(User.GetActorId(), matchId, request.PlayerIds, request.ListOpenSpots), cancellationToken);
+        return NoContent();
+    }
+
+    /// <summary>Takım maçını başka bir yöneticiye devreder (organizatör ya da kaptan): <c>{ playerId }</c>. 204. 409 <c>match.successor_not_manager</c>.</summary>
+    [HttpPut("{matchId:guid}/organizer")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> HandOver(
+        Guid matchId, SquadPlayerRequest request, [FromServices] HandOverMatchHandler handler, CancellationToken cancellationToken)
+    {
+        await handler.HandleAsync(new HandOverMatchCommand(User.GetActorId(), matchId, request.PlayerId), cancellationToken);
         return NoContent();
     }
 }

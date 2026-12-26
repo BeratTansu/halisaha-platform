@@ -45,7 +45,16 @@ public sealed record MatchSnapshot(
     public int UnansweredCalls { get; init; }
 
     public bool ViewerIsCalled { get; init; }
+
+    public Tempo? Tempo { get; init; }
+
+    /// <summary>Karar 42: takım maçıysa takımı ve isteyenin oradaki yeri.</summary>
+    public MatchSquadRow? Squad { get; init; }
 }
+
+/// <summary>Maç sayfasındaki takım bölümünün saklanan gerçekleri. Kapanmış takımda <paramref name="Role"/> yok.</summary>
+public sealed record MatchSquadRow(
+    Guid Id, string Name, JerseyColor Color, bool IsAnnounced, bool IsListed, SquadRole? Role, bool? MyAnswer, int Coming, int Waiting);
 
 /// <summary>
 /// Haftalık maç (Dilim 35). <paramref name="Repeats"/>: haftaya kendiliğinden açılacak. <paramref name="NextOpened"/>: açıldı, tekrar artık
@@ -83,6 +92,12 @@ public sealed record MatchDetailResult(
     public int? PricePerPlayer { get; init; }
 
     public WeeklyResult Weekly { get; init; } = new(false, false, 0, false);
+
+    /// <summary>Karar 42: maçın havası; seçilmediyse <c>null</c>.</summary>
+    public Tempo? Tempo { get; init; }
+
+    /// <summary>Karar 42: takım maçı değilse <c>null</c>.</summary>
+    public Squads.MatchSquadResult? Squad { get; init; }
 }
 
 /// <summary>
@@ -125,11 +140,23 @@ public sealed class GetMatchHandler(IMatchQueries matches, TimeProvider timeProv
         {
             Mvp = match.MvpRevealedAt is null ? null : new MvpResult(match.MvpWinners),
             PricePerPlayer = match.PricePerPlayer,
+            Tempo = match.Tempo,
+            Squad = match.Squad is { } squad ? SquadBlock(squad, state) : null,
             Weekly = new WeeklyResult(
                 match.RepeatsWeekly,
                 match.NextWeekOpened,
                 state == MatchState.Open && WeeklyMatches.AreSpotsHeld(match.StartsAt, now) ? Math.Min(match.UnansweredCalls, missingPlayers) : 0,
                 match.ViewerIsCalled),
         };
+    }
+
+    /// <summary>Sayılar ve cevabım yalnızca üyeye; "kadroyu seç" yalnızca başlamamış maçta yöneticiye.</summary>
+    private static Squads.MatchSquadResult SquadBlock(MatchSquadRow squad, MatchState state)
+    {
+        var isMember = squad.Role is not null;
+        return new Squads.MatchSquadResult(
+            squad.Id, squad.Name, squad.Color, squad.IsAnnounced, squad.IsListed, isMember,
+            CanManage: squad.Role is (SquadRole.Captain or SquadRole.Deputy) && state is (MatchState.Open or MatchState.Full),
+            squad.MyAnswer, isMember ? squad.Coming : null, isMember ? squad.Waiting : null);
     }
 }

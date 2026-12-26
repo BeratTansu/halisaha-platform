@@ -20,7 +20,9 @@ public sealed record NotificationResult(
     string? VenueName,
     DateTimeOffset CreatedAt,
     bool IsRead,
-    Guid? ActorId = null);
+    Guid? ActorId = null,
+    Guid? SquadId = null,
+    string? SquadName = null);
 
 /// <summary>Saklama ve liste sınırları (21-6 A). Temizlik ile liste aynı sayıyı kullanır: temizlik gecikse de liste aynı görünür.</summary>
 public static class NotificationLimits

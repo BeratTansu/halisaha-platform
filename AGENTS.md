@@ -23,7 +23,8 @@ oyuncu bulma, takım dengeleme ve ilan çözümleme. .NET 10, ASP.NET Core Web A
 - Kullanıcının gördüğü ad `Brand` (Web) ve `ProductName` (mailler) sabitlerinden gelir; metne elle yazılmaz.
 - Handler'lar somut sınıftır; MediatR ve AutoMapper yok. Yeni soyutlama ancak ikinci gerçek kullanımda.
 - Yazma `IUnitOfWork.ExecuteInTransactionAsync` içinde. Maçı değiştiren komut önce maç satırını kilitler (`LockedMatch`).
-  Profil ve maç birlikte kilitlenecekse sıra **profil → maç**. Ters sıra deadlock demektir.
+  Birlikte kilitlenecekse sıra **profil → takım → maç**. Ters sıra deadlock demektir. Kilit izlenen varlık yokken alınır.
+- Kalıcı takım kodda `Squad`: `Team` bir maçın A/B yarısının adı. Ekranda ve belgede "takım".
 - Şimdiki zaman `TimeProvider`'dan; saklanan zaman UTC. Hesaplanabilen değer saklanmaz.
 - Canlı bağlantı (`/api/live`, SignalR) yalnızca "şu sohbet değişti" der; metin ve ad taşımaz, istemci her zamanki uçtan okur. Alıcılar
   her sinyalde veritabanından. Bağlantılar tek sürecin belleğinde: ikinci API sunucusu ortak kanal ister.

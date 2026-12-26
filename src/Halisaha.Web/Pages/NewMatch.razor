@@ -5,6 +5,7 @@
 @implements IDisposable
 @inject MatchClient Matches
 @inject MeClient MeApi
+@inject SquadClient SquadApi
 @inject LocationClient Locations
 @inject TimeProvider Clock
 @inject NavigationManager Navigation
@@ -42,6 +43,23 @@ else
         @if (Error("") is { } formError)
         {
             <p class="form-error" role="alert">@formError</p>
+        }
+
+        @* Karar 42: yalnızca kaptanı ya da yardımcısı olduğun takım varsa. *@
+        @if (squads.Count > 0)
+        {
+            <fieldset class="types" data-whose>
+                <legend>Kimin maçı?</legend>
+                <label><input type="radio" name="whose" checked="@(form.SquadId is null)" @onchange="() => ChooseSquad(null)" /> Benim maçım</label>
+                @foreach (var squad in squads)
+                {
+                    <label><input type="radio" name="whose" data-squad="@squad.Id" checked="@(form.SquadId == squad.Id)" @onchange="() => ChooseSquad(squad)" /> @squad.Name</label>
+                }
+            </fieldset>
+            @if (form.SquadId is not null)
+            {
+                <p class="hint" data-squad-hint>Bütün takıma “var mısın?” sorulur, kadroyu sen seçersin. Maç, boş yeri ilana çıkarana kadar aramada görünmez.</p>
+            }
         }
 
         <div class="row">
@@ -125,7 +143,7 @@ else
             <input id="weekly" type="checkbox" @bind="form.RepeatsWeekly" aria-describedby="weekly-hint" />
             Her hafta tekrarla
         </label>
-        <p id="weekly-hint" class="hint">Haftaya aynı gün ve saatte yeni maç kendiliğinden açılır, kadroya "Bu hafta var mısın?" sorulur. İstediğin zaman kapatırsın.</p>
+        <p id="weekly-hint" class="hint">Haftaya aynı gün ve saatte yeni maç kendiliğinden açılır, @(form.SquadId is null ? "kadroya" : "takıma") "Bu hafta var mısın?" sorulur. İstediğin zaman kapatırsın.</p>
 
         <fieldset class="types">
             <legend>Tür <FromListing Fill="fill" Field="@ListingFill.Type" /></legend>
@@ -142,6 +160,9 @@ else
         </select>
         <FieldError Id="team-size-error" Message="@Error(nameof(NewMatchForm.TeamSize))" />
         <p class="hint" data-size-hint>@SizeHint</p>
+
+        <p class="label">Tempo (isteğe bağlı)</p>
+        <TempoPicker @bind-Value="form.Tempo" />
 
         @* Dilim 17 (17-3 B): getirdiğin kişiler satır satır; ad ve pozisyon isteğe bağlı. Sen zaten kadrodasın. *@
         @if (fill.Parsed)
@@ -178,6 +199,22 @@ else
     private string SizeHint => form.Type == MatchType.Mixed
         ? $"İki takım da platformdan: toplam {form.Capacity} kişilik kadro."
         : $"Rakip takım kendi gelir: platformdan yalnızca senin {form.TeamSize} kişilik takımın dolar.";
+
+    /// <summary>Takım sayfasındaki "Takımla maç aç"tan gelince o takım seçili.</summary>
+    [SupplyParameterFromQuery(Name = "team")]
+    public Guid? Team { get; set; }
+
+    private IReadOnlyList<MySquad> squads = [];
+
+    // Takım genelde başka bir takımla oynar ve havası bellidir: ikisi de öneri, değiştirilebilir.
+    private void ChooseSquad(MySquad? squad)
+    {
+        form.SquadId = squad?.Id;
+        if (squad is not null)
+        {
+            (form.Type, form.Tempo) = (MatchType.WithOpponent, form.Tempo ?? squad.Tempo);
+        }
+    }
 
     private readonly CancellationTokenSource disposed = new();
     private readonly NewMatchForm form = new();
@@ -251,6 +288,13 @@ else
         form.DistrictId = profile.District.Id;
         var provincesTask = Locations.ProvincesAsync(disposed.Token);
         var districtsTask = Locations.DistrictsAsync(profile.Province.Id, disposed.Token);
+        // Takımlar okunamazsa form takımsız açılır; maç açmak buna bağlı değil.
+        squads = [.. ((await SquadApi.MineAsync(disposed.Token)).Value?.Squads ?? []).Where(s => s.CanManage)];
+        if (squads.FirstOrDefault(s => s.Id == Team) is { } mine)
+        {
+            ChooseSquad(mine);
+        }
+
         provinces = await provincesTask ?? [];
         districts = await districtsTask ?? [];
         loaded = true;

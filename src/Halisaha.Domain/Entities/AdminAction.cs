@@ -51,6 +51,10 @@ public class AdminAction
     public static AdminAction OnMember(Guid adminId, AdminActionType type, Guid userId, DateTimeOffset now) =>
         new(adminId, type, now) { UserId = userId };
 
+    /// <summary>Bildirilen takım (Karar 42); <paramref name="squadName"/> bildirildiği andaki ad.</summary>
+    public static AdminAction OnSquad(Guid adminId, AdminActionType type, string squadName, DateTimeOffset now) =>
+        new(adminId, type, now) { Detail = squadName };
+
     public static AdminAction OnSuggestion(Guid adminId, string suggestedName, DateTimeOffset now) =>
         new(adminId, AdminActionType.SuggestionDeclined, now) { Detail = suggestedName };
 }

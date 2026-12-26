@@ -67,10 +67,13 @@ public static class DependencyInjection
         services.AddScoped<INotificationStore, NotificationStore>();
         services.AddScoped<IFriendRepository, FriendRepository>();
         services.AddScoped<IFriendQueries, FriendQueries>();
+        services.AddScoped<ISquadRepository, SquadRepository>();
+        services.AddScoped<ISquadQueries, SquadQueries>();
         services.AddScoped<IReportStore, ReportStore>();
         services.AddScoped<ISuspensionStore, SuspensionStore>();
         services.AddScoped<IAvailabilityRepository, AvailabilityRepository>();
         services.AddSingleton<Halisaha.Application.Abstractions.Friends.IFriendLinkTokens, Friends.FriendLinkTokens>();
+        services.AddSingleton<Halisaha.Application.Abstractions.Squads.ISquadLinkTokens, Friends.SquadLinkTokens>();
 
         // AddIdentity değil AddIdentityCore: cookie kimlik doğrulaması eklemez (JWT kullanılır). AddEntityFrameworkStores
         // store'u scoped kaydeder ve DI'daki HalisahaDbContext'i verir: UserManager'ın yazmaları UnitOfWork'ün

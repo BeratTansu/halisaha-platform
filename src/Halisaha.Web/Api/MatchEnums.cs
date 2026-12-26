@@ -22,6 +22,12 @@ public enum Team { A = 1, B = 2 }
 /// </summary>
 public enum PlayedLineupSource { Plan = 1, OrganizerConfirmed = 2 }
 
+/// <summary>Maçın ve takımın havası (Karar 42): Keyfine, Dengeli, Rekabetçi.</summary>
+public enum Tempo { Casual = 1, Balanced = 2, Competitive = 3 }
+
+/// <summary>Kalıcı takımdaki rol. Kodda "Squad": <see cref="Team"/> bir maçın A/B yarısı.</summary>
+public enum SquadRole { Captain = 1, Deputy = 2, Player = 3 }
+
 // Bekleyen isteğin türü (Dilim 14, Yönet ekranı): başvuru oyuncudan, davet organizatörden.
 public enum RequestType { Application = 1, Invitation = 2 }
 

@@ -46,7 +46,8 @@ public sealed record MyMatchRow(
     string DistrictName,
     string OrganizerDisplayName,
     Attendance? MyAttendance,
-    int PendingApplications);
+    int PendingApplications,
+    Squads.SquadBadge? Squad = null);
 
 /// <param name="PendingApplications">
 /// Yalnızca organizatör satırında ve başvuruların hâlâ kabul edilebildiği durumda (Açık, Dolu) 0'dan büyük olabilir:
@@ -62,7 +63,8 @@ public sealed record MyMatchResult(
     MatchState State,
     int MissingPlayers,
     Attendance? MyAttendance,
-    int PendingApplications);
+    int PendingApplications,
+    Squads.SquadBadge? Squad = null);
 
 public sealed record MyMatchesResult(IReadOnlyList<MyMatchResult> Items, int Page, int PageSize, bool HasMore);
 
@@ -126,7 +128,8 @@ public sealed class ListMyMatchesHandler(
                 state,
                 missing,
                 row.MyAttendance,
-                row.IsOrganizer && state is (MatchState.Open or MatchState.Full) ? row.PendingApplications : 0);
+                row.IsOrganizer && state is (MatchState.Open or MatchState.Full) ? row.PendingApplications : 0,
+                row.Squad);
         }).ToList();
 
         return new MyMatchesResult(items, page, pageSize, HasMore: rows.Count > pageSize);

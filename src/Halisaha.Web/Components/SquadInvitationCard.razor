@@ -1,0 +1,54 @@
+@implements IDisposable
+@inject SquadClient SquadApi
+
+@* Bana gelen kişisel takım daveti (Karar 42-3): Ana sayfa ve Takımım aynı kartı çizer. *@
+<section class="answer-card" data-squad-invitation="@Invitation.Id">
+    <div class="answer-head">
+        <SquadShirt Name="@Invitation.Squad.Name" Color="Invitation.Squad.Color" />
+        <div>
+            <strong>@Invitation.InvitedBy seni @Invitation.Squad.Name takımına çağırıyor</strong>
+            <span class="muted">@SquadText.Summary(Invitation.DistrictName, Invitation.MemberCount, Invitation.Tempo)</span>
+        </div>
+    </div>
+    <div class="actions">
+        <button type="button" class="primary" data-join disabled="@busy" @onclick="() => AnswerAsync(true)">Katıl</button>
+        <button type="button" class="secondary" data-decline disabled="@busy" @onclick="() => AnswerAsync(false)">İstemiyorum</button>
+    </div>
+    @if (problem is not null)
+    {
+        <p class="form-error" role="alert">@problem</p>
+    }
+</section>
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private bool busy;
+    private string? problem;
+
+    [Parameter, EditorRequired]
+    public MySquadInvitation Invitation { get; set; } = null!;
+
+    /// <summary>Cevaplandı: true katıldı.</summary>
+    [Parameter]
+    public EventCallback<bool> OnAnswered { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    private async Task AnswerAsync(bool accept)
+    {
+        (busy, problem) = (true, null);
+        var result = await SquadApi.AnswerInvitationAsync(Invitation.Id, accept, disposed.Token);
+        busy = false;
+        if (!result.Succeeded)
+        {
+            problem = SquadText.Of(result);
+            return;
+        }
+
+        await OnAnswered.InvokeAsync(accept);
+    }
+}

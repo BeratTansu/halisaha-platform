@@ -38,7 +38,11 @@ else
     <div class="match-page">
     <header class="match-head">
         <h1 class="match-title"><When StartsAt="match.StartsAt" /></h1>
-        <p>@MatchText.Type(match.Type) maç · @MatchText.Size(match.TeamSize)@(ExternalText)</p>
+        @if (match.Squad is { } headSquad)
+        {
+            <p class="card-squad" data-squad><SquadShirt Name="@headSquad.Name" Color="headSquad.Color" Size="small" />@headSquad.Name</p>
+        }
+        <p>@MatchText.Type(match.Type) maç · @MatchText.Size(match.TeamSize)@(match.Tempo is { } tempo ? $" · {SquadText.Tempo(tempo)}" : "")@(ExternalText)</p>
         <p class="match-venue"><b>@match.Venue.Name</b></p>
         <div class="badges">
             <StateBadge State="match.State" />
@@ -50,7 +54,7 @@ else
     </header>
 
     @* Sarı kutu = eksik yer var. Kişinin düğmeleri de burada: sahaya bakmadan önce ne yapabileceğini görür. *@
-    <section class="viewer@(match is { State: MatchState.Open, MissingPlayers: > 0 } ? " needed" : "")" aria-live="polite">
+    <section class="viewer@(match is { State: MatchState.Open, MissingPlayers: > 0 } && match.Squad is null or { IsListed: true } or { IsMember: true } ? " needed" : "")" aria-live="polite">
         @if (match.State is MatchState.Open or MatchState.Full)
         {
             <p class="viewer-count" data-count><b>@(match.MissingPlayers > 0 ? $"{match.MissingPlayers} kişi lazım" : "Kadro tamam")</b><span>@(match.Capacity - match.MissingPlayers) kişi hazır</span></p>
@@ -60,9 +64,25 @@ else
                 <p class="hint" data-held>@weekly.HeldSpots yer geçen haftanın kadrosu için tutuluyor.</p>
             }
         }
-        @if (ViewerText is { } text)
+        @if (ViewerText is { } text && !(AsksMember && match.State is (MatchState.Open or MatchState.Full)))
         {
             <p class="viewer-text">@text</p>
+        }
+
+        @if (match is { State: MatchState.Open or MatchState.Full, Squad: { IsMember: true } squad })
+        {
+            @* Karar 42-6: üyenin cevabı. Kadroya seçilen "Yokum" derse çıkar; ayrı bir "Maçtan ayrıl" gerekmez. *@
+            <div class="squad-question" data-squad-question>
+                <p class="viewer-text">@SquadLine(squad)</p>
+                @if (match.Viewer.Relation != ViewerRelation.Organizer)
+                {
+                    <ComingButtons MatchId="MatchId" Answer="@(match.Viewer.Relation == ViewerRelation.Participant ? true : squad.MyAnswer)" OnRoster="match.Viewer.Relation == ViewerRelation.Participant" OnAnswered="_ => AnsweredAsync()" />
+                }
+                @if (squad.CanManage)
+                {
+                    <a class="button @(squad.IsAnnounced ? "secondary strong" : "primary") wide" data-choose href="@($"/matches/{MatchId}/squad")">@(squad.IsAnnounced ? "Kadroyu değiştir" : "Kadroyu seç")</a>
+                }
+            </div>
         }
 
         @if (match.Viewer.Actions.Contains(ViewerAction.Manage))
@@ -88,7 +108,7 @@ else
             <a class="button secondary wide" data-chat href="@($"/matches/{MatchId}/chat")">Kadro sohbeti</a>
         }
 
-        @foreach (var action in match.Viewer.Actions.Where(IsCommand))
+        @foreach (var action in match.Viewer.Actions.Where(IsCommand).Where(a => !AsksMember || a is not (ViewerAction.Leave or ViewerAction.Apply)))
         {
             <button type="button" class="@ButtonClass(action) wide" data-action="@action" disabled="@busy"
                     @onclick="() => PressAsync(action)">
@@ -96,7 +116,7 @@ else
             </button>
         }
 
-        @if (ActionHint is { } hint)
+        @if (ActionHint is { } hint && !AsksMember)
         {
             <p class="hint">@hint</p>
         }
@@ -262,6 +282,10 @@ else
         }
 
         <button type="button" class="secondary wide" @onclick="ShareAsync">Paylaş</button>
+        @if (match.Squad is { IsMember: false })
+        {
+            <button type="button" class="link-button" data-report-squad @onclick="() => reportingSquad = true">Takım adını bildir</button>
+        }
         @if (shareText is not null)
         {
             <p class="hint" id="share-status" role="status">@shareText</p>
@@ -273,6 +297,12 @@ else
 @if (positionFor is not null)
 {
     <PositionSheet OnClose="() => positionFor = null" OnChosen="PositionChosenAsync" />
+}
+
+@if (reportingSquad && match?.Squad is { } reported)
+{
+    <ReportSquadSheet SquadId="reported.Id" SquadName="@reported.Name" OnClose="() => reportingSquad = false"
+                      OnDone='() => (reportingSquad, done) = (false, "Bildirildi. Teşekkürler, inceleyeceğiz.")' />
 }
 
 @if (confirmingLeave)
@@ -327,6 +357,23 @@ else
     private string? shareText;
     private bool busy;
     private bool confirmingLeave;
+    private bool reportingSquad;
+
+    /// <summary>Karar 42: takımın üyesiyim, cevabım "Varım / Yokum" düğmelerinde.</summary>
+    private bool AsksMember => match?.Squad?.IsMember == true;
+
+    private string SquadLine(MatchSquad squad) => (match!.Viewer.Relation, squad) switch
+    {
+        (ViewerRelation.Organizer, { IsAnnounced: false }) => $"{squad.Coming} kişi varım dedi, {squad.Waiting} kişiden cevap yok.",
+        (ViewerRelation.Organizer, _) => "Kadro açıklandı.",
+        (ViewerRelation.Participant, _) => "Kadrodasın.",
+        (_, { MyAnswer: null }) => $"{squad.Name} maç yapıyor, var mısın?",
+        (_, { MyAnswer: true, IsAnnounced: true }) => "Bu maç kadro doldu, yer açılırsa haber veririz.",
+        (_, { MyAnswer: true }) => "Varım dedin. Kadroyu kaptan açıklar.",
+        _ => "Yokum dedin. Fikrini değiştirebilirsin.",
+    };
+
+    private Task AnsweredAsync() => Task.WhenAll(LoadAsync(), LoadRosterAsync());
     private ViewerAction? positionFor;
     private bool showPitch = true;
     private RosterPlayer? card;
@@ -421,6 +468,8 @@ else
         ViewerRelation.Invited => $"{match.Organizer.DisplayName} seni bu maça çağırdı.",
         ViewerRelation.Rejected => "Bu maça başvurun kabul edilmedi.",
         // Dilim 16 (karar D1): neden yazılmaz; yeniden başvuru kapalı, organizatör davet edebilir.
+        ViewerRelation.None when match.Squad is { IsListed: false } && match.State is MatchState.Open or MatchState.Full =>
+            "Bu maçın kadrosunu takım kendi kuruyor, başvuruya kapalı.",
         ViewerRelation.Removed => "Organizatör seni bu maçın kadrosundan çıkardı.",
         _ => null,
     };

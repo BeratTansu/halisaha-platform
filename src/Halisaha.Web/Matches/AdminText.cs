@@ -53,6 +53,9 @@ public static class AdminText
         AdminActionType.ReportReviewed => "Şikâyeti inceledi",
         AdminActionType.SuggestionApproved => "Öneriden saha ekledi",
         AdminActionType.SuggestionDeclined => "Saha önerisini kapattı",
+        AdminActionType.SquadNameReset => "Takım adını sıfırladı",
+        AdminActionType.SquadClosed => "Takımı kapattı",
+        AdminActionType.SquadReportDismissed => "Takım adını sorunsuz buldu",
         _ => "İşlem",
     };
 

@@ -48,7 +48,7 @@ public sealed class EditMatchPageTests : PageTestContext
 
         page.WaitForAssertion(() => Assert.Equal($"/matches/{MatchId}", CurrentPath));
         var body = JsonDocument.Parse(Api.Requests.Single(r => r.Route == $"PUT api/matches/{MatchId}").Body!).RootElement;
-        Assert.Equal(["venueId", "startsAt", "description", "pricePerPlayer"], body.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["venueId", "startsAt", "description", "pricePerPlayer", "tempo"], body.EnumerateObject().Select(p => p.Name));
         Assert.Equal((8, "2026-12-05T21:00:00+03:00", JsonValueKind.Null),
             (body.GetProperty("venueId").GetInt32(), body.GetProperty("startsAt").GetString(), body.GetProperty("pricePerPlayer").ValueKind));
     }

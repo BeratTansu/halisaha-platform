@@ -197,13 +197,15 @@ else
     private List<MyMatchItem> Going => [.. (matches ?? []).Where(m => !(m.Kind == MyMatchKind.Organizer && m.PendingApplications > 0))];
 
     private static string UpcomingText(MyMatchItem item) => item.Kind == MyMatchKind.Organizer
-        ? $"Sen açtın · {item.Match.VenueName} · {MatchText.Missing(item.Match.MissingPlayers)}"
-        : $"Kadrodasın · {item.Match.VenueName}";
+        ? $"{Team(item)}Sen açtın · {item.Match.VenueName} · {MatchText.Missing(item.Match.MissingPlayers)}"
+        : $"{Team(item)}Kadrodasın · {item.Match.VenueName}";
+
+    private static string Team(MyMatchItem item) => item.Match.Squad is { } squad ? $"{squad.Name} · " : "";
 
     private static string PastText(MyMatchItem item) => item.Kind switch
     {
-        MyMatchKind.Organizer => $"Sen açtın · {item.Match.VenueName}",
+        MyMatchKind.Organizer => $"{Team(item)}Sen açtın · {item.Match.VenueName}",
         MyMatchKind.MissedInvitation => $"Davete cevap vermedin · {item.Match.VenueName}",
-        _ => $"{MatchText.Attendance(item.MyAttendance)} · {item.Match.VenueName}",
+        _ => $"{Team(item)}{MatchText.Attendance(item.MyAttendance)} · {item.Match.VenueName}",
     };
 }

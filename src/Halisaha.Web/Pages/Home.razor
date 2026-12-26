@@ -10,12 +10,12 @@
 }
 
 @code {
-    // Giriş yapmış biri için uygulamanın kapısı Ara sekmesi; yöneticinin kapısı Bildirimler (Dilim 26 Parti 2).
+    // Giriş yapmış biri için uygulamanın kapısı Ana sayfa (Karar 42); yöneticinin kapısı Bildirimler (Dilim 26 Parti 2).
     protected override void OnInitialized()
     {
         if (Tokens.IsSignedIn)
         {
-            Navigation.NavigateTo(Tokens.IsAdmin ? "/admin" : "/search", replace: true);
+            Navigation.NavigateTo(Tokens.IsAdmin ? "/admin" : "/home", replace: true);
         }
     }
 }

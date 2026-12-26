@@ -51,7 +51,8 @@ public class SuspendUserHandlerTests
     }
 
     private SuspendUserHandler Handler => new(
-        _profiles, _deletions, _matches, _requests, _reports, _suspensions, _sessions, _mailer, _unitOfWork, new FixedTimeProvider(Now), _actions);
+        _profiles, _deletions, _matches, _requests, _reports, _suspensions, _sessions, _mailer, _unitOfWork, new FixedTimeProvider(Now), _actions,
+        new Halisaha.Application.Commands.Squads.SquadDepartures(new FakeSquadRepository()));
 
     private Task<SuspendUserResult> Suspend(string? note = "İki bildirim, küfür.") =>
         Handler.HandleAsync(new SuspendUserCommand(Admin, Mert, note), CancellationToken.None);

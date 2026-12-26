@@ -14,8 +14,24 @@ internal sealed class AccountDeletionQueries(HalisahaDbContext context) : IAccou
         var participations = context.Set<MatchParticipation>();
         var upcoming = context.Matches.Where(m => m.Status == MatchStatus.Open && m.StartsAt > now);
 
+        // Karar 42: takımda başka etkin üye varsa maç iptal olmaz, geçer.
+        var staying = context.Squads.Where(s => s.ClosedAt == null && s.Members.Any(m =>
+            m.UserId != playerId && context.ActivePlayerProfiles.Any(p => p.UserId == m.UserId)));
+
+        var handedOver = await upcoming
+            .Where(m => m.OrganizerUserId == playerId && staying.Any(s => s.Id == m.SquadId))
+            .OrderBy(m => m.StartsAt).ThenBy(m => m.Id)
+            .Select(m => new DeletionMatch(m.Id, m.StartsAt, m.Venue!.Name, m.Participations.Count(p => p.PlayerId != playerId)))
+            .ToListAsync(cancellationToken);
+
+        var captainOf = await staying
+            .Where(s => s.Members.Any(m => m.UserId == playerId && m.Role == SquadRole.Captain))
+            .OrderBy(s => s.Name)
+            .Select(s => s.Name)
+            .ToListAsync(cancellationToken);
+
         var organized = await upcoming
-            .Where(m => m.OrganizerUserId == playerId)
+            .Where(m => m.OrganizerUserId == playerId && !staying.Any(s => s.Id == m.SquadId))
             .OrderBy(m => m.StartsAt).ThenBy(m => m.Id)
             .Select(m => new DeletionMatch(m.Id, m.StartsAt, m.Venue!.Name, m.Participations.Count(p => p.PlayerId != playerId)))
             .ToListAsync(cancellationToken);
@@ -39,6 +55,6 @@ internal sealed class AccountDeletionQueries(HalisahaDbContext context) : IAccou
                             select participation)
             .CountAsync(cancellationToken);
 
-        return new DeletionPreview(organized, joined, pending, played);
+        return new DeletionPreview(organized, joined, pending, played) { HandedOver = handedOver, CaptainOf = captainOf };
     }
 }

@@ -18,6 +18,12 @@ public interface IMatchScheduleQueries
     /// </summary>
     Task<IReadOnlyList<Guid>> ListReminderDueAsync(DateTimeOffset now, DateTimeOffset until, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Karar 42: kadrosu açıklanmamış, yöneticileri hatırlatılmamış takım maçları; <paramref name="now"/>'dan sonra ve
+    /// <paramref name="until"/>'e kadar başlayacak, hatırlatma anından önce açılmış.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> ListRosterReminderDueAsync(DateTimeOffset now, DateTimeOffset until, CancellationToken cancellationToken);
+
     /// <summary>Haftalık soruya henüz cevap vermeyenler. Maç kilitlendikten sonra okunur.</summary>
     Task<IReadOnlyList<Guid>> ListUnansweredAsync(Guid matchId, CancellationToken cancellationToken);
 }

@@ -84,6 +84,12 @@ public sealed class NewMatchForm
     /// <summary>"Her hafta tekrarla" (Dilim 35).</summary>
     public bool RepeatsWeekly { get; set; }
 
+    /// <summary>Karar 42: maçın havası; boşsa yazılmaz.</summary>
+    public Tempo? Tempo { get; set; }
+
+    /// <summary>Takımın adına açılan maç; boşsa benim maçım.</summary>
+    public Guid? SquadId { get; set; }
+
     /// <summary>Seçilen gün ve saat, kullanıcının saat diliminde; o günün saat farkıyla (20:00+03:00).</summary>
     public DateTimeOffset? StartsAt(TimeZoneInfo zone)
     {
@@ -180,6 +186,8 @@ public sealed class NewMatchForm
             "guest.invalid_name" => (nameof(Guests), "Getirdiğin kişilerden birinin adını kontrol et."),
             "match.description_too_long" => (nameof(Description), $"Açıklama en fazla {MaxDescriptionLength} karakter olabilir."),
             "match.invalid_price" => (nameof(Price), PriceRange),
+            "squad.match_too_close" => (nameof(Time), Matches.SquadText.Problem(error.Code)!),
+            "squad.not_manager" or "squad.not_found" => ("", Matches.SquadText.Problem(error.Code)!),
             "match.player_profile_required" => ("", "Maç açmak için oyuncu profilin olmalı."),
             "validation.failed" => FirstFieldError(error),
             _ => ("", "Maç açılamadı. Tekrar dene."),
@@ -200,6 +208,8 @@ public sealed class NewMatchForm
         description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
         pricePerPlayer = PricePerPlayer,
         repeatsWeekly = RepeatsWeekly,
+        tempo = Tempo,
+        squadId = SquadId,
     };
 
     /// <summary>Düzenleme (Dilim 38): var olan maçın bilgileri, kullanıcının saat diliminde.</summary>
@@ -211,6 +221,7 @@ public sealed class NewMatchForm
         (ProvinceId, DistrictId, VenueId) = (match.Venue.Province.Id, match.Venue.District.Id, match.Venue.Id);
         (Type, TeamSize) = (match.Type, match.TeamSize);
         Description = match.Description ?? "";
+        Tempo = match.Tempo;
         Price = match.PricePerPlayer?.ToString(CultureInfo.InvariantCulture) ?? "";
     }
 
@@ -221,6 +232,7 @@ public sealed class NewMatchForm
         startsAt = StartsAt(zone)?.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture),
         description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim(),
         pricePerPlayer = PricePerPlayer,
+        tempo = Tempo,
     };
 
     private static string PriceRange => $"1 ile {MaxPricePerPlayer} arasında tam sayı yaz (TL) ya da boş bırak.";

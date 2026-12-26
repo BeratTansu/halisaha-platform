@@ -1,0 +1,223 @@
+@page "/teams/{SquadId:guid}/invite"
+@layout AppLayout
+@implements IDisposable
+@inject SquadClient SquadApi
+@inject FriendClient FriendApi
+@inject NavigationManager Navigation
+@inject IJSRuntime Js
+@inject TimeProvider Clock
+
+<PageTitle>Üye davet et · @Brand.Name</PageTitle>
+
+@* Üye davet et (Karar 42-3): herkese bağlantı (7 gün, bir dokunuşla katılır), arkadaşa ya da koda kişisel davet (30 gün). *@
+<BackLink Href="@($"/teams/{SquadId}")" Text="Takıma dön" />
+<h1>Üye davet et</h1>
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (squad is null)
+{
+    <LoadingSkeleton Rows="2" />
+}
+else if (!squad.CanManage)
+{
+    <EmptyState Title="Üye davetini kaptan ya da yardımcıları gönderir." ActionText="Takıma dön" ActionHref="@($"/teams/{SquadId}")" />
+}
+else
+{
+    @if (IsNew)
+    {
+        <p class="notice" role="status">@squad.Name kuruldu, kaptanı sensin. Şimdi arkadaşlarını çağır.</p>
+    }
+    <div aria-live="polite">
+        @if (done is not null)
+        {
+            <p class="notice" role="status">@done</p>
+        }
+        @if (actionProblem is not null)
+        {
+            <ErrorBox Message="@actionProblem" />
+        }
+    </div>
+
+    <section class="card">
+        <h2>Takım bağlantısı</h2>
+        @if (link is { } active)
+        {
+            <p class="muted">Gruba at, dokunan katılır. @MatchText.When(active.ExpiresAt, Clock) tarihine kadar geçerli@(active.JoinedCount > 0 ? $", {active.JoinedCount} kişi katıldı" : "").</p>
+            <input class="link-url" readonly value="@LinkUrl(active)" aria-label="Takım bağlantısı" data-link-url />
+            <div class="actions link-actions">
+                <button type="button" class="primary" data-share @onclick="() => ShareAsync(active)">Paylaş</button>
+                <button type="button" class="secondary" data-new-link disabled="@busy" @onclick="CreateLinkAsync">Yenile</button>
+                <button type="button" class="secondary" data-revoke-link disabled="@busy" @onclick="RevokeLinkAsync">İptal et</button>
+            </div>
+            <p class="hint">Yenilersen eski bağlantı artık çalışmaz.</p>
+        }
+        else
+        {
+            <p class="muted">7 gün geçerli bir bağlantı. WhatsApp grubunuza at, dokunan takıma katılır.</p>
+            <button type="button" class="primary wide" data-create-link disabled="@busy" @onclick="CreateLinkAsync">Bağlantı oluştur</button>
+        }
+    </section>
+
+    <section class="card">
+        <h2>Oyuncu koduyla</h2>
+        <form class="code-row" @onsubmit="InviteCodeAsync" @onsubmit:preventDefault novalidate>
+            <label for="squad-code" class="visually-hidden">Oyuncu kodu</label>
+            <input id="squad-code" @bind="code" @bind:event="oninput" placeholder="HS-XXXX-XXXX" autocomplete="off" autocapitalize="characters" />
+            <button type="submit" class="secondary" data-invite-code disabled="@(busy || string.IsNullOrWhiteSpace(code))">Davet et</button>
+        </form>
+    </section>
+
+    @if (friends.Count > 0)
+    {
+        <section class="card">
+            <h2>Arkadaşların</h2>
+            <ul class="squad-members">
+                @foreach (var friend in friends)
+                {
+                    <li>
+                        <Avatar Name="@friend.DisplayName" Jersey="friend.Jersey" Size="small" />
+                        <strong>@friend.DisplayName</strong>
+                        @if (invited.Contains(friend.UserId))
+                        {
+                            <span class="muted">Davet gönderildi</span>
+                        }
+                        else
+                        {
+                            <button type="button" class="secondary small" data-invite-friend="@friend.UserId" disabled="@busy" @onclick="() => InviteFriendAsync(friend)">Davet et</button>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    @if (squad.Invitations.Count > 0)
+    {
+        <section class="card">
+            <h2>Cevap bekleyenler</h2>
+            <ul class="squad-members">
+                @foreach (var invitation in squad.Invitations)
+                {
+                    <li data-pending="@invitation.Id">
+                        <strong>@invitation.DisplayName</strong>
+                        <button type="button" class="link-button" data-withdraw disabled="@busy" @onclick='() => RunAsync(() => SquadApi.WithdrawInvitationAsync(SquadId, invitation.Id, disposed.Token), "Davet geri çekildi.")'>Geri çek</button>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private readonly HashSet<Guid> invited = [];
+    private SquadDetail? squad;
+    private SquadLink? link;
+    private IReadOnlyList<Friend> friends = [];
+    private string? code;
+    private string? problem;
+    private string? actionProblem;
+    private string? done;
+    private bool busy;
+
+    [Parameter]
+    public Guid SquadId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "new")]
+    public bool IsNew { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        problem = null;
+        var result = await SquadApi.GetAsync(SquadId, disposed.Token);
+        if (result.Value is not { } found)
+        {
+            problem = SquadText.Of(result);
+            return;
+        }
+
+        if (found.CanManage)
+        {
+            var current = SquadApi.LinkAsync(SquadId, disposed.Token);
+            var members = found.Members.Select(m => m.PlayerId).ToHashSet();
+            friends = [.. ((await FriendApi.FriendsAsync(disposed.Token)).Value ?? []).Where(f => !members.Contains(f.UserId))];
+            link = (await current).Value?.Link;
+        }
+
+        squad = found;
+    }
+
+    private string LinkUrl(SquadLink active) => $"{Navigation.BaseUri}t/{active.Token}";
+
+    private async Task CreateLinkAsync()
+    {
+        (busy, done, actionProblem) = (true, null, null);
+        var result = await SquadApi.CreateLinkAsync(SquadId, disposed.Token);
+        busy = false;
+        (link, actionProblem) = (result.Value ?? link, result.Value is null ? SquadText.Of(result) : null);
+    }
+
+    private async Task RevokeLinkAsync()
+    {
+        await RunAsync(() => SquadApi.RevokeLinkAsync(SquadId, disposed.Token), "Bağlantı iptal edildi; artık çalışmaz.");
+    }
+
+    private async Task ShareAsync(SquadLink active)
+    {
+        string outcome;
+        try
+        {
+            outcome = await Js.InvokeAsync<string>("halisahaShare.share", LinkUrl(active), $"{squad!.Name} takımına katıl");
+        }
+        catch (JSException)
+        {
+            outcome = "failed";
+        }
+
+        done = outcome switch
+        {
+            "copied" => "Bağlantı kopyalandı.",
+            "failed" => "Paylaşılamadı. Bağlantıyı basılı tutup kopyalayabilirsin.",
+            _ => null,
+        };
+    }
+
+    private Task InviteCodeAsync()
+    {
+        var typed = code;
+        return string.IsNullOrWhiteSpace(typed)
+            ? Task.CompletedTask
+            : RunAsync(() => SquadApi.InviteAsync(SquadId, null, typed, disposed.Token), "Davet gönderildi.", () => code = null);
+    }
+
+    private Task InviteFriendAsync(Friend friend) =>
+        RunAsync(() => SquadApi.InviteAsync(SquadId, friend.UserId, null, disposed.Token), $"Davet gönderildi: {friend.DisplayName}", () => invited.Add(friend.UserId));
+
+    private async Task RunAsync(Func<Task<ApiResult>> command, string sentence, Action? succeeded = null)
+    {
+        (busy, done, actionProblem) = (true, null, null);
+        var result = await command();
+        busy = false;
+        if (!result.Succeeded)
+        {
+            actionProblem = SquadText.Of(result);
+            return;
+        }
+
+        succeeded?.Invoke();
+        done = sentence;
+        await LoadAsync();
+    }
+}

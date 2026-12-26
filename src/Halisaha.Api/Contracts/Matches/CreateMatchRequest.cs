@@ -12,6 +12,7 @@ namespace Halisaha.Api.Contracts.Matches;
 /// <c>guests</c> (Dilim 17) isteğe bağlı: <c>[{ name, position }]</c>; geldiyse +1'ler bunlar (ad sunucuda "Eren E." olur),
 /// sayı da geldiyse ikisi aynı olmalı. <c>pricePerPlayer</c> (Dilim 34) isteğe bağlı: kişi başı ücret, tam TL (1–5000).
 /// <c>repeatsWeekly</c> (Dilim 35) isteğe bağlı: maç her hafta kendiliğinden yeniden açılır.
+/// <c>tempo</c> ve <c>squadId</c> (Karar 42) isteğe bağlı: takımın adına açılan maç; üyelere "var mısın?" sorulur.
 /// </summary>
 public sealed record CreateMatchRequest(
     int VenueId,
@@ -22,10 +23,12 @@ public sealed record CreateMatchRequest(
     string? Description = null,
     IReadOnlyList<GuestInput?>? Guests = null,
     int? PricePerPlayer = null,
-    bool RepeatsWeekly = false)
+    bool RepeatsWeekly = false,
+    Domain.Enums.Tempo? Tempo = null,
+    Guid? SquadId = null)
 {
     public CreateMatchCommand ToCommand(Guid actorId) =>
-        new(actorId, VenueId, Type, StartsAt, TeamSize, ExternalPlayerCount, Description, Guests, PricePerPlayer, RepeatsWeekly);
+        new(actorId, VenueId, Type, StartsAt, TeamSize, ExternalPlayerCount, Description, Guests, PricePerPlayer, RepeatsWeekly, Tempo, SquadId);
 
     // Açıklama serbest metin (kişisel veri içerebilir): MVC Trace log'unda görünmesin (LoginRequest kalıbı).
     private bool PrintMembers(System.Text.StringBuilder builder)

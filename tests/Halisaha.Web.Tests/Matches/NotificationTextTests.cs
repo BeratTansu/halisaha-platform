@@ -35,6 +35,28 @@ public sealed class NotificationTextTests
         Assert.Equal(sentence, NotificationText.Sentence(Of(type)));
     }
 
+    /// <summary>Karar 42: takım olaylarının cümlesi ve gittiği yer. Seçilmeyene "seçilmedin" ya da "yedeksin" denmez.</summary>
+    [Theory]
+    [InlineData(NotificationType.SquadInvitationReceived, "Ahmet Y. seni Kartallar takımına çağırdı", "/teams")]
+    [InlineData(NotificationType.SquadMemberJoined, "Ahmet Y. Kartallar takımına katıldı", "/teams/T")]
+    [InlineData(NotificationType.SquadMemberRemoved, "Kartallar takımından çıkarıldın", "/teams")]
+    [InlineData(NotificationType.SquadNameReset, "Takımının adı uygunsuz bulundu ve sıfırlandı. Yeni bir ad ver", "/teams/T/edit")]
+    [InlineData(NotificationType.SquadMatchCall, "Kartallar maç yapıyor, var mısın?", "/matches/M")]
+    [InlineData(NotificationType.SquadRosterNotChosen, "Bu maç kadro doldu, yer açılırsa haber veririz", "/matches/M")]
+    [InlineData(NotificationType.SquadRosterReminder, "Maç yaklaşıyor, kadroyu seçmedin", "/matches/M/squad")]
+    public void TeamEvents_HaveTheirSentenceAndAddress(NotificationType type, string sentence, string href)
+    {
+        var item = Of(type) with { SquadId = Guid.NewGuid(), SquadName = "Kartallar" };
+
+        Assert.Equal(sentence, NotificationText.Sentence(item));
+        Assert.Equal(href, NotificationText.Href(item).Replace(item.SquadId.ToString()!, "T").Replace(item.MatchId.ToString()!, "M"));
+    }
+
+    /// <summary>Sunucuya eklenen her tür istemcide de var ve genel cümleye düşmüyor.</summary>
+    [Fact]
+    public void NoType_FallsBackToTheGenericSentence() =>
+        Assert.All(Enum.GetValues<NotificationType>(), type => Assert.NotEqual("Maçında bir gelişme var", NotificationText.Sentence(Of(type))));
+
     [Fact]
     public void EveryType_HasATone()
     {

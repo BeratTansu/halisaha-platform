@@ -624,7 +624,7 @@ form.code-row input {
     background: var(--turf);
 }
 
-.app-brand, .app-top > a[data-bell] {
+.app-brand, .top-links a {
     color: #FFFFFF;
     text-decoration: none;
 }
@@ -636,12 +636,17 @@ form.code-row input {
     text-transform: uppercase;
 }
 
-.app-top > a[data-bell] {
+.top-links a {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     min-width: var(--touch);
     min-height: var(--touch);
+}
+
+.top-links {
+    display: flex;
+    gap: 4px;
     margin-right: -10px;
 }
 
@@ -718,7 +723,7 @@ form.code-row input {
         background: none;
     }
 
-    .tabs a, .app-top > a[data-bell] {
+    .tabs a, .top-links a {
         flex: none;
         flex-direction: row;
         min-height: var(--touch);
@@ -730,11 +735,11 @@ form.code-row input {
         font-weight: 600;
     }
 
-    .tabs a:hover, .app-top > a[data-bell]:hover {
+    .tabs a:hover, .top-links a:hover {
         background: rgba(255, 255, 255, 0.14);
     }
 
-    .tabs a.active, .app-top > a[data-bell].active {
+    .tabs a.active, .top-links a.active {
         background: #FFFFFF;
         color: var(--ink);
     }
@@ -5266,7 +5271,7 @@ main:has(.admin-shell) {
     }
 
     .match-head .match-title {
-        grid-row: 1 / 4;
+        grid-row: 1 / 6;
         margin: 0;
         font-size: 4.6rem;
     }
@@ -5281,6 +5286,531 @@ main:has(.admin-shell) {
 
     .sheet {
         border-radius: var(--radius-card);
+    }
+}
+
+/* ---------- Karar 42: Ana sayfa ve kalıcı takım ---------- */
+/* Yeşil bant: üst şeridin devamı gibi durur (şeridin altına yapışık, kenardan kenara). */
+.band {
+    margin: calc(-1 * var(--space-4)) -20px var(--space-4);
+    padding: var(--space-3) 20px 20px;
+    background: var(--turf);
+    color: #FFFFFF;
+}
+
+.band h1 {
+    margin: 2px 0 var(--space-2);
+    overflow-wrap: anywhere;
+}
+
+.band-kicker, .band-text {
+    margin: 0;
+}
+
+.band-kicker {
+    font-weight: 600;
+}
+
+.band-text {
+    font-size: 1.1rem;
+}
+
+.band-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.band-actions .button {
+    flex: 1;
+}
+
+.band .button {
+    min-height: var(--touch);
+    padding: 0 14px;
+    border: 1.5px solid #FFFFFF;
+    color: #FFFFFF;
+    font-weight: 700;
+}
+
+.band .band-primary, .band-switch .button[aria-current="page"] {
+    background: #FFFFFF;
+    color: var(--ink);
+    font-weight: 800;
+}
+
+.band :focus-visible {
+    outline-color: #FFFFFF;
+}
+
+.band-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+}
+
+.band-switch .button {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.band-switch .band-add {
+    margin-left: auto;
+    padding: 0 11px;
+}
+
+.squad-title {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.squad-title > div {
+    min-width: 0;
+}
+
+.home-columns h2 {
+    margin: var(--space-4) 0 10px;
+    font-stretch: 100%;
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: 0;
+}
+
+.home-columns > section:first-child > h2 {
+    margin-top: 0;
+}
+
+/* Cevap kartı ve götüren satır: ikisi de beyaz, çerçevesiz. */
+.answer-card, .todo-row {
+    margin: 0 0 10px;
+    padding: 14px var(--space-4);
+    border: 1px solid transparent;
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    color: var(--ink);
+}
+
+.answer-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.answer-head > div {
+    flex: 1;
+    min-width: 0;
+}
+
+.answer-head strong, .todo-row strong {
+    display: block;
+    font-size: 1.05rem;
+    overflow-wrap: anywhere;
+}
+
+.answer-head strong a {
+    color: inherit;
+}
+
+.answer-head .muted, .todo-row .muted {
+    display: block;
+}
+
+.answer-card > .actions, .answer-card > .button {
+    margin-top: var(--space-3);
+}
+
+.todo-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    text-decoration: none;
+}
+
+.todo-row > span:nth-last-child(2) {
+    flex: 1;
+    min-width: 0;
+}
+
+.todo-row:hover {
+    border-color: var(--ink);
+}
+
+.near-row .clock {
+    font-size: 1.5rem;
+}
+
+.more-link {
+    margin: var(--space-2) 0 0;
+    font-weight: 600;
+}
+
+/* Varım / Yokum: seçilen koyu dolu. */
+.coming {
+    display: flex;
+    gap: 10px;
+    margin-top: var(--space-3);
+}
+
+.coming button {
+    flex: 1;
+    min-height: var(--touch);
+    border: 2px solid var(--ink);
+    background: var(--surface);
+    font-weight: 800;
+}
+
+.coming button[aria-pressed="true"] {
+    background: var(--chosen);
+    color: var(--chosen-ink);
+}
+
+.squad-question {
+    margin-bottom: var(--space-2);
+}
+
+.squad-question > .button {
+    margin-top: 10px;
+}
+
+.secondary.strong {
+    border: 2px solid var(--ink);
+    background: var(--surface);
+    font-weight: 700;
+}
+
+.secondary.small {
+    min-height: var(--touch);
+    padding: 0 14px;
+}
+
+.squad-actions {
+    margin: 0 0 var(--space-4);
+}
+
+/* Takım forması: avatarın aksine yuvarlaksız, çizimin kendisi. */
+.squad-shirt {
+    flex: none;
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+}
+
+.squad-shirt svg {
+    width: 100%;
+    height: 100%;
+}
+
+.squad-shirt .jersey-number {
+    font-size: 11.5px;
+}
+
+.link-actions {
+    flex-wrap: wrap;
+}
+
+.link-actions > * {
+    padding: 0 12px;
+    white-space: nowrap;
+}
+
+.card > form.code-row > button {
+    margin-top: 0;
+}
+
+.tempo-picker + button {
+    margin-top: var(--space-5);
+}
+
+.squad-shirt.small { width: 26px; height: 26px; }
+.squad-shirt.large { width: 72px; height: 72px; }
+.squad-shirt.huge { width: 112px; height: 112px; }
+.squad-shirt.giant { width: 180px; height: 180px; }
+
+.card-squad {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 700;
+}
+
+.squad-members {
+    margin: 0 0 var(--space-3);
+    padding: 4px var(--space-4);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    list-style: none;
+}
+
+.card .squad-members {
+    margin: 0;
+    padding: 0;
+}
+
+.squad-members li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 52px;
+}
+
+.squad-members li + li {
+    border-top: 1px solid var(--surface-sunk);
+}
+
+.squad-members strong {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.squad-members .muted {
+    text-align: right;
+}
+
+.icon-button {
+    min-width: var(--touch);
+    min-height: var(--touch);
+    margin-right: -12px;
+    padding: 0;
+}
+
+.squad-footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--space-5);
+}
+
+.squad-footer .link-button {
+    display: inline-flex;
+    align-items: center;
+}
+
+.sheet-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: var(--space-4);
+}
+
+.squad-preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.squad-preview .name {
+    margin: var(--space-2) 0 0;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+
+.tempo-picker {
+    display: flex;
+    gap: var(--space-2);
+}
+
+.tempo-picker button {
+    flex: 1;
+    min-width: 0;
+    min-height: var(--touch);
+    padding: 0 6px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    font-weight: 600;
+}
+
+.tempo-picker button[aria-pressed="true"] {
+    background: var(--chosen);
+    border-color: var(--chosen);
+    color: var(--chosen-ink);
+}
+
+/* Kadroyu seç: satırın tamamı düğme; altta sayaç ve "Kadroyu açıkla" hep görünür. */
+.squad-picks {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: var(--space-3) 0;
+}
+
+.squad-pick {
+    justify-content: flex-start;
+    gap: var(--space-3);
+    padding: 0 var(--space-3);
+    border: 2px solid var(--surface);
+    background: var(--surface);
+    text-align: left;
+}
+
+.squad-pick strong {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.squad-pick[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--turf-soft);
+}
+
+.squad-pick[aria-pressed="true"]:disabled {
+    opacity: 1;
+}
+
+.squad-pick-box {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--ink);
+    border-radius: 6px;
+    background: var(--surface);
+    color: #FFFFFF;
+    font-weight: 900;
+    line-height: 1;
+}
+
+.squad-pick[aria-pressed="true"] .squad-pick-box {
+    background: var(--accent);
+}
+
+.squad-pick-bar {
+    position: sticky;
+    bottom: calc(58px + env(safe-area-inset-bottom));
+    z-index: 4;
+    margin: var(--space-4) -20px 0;
+    padding: 14px 20px 16px;
+    background: var(--need);
+}
+
+.squad-pick-bar.ready {
+    background: var(--turf-soft);
+}
+
+.squad-pick-count {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 700;
+}
+
+.squad-pick-count strong {
+    font-stretch: 125%;
+    font-size: 1.35rem;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+}
+
+.squad-pick-bar .primary {
+    margin-top: 10px;
+}
+
+.hand-over {
+    margin-top: var(--space-5);
+}
+
+.hand-over button {
+    margin-top: var(--space-2);
+}
+
+/* Takım bağlantısı: üstte yeşil, altta sarı; ikisi de kenardan kenara. */
+.squad-invite {
+    margin: calc(-1 * var(--space-4)) -20px var(--space-4);
+}
+
+.squad-invite-top {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 56px 24px 40px;
+    background: var(--turf);
+    color: #FFFFFF;
+    font-size: 1.1rem;
+    text-align: center;
+}
+
+.squad-invite-top p {
+    margin: 0;
+}
+
+.squad-invite-top .squad-shirt {
+    margin: var(--space-4) 0;
+}
+
+.squad-invite-top h1 {
+    margin: 0 0 10px;
+    font-size: clamp(2.2rem, 11vw, 2.75rem);
+    overflow-wrap: anywhere;
+}
+
+.squad-invite-bottom {
+    padding: 22px 20px 26px;
+    background: var(--need);
+}
+
+.squad-invite-bottom > strong {
+    font-stretch: 125%;
+    font-size: 1.6rem;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+}
+
+.squad-invite-bottom p {
+    margin: var(--space-2) 0 var(--space-4);
+}
+
+.squad-invite-bottom .button + .button {
+    margin-top: 10px;
+}
+
+@media (min-width: 900px) {
+    main:has(.app .home-columns) {
+        max-width: 1040px;
+    }
+
+    .home-columns {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 32px;
+        align-items: start;
+    }
+
+    .home-columns > section > h2 {
+        margin-top: 0;
+    }
+
+    .band {
+        margin: 0 0 var(--space-5);
+        padding: 28px 32px;
+        border-radius: var(--radius-card);
+    }
+
+    .band-actions .button, .squad-actions > * {
+        flex: none;
+        padding: 0 24px;
+    }
+
+    .squad-pick-bar {
+        bottom: 0;
+        margin: var(--space-4) 0 0;
+        border-radius: var(--radius-card);
+    }
+
+    .squad-invite {
+        margin: 48px 0;
+    }
+
+    .squad-invite-top {
+        border-radius: var(--radius-card) var(--radius-card) 0 0;
+    }
+
+    .squad-invite-bottom {
+        border-radius: 0 0 var(--radius-card) var(--radius-card);
     }
 }
 

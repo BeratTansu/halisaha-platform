@@ -61,7 +61,8 @@ public enum Attendance { NotRecorded = 0, Present = 1, Absent = 2 }
 
 /// <summary>Maçlarım, davetlerim ve başvurularım listelerindeki maç özeti (hepsi aynı şekil).</summary>
 public sealed record MyMatchSummary(
-    Guid Id, DateTimeOffset StartsAt, string VenueName, string DistrictName, string Organizer, MatchState State, int MissingPlayers);
+    Guid Id, DateTimeOffset StartsAt, string VenueName, string DistrictName, string Organizer, MatchState State, int MissingPlayers,
+    SquadBadge? Squad = null);
 
 /// <summary><see cref="PendingApplications"/> (Dilim 14): organizatörsem maçıma gelen, cevabımı bekleyen başvurular.</summary>
 public sealed record MyMatchItem(MyMatchKind Kind, MyMatchSummary Match, Attendance? MyAttendance, int PendingApplications = 0);
@@ -84,7 +85,9 @@ public sealed record DeletionPreview(
     IReadOnlyList<DeletionMatch> LeftMatches,
     int WithdrawnApplications,
     int DeclinedInvitations,
-    int PlayedMatches);
+    int PlayedMatches,
+    IReadOnlyList<DeletionMatch>? HandedOverMatches = null,
+    IReadOnlyList<string>? CaptainOf = null);
 
 public sealed class MeClient(HttpClient http)
 {

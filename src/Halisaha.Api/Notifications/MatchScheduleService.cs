@@ -3,8 +3,8 @@ using Halisaha.Application.Commands.Matches;
 namespace Halisaha.Api.Notifications;
 
 /// <summary>
-/// Saati gelen işler (Dilim 35): haftalık maçın yenisini açar ve yaklaşan maçları hatırlatır. Açılışta bir kez, sonra 10 dakikada bir;
-/// gecikme en çok bir tur. İkisi ayrı dener: birinin hatası ötekini durdurmaz, uygulamayı da. <c>Matches:Schedule:Enabled=false</c>
+/// Saati gelen işler (Dilim 35): haftalık maçın yenisini açar ve yaklaşan maçları hatırlatır; takım maçında kadroyu seçmeyi de (Karar 42). Açılışta bir kez, sonra 10 dakikada bir;
+/// gecikme en çok bir tur. Her biri ayrı dener: birinin hatası ötekini durdurmaz, uygulamayı da. <c>Matches:Schedule:Enabled=false</c>
 /// kapatır (testler kendi saatleriyle paylaşılan veritabanında maç açmasın diye; handler'lar testte doğrudan çağrılır).
 /// </summary>
 public sealed class MatchScheduleService(IServiceScopeFactory scopes, ILogger<MatchScheduleService> logger) : BackgroundService
@@ -26,6 +26,8 @@ public sealed class MatchScheduleService(IServiceScopeFactory scopes, ILogger<Ma
     public async Task RunOnceAsync(CancellationToken cancellationToken)
     {
         await TryAsync<OpenWeeklyMatchesHandler>(h => h.HandleAsync(cancellationToken), "Opened {Count} weekly matches.");
+        await TryAsync<Halisaha.Application.Commands.Squads.SendRosterRemindersHandler>(
+            h => h.HandleAsync(cancellationToken), "Reminded the managers of {Count} team matches to choose the roster.");
         await TryAsync<SendMatchRemindersHandler>(h => h.HandleAsync(cancellationToken), "Sent reminders for {Count} matches.");
     }
 
@@ -38,7 +40,7 @@ public sealed class MatchScheduleService(IServiceScopeFactory scopes, ILogger<Ma
             var count = await run(scope.ServiceProvider.GetRequiredService<THandler>());
             if (count > 0)
             {
-#pragma warning disable CA2254 // iki sabit metin, yukarıda
+#pragma warning disable CA2254 // sabit metinler, yukarıda
                 logger.LogInformation(message, count);
 #pragma warning restore CA2254
             }
