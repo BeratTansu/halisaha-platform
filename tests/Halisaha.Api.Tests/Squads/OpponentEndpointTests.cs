@@ -173,7 +173,9 @@ public sealed class OpponentEndpointTests(ApiFixture fixture) : IAsyncLifetime
         var results = await Task.WhenAll(new[] { one, two }.Select(o => _s.SendAsync("POST", $"/api/squad-offers/{o}/accept", _kaan.Token)));
 
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.Conflict], results.Select(r => r.StatusCode).Order());
-        Assert.Equal(2, await _s.Scene.QueryAsync(c => c.Matches.CountAsync(m => m.PairingId != null && m.StartsAt == c.Matches.Single(x => x.Id == ready).StartsAt)));
+        // Takımlarla sayılır, saatle değil: ortak veritabanında başka testin aynı saniyeye denk gelen maçları da var.
+        Guid?[] squads = [_yurt, _bucak, third];
+        Assert.Equal(2, await _s.Scene.QueryAsync(c => c.Matches.CountAsync(m => m.PairingId != null && squads.Contains(m.SquadId))));
         var pairing = await PairingAsync(ready, _kaan.Token);
         Assert.Equal((true, true), (pairing.GetProperty("weBook").GetBoolean(), pairing.GetProperty("venueIsBooked").GetBoolean()));
         var loser = results[0].StatusCode == HttpStatusCode.OK ? _selin.Token : _ahmet.Token;
