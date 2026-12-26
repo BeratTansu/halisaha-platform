@@ -44,10 +44,53 @@ public sealed class PublicAndEditMatchEndpointTests(ApiFixture fixture) : IAsync
         // Alan listesi birebir: yeni bir alan buraya bilerek eklenmeli. Kişi, kadro, açıklama ve telefon yok.
         Assert.Equal(["type", "state", "startsAt", "capacity", "teamSize", "missingPlayers", "pricePerPlayer", "venue"], match.EnumerateObject().Select(p => p.Name));
         Assert.Equal(["name", "address", "district", "province", "latitude", "longitude", "features"], match.GetProperty("venue").EnumerateObject().Select(p => p.Name));
-        foreach (var secret in new[] { "Ahmetcan", "Mertcan", "Yılmazoğlu", "555", _ahmet.Id.ToString(), _mert.Id.ToString() })
+        // Numaranın tamamı aranır: rastgele saha adında "555" kendiliğinden geçebiliyor.
+        foreach (var secret in new[] { "Ahmetcan", "Mertcan", "Yılmazoğlu", Phone, "111 22 33", _ahmet.Id.ToString(), _mert.Id.ToString() })
         {
             Assert.DoesNotContain(secret, System.Text.RegularExpressions.Regex.Unescape(text), StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    /// <summary>Misafirin araması: üyenin gördüğü maç, ama kimin açtığı, arkadaşlar, rozet ve takım yok.</summary>
+    [Fact]
+    public async Task AGuestSearchesByDistrict_AndTheCardsCarryNoPerson()
+    {
+        // Kendi ilçesi: ortak ilçede öteki testlerin maçları ilk sayfayı doldurabiliyor.
+        var districtId = await _scene.QueryAsync(async c =>
+        {
+            var used = c.Venues.Select(v => v.DistrictId);
+            var free = await c.Districts.Where(d => !used.Contains(d.Id)).OrderBy(d => d.Id).Select(d => d.Id).FirstAsync();
+            await c.Matches.Where(m => m.Id == _matchId).Select(m => m.Venue!).ExecuteUpdateAsync(s => s.SetProperty(v => v.DistrictId, free));
+            return free;
+        });
+
+        var response = await _scene.SendAsync("POST", "/api/public/matches/search", null, new { districtId });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var text = await response.Content.ReadAsStringAsync();
+        var card = JsonDocument.Parse(text).RootElement.GetProperty("items").EnumerateArray().Single();
+        Assert.Equal(_matchId, card.GetProperty("id").GetGuid());
+
+        // Alan listesi birebir: takım adı serbest metin olduğu için o da yok.
+        Assert.Equal(["id", "type", "startsAt", "capacity", "teamSize", "missingPlayers", "venue", "distanceKm", "pricePerPlayer", "tempo"], card.EnumerateObject().Select(p => p.Name));
+        foreach (var secret in new[] { "Ahmetcan", "Mertcan", _ahmet.Id.ToString(), _mert.Id.ToString() })
+        {
+            Assert.DoesNotContain(secret, System.Text.RegularExpressions.Regex.Unescape(text), StringComparison.OrdinalIgnoreCase);
+        }
+
+        await MatchScenario.AssertProblemAsync(await _scene.SendAsync("POST", "/api/public/matches/search", null, new { }), HttpStatusCode.BadRequest, "match.search_area_required");
+        await MatchScenario.AssertProblemAsync(await _scene.SendAsync("POST", "/api/matches/search", null, new { districtId }), HttpStatusCode.Unauthorized, "auth.unauthenticated");
+    }
+
+    [Fact]
+    public async Task TheGuestEndpoints_ShareAnIpQuota()
+    {
+        await using var factory = fixture.CreateFactory(builder => builder.UseSetting("RateLimiting:PublicMatch:PermitLimit", "1"));
+        using var client = factory.CreateClient();
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/public/matches/{_matchId}")).StatusCode);
+        using var body = System.Net.Http.Json.JsonContent.Create(new { districtId = 1 });
+        await MatchScenario.AssertProblemAsync(await client.PostAsync("/api/public/matches/search", body), HttpStatusCode.TooManyRequests, "system.rate_limited");
     }
 
     [Fact]

@@ -5,6 +5,7 @@ using Halisaha.Api.Tests.Fixtures;
 using Halisaha.Application.Abstractions.Identity;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Halisaha.Api.Tests.Web;
@@ -46,6 +47,35 @@ public sealed partial class WebHostingTests(ApiFixture fixture) : IAsyncLifetime
         var html = await response.Content.ReadAsStringAsync();
         Assert.Contains("<html lang=\"tr\">", html, StringComparison.Ordinal);
         Assert.Contains("<title>Topçu Lazım</title>", html, StringComparison.Ordinal);
+    }
+
+    /// <summary>WhatsApp kartı: gün, saat, eksik, saha. Kişi yok; bağlantıda belirteç varsa karta yazılmaz.</summary>
+    [Fact]
+    public async Task ASharedMatch_HasItsOwnCard_AndTheRestHaveTheGeneralOne()
+    {
+        await using var scene = new MatchScenario(fixture);
+        var ahmet = await scene.RegisterAsync("Ahmetcan", "Yılmazoğlu");
+        var matchId = await scene.CreateMatchAsync(ahmet.Token, teamSize: 3);
+        await scene.QueryAsync(c => c.Matches.Where(m => m.Id == matchId).Select(m => m.Venue!)
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.Name, "A\"><script>x</script>" + matchId)));
+        await scene.QueryAsync(c => c.Matches.Where(m => m.Id == matchId)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.StartsAt, new DateTimeOffset(2030, 1, 1, 21, 30, 0, TimeSpan.Zero))));
+
+        var html = await _client.GetStringAsync($"/matches/{matchId}");
+
+        Assert.Equal("Çar 2 Oca 00:30, 5 kişi lazım", Card(html, "title")); // Türkiye saatiyle ertesi gün
+        Assert.Contains("3 kişilik takımlar", Card(html, "description"), StringComparison.Ordinal);
+        Assert.DoesNotContain("<script>x", html, StringComparison.Ordinal); // saha adı etiketten çıkamaz
+        Assert.DoesNotContain("Ahmetcan", WebUtility.HtmlDecode(html), StringComparison.Ordinal);
+        Assert.StartsWith("http", Card(html, "image"), StringComparison.Ordinal); // WhatsApp göreli adresi okumaz
+        Assert.Equal("image/png", (await _client.GetAsync("/img/share.png")).Content.Headers.ContentType?.MediaType);
+
+        foreach (var url in new[] { "/", $"/matches/{Guid.NewGuid()}", "/t/gizli-belirtec" })
+        {
+            var general = await _client.GetStringAsync(url);
+            Assert.Equal("Topçu Lazım", Card(general, "title"));
+            Assert.DoesNotContain("gizli-belirtec", general, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -112,6 +142,9 @@ public sealed partial class WebHostingTests(ApiFixture fixture) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
     }
+
+    private static string Card(string html, string property) =>
+        WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Match(html, $"property=\"og:{property}\" content=\"([^\"]*)\"").Groups[1].Value);
 
     [GeneratedRegex("<script src=\"(?<src>_framework/blazor\\.webassembly[^\"]*\\.js)\"")]
     private static partial Regex ScriptSource();

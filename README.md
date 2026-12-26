@@ -9,6 +9,7 @@ Burdur Mehmet Akif Ersoy Üniversitesi, Yazılım Mühendisliği bitirme projesi
 
 ## Neler var
 
+- Giriş yapmadan maç arama ve maça bakma; hesap ancak katılmak ya da maç açmak isteyince istenir (kişi adı misafire gelmez)
 - Maç açma ve düzenleme (saha, saat, ücret; kadro haber alır), başvuru, davet, kadro, +1 misafir
 - E-posta ya da Google ile kısa kayıt; pozisyon ilk başvuruda sorulur. Paylaşılan maç girişsiz açılır (saat, saha, eksik sayısı; kişi
   bilgisi yok)

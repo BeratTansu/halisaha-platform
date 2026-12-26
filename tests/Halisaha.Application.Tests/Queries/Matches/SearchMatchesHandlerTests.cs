@@ -65,6 +65,17 @@ public class SearchMatchesHandlerTests
         Assert.Null(_matches.ReceivedCriteria);
     }
 
+    [Fact]
+    public async Task AGuest_GivesTheAreaHimself_AndNothingPersonalIsAsked()
+    {
+        await HandleAsync(Query() with { ActorId = null, DistrictId = 7 });
+        Assert.Equal((new InDistrict(7), Guid.Empty), (_matches.ReceivedCriteria!.Area, _matches.ReceivedCriteria.ViewerId));
+
+        var exception = await Assert.ThrowsAsync<DomainException>(() => HandleAsync(Query() with { ActorId = null }));
+        Assert.Equal("match.search_area_required", exception.Code);
+        Assert.Null(_users.ReceivedUserId);
+    }
+
     // ---- şekil ----
 
     public static TheoryData<SearchMatchesQuery, string> BadShapes => new()

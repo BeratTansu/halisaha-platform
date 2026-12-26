@@ -39,6 +39,10 @@
     [Parameter]
     public EventCallback<int?> DistrictIdChanged { get; set; }
 
+    /// <summary>Seçilen ilçe adıyla; boşaltınca çağrılmaz.</summary>
+    [Parameter]
+    public EventCallback<LocationOption> OnPicked { get; set; }
+
     [Parameter]
     public string? Error { get; set; }
 
@@ -71,7 +75,14 @@
         }
     }
 
-    private Task DistrictChangedAsync(ChangeEventArgs e) => DistrictIdChanged.InvokeAsync(Number(e));
+    private async Task DistrictChangedAsync(ChangeEventArgs e)
+    {
+        await DistrictIdChanged.InvokeAsync(Number(e));
+        if (districts.FirstOrDefault(d => d.Id == Number(e)) is { } picked)
+        {
+            await OnPicked.InvokeAsync(picked);
+        }
+    }
 
     private static int? Number(ChangeEventArgs e) => int.TryParse(e.Value?.ToString(), out var id) ? id : null;
 }

@@ -28,11 +28,11 @@ public sealed class DeviceStartTests : PageTestContext
     }
 
     [Fact]
-    public void WithoutASession_AppAndSignOut_LandAtLogin_ButALinkKeepsItsPage()
+    public void WithoutASession_AppAndSignOut_LandAtHomeAsAGuest_ButALinkKeepsItsPage()
     {
         Services.AddSingleton<IRefreshTokenVault>(new FakeVault());
         var home = Render<Home>(); // çıkış yapan da buraya gelir
-        Assert.Equal("/login", CurrentPath);
+        Assert.Equal("/home", CurrentPath);
         Assert.Empty(home.FindAll(".landing-brand"));
 
         Navigation.NavigateTo("/t/abc");

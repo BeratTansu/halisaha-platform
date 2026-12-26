@@ -23,6 +23,8 @@ oyuncu bulma, takım dengeleme ve ilan çözümleme. .NET 10, ASP.NET Core Web A
 - Ekranlar `Halisaha.Ui`'da; onu tarayıcıda `Halisaha.Web`, Android'de `Halisaha.Mobile` açar. Üçü de API projelerine referans vermez, iş
   kuralı taşımaz. Cihaza göre değişen her şey (`IRefreshTokenVault`, `ILinkSharer`, `IDeviceLocation`, `SiteAddress`) `Device/` ve `Session/`'daki
   arayüzden geçer; paylaşılan adres `NavigationManager`'dan alınmaz, telefonda o uygulamanın iç adresidir.
+- Misafir (girişsiz) hangi sayfada ne görür: yalnızca `Layout/GuestPages.cs`; orada adı geçmeyen sayfa kapalıdır. Verisi `/api/public/…`'ten
+  gelir, cevabı ayrı tiptir ve kişi bilgisi, takım adı, açıklama taşımaz.
 - `Halisaha.Mobile` `Halisaha.slnx`'te değildir (Android araçları ister): kendi CI işi var, anlatımı `docs/mobile.md`.
 - Kullanıcının gördüğü ad `Brand` (Web) ve `ProductName` (mailler) sabitlerinden gelir; metne elle yazılmaz.
 - Handler'lar somut sınıftır; MediatR ve AutoMapper yok. Yeni soyutlama ancak ikinci gerçek kullanımda.

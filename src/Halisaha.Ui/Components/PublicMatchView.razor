@@ -1,10 +1,21 @@
 @implements IDisposable
 @inject MatchClient Matches
+@inject NavigationManager Navigation
 
 @* Paylaşılan maçın girişsiz hâli (Dilim 37): ne zaman, nerede, kaç kişi eksik. Kişi adı, kadro, açıklama ve telefon sunucudan gelmez. *@
+@if (Navigation.Uri.Contains("from=search", StringComparison.Ordinal))
+{
+    <BackLink />
+}
+else
+{
+    @* Paylaşılan bağlantıyla gelenin geçmişinde dönecek sayfa yok. *@
+    <BackLink Href="/search" Text="Öteki maçlar" />
+}
+
 @if (notFound)
 {
-    <EmptyState Title="Bu maç bulunamadı." Text="Silinmiş ya da link hatalı olabilir." ActionText="Ana sayfa" ActionHref="/" />
+    <EmptyState Title="Bu maç bulunamadı." Text="Silinmiş ya da link hatalı olabilir." ActionText="Maç ara" ActionHref="/search" />
 }
 else if (problem is not null)
 {
@@ -16,7 +27,6 @@ else if (match is null)
 }
 else
 {
-    <p class="wordmark"><a href="/">@Brand.Name</a></p>
     <div class="match-page public" data-public-match>
     <header class="match-head">
         <h1 class="match-title"><When StartsAt="match.StartsAt" /></h1>
@@ -30,8 +40,7 @@ else
             <p class="viewer-count" data-count><b>@(match.MissingPlayers > 0 ? $"{match.MissingPlayers} kişi lazım" : "Kadro tamam")</b><span>@(match.Capacity - match.MissingPlayers) kişi hazır</span></p>
         }
         <p class="viewer-text">@Invitation</p>
-        <a class="button primary wide" data-join href="@($"/register?returnUrl={Uri.EscapeDataString(Here)}")">Kayıt ol</a>
-        <a class="button secondary wide" data-sign-in href="@LoginAddress.For(Here)">Hesabım var, giriş yap</a>
+        <GuestActions ReturnUrl="@Here" />
         <p class="hint">Kadroyu ve organizatörü giriş yapınca görürsün.</p>
     </section>
     <aside class="match-info" aria-label="Maç bilgisi">

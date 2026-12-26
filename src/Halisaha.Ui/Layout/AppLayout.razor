@@ -7,9 +7,9 @@
 @inject ILiveConnection Live
 @inject ChatClient ChatApi
 
-@* Giriş gerektiren sayfaların çerçevesi (Dilim 12, karar 2): içerik ve alttaki sekmeler (beş). Oturum yoksa sayfa
-   çizilmez, giriş sayfasına bu sayfanın adresiyle gidilir (karar 3B). Bu yalnızca arayüz: veriyi koruyan API'nin
-   fallback policy'si, buradaki kontrol değil. *@
+@* Oyuncu sayfalarının çerçevesi (Dilim 12, karar 2): içerik ve alttaki sekmeler (beş). Misafir aynı çerçevede gezer: açık sayfalar
+   içeriğiyle, hesap isteyen sekmeler nedeniyle açılır (GuestPages); gerisi giriş sayfasına bu sayfanın adresiyle gider (karar 3B). Bu
+   yalnızca arayüz: veriyi koruyan API'nin fallback policy'si, buradaki kontrol değil. *@
 
 @if (Tokens.IsSignedIn && Tokens.IsAdmin)
 {
@@ -21,10 +21,17 @@
         </div>
     }
 }
-else if (Tokens.IsSignedIn)
+else if (Tokens.IsSignedIn || GuestPages.IsOpen(Path) || Gate is not null)
 {
     <div class="app">
-        @Body
+        @if (Tokens.IsSignedIn || Gate is null)
+        {
+            @Body
+        }
+        else
+        {
+            <GuestGate Path="@Path" Text="Gate" />
+        }
     </div>
 
     @* Tek menü, iki yer (yalnızca CSS): dar ekranda sekmeler altta, ad ve zil üstte; geniş ekranda hepsi üst şeritte. *@
@@ -40,24 +47,24 @@ else if (Tokens.IsSignedIn)
     </nav>
     @* Dilim 21 (21-8 A): zil ve okunmamış sayısı. Sayı yoksa rozet hiç çizilmez. *@
     <div class="top-links">
+    @if (!Tokens.IsSignedIn)
+    {
+        <a data-guest-sign-in href="@LoginAddress.For("/" + Path)">Giriş yap</a>
+    }
+    else
+    {
     @* Dilim 26: bana gelen açık arkadaşlık isteği sayısıyla. *@
     <NavLink data-friends href="/friends" Match="NavLinkMatch.Prefix" aria-label="@FriendsLabel"><span class="bell"><Icon Name="users" />@if (Badge.FriendRequests > 0) {<span class="bell-count" aria-hidden="true">@NotificationText.Count(Badge.FriendRequests)</span>}</span><span class="bell-text">Arkadaşlar</span></NavLink>
     <NavLink data-bell href="/notifications" Match="NavLinkMatch.All" class="@BellClass" aria-label="@BellLabel"><span class="bell"><Icon Name="bell" />@if (Badge.Unread + Badge.Messages > 0) {<span class="bell-count" aria-hidden="true">@NotificationText.Count(Badge.Unread + Badge.Messages)</span>}</span><span class="bell-text">Bildirimler</span></NavLink>
+    }
     </div>
     </header>
 }
 
-else if (IsPublic)
-{
-    @* Dilim 37: paylaşılan maç, sekmesiz. *@
-    <div class="app">
-        @Body
-    </div>
-}
-
 @code {
-    // Girişsiz açılan tek oyuncu sayfası: /matches/{id}. Altındaki sayfalar (sohbet, yönet, puan) giriş ister.
-    private bool IsPublic => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/').Split('/') is ["matches", var id] && Guid.TryParse(id, out _);
+    private string Path => Navigation.ToBaseRelativePath(Navigation.Uri);
+
+    private GuestGateText? Gate => GuestPages.GateOf(Path);
 
     // Dakikada bir (21-7 A): bildirim en geç bir dakika ya da bir sayfa değişimi sonra görünür. Mesajın sayısı canlı bağlantıyla hemen (Dilim 33).
     private static readonly TimeSpan PollEvery = TimeSpan.FromMinutes(1);
@@ -86,7 +93,6 @@ else if (IsPublic)
         Navigation.LocationChanged += OnLocationChanged;
         Live.ChatChanged += OnChatChanged;
         Live.Opened += ReportDelivered;
-        SendAwayIfSignedOut();
         if (Tokens.IsSignedIn && !Tokens.IsAdmin)
         {
             Live.Start();
@@ -98,6 +104,9 @@ else if (IsPublic)
             _ = PollAsync();
         }
     }
+
+    // Adres değişiminde değil burada: misafir giriş sayfasına giderken bu çerçeve bir an daha yaşar ve orayı kapalı sayfa sanardı.
+    protected override void OnParametersSet() => SendAwayIfSignedOut();
 
     // Yöneticinin oyuncu çerçevesinde açabildiği tek sayfa: parola değiştir (Profil'e ve sekmelere gitmez).
     private bool IsAdminAllowed => Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0] == "me/password";
@@ -207,7 +216,16 @@ else if (IsPublic)
     // Çıkış ya da başka sekmede biten oturum: çerçeve kendini kapatır.
     private void OnTokensChanged() => _ = InvokeAsync(() =>
     {
-        SendAwayIfSignedOut();
+        // Oturumu biten misafir sayılıp aynı sayfada kalmaz: ekranda eski hesabın bilgisi durabilir.
+        if (!Tokens.IsSignedIn && !Path.StartsWith("matches/", StringComparison.Ordinal))
+        {
+            GoToSignIn();
+        }
+        else
+        {
+            SendAwayIfSignedOut();
+        }
+
         StateHasChanged();
     });
 
@@ -215,17 +233,18 @@ else if (IsPublic)
     {
         if (!Tokens.IsSignedIn)
         {
-            if (IsPublic)
+            if (!GuestPages.IsOpen(Path) && Gate is null)
             {
-                return;
+                GoToSignIn();
             }
 
-            Navigation.NavigateTo(LoginAddress.For("/" + Navigation.ToBaseRelativePath(Navigation.Uri)), replace: true);
             return;
         }
 
         SendAwayIfAdmin();
     }
+
+    private void GoToSignIn() => Navigation.NavigateTo(LoginAddress.For("/" + Path), replace: true);
 
     // Dilim 26 Parti 2 (admin alanı A): yalnızca kolaylık; oyuncu uçlarını API profil sorusuyla zaten kapatıyor.
     private void SendAwayIfAdmin()
