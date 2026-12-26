@@ -20,6 +20,9 @@ public class Squad : INotificationSource
     public const int MaxMemberships = 10;
     public const int MaxCaptaincies = 3;
 
+    /// <summary>"Topçu arıyoruz" ilanı bu kadar açık kalır (Karar 42, Paket 3).</summary>
+    public static readonly TimeSpan PlayerAdLifetime = TimeSpan.FromDays(30);
+
     private readonly List<SquadMember> _members = [];
     private readonly List<SquadRemoval> _removals = [];
     private readonly List<Notification> _notifications = [];
@@ -44,6 +47,11 @@ public class Squad : INotificationSource
 
     /// <summary>"Bize maç teklif et" bağlantısının kodu (Karar 42, Paket 2); boşsa bağlantı kapalı. Yenilenince eskisi çalışmaz.</summary>
     public Guid? OfferCode { get; private set; }
+
+    /// <summary>"Topçu arıyoruz" ilanı: aranan mevkiler ve son günü. Kapalıysa ikisi de boş; bütün takımlar kapalı başlar.</summary>
+    public PositionSet? WantedPositions { get; private set; }
+
+    public DateTimeOffset? WantedUntil { get; private set; }
 
     public bool IsClosed => ClosedAt is not null;
     public bool IsFull => _members.Count >= MaxMembers;
@@ -108,6 +116,32 @@ public class Squad : INotificationSource
     {
         EnsureManager(actorId);
         return OfferCode = open ? Guid.NewGuid() : null;
+    }
+
+    public bool SeeksPlayersAt(DateTimeOffset now) => !IsClosed && now < WantedUntil;
+
+    /// <summary>İlanı açar ya da yeniler: mevkiler değişir, süre baştan başlar.</summary>
+    public void SeekPlayers(Guid actorId, PositionSet positions, DateTimeOffset now)
+    {
+        if (positions == PositionSet.None || (positions & ~PositionSet.Any) != 0)
+        {
+            throw DomainException.Validation("squad.invalid_positions", "Choose at least one position.");
+        }
+
+        EnsureManager(actorId);
+        if (IsFull)
+        {
+            throw SquadErrors.Full();
+        }
+
+        (WantedPositions, WantedUntil) = (positions, now + PlayerAdLifetime);
+    }
+
+    /// <summary>İlanı kapatır; bekleyen başvurular durur, cevaplanabilir.</summary>
+    public void StopSeekingPlayers(Guid actorId)
+    {
+        EnsureManager(actorId);
+        (WantedPositions, WantedUntil) = (null, null);
     }
 
     /// <summary>Bağlantıyla katılır; kaptan ve yardımcılar haber alır. Zaten üyeyse <c>false</c> (bağlantıya ikinci dokunuş).</summary>
@@ -343,6 +377,10 @@ public class Squad : INotificationSource
 
         EnsureCanJoinAnother(memberships);
         _members.Add(new SquadMember(Id, playerId, SquadRole.Player, now));
+        if (IsFull)
+        {
+            (WantedPositions, WantedUntil) = (null, null); // dolunca ilan kapanır; sonra yer açılsa da kendiliğinden açılmaz
+        }
     }
 
     private void Describe(string? name, int districtId, JerseyColor color, Tempo? tempo)
@@ -373,7 +411,7 @@ public class Squad : INotificationSource
         (Name, DistrictId, Color, Tempo) = (cleaned, districtId, color, tempo);
     }
 
-    private static void EnsureCanJoinAnother(int memberships)
+    internal static void EnsureCanJoinAnother(int memberships)
     {
         if (memberships >= MaxMemberships)
         {

@@ -64,6 +64,15 @@ public sealed class FakeSquadRepository(CallLog? log = null) : ISquadRepository
     public Task DeleteEndedInvitationsAsync(Guid squadId, Guid playerId, DateTimeOffset now, CancellationToken cancellationToken) => Task.CompletedTask;
     public Task DeleteOffersAsync(Guid squadId, CancellationToken cancellationToken) => Task.CompletedTask;
 
+    public Task<IReadOnlyList<SquadApplication>> ListApplicationsAsync(Guid squadId, Guid playerId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<SquadApplication>>([]);
+
+    public Task<SquadApplication?> GetApplicationAsync(Guid applicationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public Task<int> CountPendingApplicationsAsync(Guid playerId, DateTimeOffset now, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public Task<int> DeleteEndedApplicationsAsync(Guid? squadId, Guid? playerId, DateTimeOffset now, CancellationToken cancellationToken) => Task.FromResult(0);
+    public Task DeleteApplicationsAsync(Guid squadId, Guid playerId, CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task<bool> HasPlayedSinceAsync(Guid squadId, Guid playerId, DateTimeOffset since, CancellationToken cancellationToken) => Task.FromResult(false);
+
     public Task<SquadAnswer?> GetAnswerAsync(Guid matchId, Guid playerId, CancellationToken cancellationToken) =>
         Task.FromResult(Answers.SingleOrDefault(a => a.MatchId == matchId && a.PlayerId == playerId));
 
@@ -90,6 +99,8 @@ public sealed class FakeSquadRepository(CallLog? log = null) : ISquadRepository
     public void Add(SquadLink link) { }
     public void Add(SquadInvitation invitation) => Invitations.Add(invitation);
     public void Add(SquadAnswer answer) => Answers.Add(answer);
+    public void Add(SquadApplication application) => throw new NotSupportedException();
+    public void Remove(SquadApplication application) => throw new NotSupportedException();
     public void Add(SquadReport report) => Reports.Add(report);
     public void Remove(SquadInvitation invitation) => Invitations.Remove(invitation);
 
@@ -101,6 +112,9 @@ internal sealed class FakeSquadQueries : ISquadQueries
 {
     public Task<Guid?> GetLinkSquadIdAsync(Guid linkId, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<Guid?> GetInvitationSquadIdAsync(Guid invitationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public Task<(Guid SquadId, Guid PlayerId)?> GetApplicationEndsAsync(Guid applicationId, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public Task<IReadOnlyList<SeekingSquadResult>> SearchSeekingAsync(int districtId, Guid viewerId, DateTimeOffset now, int limit, CancellationToken cancellationToken) => throw new NotSupportedException();
+    public Task<SquadApplicationsRow> GetApplicationsAsync(Guid squadId, DateTimeOffset now, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<IReadOnlyList<MySquadResult>> ListMineAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<IReadOnlyList<MySquadInvitationResult>> ListMyInvitationsAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken) => throw new NotSupportedException();
     public Task<SquadDetailResult?> GetAsync(Guid squadId, Guid viewerId, DateTimeOffset now, CancellationToken cancellationToken) => throw new NotSupportedException();

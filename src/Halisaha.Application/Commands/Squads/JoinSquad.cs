@@ -69,13 +69,14 @@ public sealed class JoinSquadByLinkHandler(SquadSteps steps, ISquadRepository sq
             var joined = squad.JoinByLink(
                 link, command.ActorId, (await squads.CountOfAsync(command.ActorId, ct)).Memberships,
                 !squad.IsClosed && await squads.IsBlockedWithAnyAsync(command.ActorId, squad.Managers, ct), now);
+            await squads.DeleteApplicationsAsync(squad.Id, command.ActorId, ct); // artık üye: başvurusu cevap beklemez
             result = new JoinSquadResult(squad.Id, squad.Name, !joined);
         }, cancellationToken);
         return result;
     }
 }
 
-/// <summary>Kişisel davet: arkadaşın ya da birlikte oynadığın biri Id'siyle, başkası verdiği oyuncu koduyla (maç davetindeki iki yol).</summary>
+/// <summary>Kişisel davet: arkadaşın, birlikte oynadığın ya da son 14 günde takımın maçında oynayan biri Id'siyle, başkası verdiği oyuncu koduyla (maç davetindeki iki yol).</summary>
 public sealed record InviteToSquadCommand(Guid ActorId, Guid SquadId, Guid? PlayerId, string? PlayerCode);
 
 /// <summary>
@@ -83,20 +84,29 @@ public sealed record InviteToSquadCommand(Guid ActorId, Guid SquadId, Guid? Play
 /// <c>squad.already_member</c>, <c>squad.invitation_pending</c>, <c>squad.invitation_unavailable</c>, <c>squad.full</c>.
 /// </summary>
 public sealed class InviteToSquadHandler(
-    SquadSteps steps, ISquadRepository squads, IUserQueries users, IFriendQueries friends, ITeammateQueries teammates)
+    SquadSteps steps, ISquadRepository squads, IUserQueries users, IFriendQueries friends, ITeammateQueries teammates, TimeProvider timeProvider)
 {
-    public async Task<Guid> HandleAsync(InviteToSquadCommand command, CancellationToken cancellationToken)
+    /// <returns>Davetin Id'si; kişi zaten başvurmuşsa <c>null</c>: iki taraf da istiyor, doğrudan girdi.</returns>
+    public async Task<Guid?> HandleAsync(InviteToSquadCommand command, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(command);
         var playerId = await ResolveAsync(command, cancellationToken);
-        var id = Guid.Empty;
+        Guid? id = null;
         await steps.RunAsync(command.ActorId, command.SquadId, [playerId], PlayerErrors.NotFound, async (squad, now, ct) =>
         {
             squad.EnsureManager(command.ActorId);
+            var blocked = await squads.IsBlockedWithAnyAsync(playerId, squad.Managers, ct);
+            var application = (await squads.ListApplicationsAsync(squad.Id, playerId, ct)).SingleOrDefault(a => a.IsOpenAt(now));
+            if (application is not null && !blocked)
+            {
+                application.Accept(squad, command.ActorId, (await squads.CountOfAsync(playerId, ct)).Memberships, blocked: false, now);
+                squads.Remove(application);
+                return;
+            }
+
             await squads.DeleteEndedInvitationsAsync(squad.Id, playerId, now, ct);
             var invitation = SquadInvitation.Send(
-                squad, command.ActorId, playerId, await squads.ListInvitationsAsync(squad.Id, playerId, ct),
-                await squads.IsBlockedWithAnyAsync(playerId, squad.Managers, ct), now);
+                squad, command.ActorId, playerId, await squads.ListInvitationsAsync(squad.Id, playerId, ct), blocked, now);
             squads.Add(invitation);
             id = invitation.Id;
         }, cancellationToken);
@@ -111,6 +121,8 @@ public sealed class InviteToSquadHandler(
             return playerId == command.ActorId
                    || await friends.AreFriendsAsync(command.ActorId, playerId, cancellationToken)
                    || await teammates.PlayedTogetherAsync(command.ActorId, playerId, cancellationToken)
+                   || await squads.HasPlayedSinceAsync(
+                       command.SquadId, playerId, timeProvider.GetUtcNow() - SquadApplication.AfterMatch, cancellationToken)
                 ? playerId
                 : throw InvitationErrors.NotTeammate();
         }
@@ -168,6 +180,7 @@ public sealed class AnswerSquadInvitationHandler(SquadSteps steps, ISquadReposit
                 squad, command.ActorId, (await squads.CountOfAsync(command.ActorId, ct)).Memberships,
                 !squad.IsClosed && await squads.IsBlockedWithAnyAsync(command.ActorId, squad.Managers, ct), now);
             squads.Remove(invitation);
+            await squads.DeleteApplicationsAsync(squad.Id, command.ActorId, ct);
         }, cancellationToken);
     }
 }

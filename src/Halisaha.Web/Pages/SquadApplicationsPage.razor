@@ -1,0 +1,189 @@
+@page "/teams/{SquadId:guid}/applications"
+@layout AppLayout
+@implements IDisposable
+@inject SquadClient SquadApi
+@inject TimeProvider Clock
+
+<PageTitle>Topçu arıyoruz · @Brand.Name</PageTitle>
+
+@* "Topçu arıyoruz" (Karar 42, Paket 3), yalnızca kaptana ve yardımcılara: ilan, başvurular ve geçenlerde dışarıdan oynayanlar. *@
+<BackLink Href="@($"/teams/{SquadId}")" Text="Takıma dön" />
+<h1>Topçu arıyoruz</h1>
+
+@if (problem is not null)
+{
+    <ErrorBox Message="@problem" OnRetry="LoadAsync" />
+}
+else if (board is null)
+{
+    <LoadingSkeleton Rows="3" />
+}
+else
+{
+    <div aria-live="polite">
+        @if (done is not null)
+        {
+            <p class="notice" role="status">@done</p>
+        }
+        @if (actionProblem is not null)
+        {
+            <ErrorBox Message="@actionProblem" />
+        }
+    </div>
+
+    <div class="home-columns">
+    <section aria-label="İlan">
+        @if (board.Until is { } until && !editing)
+        {
+            <div class="player-ad" data-player-ad>
+                <h2>@SquadText.Seeking(board.Positions)</h2>
+                <p>İlanın son günü @MatchText.ShortDate(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(until, Clock.LocalTimeZone).DateTime)). Takımda @board.FreeSpots boş yer var.</p>
+                <div class="actions">
+                    <button type="button" class="primary" data-edit-ad disabled="@busy" @onclick="Edit">İlanı düzenle</button>
+                    <button type="button" class="secondary strong" data-close-ad disabled="@busy" @onclick='() => RunAsync(() => SquadApi.CloseAdAsync(SquadId, disposed.Token), "İlan kapandı. Bekleyen başvuruları yine cevaplayabilirsin.")'>İlanı kapat</button>
+                </div>
+            </div>
+        }
+        else if (board.FreeSpots == 0)
+        {
+            <p class="card" data-full>Takım dolu (18 üye). Yer açılınca ilan verebilirsin.</p>
+        }
+        else
+        {
+            <div class="card" data-ad-form>
+                <h2>@(editing ? "İlanı düzenle" : "Hangi mevkiye topçu lazım?")</h2>
+                <p class="muted">Takımın 30 gün “Takım bul”da görünür: adı, ilçesi, üye sayısı ve kaptanı. Üyelerin adı görünmez.</p>
+                <div class="want-chips" role="group" aria-label="Aranan mevkiler">
+                    @foreach (var option in SquadText.Positions)
+                    {
+                        <button type="button" data-want="@option" aria-pressed="@(wanted.Contains(option) ? "true" : "false")" @onclick="() => Toggle(option)">@AvailabilityText.Position(option)</button>
+                    }
+                </div>
+                @if (formProblem is not null)
+                {
+                    <p class="form-error" role="alert">@formProblem</p>
+                }
+                <div class="actions">
+                    @if (editing)
+                    {
+                        <button type="button" class="secondary" @onclick="() => editing = false">Vazgeç</button>
+                    }
+                    <button type="button" class="primary" data-publish disabled="@busy" @onclick="PublishAsync">@(editing ? "Kaydet" : "İlanı yayınla")</button>
+                </div>
+            </div>
+        }
+    </section>
+
+    <section aria-labelledby="applications-title">
+        <h2 id="applications-title">@(board.Applications.Count == 0 ? "Başvurular" : $"{board.Applications.Count} başvuru")</h2>
+        @if (board.Applications.Count == 0)
+        {
+            <p class="muted">Cevap bekleyen başvuru yok.</p>
+        }
+        @foreach (var player in board.Applications)
+        {
+            <article class="answer-card" data-applicant="@player.Id" @key="player.Id">
+                <div class="answer-head">
+                    <Avatar Name="@player.DisplayName" Jersey="player.Jersey" />
+                    <div><strong>@player.DisplayName</strong><span class="muted">@SquadText.Player(player.Position, player.Level)</span></div>
+                    @if (player.PlayedWithUs)
+                    {
+                        <span class="badge badge-green">Sizinle oynadı</span>
+                    }
+                </div>
+                <div class="actions">
+                    <button type="button" class="primary" data-take disabled="@busy" @onclick='() => RunAsync(() => SquadApi.AnswerApplicationAsync(SquadId, player.Id, true, disposed.Token), $"{player.DisplayName} artık takımda.")'>Takıma al</button>
+                    <button type="button" class="secondary strong" data-reject disabled="@busy" @onclick='() => RunAsync(() => SquadApi.AnswerApplicationAsync(SquadId, player.Id, false, disposed.Token), "Başvuru reddedildi.")'>Reddet</button>
+                </div>
+            </article>
+        }
+
+        @if (board.Guests.Count > 0)
+        {
+            <h2>Geçenlerde sizinle oynadı</h2>
+            @foreach (var guest in board.Guests)
+            {
+                <div class="todo-row" data-guest="@guest.PlayerId" @key="guest.PlayerId">
+                    <Avatar Name="@guest.DisplayName" Jersey="guest.Jersey" />
+                    <span><strong>@guest.DisplayName</strong><span class="muted">@SquadText.Player(guest.Position, guest.Level)</span></span>
+                    @if (guest.IsInvited)
+                    {
+                        <span class="badge badge-gray">Davet edildi</span>
+                    }
+                    else
+                    {
+                        <button type="button" class="secondary strong" data-invite-guest disabled="@busy" @onclick='() => RunAsync(() => SquadApi.InviteAsync(SquadId, guest.PlayerId, null, disposed.Token), $"{guest.DisplayName} takıma davet edildi.")'>Davet et</button>
+                    }
+                </div>
+            }
+        }
+    </section>
+    </div>
+}
+
+@code {
+    private readonly CancellationTokenSource disposed = new();
+    private readonly HashSet<PositionChoice> wanted = [];
+    private SquadApplications? board;
+    private string? problem;
+    private string? actionProblem;
+    private string? formProblem;
+    private string? done;
+    private bool editing;
+    private bool busy;
+
+    [Parameter]
+    public Guid SquadId { get; set; }
+
+    public void Dispose()
+    {
+        disposed.Cancel();
+        disposed.Dispose();
+    }
+
+    protected override Task OnParametersSetAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        problem = null;
+        var result = await SquadApi.ApplicationsAsync(SquadId, disposed.Token);
+        (board, problem) = (result.Value, result.Value is null ? SquadText.Of(result) : null);
+    }
+
+    private void Edit()
+    {
+        wanted.Clear();
+        wanted.UnionWith(board!.Positions.Contains(PositionChoice.Any) ? SquadText.Positions : board.Positions);
+        (editing, formProblem) = (true, null);
+    }
+
+    private void Toggle(PositionChoice option)
+    {
+        if (!wanted.Remove(option))
+        {
+            wanted.Add(option);
+        }
+    }
+
+    private async Task PublishAsync()
+    {
+        formProblem = wanted.Count == 0 ? "En az bir mevki seç." : null;
+        if (formProblem is not null)
+        {
+            return;
+        }
+
+        await RunAsync(
+            () => SquadApi.OpenAdAsync(SquadId, [.. SquadText.Positions.Where(wanted.Contains)], disposed.Token), "İlan yayında. Başvuru gelince haber veririz.");
+        editing = false;
+    }
+
+    private async Task RunAsync(Func<Task<ApiResult>> command, string sentence)
+    {
+        (busy, done, actionProblem) = (true, null, null);
+        var result = await command();
+        busy = false;
+        (done, actionProblem) = result.Succeeded ? (sentence, null) : ((string?)null, SquadText.Of(result));
+        await LoadAsync();
+    }
+}

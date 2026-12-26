@@ -55,6 +55,9 @@ public enum NotificationType
     MatchChangeRejected = 48,
     ScoreProposed = 49,
     ScoreAgreed = 50,
+    SquadApplicationReceived = 51,
+    SquadApplicationAccepted = 52,
+    SquadApplicationRejected = 53,
 }
 
 /// <summary>

@@ -34,7 +34,7 @@ else if (mine.Squads.Count == 0)
     {
         <SquadInvitationCard @key="invitation.Id" Invitation="invitation" OnAnswered="joined => InvitationAnsweredAsync(invitation, joined)" />
     }
-    <p class="muted">Bir takıma katılmak için kaptanından davet bağlantısını iste.</p>
+    <p class="muted">Bir takıma katılmak için kaptanından davet bağlantısını iste ya da <a href="/search/teams">topçu arayan takımlara bak</a>.</p>
 }
 else
 {
@@ -144,6 +144,13 @@ else
 
         <section aria-labelledby="members-title">
             <h2 id="members-title">Üyeler</h2>
+            @if (squad.CanManage)
+            {
+                <a class="todo-row" data-seek-players href="/teams/@squad.Id/applications">
+                    <span><strong>@(squad.SeeksPlayers ? "Topçu arıyorsunuz" : "Topçu mu lazım?")</strong><span class="muted">@(squad.ApplicationsToAnswer > 0 ? $"{squad.ApplicationsToAnswer} başvuru cevap bekliyor." : squad.SeeksPlayers ? "Henüz başvuru yok." : "İlan ver, takım arayanlar başvursun.")</span></span>
+                    <span class="badge @(squad.ApplicationsToAnswer > 0 ? "badge-solid" : "badge-gray")">@(squad.ApplicationsToAnswer > 0 || squad.SeeksPlayers ? "Bak" : "İlan ver")</span>
+                </a>
+            }
             <ul class="squad-members">
                 @foreach (var member in squad.Members)
                 {

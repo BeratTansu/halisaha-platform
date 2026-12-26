@@ -7,6 +7,34 @@ public static class SquadText
 {
     public static readonly IReadOnlyList<Tempo> Tempos = [Api.Tempo.Casual, Api.Tempo.Balanced, Api.Tempo.Competitive];
 
+    /// <summary>"Topçu arıyoruz"da seçilen ve "Takım bul"da süzülen mevkiler.</summary>
+    public static readonly IReadOnlyList<PositionChoice> Positions =
+        [PositionChoice.Goalkeeper, PositionChoice.Defender, PositionChoice.Midfielder, PositionChoice.Forward];
+
+    /// <summary>Takım kartında: "Kaleci arıyor", "Defans, forvet", "Her mevki".</summary>
+    public static string Wanted(IReadOnlyList<PositionChoice> positions)
+    {
+        ArgumentNullException.ThrowIfNull(positions);
+        return positions.Contains(PositionChoice.Any) ? "Her mevki" : positions.Count == 1 ? $"{List(positions)} arıyor" : List(positions);
+    }
+
+    /// <summary>Kaptanın ilanında: "Kaleci arıyorsunuz", "Defans ve forvet arıyorsunuz", "Her mevkiye topçu arıyorsunuz".</summary>
+    public static string Seeking(IReadOnlyList<PositionChoice> positions)
+    {
+        ArgumentNullException.ThrowIfNull(positions);
+        return positions.Contains(PositionChoice.Any) ? "Her mevkiye topçu arıyorsunuz" : $"{List(positions, " ve ")} arıyorsunuz";
+    }
+
+    /// <summary>"Kaleci, seviye 4"; seviye belli değilse ya da gizliyse yalnızca mevki.</summary>
+    public static string Player(Forms.Position position, int? level) =>
+        Forms.PositionNames.Of(position) + (level is { } known ? $", seviye {known}" : "");
+
+    private static string List(IReadOnlyList<PositionChoice> positions, string last = ", ")
+    {
+        var names = positions.Select((p, i) => i == 0 ? AvailabilityText.Position(p) : AvailabilityText.Position(p).ToLowerInvariant()).ToList();
+        return names.Count < 2 ? string.Concat(names) : string.Join(", ", names.Take(names.Count - 1)) + last + names[^1];
+    }
+
     public static string Tempo(Tempo tempo) => tempo switch
     {
         Api.Tempo.Casual => "Keyfine",
@@ -85,6 +113,12 @@ public static class SquadText
         "match.organizer_cannot_withdraw" => "Bu maçın organizatörüsün. Gelemiyorsan maçı bir yöneticiye devret.",
         "match.full" => "Bu kadar kişiye yer yok.",
         "invitation.not_teammate" => "Bu oyuncuyu yalnızca oyuncu koduyla davet edebilirsin.",
+        "squad.not_seeking_players" => "Bu takım artık topçu aramıyor.",
+        "squad.application_pending" => "Bu takıma zaten başvurdun.",
+        "squad.application_unavailable" => "Bu takıma şu an başvuramazsın.",
+        "squad.application_not_found" => "Bu başvuru artık geçerli değil: geri alınmış, cevaplanmış ya da süresi dolmuş.",
+        "squad.too_many_applications" => "Cevap bekleyen 5 başvurun var. Birini geri al ya da cevabını bekle.",
+        "squad.invalid_positions" => "En az bir mevki seç.",
         "squad_report.already_open" => "Bu takımı zaten bildirdin; inceleniyor.",
         "squad_report.too_many" => "Bugün çok bildirim yaptın. Yarın yeniden dene.",
         "report.note_too_long" => "Not en fazla 280 karakter olabilir.",

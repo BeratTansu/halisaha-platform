@@ -71,6 +71,10 @@ public static class NotificationText
             NotificationType.MatchChangeRejected => "Rakip takım değişiklik önerinizi kabul etmedi",
             NotificationType.ScoreProposed => "Rakip takım skoru yazdı, doğru mu?",
             NotificationType.ScoreAgreed => "Maçın skoru kesinleşti",
+            // Karar 42, Paket 3: takıma başvuru.
+            NotificationType.SquadApplicationReceived => $"{actor} {notification.SquadName} takımına girmek istiyor",
+            NotificationType.SquadApplicationAccepted => $"{notification.SquadName} takımına alındın",
+            NotificationType.SquadApplicationRejected => $"{notification.SquadName} başvurunu kabul etmedi",
             _ => "Maçında bir gelişme var",
         };
     }
@@ -82,18 +86,19 @@ public static class NotificationText
             or NotificationType.FriendRequestAccepted or NotificationType.FriendLinkJoined or NotificationType.VenueSuggestionApproved
             or NotificationType.SquadInvitationAccepted or NotificationType.SquadMemberJoined or NotificationType.SquadCaptaincyReceived
             or NotificationType.SquadDeputyChosen or NotificationType.SquadRosterChosen
-            or NotificationType.OpponentFound or NotificationType.VenueBooked or NotificationType.ScoreAgreed => "ok",
+            or NotificationType.OpponentFound or NotificationType.VenueBooked or NotificationType.ScoreAgreed
+            or NotificationType.SquadApplicationAccepted => "ok",
         NotificationType.ApplicationReceived or NotificationType.InvitationReceived or NotificationType.FriendRequestReceived
             or NotificationType.StatsRequested or NotificationType.StatsAwaitingApproval
             or NotificationType.WeeklyCall or NotificationType.WeeklyOpened or NotificationType.MatchReminder
             or NotificationType.SquadInvitationReceived or NotificationType.SquadMatchCall or NotificationType.SquadRosterNotChosen
             or NotificationType.MatchHandedOver or NotificationType.SquadOfferReceived or NotificationType.MatchChangeProposed
-            or NotificationType.ScoreProposed => "info",
+            or NotificationType.ScoreProposed or NotificationType.SquadApplicationReceived => "info",
         NotificationType.PlayerLeft or NotificationType.StatsCorrected or NotificationType.MatchChanged
             or NotificationType.WeeklyCallReminder or NotificationType.WeeklyStopped or NotificationType.WeeklyDeclined
             or NotificationType.SquadMemberLeft or NotificationType.SquadNameReset or NotificationType.SquadRosterReminder
             or NotificationType.VenueBookingReminder or NotificationType.OpponentLost or NotificationType.SquadOfferClosed
-            or NotificationType.MatchChangeRejected => "warn",
+            or NotificationType.MatchChangeRejected or NotificationType.SquadApplicationRejected => "warn",
         _ => "bad",
     };
 
@@ -114,10 +119,12 @@ public static class NotificationText
                 or NotificationType.SquadClosedByAdmin => "/teams",
             NotificationType.SquadNameReset => $"/teams/{notification.SquadId}/edit",
             NotificationType.SquadInvitationAccepted or NotificationType.SquadMemberJoined or NotificationType.SquadMemberLeft
-                or NotificationType.SquadCaptaincyReceived or NotificationType.SquadDeputyChosen => $"/teams/{notification.SquadId}",
+                or NotificationType.SquadCaptaincyReceived or NotificationType.SquadDeputyChosen or NotificationType.SquadApplicationAccepted => $"/teams/{notification.SquadId}",
             NotificationType.SquadRosterReminder => $"/matches/{notification.MatchId}/squad",
             NotificationType.SquadOfferReceived or NotificationType.SquadOfferRejected or NotificationType.SquadOfferClosed =>
                 $"/teams/{notification.SquadId}/opponents",
+            NotificationType.SquadApplicationReceived => $"/teams/{notification.SquadId}/applications",
+            NotificationType.SquadApplicationRejected => "/search/teams",
             _ => $"/matches/{notification.MatchId}",
         };
     }

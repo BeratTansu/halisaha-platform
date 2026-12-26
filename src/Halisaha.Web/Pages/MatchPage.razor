@@ -1,6 +1,7 @@
 @page "/matches/{MatchId:guid}"
 @layout AppLayout
 @using Halisaha.Web.Forms
+@using Halisaha.Web.Legal
 @implements IDisposable
 @inject MatchClient Matches
 @inject StatsClient StatsApi
@@ -8,6 +9,7 @@
 @inject IJSRuntime Js
 @inject NavigationManager Navigation
 @inject AccessTokenStore Tokens
+@inject TimeProvider Clock
 
 <PageTitle>Maç · @Brand.Name</PageTitle>
 
@@ -144,6 +146,15 @@ else
                 <h2>@(seeker.SeeksOpponent ? "Rakip aranıyor" : "Rakibiniz belli mi?")</h2>
                 <p class="muted">@(seeker.SeeksOpponent ? "Maç “Rakip bul”da görünüyor. Gelen teklifi takımın “Rakip ara” sayfasından kabul edersin." : "Değilse maçı “Rakip bul”a koy; sahan ve saatin görünür, takımlar “Varız” der.")</p>
                 <button type="button" class="@(seeker.SeeksOpponent ? "secondary" : "primary") wide" data-seek disabled="@busy" @onclick="() => SeekAsync(!seeker.SeeksOpponent)">@(seeker.SeeksOpponent ? "Aramayı bırak" : "Rakip ara")</button>
+            </section>
+        }
+
+        @if (CanJoinTheTeam && match.Squad is { } host)
+        {
+            <section class="card" data-join-team>
+                <h2>@host.Name ile yine oyna</h2>
+                <p class="muted">Organizatör seni “geldi” işaretleyince maçtan sonra 14 gün takıma başvurabilirsin; ilan vermemiş olsalar da.</p>
+                <a class="button secondary strong wide" href="/search/teams">Takım bul</a>
             </section>
         }
 
@@ -381,6 +392,11 @@ else
 
     /// <summary>Karar 42: takımın üyesiyim, cevabım "Varım / Yokum" düğmelerinde.</summary>
     private bool AsksMember => match?.Squad?.IsMember == true;
+
+    /// <summary>Paket 3: takımın maçında dışarıdan oynadım, son 14 gün. "Geldi" mi, sunucu bilir; cümle onu da söyler.</summary>
+    private bool CanJoinTheTeam =>
+        match is { State: MatchState.Completed, Viewer.Relation: ViewerRelation.Participant, Squad.IsMember: false }
+        && Clock.GetUtcNow() < match.StartsAt.AddDays(LegalText.AfterSquadMatchDays);
 
     private string SquadLine(MatchSquad squad) => (match!.Viewer.Relation, squad) switch
     {

@@ -182,17 +182,20 @@ public sealed class SquadsController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>201 <c>{ id }</c>: davet gitti (30 gün). Yalnızca yöneticiler. 403 tanımadığın birinin Id'si; 409 zaten üye, davetli ya da takım dolu.</summary>
+    /// <summary>201 <c>{ id, joined }</c>: davet gitti (30 gün); kişi zaten başvurmuşsa doğrudan girdi. Yalnızca yöneticiler. 403 tanımadığın birinin Id'si; 409 zaten üye, davetli ya da takım dolu.</summary>
     [HttpPost("api/squads/{squadId:guid}/invitations")]
-    [ProducesResponseType<SquadCreatedResponse>(StatusCodes.Status201Created)]
+    [ProducesResponseType<SquadInvitedResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<SquadCreatedResponse>> Invite(
-        Guid squadId, SquadInvitationRequest request, [FromServices] InviteToSquadHandler handler, CancellationToken cancellationToken) =>
-        StatusCode(StatusCodes.Status201Created, new SquadCreatedResponse(await handler.HandleAsync(
-            new InviteToSquadCommand(User.GetActorId(), squadId, request.PlayerId, request.PlayerCode), cancellationToken)));
+    public async Task<ActionResult<SquadInvitedResponse>> Invite(
+        Guid squadId, SquadInvitationRequest request, [FromServices] InviteToSquadHandler handler, CancellationToken cancellationToken)
+    {
+        var id = await handler.HandleAsync(
+            new InviteToSquadCommand(User.GetActorId(), squadId, request.PlayerId, request.PlayerCode), cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, new SquadInvitedResponse(id, Joined: id is null));
+    }
 
     /// <summary>204: davet geri çekildi.</summary>
     [HttpDelete("api/squads/{squadId:guid}/invitations/{invitationId:guid}")]

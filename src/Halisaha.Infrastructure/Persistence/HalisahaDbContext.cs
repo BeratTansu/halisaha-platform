@@ -42,6 +42,7 @@ public class HalisahaDbContext : IdentityDbContext<ApplicationUser, IdentityRole
     public DbSet<Squad> Squads => Set<Squad>();
     public DbSet<SquadLink> SquadLinks => Set<SquadLink>();
     public DbSet<SquadInvitation> SquadInvitations => Set<SquadInvitation>();
+    public DbSet<SquadApplication> SquadApplications => Set<SquadApplication>();
     public DbSet<SquadAnswer> SquadAnswers => Set<SquadAnswer>();
     public DbSet<SquadReport> SquadReports => Set<SquadReport>();
     public DbSet<SquadAd> SquadAds => Set<SquadAd>();

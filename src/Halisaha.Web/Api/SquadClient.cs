@@ -33,10 +33,30 @@ public sealed record SquadPendingInvitation(Guid Id, string DisplayName, DateTim
 public sealed record SquadDetail(
     Guid Id, string Name, JerseyColor Color, int DistrictId, string DistrictName, int ProvinceId, Tempo? Tempo, SquadRole MyRole, int PlayedMatches,
     IReadOnlyList<SquadMember> Members, IReadOnlyList<SquadMatch> Upcoming, IReadOnlyList<SquadPendingInvitation> Invitations,
-    SquadRecord? Record = null, IReadOnlyList<SquadLastResult>? LastResults = null, int OffersToAnswer = 0)
+    SquadRecord? Record = null, IReadOnlyList<SquadLastResult>? LastResults = null, int OffersToAnswer = 0, int ApplicationsToAnswer = 0,
+    bool SeeksPlayers = false)
 {
     public bool CanManage => MyRole != SquadRole.Player;
 }
+
+/// <summary>"Takım bul"daki kart. <see cref="Positions"/> boşsa ilanı kapalı: birlikte oynadık ya da başvurum bekliyor.</summary>
+public sealed record SeekingSquad(
+    SquadBadge Squad, string DistrictName, int MemberCount, string CaptainName, Tempo? Tempo, IReadOnlyList<PositionChoice> Positions, bool IsMine,
+    bool PlayedRecently, Guid? ApplicationId, bool CanApply);
+
+public sealed record SquadApplicant(
+    Guid Id, Guid PlayerId, string DisplayName, Position Position, Jersey? Jersey, int? Level, bool PlayedWithUs, DateTimeOffset SentAt);
+
+public sealed record SquadGuest(
+    Guid PlayerId, string DisplayName, Position Position, Jersey? Jersey, int? Level, DateTimeOffset PlayedAt, bool IsInvited);
+
+/// <summary>"Topçu arıyoruz" sayfası; ilan kapalıysa <see cref="Until"/> boş.</summary>
+public sealed record SquadApplications(
+    SquadBadge Squad, IReadOnlyList<PositionChoice> Positions, DateTimeOffset? Until, int FreeSpots, IReadOnlyList<SquadApplicant> Applications,
+    IReadOnlyList<SquadGuest> Guests);
+
+/// <param name="Joined">Takım zaten davet etmişti: doğrudan girdim.</param>
+public sealed record SquadApplied(Guid? Id, bool Joined);
 
 public sealed record SquadLink(string Token, DateTimeOffset ExpiresAt, int JoinedCount);
 
@@ -79,6 +99,9 @@ public sealed record HomeNextMatch(
 /// <summary>Yöneticisi olduğum takıma gelen rakip teklifleri.</summary>
 public sealed record HomeOffers(SquadBadge Squad, int Count);
 
+/// <summary>Yöneticisi olduğum takıma gelen başvurular.</summary>
+public sealed record HomeApplications(SquadBadge Squad, int Count);
+
 /// <summary>Rakibin yazdığı, onayımı bekleyen skor.</summary>
 public sealed record HomeScoreToApprove(Guid MatchId, string OpponentName, int Us, int Them, DateTimeOffset StartsAt);
 
@@ -91,11 +114,11 @@ public sealed record HomeFeed(
     HomeNextMatch? Next, int UpcomingMatches, IReadOnlyList<HomeQuestion> Questions, IReadOnlyList<HomeRosterToChoose> RostersToChoose,
     IReadOnlyList<HomeStatsToApprove> StatsToApprove, IReadOnlyList<MySquadInvitation> SquadInvitations,
     IReadOnlyList<HomeMatchInvitation> MatchInvitations, IReadOnlyList<HomeOffers>? Offers = null,
-    IReadOnlyList<HomeScoreToApprove>? ScoresToApprove = null)
+    IReadOnlyList<HomeScoreToApprove>? ScoresToApprove = null, IReadOnlyList<HomeApplications>? Applications = null)
 {
     public bool NothingWaits =>
         Questions.Count + RostersToChoose.Count + StatsToApprove.Count + SquadInvitations.Count + MatchInvitations.Count
-        + (Offers?.Count ?? 0) + (ScoresToApprove?.Count ?? 0) == 0;
+        + (Offers?.Count ?? 0) + (ScoresToApprove?.Count ?? 0) + (Applications?.Count ?? 0) == 0;
 }
 
 /// <summary>Site yöneticisine: adı bildirilmiş takım.</summary>
@@ -171,6 +194,28 @@ public sealed class SquadClient(HttpClient http)
 
     public Task<ApiResult> AnswerInvitationAsync(Guid invitationId, bool accept, CancellationToken cancellationToken = default) =>
         PostAsync($"api/me/squad-invitations/{invitationId}/{(accept ? "accept" : "reject")}", null, cancellationToken);
+
+    public Task<ApiResult<IReadOnlyList<SeekingSquad>>> SeekingAsync(int districtId, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<IReadOnlyList<SeekingSquad>>(ct => http.GetAsync($"api/squads/seeking?districtId={districtId}", ct), cancellationToken);
+
+    public Task<ApiResult<SquadApplications>> ApplicationsAsync(Guid squadId, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<SquadApplications>(ct => http.GetAsync($"api/squads/{squadId}/applications", ct), cancellationToken);
+
+    /// <summary>"Topçu arıyoruz": açar ya da yeniler.</summary>
+    public Task<ApiResult> OpenAdAsync(Guid squadId, IReadOnlyList<PositionChoice> positions, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.PutAsJsonAsync($"api/squads/{squadId}/player-ad", new { positions }, ApiJson.Options, ct), cancellationToken);
+
+    public Task<ApiResult> CloseAdAsync(Guid squadId, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.DeleteAsync($"api/squads/{squadId}/player-ad", ct), cancellationToken);
+
+    public Task<ApiResult<SquadApplied>> ApplyAsync(Guid squadId, CancellationToken cancellationToken = default) =>
+        ApiCall.ReadAsync<SquadApplied>(ct => http.PostAsync($"api/squads/{squadId}/applications", null, ct), cancellationToken);
+
+    public Task<ApiResult> WithdrawApplicationAsync(Guid applicationId, CancellationToken cancellationToken = default) =>
+        ApiCall.SendAsync(ct => http.DeleteAsync($"api/me/squad-applications/{applicationId}", ct), cancellationToken);
+
+    public Task<ApiResult> AnswerApplicationAsync(Guid squadId, Guid applicationId, bool accept, CancellationToken cancellationToken = default) =>
+        PostAsync($"api/squads/{squadId}/applications/{applicationId}/{(accept ? "accept" : "reject")}", null, cancellationToken);
 
     public Task<ApiResult<SquadLinkPreview>> PreviewLinkAsync(string token, CancellationToken cancellationToken = default) =>
         ApiCall.ReadAsync<SquadLinkPreview>(ct => http.GetAsync($"api/squad-links/{Uri.EscapeDataString(token)}", ct), cancellationToken);
