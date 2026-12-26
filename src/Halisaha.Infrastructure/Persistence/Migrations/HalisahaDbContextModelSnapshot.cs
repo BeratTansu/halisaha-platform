@@ -1398,6 +1398,34 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.ToTable("VenueSuggestions", (string)null);
                 });
 
+            modelBuilder.Entity("Halisaha.Infrastructure.Authentication.RefreshTokens.PhoneDevice", b =>
+                {
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("KeyHash")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("FamilyId");
+
+                    b.HasIndex("Address")
+                        .IsUnique();
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique();
+
+                    b.ToTable("PhoneDevices", (string)null);
+                });
+
             modelBuilder.Entity("Halisaha.Infrastructure.Authentication.RefreshTokens.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2302,6 +2330,15 @@ namespace Halisaha.Infrastructure.Persistence.Migrations
                     b.Navigation("District");
 
                     b.Navigation("Venue");
+                });
+
+            modelBuilder.Entity("Halisaha.Infrastructure.Authentication.RefreshTokens.PhoneDevice", b =>
+                {
+                    b.HasOne("Halisaha.Infrastructure.Authentication.RefreshTokens.RefreshTokenFamily", null)
+                        .WithOne()
+                        .HasForeignKey("Halisaha.Infrastructure.Authentication.RefreshTokens.PhoneDevice", "FamilyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Halisaha.Infrastructure.Authentication.RefreshTokens.RefreshToken", b =>

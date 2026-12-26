@@ -38,6 +38,9 @@ public class HalisahaDbContext : IdentityDbContext<ApplicationUser, IdentityRole
 
     public DbSet<ChatDelivery> ChatDeliveries => Set<ChatDelivery>();
 
+    internal DbSet<Halisaha.Infrastructure.Authentication.RefreshTokens.PhoneDevice> PhoneDevices =>
+        Set<Halisaha.Infrastructure.Authentication.RefreshTokens.PhoneDevice>();
+
     // Karar 42: kalıcı takım.
     public DbSet<Squad> Squads => Set<Squad>();
     public DbSet<SquadLink> SquadLinks => Set<SquadLink>();
@@ -88,5 +91,16 @@ public class HalisahaDbContext : IdentityDbContext<ApplicationUser, IdentityRole
         // ToList: Notifications.AddRange takip listesini değiştirir; listeyi gezerken değiştirmemek için önce kopya.
         var raised = ChangeTracker.Entries<INotificationSource>().SelectMany(entry => entry.Entity.TakeNotifications()).ToList();
         Notifications.AddRange(raised);
+        _notified.UnionWith(raised.Select(n => n.RecipientUserId));
+    }
+
+    private readonly HashSet<Guid> _notified = [];
+
+    /// <summary>Son çağrıdan beri bildirim yazılan kişiler; liste boşalır. Telefonlarına sinyal kayıttan sonra gider.</summary>
+    internal IReadOnlyCollection<Guid> TakeNotified()
+    {
+        Guid[] people = [.. _notified];
+        _notified.Clear();
+        return people;
     }
 }
